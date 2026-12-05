@@ -242,6 +242,8 @@ int main() {
     CHECK(sick.max_life == 67 && sick.life == 47);
 
     CHECK(effects.Load("T3", "SET_WILDCARD_CHANCE_ENABLED(0) SET_EXTRATURN_CHANCE_ENABLED(0)"));
+    CHECK(effects.Load("T4", "ADD_STATUS_EFFECT_AND_DURATION(1, 'EVEN', 9.7)"));
+    CHECK(healthy.effects.size() == 1 && healthy.effects[0].duration == 9);
     CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;
 }

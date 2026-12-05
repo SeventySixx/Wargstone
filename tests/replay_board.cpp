@@ -3,6 +3,7 @@
 // Gli script degli oggetti si leggono da analysis/lua_src (non versionati).
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 
@@ -30,6 +31,20 @@ int main(int argc, char** argv) {
     std::ifstream in(argv[1]);
     int matches = 0, bad_matches = 0, bonus = 0, rolls = 0, bad_rolls = 0, gems = 0;
     std::string line;
+    std::vector<std::string> lines;
+    while (std::getline(in, line)) lines.push_back(line);
+    // Righe E di pcsx2_trace_effects.py: effetti, bonus e resistenze al momento del passo precedente.
+    // Codici e tabelle Lua degli effetti, da Assets/StatusEffects/*.xml.
+    const std::map<std::string, std::string> effect_objects = {
+        {"EBLI", "Blinded"},         {"ECHA", "Challenged"},     {"EDIS", "Disease"},
+        {"EENR", "Enraged"},         {"EFAV", "Favored"},        {"EFEA", "Fear"},
+        {"EFBO", "FireBombed"},      {"EFSH", "FireShielded"},   {"EHOP", "HandOfPowered"},
+        {"EHAS", "Hasted"},          {"EHID", "Hidden"},         {"EPAU", "PaladinsAuraed"},
+        {"EPOI", "Poison"},          {"ESBL", "SingingBladesed"}, {"EVIG", "Vigiled"},
+        {"EWOF", "WallOfFired"},     {"EWOT", "WallOfThornsed"}};
+    std::map<std::string, std::vector<Hook>> effect_hooks, item_hooks;
+    std::size_t at = 0;
+    cDice sync_grid(0), sync_chance(0);
     // Passi di risoluzione: dal precedente si prevede la griglia del successivo.
     cGridManager expected;
     bool have_expected = false;
@@ -37,7 +52,8 @@ int main(int argc, char** argv) {
     cDice unused(0);
     std::vector<Combatant> predicted_players;
     int reward_checks = 0, reward_different = 0;
-    while (std::getline(in, line)) {
+    for (; at < lines.size(); ++at) {
+        line = lines[at];
         std::istringstream fields(line);
         char kind = 0;
         fields >> kind;
@@ -102,6 +118,57 @@ int main(int argc, char** argv) {
                 fields >> c.gold;
                 for (int& v : c.skills) fields >> v;
             }
+            for (std::size_t next = at + 1; next < lines.size(); ++next) {
+                std::istringstream extra_fields(lines[next]);
+                std::string tag;
+                extra_fields >> tag;
+                if (tag == "F") continue;
+                if (tag == "I") {  // oggetti registrati: usati se non indicati sulla riga di comando
+                    std::size_t owner = 0;
+                    extra_fields >> owner;
+                    if (argc > 2 || owner >= players.size()) continue;
+                    for (std::string code; extra_fields >> code;) {
+                        if (code[0] == 'L') {
+                            players[owner].level = std::stoi(code.substr(1));
+                            continue;
+                        }
+                        if (!item_hooks.count(code)) {
+                            scripts.LoadStandardScripts("analysis/lua_src/Assets");
+                            if (scripts.LoadFile(code, "analysis/lua_src/Assets/Items/" + code + ".lua")) {
+                                item_hooks[code] = scripts.Hooks(code);
+                            } else {
+                                std::printf("oggetto senza script: %s\n", code.c_str());
+                                item_hooks[code] = {};
+                            }
+                            std::printf("giocatore %zu: oggetto %s\n", owner, code.c_str());
+                        }
+                        auto& hooks = players[owner].hooks;
+                        hooks.insert(hooks.end(), item_hooks[code].begin(), item_hooks[code].end());
+                    }
+                    continue;
+                }
+                if (tag != "E") break;
+                std::size_t p = 0;
+                int skipped;
+                extra_fields >> p;
+                if (p >= players.size()) continue;
+                Combatant& c = players[p];
+                extra_fields >> c.spells_allowed >> skipped >> c.max_life;
+                for (int k = 0; k < 8; ++k) extra_fields >> skipped;  // mana e massimi, già letti
+                for (int& v : c.skill_bonus) extra_fields >> v;
+                for (int& v : c.resistance) extra_fields >> v;
+                for (std::string entry; extra_fields >> entry;) {
+                    const std::string code = entry.substr(0, 4);
+                    const auto object = effect_objects.find(code);
+                    if (object == effect_objects.end()) continue;
+                    if (!effect_hooks.count(code)) {
+                        scripts.LoadStandardScripts("analysis/lua_src/Assets");
+                        scripts.LoadFile(code, "analysis/lua_src/Assets/StatusEffects/" + object->second + ".lua");
+                        effect_hooks[code] = scripts.Hooks(object->second);
+                    }
+                    c.effects.push_back({code, std::stoi(entry.substr(5)), effect_hooks[code]});
+                }
+            }
             for (const auto& [player, hook] : equipped) {
                 if (player < players.size()) players[player].hooks.push_back(hook);
             }
@@ -149,8 +216,12 @@ int main(int argc, char** argv) {
                 }
                 if (enemy >= 0) {
                     Combatant &mine = predicted_players[current], &other = predicted_players[enemy];
+                    Battle battle{&expected, &sync_grid, &sync_chance, {&mine, &other}};
+                    battle.current = current;
+                    scripts.SetBattle(&battle);
                     for (const Match& match : matches) ApplyLineRewards(match.line, mine, other, unused);
                     for (const Gem gem : exploded) ApplyExplodedGem(gem, mine, other);
+                    scripts.SetBattle(nullptr);
                 } else {
                     predicted_players.clear();
                 }
