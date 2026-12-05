@@ -206,6 +206,14 @@ int ApplyEffect(lua_State* L) {
     return 0;
 }
 
+// [Letta] 0x001bd828.
+int ApplyEffectFor(lua_State* L) {
+    if (!Host(L).AddEffect(Argument(L), luaL_checkstring(L, 2), Number(L, 3))) {
+        luaL_error(L, "effetto non definito");
+    }
+    return 0;
+}
+
 int EffectIndex(const Combatant& combatant, const std::string& code) {
     for (std::size_t i = 0; i < combatant.effects.size(); ++i) {
         if (combatant.effects[i].code == code) return static_cast<int>(i);
@@ -326,7 +334,8 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"PERCENTILE_CHANCE_SYNC", PercentileChance}, {"GET_RANDOM_SYNC", RandomSync},
         {"EXTRA_TURN", ExtraTurn}, {"MISS_TURNS", MissTurns}, {"IS_GAME_OVER", IsGameOver},
         {"GET_GEM", GetGem}, {"SET_GEM", SetGem}, {"DESTROY_GEM", DestroyGem},
-        {"ADD_STATUS_EFFECT", ApplyEffect}, {"HAS_STATUS_EFFECT", HasEffect},
+        {"ADD_STATUS_EFFECT", ApplyEffect}, {"ADD_STATUS_EFFECT_AND_DURATION", ApplyEffectFor},
+        {"HAS_STATUS_EFFECT", HasEffect},
         {"GET_STATUS_EFFECT_INDEX", GetEffectIndex}, {"SET_STATUS_EFFECT_DURATION", SetEffectDuration},
         {"SET_WILDCARD_CHANCE_ENABLED", SetRewardFlag<&RewardFlags::wildcard_chance>},
         {"SET_EXTRATURN_CHANCE_ENABLED", SetRewardFlag<&RewardFlags::extra_turn_chance>},
@@ -387,11 +396,12 @@ void ScriptHost::DefineEffect(const std::string& code, EffectDefinition definiti
     effects_[code] = std::move(definition);
 }
 
-bool ScriptHost::AddEffect(Combatant& combatant, const std::string& code) {
+bool ScriptHost::AddEffect(Combatant& combatant, const std::string& code, int duration) {
     const auto found = effects_.find(code);
     if (found == effects_.end()) return false;
     const EffectDefinition& definition = found->second;
-    AddStatusEffect(combatant, {code, definition.duration, Hooks(definition.object)}, definition.max_stack);
+    AddStatusEffect(combatant, {code, duration < 0 ? definition.duration : duration, Hooks(definition.object)},
+                    definition.max_stack);
     return true;
 }
 

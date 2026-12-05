@@ -50,7 +50,8 @@ public:
     // Il sorgente di `definition.object` va caricato con Load.
     void DefineEffect(const std::string& code, EffectDefinition definition);
     // Come ADD_STATUS_EFFECT: durata e copie dalla definizione. false se il codice è ignoto.
-    bool AddEffect(Combatant& combatant, const std::string& code);
+    // duration negativa = quella della definizione (ADD_STATUS_EFFECT_AND_DURATION la indica).
+    bool AddEffect(Combatant& combatant, const std::string& code, int duration = -1);
 
     // Gestori definiti dalla tabella `code`. L'host deve restare in vita finché sono usati.
     std::vector<Hook> Hooks(const std::string& code);

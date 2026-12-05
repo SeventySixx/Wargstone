@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Registra effetti di stato, turni extra e risoluzioni del tabellone durante una battaglia.
+
+Scrive le righe S di pcsx2_trace_board.py (lette da tests/replay_board.cpp) e righe aggiuntive:
+  EVENTO nome argomenti        turn, add, clear, duration, extra (ingresso delle funzioni)
+  E giocatore consentiti vita vita_max mana[4] massimo[4] bonus[7] resistenze[4] CODICE:durata...
+  F jolly turno_extra moltiplicatori   (indicatori +0x384..+0x386 del tabellone)
+  I giocatore Llivello CODICE...  livello (+0x54) e oggetti equipaggiati (cCharacter +0x88, 4 indici)
+Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
+"""
+import argparse
+import struct
+import time
+
+from pcsx2_trace_board import STEP, registers, step_state
+from pcsx2_watch_gold import DebugServer
+
+# Indirizzo di ingresso: (nome, registri degli argomenti dopo this)
+EVENTS = {
+    0x00164318: ("turn", ()),
+    0x001647F0: ("add", ("a1", "a2", "a3")),  # personaggio, codice, durata
+    0x00164DC8: ("clear", ("a1",)),
+    0x00164D40: ("duration", ("a1", "a2", "a3")),  # personaggio, indice, durata
+    0x00184708: ("extra", ("a1", "a2")),  # attivo, notifica
+}
+PLAYERS = 0x002F5A68
+MANAGER_GP_OFFSET = -0x75A0  # cStatusEffectManager, 0x001836b0
+ITEM_TABLE = 0x002F5AF8  # *(*ITEM_TABLE): record da 0x28 byte, i primi 4 sono il codice
+
+
+def code_name(value):
+    return struct.pack("<I", value).decode("latin-1")
+
+
+def players_state(server, gp):
+    manager = server.word(gp + MANAGER_GP_OFFSET)
+    definitions = server.word(manager) if manager else 0
+    players = server.word(PLAYERS)
+    begin, end = server.word(players), server.word(players + 4)
+    lines = []
+    for index, record in enumerate(range(begin, end, 0xA8)):
+        data = server.read(record, 0xA8)
+        word = lambda offset: struct.unpack_from("<i", data, offset)[0]
+        character = word(0)
+        stats = struct.unpack("<12i", server.read(character + 0x50, 0x30))  # +0x50 .. +0x7f
+        life_max, life = stats[0], stats[3]
+        values = [index, data[0x14], life, life_max, *stats[4:12]]
+        values += [word(0x68 + k * 4) for k in range(7)] + [word(0x94 + k * 4) for k in range(4)]
+        effects = []
+        for entry in range(word(0x58), word(0x5C), 8):
+            definition, duration = struct.unpack("<2i", server.read(entry, 8))
+            effects.append(f"{code_name(server.word(definitions + definition * 0x24))}:{duration}")
+        lines.append("E " + " ".join(map(str, values + effects)))
+        table = server.word(server.word(ITEM_TABLE))
+        slots = struct.unpack("<4i", server.read(character + 0x88, 16))
+        items = [code_name(server.word(table + slot * 0x28)) for slot in slots if slot >= 0]
+        lines.append(" ".join(["I", str(index), f"L{server.word(character + 0x54)}", *items]))
+    return lines
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--minutes", type=float, default=30)
+    parser.add_argument("--log", required=True)
+    args = parser.parse_args()
+
+    server = DebugServer()
+    sites = {STEP, *EVENTS}
+    for address in sites:
+        server.call("set_breakpoint", address=address)
+    count = 0
+    deadline = time.monotonic() + args.minutes * 60
+    try:
+        with open(args.log, "a", encoding="ascii") as out:
+            while time.monotonic() < deadline:
+                status = server.call("status")["data"]
+                pc = int(status["pc"], 16)
+                if not status["paused"] or pc not in sites:
+                    time.sleep(0.01)
+                    continue
+                values = registers(server)
+                if pc == STEP:
+                    grid = values["a0"]
+                    flags = server.read(grid + 0x384, 3)
+                    lines = [step_state(server, grid), "F " + " ".join(map(str, flags))]
+                else:
+                    name, arguments = EVENTS[pc]
+                    numbers = [
+                        code_name(values[r]) if name == "add" and r == "a2"
+                        else str(struct.unpack("<i", struct.pack("<I", values[r]))[0])
+                        for r in arguments
+                    ]
+                    lines = [" ".join(["EVENTO", name, *numbers])]
+                lines += players_state(server, values["gp"])
+                out.write("\n".join(lines) + "\n")
+                out.flush()
+                count += 1
+                server.call("resume")
+    finally:
+        for address in sites:
+            server.call("remove_breakpoint", address=address)
+        print(f"arresti registrati: {count}")
+
+
+if __name__ == "__main__":
+    main()
