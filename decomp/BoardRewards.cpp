@@ -32,17 +32,46 @@ constexpr int kSkulls = 4, kGold = 5, kStars = 6;
 
 void Give(int kind, int value, Combatant& active, Combatant& enemy) {
     if (kind < 4) {
-        active.mana[kind] = std::min(active.mana[kind] + value, active.max_mana[kind]);
+        GiveMana(active, kind, value);
     } else if (kind == kSkulls) {
-        enemy.life = std::max(enemy.life - value, 0);
+        DealDamage(active, enemy, value);
     } else if (kind == kGold) {
-        active.gold = std::min(active.gold + value, kCap);
+        const int gold = RunHooks(HookKind::ReceiveGold, value, 0, active, enemy);
+        active.gold = std::min(active.gold + gold, kCap);
     } else {
-        active.xp = std::min(active.xp + value, kCap);
+        const int xp = RunHooks(HookKind::ReceiveXp, value, 0, active, enemy);
+        active.xp = std::min(active.xp + xp, kCap);
     }
 }
 
 }  // namespace
+
+int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant& other) {
+    static thread_local unsigned running = 0;
+    const unsigned bit = 1u << static_cast<unsigned>(kind);
+    if (running & bit) return value;
+    running |= bit;
+    for (const Hook& hook : owner.hooks) {
+        if (hook.kind == kind) value = hook.run(value, element, owner, other);
+    }
+    running &= ~bit;
+    return value;
+}
+
+int Skill(Combatant& combatant, int index) {
+    return std::min(RunHooks(HookKind::QuerySkill, combatant.skills[index], index, combatant, combatant), 999);
+}
+
+void GiveMana(Combatant& combatant, int element, int amount) {
+    amount = RunHooks(HookKind::ReceiveMana, amount, element, combatant, combatant);
+    combatant.mana[element] = std::min(combatant.mana[element] + amount, combatant.max_mana[element]);
+}
+
+void DealDamage(Combatant& attacker, Combatant& target, int amount) {
+    amount = RunHooks(HookKind::GiveDamage, amount, 0, attacker, target);
+    amount = RunHooks(HookKind::ReceiveDamage, amount, 0, target, attacker);
+    target.life = std::max(target.life - amount, 0);
+}
 
 RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatant& enemy, cDice& chance) {
     RewardResult result;
@@ -52,12 +81,12 @@ RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatan
         if (value < 1) continue;
         // Bonus percentuale: l'abilità del tipo per il mana, la 4 per i teschi.
         if (kind <= kSkulls) {
-            const float factor = (BonusCurve(active.skills[kind]) + 100.0f) / 100.0f;
+            const float factor = (BonusCurve(Skill(active, kind)) + 100.0f) / 100.0f;
             if (factor != 1.0f) value = static_cast<int>(factor * static_cast<float>(value) + 0.99f);
         }
         Give(kind, value, active, enemy);
         // Due tiri per ogni tipo premiato: turno extra, poi jolly (solo linee sotto 5).
-        const float base = ChanceCurve(active.skills[kind]);
+        const float base = ChanceCurve(Skill(active, kind));
         if (chance.Roll(1, 100) < static_cast<int>(base * 0.25f)) result.extra_turn = true;
         if (line.length < 5 && chance.Roll(1, 100) < static_cast<int>(base * 0.125f)) ++result.wildcards;
     }

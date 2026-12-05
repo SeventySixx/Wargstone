@@ -1,5 +1,6 @@
 // Ricalcola con il codice ricostruito gli eventi catturati da tools/pcsx2_trace_board.py.
-// Uso: replay_board FILE (i file catturati restano in analysis/, fuori dal repository).
+// Uso: replay_board FILE [giocatore:OGGETTO ...] (i file catturati restano in analysis/).
+// Gli oggetti noti al confronto sono riscritti qui a mano; per ora solo ISPC.
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -12,7 +13,21 @@
 using namespace wargstone;
 
 int main(int argc, char** argv) {
-    if (argc != 2) return 2;
+    if (argc < 2) return 2;
+    std::vector<std::pair<std::size_t, Hook>> equipped;
+    for (int a = 2; a < argc; ++a) {
+        const std::string item = argv[a];
+        if (item.size() < 3 || item.substr(1) != ":ISPC") {
+            std::printf("oggetto non gestito: %s\n", item.c_str());
+            return 2;
+        }
+        // ISPC: almeno 5 danni inflitti danno 2 mana di fuoco.
+        equipped.push_back({static_cast<std::size_t>(item[0] - '0'),
+                            {HookKind::GiveDamage, [](int damage, int, Combatant& owner, Combatant&) {
+                                 if (damage >= 5) GiveMana(owner, 1, 2);
+                                 return damage;
+                             }}});
+    }
     std::ifstream in(argv[1]);
     int matches = 0, bad_matches = 0, bonus = 0, rolls = 0, bad_rolls = 0, gems = 0;
     std::string line;
@@ -87,6 +102,9 @@ int main(int argc, char** argv) {
                 fields >> c.gold;
                 for (int& v : c.skills) fields >> v;
             }
+            for (const auto& [player, hook] : equipped) {
+                if (player < players.size()) players[player].hooks.push_back(hook);
+            }
             if (have_expected && predicted_players.size() == players.size() && !players.empty()) {
                 ++reward_checks;
                 bool same = true;
@@ -119,7 +137,7 @@ int main(int argc, char** argv) {
             }
             // Il bonus ai jolly (abilità 5) appartiene a chi ha il turno.
             const bool known = current >= 0 && current < static_cast<int>(players.size());
-            const auto matches = grid.FindMatches(known ? BonusCurve(players[current].skills[5]) : 0.0f);
+            const auto matches = grid.FindMatches(known ? BonusCurve(Skill(players[current], 5)) : 0.0f);
             have_expected = !matches.empty();
             if (have_expected) {
                 std::vector<Gem> exploded;
