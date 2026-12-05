@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <random>
 
+#include "BoardRewards.hpp"
 #include "cGridManager.hpp"
 
 using namespace wargstone;
@@ -124,5 +125,23 @@ int main() {
     for (int x = 0; x < 3; ++x) CHECK(blast.at(x, 4) == Empty && blast.at(x, 6) == Empty);
     CHECK(blast.at(3, 3) == Empty && blast.at(1, 3) == Empty);
     CHECK(blast.at(4, 4) != Empty && blast.at(0, 3) != Empty);
+
+    // Parte 3: curve, premi senza abilità e con abilità.
+    CHECK(ChanceCurve(4) == 12.0f && ChanceCurve(9) == 22.0f && ChanceCurve(24) == 37.0f);
+    CHECK(BonusCurve(0) == 0.0f && BonusCurve(9) == 40.0f && BonusCurve(25) == 76.0f);
+    Combatant hero, foe;
+    hero.max_mana = {10, 10, 10, 10};
+    hero.mana[1] = 9;
+    foe.life = 5;
+    auto reward = Row({Fire, Fire, Fire}).MatchLine(0, 1, true);
+    auto outcome = ApplyLineRewards(*reward, hero, foe, random);
+    CHECK(hero.mana[1] == 10 && !outcome.extra_turn && outcome.wildcards == 0);
+    hero.skills[4] = 2;  // +10%: 7 teschi diventano 8
+    reward = Row({Skull, RedSkull, Skull}).MatchLine(0, 1, true);
+    ApplyLineRewards(*reward, hero, foe, random);
+    CHECK(foe.life == 0);
+    ApplyExplodedGem(Gold, hero, foe);
+    ApplyExplodedGem(WildcardX2, hero, foe);
+    CHECK(hero.gold == 1 && hero.xp == 0);
     return 0;
 }

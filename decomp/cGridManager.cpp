@@ -113,7 +113,7 @@ bool cGridManager::HasLegalMove() const {
     return false;
 }
 
-bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice) {
+bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded) {
     Marks matched{};
     for (const Match& match : matches) {
         for (int i = 0; i < match.line.length; ++i) {
@@ -130,13 +130,14 @@ bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice)
         if (match.line.length >= 5) {
             set(match.x + 2 * dx, match.y + 2 * dy, RandomWildcard(dice));
         }
-        Explode(match.line.red_skulls, matched);
+        Explode(match.line.red_skulls, matched, exploded);
         extra_turn = extra_turn || match.line.length >= 4;
     }
     return extra_turn;
 }
 
-void cGridManager::Explode(const std::vector<std::pair<int, int>>& red_skulls, const Marks& matched) {
+void cGridManager::Explode(const std::vector<std::pair<int, int>>& red_skulls, const Marks& matched,
+                           std::vector<Gem>* exploded) {
     // Prima si svuotano tutte le celle raggiunte, poi esplodono i teschi rossi fra quelle.
     std::vector<std::pair<int, int>> caught;
     for (const auto& [cx, cy] : red_skulls) {
@@ -148,12 +149,15 @@ void cGridManager::Explode(const std::vector<std::pair<int, int>>& red_skulls, c
                 if (at(x, y) == Gem::RedSkull) {
                     caught.emplace_back(x, y);
                 }
+                if (exploded) {
+                    exploded->push_back(at(x, y));
+                }
                 set(x, y, Gem::Empty);
             }
         }
     }
     for (const auto& position : caught) {
-        Explode({position}, matched);
+        Explode({position}, matched, exploded);
     }
 }
 

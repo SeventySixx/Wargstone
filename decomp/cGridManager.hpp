@@ -69,8 +69,8 @@ public:
     void set(int x, int y, Gem gem) { cells_.at(x).at(y) = gem; }
 
     // [Verificata] 0x001abad8 e 0x001ac118 (bonus ai jolly solo [Letta]): linea di almeno 3 gemme che inizia in (x, y).
-    // wildcard_bonus è la statistica 6 del personaggio (percentuale), usata solo se la linea
-    // contiene un jolly. [Ipotesi] l'arrotondamento in virgola mobile coincide con la FPU PS2.
+    // wildcard_bonus è la percentuale BonusCurve(abilità 5) del personaggio, usata solo se la
+    // linea contiene un jolly. [Ipotesi] l'arrotondamento in virgola mobile coincide con la FPU PS2.
     std::optional<LineMatch> MatchLine(int x, int y, bool horizontal, float wildcard_bonus = 0.0f) const;
 
     // Parte 2. Stato: [Ipotesi] dove non indicato; le condizioni di modalità 5 e 6 non sono ricostruite.
@@ -91,7 +91,8 @@ public:
     // [Verificata] 0x001acd38 (due casi): i teschi rossi abbinati esplodono, svuotando il
     // quadrato 3x3 (righe 1-8) salvo le celle appartenenti a linee; i teschi rossi colpiti
     // esplodono a loro volta ([Letta]). I premi delle gemme distrutte non sono ricostruiti.
-    bool RemoveMatches(const std::vector<Match>& matches, cDice& dice);
+    // exploded, se fornito, riceve le gemme distrutte dai teschi rossi.
+    bool RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded = nullptr);
 
     // [Verificata] 0x001aa438: le gemme scendono verso la riga 8 e dalla coda ne entrano altre
     // finché le righe 1-8 sono piene. Le animazioni non sono riprodotte.
@@ -99,7 +100,8 @@ public:
 
 private:
     using Marks = std::array<std::array<bool, kRows>, kWidth>;
-    void Explode(const std::vector<std::pair<int, int>>& red_skulls, const Marks& matched);
+    void Explode(const std::vector<std::pair<int, int>>& red_skulls, const Marks& matched,
+                 std::vector<Gem>* exploded);
 
     std::array<std::array<Gem, kRows>, kWidth> cells_{};
 };

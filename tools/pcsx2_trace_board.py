@@ -5,7 +5,8 @@ Scrive righe di testo lette da tests/replay_board.cpp:
   M x y orizzontale lunghezza moltiplicatore totali[10] griglia[72]
   R valore_a_16_bit risultato
   G gemma
-  S griglia[72] coda[64]   (solo con --steps: ingresso del passo di risoluzione)
+  S griglia[72] coda[64] turno extra n, poi per ogni combattente: squadra vivo xp vita
+    mana[4] massimo[4] oro abilità[7]   (solo con --steps: ingresso del passo di risoluzione)
 Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
 """
 import argparse
@@ -41,7 +42,24 @@ def step_state(server, grid):
     cells = server.read(grid, 0x240)
     board = [struct.unpack_from("<i", cells, x * 0x48 + y * 8)[0] for x in range(8) for y in range(9)]
     queue = struct.unpack("<64i", server.read(grid + 0x248, 0x100))
-    return "S " + " ".join(map(str, [*board, *queue]))
+    return "S " + " ".join(map(str, [*board, *queue, *combatants(server)]))
+
+
+def combatants(server):
+    """Turno (singleton a 0x002f5d78) e personaggi (record da 0xa8 byte, 0x002f5a68)."""
+    turn = server.word(0x002F5D78)
+    current = server.word(turn + server.word(turn + 0x24) * 4)
+    extra = server.read(turn + 0x2E, 1)[0]
+    players = server.word(0x002F5A68)
+    begin, end = server.word(players), server.word(players + 4)
+    values = [current, extra, (end - begin) // 0xA8]
+    for record in range(begin, end, 0xA8):
+        character = server.word(record)
+        stats = server.read(character + 0x34, 0x50)  # +0x34 .. +0x83
+        word = lambda offset: struct.unpack_from("<i", stats, offset - 0x34)[0]
+        values += [server.word(record + 0xC), server.read(record + 0x12, 1)[0], word(0x58), word(0x5C),
+                   *(word(0x60 + k * 4) for k in range(8)), word(0x80), *(word(0x34 + k * 4) for k in range(7))]
+    return values
 
 
 def last_raw_value(server, grid):
