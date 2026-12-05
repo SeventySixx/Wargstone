@@ -34,6 +34,8 @@ struct Combatant {
     int index = 0;                 // +0x30, indice passato agli script
     int xp = 0;                    // +0x58
     int life = 0;                  // +0x5c
+    int max_life = 0;              // +0x50
+    int level = 0;                 // +0x54
     std::array<int, 4> mana{};     // +0x60, ordine: Earth, Fire, Air, Water
     std::array<int, 4> max_mana{}; // +0x70
     int gold = 0;                  // +0x80

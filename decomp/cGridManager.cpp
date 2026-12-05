@@ -190,6 +190,15 @@ void cGridManager::Settle(IncomingGems& incoming) {
     }
 }
 
+Match cGridManager::SingleGem(int x, int y) const {
+    Match match{x, y, true, {}};
+    match.line.length = 1;
+    bool has_wildcard = false;
+    Accumulate(at(x, y), x, y, match.line, has_wildcard);
+    match.line.multiplier = 1;  // un jolly distrutto da solo non ha effetto
+    return match;
+}
+
 Gem RandomWildcard(cDice& dice) {
     const int roll = dice.Roll(1, 100);
     if (roll < 26) return Gem::WildcardX2;
