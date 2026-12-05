@@ -13,6 +13,7 @@
 - È codice riscritto: non si copiano nel repository listati del decompilatore, script o dati del gioco.
 
 ## Verifica in PCSX2
+Quali funzioni provare: criterio D-009 in `docs/DECISIONS.md` (verifica a campione).
 Si osservano i valori in memoria prima e dopo un'azione e si confrontano con il codice ricostruito.
 Procedura in `docs/TOOLS.md` (PCSX2 con DebugServer): watchpoint in scrittura, istruzione, valori e
 chiamanti. Il valore mostrato a schermo lo annota chi gioca; senza, risulta verificata solo la scrittura.

@@ -44,6 +44,16 @@ int main() {
     CHECK(ApplyReceiveGoldHooks(5, 1, {half_more, half_more}) == 10);
     CHECK(ApplyReceiveGoldHooks(5, 1, {broken}) == 0);
 
+    // Caso osservato in PCSX2: Anello di rubini (IRBR), che triplica il valore ricevuto.
+    const ReceiveGoldHook triple = [](float value, float) -> std::optional<ScriptResult> {
+        return ScriptResult{true, value * 3.0f};
+    };
+    cHero ringed(10149);
+    for (int amount : {3, 3, 3, 3, 3, 1, 4, 3, 3, 1, 32, 15}) {  // tabellone, poi fine battaglia
+        ringed.AddGold(amount, 0, {triple});
+    }
+    CHECK(ringed.gold() == 10371);
+
     // Caso osservato in PCSX2 (acquisto in negozio).
     cHero buyer(8710);
     buyer.PayShopPrice(55);
