@@ -17,6 +17,7 @@ int main(int argc, char** argv) {
     cDice script_dice(0);
     ScriptHost scripts(script_dice);
     std::vector<std::pair<std::size_t, Hook>> equipped;
+    if (argc > 2 && !scripts.LoadStandardScripts("analysis/lua_src/Assets")) return 2;
     for (int a = 2; a < argc; ++a) {
         const std::string item = argv[a];
         const std::string code = item.size() > 2 ? item.substr(2) : "";

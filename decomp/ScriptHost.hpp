@@ -22,6 +22,14 @@ struct Battle {
     bool extra_turn = false;       // turno +0x2e
     bool game_over = false;        // turno +0x2d
     std::map<int, int> missed_turns;  // turno +0x10 + indice*4
+    RewardFlags flags;
+};
+
+// Dati di un effetto, da Assets/StatusEffects/*.xml (id, object, duration, stack).
+struct EffectDefinition {
+    std::string object;  // tabella Lua
+    int duration = 0;
+    int max_stack = 0;
 };
 
 class ScriptHost {
@@ -35,6 +43,14 @@ public:
     // Esegue il sorgente, che deve definire la tabella globale `code`.
     bool Load(const std::string& code, const std::string& source);
     bool LoadFile(const std::string& code, const std::string& path);
+
+    // Carica gli script comuni del gioco (costanti e funzioni Std_*) da assets_dir/Scripts.
+    bool LoadStandardScripts(const std::string& assets_dir);
+
+    // Il sorgente di `definition.object` va caricato con Load.
+    void DefineEffect(const std::string& code, EffectDefinition definition);
+    // Come ADD_STATUS_EFFECT: durata e copie dalla definizione. false se il codice è ignoto.
+    bool AddEffect(Combatant& combatant, const std::string& code);
 
     // Gestori definiti dalla tabella `code`. L'host deve restare in vita finché sono usati.
     std::vector<Hook> Hooks(const std::string& code);
@@ -56,6 +72,7 @@ private:
     lua_State* state_;
     cDice& sync_dice_;
     Battle* battle_ = nullptr;
+    std::map<std::string, EffectDefinition> effects_;
     std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
     std::vector<std::string> errors_;
 };

@@ -51,7 +51,13 @@ int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant&
     const unsigned bit = 1u << static_cast<unsigned>(kind);
     if (running & bit) return value;
     running |= bit;
-    for (const Hook& hook : owner.hooks) {
+    // Copia: uno script può aggiungere o togliere effetti mentre si scorre l'elenco.
+    std::vector<Hook> hooks;
+    for (const ActiveEffect& effect : owner.effects) {
+        hooks.insert(hooks.end(), effect.hooks.begin(), effect.hooks.end());
+    }
+    hooks.insert(hooks.end(), owner.hooks.begin(), owner.hooks.end());
+    for (const Hook& hook : hooks) {
         if (hook.kind == kind) value = hook.run(value, element, owner, other);
     }
     running &= ~bit;
@@ -59,7 +65,8 @@ int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant&
 }
 
 int Skill(Combatant& combatant, int index) {
-    return std::min(RunHooks(HookKind::QuerySkill, combatant.skills[index], index, combatant, combatant), 999);
+    const int value = RunHooks(HookKind::QuerySkill, combatant.skills[index], index, combatant, combatant);
+    return std::min(value + combatant.skill_bonus[index], 999);
 }
 
 void GiveMana(Combatant& combatant, int element, int amount) {
@@ -73,22 +80,36 @@ void DealDamage(Combatant& attacker, Combatant& target, int amount) {
     target.life = std::max(target.life - amount, 0);
 }
 
-RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatant& enemy, cDice& chance) {
+RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatant& enemy, cDice& chance,
+                              const RewardFlags& flags, bool extra_turn_pending) {
     RewardResult result;
+    const auto extra_turn = [&] {
+        result.extra_turn = true;
+        RunHooks(HookKind::ExtraTurn, 0, 0, active, enemy);
+    };
+    // [Letta] 0x001ac2d8: gli eventi delle linee lunghe precedono i premi.
+    if (line.length >= 4) {
+        RunHooks(line.length == 4 ? HookKind::Match4 : HookKind::Match5, 0, 0, active, enemy);
+        extra_turn();
+    }
     // Ordine delle chiamate in 0x001ac2d8.
     for (const int kind : {0, 1, 2, 3, kGold, kStars, kSkulls}) {
         int value = line.totals[kind];
         if (value < 1) continue;
         // Bonus percentuale: l'abilità del tipo per il mana, la 4 per i teschi.
-        if (kind <= kSkulls) {
+        if (kind <= kSkulls && flags.multipliers) {
             const float factor = (BonusCurve(Skill(active, kind)) + 100.0f) / 100.0f;
             if (factor != 1.0f) value = static_cast<int>(factor * static_cast<float>(value) + 0.99f);
         }
         Give(kind, value, active, enemy);
         // Due tiri per ogni tipo premiato: turno extra, poi jolly (solo linee sotto 5).
         const float base = ChanceCurve(Skill(active, kind));
-        if (chance.Roll(1, 100) < static_cast<int>(base * 0.25f)) result.extra_turn = true;
-        if (line.length < 5 && chance.Roll(1, 100) < static_cast<int>(base * 0.125f)) ++result.wildcards;
+        // [Letta] 0x001ad228..0x001ad308: con l'indicatore spento il dado non viene tirato.
+        if (flags.extra_turn_chance && chance.Roll(1, 100) < static_cast<int>(base * 0.25f) &&
+            !result.extra_turn && !extra_turn_pending) {
+            extra_turn();
+        }
+        if (flags.wildcard_chance && line.length < 5 && chance.Roll(1, 100) < static_cast<int>(base * 0.125f)) ++result.wildcards;
     }
     return result;
 }
