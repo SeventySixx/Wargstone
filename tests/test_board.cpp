@@ -181,5 +181,25 @@ int main() {
     CHECK(caster.mana[1] == 2 && victim.life == 16);  // 7 / 2 + 1, troncato a 4
     CHECK(host.errors().empty());
     CHECK(RunHooks(HookKind::ReceiveGold, 5, 0, caster, victim) == 5 && host.errors().size() == 1);
+
+    // Funzioni di battaglia chiamate dagli script.
+    cGridManager arena = board;
+    arena.set(0, 8, RedSkull);
+    cDice grid_dice(2), chance_dice(3);
+    caster.max_life = 30;
+    caster.life = 10;
+    Battle battle{&arena, &grid_dice, &chance_dice, {&caster, &victim}};
+    ScriptHost api(random);
+    api.SetBattle(&battle);
+    CHECK(api.Load("API", "ADD_LIFE(0, 50) ADD_MAX_LIFE(0, 5) SUBTRACT_LIFE(1, 3, 0) ADD_GOLD(0, 100000)\n"
+                          "SET_MANA_EARTH(0, 99) MISS_TURNS(1, 2) EXTRA_TURN(1, 0) PLAY_SOUND('x')\n"
+                          "SET_GEM(3, 4, GET_RANDOM_SYNC(7, 7)) assert(GET_GEM(3, 4) == 7)\n"
+                          "DESTROY_GEM(1, 8)\n"
+                          "API = {}\n"));
+    CHECK(api.errors().empty());
+    CHECK(caster.life == 30 && caster.max_life == 35 && caster.gold == 99999 && caster.mana[0] >= 10);
+    CHECK(arena.at(2, 4) == Gold && arena.at(0, 8) == Empty && arena.at(1, 7) == Empty);
+    // 16 - 3, poi il teschio rosso: 5 danni ridotti a 3 dal modificatore dell'attaccante.
+    CHECK(victim.life == 10 && battle.extra_turn && battle.missed_turns[1] == 2);
     return 0;
 }

@@ -73,6 +73,9 @@ public:
     // linea contiene un jolly. [Ipotesi] l'arrotondamento in virgola mobile coincide con la FPU PS2.
     std::optional<LineMatch> MatchLine(int x, int y, bool horizontal, float wildcard_bonus = 0.0f) const;
 
+    // [Letta] 0x001a95a8 (DESTROY_GEM): gruppo di una sola cella, da risolvere come una linea.
+    Match SingleGem(int x, int y) const;
+
     // Parte 2. Stato: [Ipotesi] dove non indicato; le condizioni di modalità 5 e 6 non sono ricostruite.
 
     // [Ipotesi] 0x001aa6f8: righe 1-8, da sinistra, orizzontale prima di verticale.

@@ -12,6 +12,18 @@ struct lua_State;
 
 namespace wargstone {
 
+// Stato di battaglia che gli script leggono e modificano oltre ai due personaggi del gestore.
+struct Battle {
+    cGridManager* grid = nullptr;
+    cDice* grid_dice = nullptr;    // +0x38c
+    cDice* chance_dice = nullptr;  // +0x39c
+    std::vector<Combatant*> combatants;  // indicizzati per Combatant::index
+    int current = 0;               // personaggio di turno
+    bool extra_turn = false;       // turno +0x2e
+    bool game_over = false;        // turno +0x2d
+    std::map<int, int> missed_turns;  // turno +0x10 + indice*4
+};
+
 class ScriptHost {
 public:
     // sync_dice è il dado di PERCENTILE_CHANCE_SYNC ([Letta] 0x001c13c8: intero 1-100).
@@ -27,6 +39,10 @@ public:
     // Gestori definiti dalla tabella `code`. L'host deve restare in vita finché sono usati.
     std::vector<Hook> Hooks(const std::string& code);
 
+    // Senza battaglia le funzioni di tabellone e turno producono un errore.
+    void SetBattle(Battle* battle) { battle_ = battle; }
+    Battle* battle() const { return battle_; }
+
     // Errori di caricamento o di esecuzione, per esempio funzioni del gioco non ancora fornite.
     const std::vector<std::string>& errors() const { return errors_; }
 
@@ -39,6 +55,7 @@ private:
 
     lua_State* state_;
     cDice& sync_dice_;
+    Battle* battle_ = nullptr;
     std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
     std::vector<std::string> errors_;
 };
