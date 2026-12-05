@@ -14,4 +14,5 @@
 
 ## Verifica in PCSX2
 Si osservano i valori in memoria prima e dopo un'azione e si confrontano con il codice ricostruito.
-[Da chiarire] Funzioni del debugger di PCSX2 2.8.2 utilizzabili.
+Procedura in `docs/TOOLS.md` (PCSX2 con DebugServer): watchpoint in scrittura, istruzione, valori e
+chiamanti. Il valore mostrato a schermo lo annota chi gioca; senza, risulta verificata solo la scrittura.
