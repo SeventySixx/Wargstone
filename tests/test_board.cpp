@@ -201,5 +201,47 @@ int main() {
     CHECK(arena.at(2, 4) == Gold && arena.at(0, 8) == Empty && arena.at(1, 7) == Empty);
     // 16 - 3, poi il teschio rosso: 5 danni ridotti a 3 dal modificatore dell'attaccante.
     CHECK(victim.life == 10 && battle.extra_turn && battle.missed_turns[1] == 2);
+
+    // Effetti di stato: copie, scadenza, OnStartTurn.
+    Combatant sick, healthy;
+    healthy.index = 1;
+    sick.life = 50;
+    ScriptHost effects(random);
+    CHECK(effects.Load("VEN", "local function OnStartTurn(idx, turn) SUBTRACT_LIFE(idx, 2, idx) end\n"
+                              "Ven = {OnStartTurn = OnStartTurn}\n"));
+    effects.DefineEffect("EVEN", {"Ven", 3, 2});
+    CHECK(effects.AddEffect(sick, "EVEN") && !effects.AddEffect(sick, "NONE"));
+    StartTurn(sick, healthy, 1);
+    CHECK(sick.life == 48 && sick.effects[0].duration == 2);
+    effects.AddEffect(sick, "EVEN");
+    effects.AddEffect(sick, "EVEN");  // già due copie: si rinnova la più breve
+    CHECK(sick.effects.size() == 2 && sick.effects[0].duration == 3 && sick.effects[1].duration == 3);
+    for (int turn = 2; turn < 5; ++turn) StartTurn(sick, healthy, turn);
+    CHECK(sick.effects.empty() && sick.life == 40);  // l'effetto scade prima di agire
+    AddStatusEffect(sick, {"EHID", 0, {}}, 1);
+    StartTurn(sick, healthy, 5);
+    CHECK(sick.effects.size() == 1);  // permanente
+    CHECK(effects.Load("T", "assert(HAS_STATUS_EFFECT(0, 'EHID') == false) T = {}") == false);  // fuori battaglia
+
+    Battle ward{nullptr, nullptr, nullptr, {&sick, &healthy}};
+    effects.SetBattle(&ward);
+    sick.id = "NSIC";
+    CHECK(effects.Load("T2", "assert(HAS_STATUS_EFFECT(0, 'EHID')) assert(GET_STATUS_EFFECT_INDEX(0, 'EPOI') == -1)\n"
+                             "SET_STATUS_EFFECT_DURATION(0, GET_STATUS_EFFECT_INDEX(0, 'EHID'), 4)\n"
+                             "ADD_TEMP_RESISTANCE(0, 1, 10) assert(GET_CHARACTER_ID(0) == 'NSIC')\n"));
+    CHECK(sick.effects[0].duration == 4 && Resistance(sick, 1) == 10);
+
+    // Abilità temporanee: massimo del mana e vita seguono Terra e Morale.
+    CHECK(BaseMaxMana(11) == 31 && BaseMaxMana(10) == 30 && BaseMaxMana(4) == 27);
+    sick.skills = {5, 0, 0, 0, 0, 0, 4};
+    sick.max_mana = {30, 25, 25, 25};  // 28 di base più 2
+    sick.max_life = 60;
+    AddTempSkill(sick, 0, 4);
+    CHECK(Skill(sick, 0) == 9 && sick.max_mana[0] == 32);
+    AddTempSkill(sick, 6, 5);
+    CHECK(sick.max_life == 67 && sick.life == 47);
+
+    CHECK(effects.Load("T3", "SET_WILDCARD_CHANCE_ENABLED(0) SET_EXTRATURN_CHANCE_ENABLED(0)"));
+    CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;
 }

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "cGridManager.hpp"
@@ -21,12 +22,25 @@ enum class HookKind {
     ReceiveMana,    // OnReceiveMana (0x0d), element = 0-3
     ReceiveXp,      // OnReceiveXP (0x0f)
     ReceiveGold,    // OnReceiveGold (0x10)
+    QueryResistance,  // OnQueryResistance (0x12), element = indice del mana
+    // Eventi: il risultato è ignorato. value = numero del turno per StartTurn.
+    StartTurn,   // OnStartTurn (4)
+    ExtraTurn,   // OnExtraTurn (8)
+    Match4,      // OnMatch4 (9)
+    Match5,      // OnMatch5 (0x0a)
 };
 
 // Un effetto o oggetto attivo. run restituisce il nuovo valore e può modificare i combattenti.
 struct Hook {
     HookKind kind;
     std::function<int(int value, int element, Combatant& owner, Combatant& other)> run;
+};
+
+// Effetto di stato attivo (record del giocatore +0x58: coppie indice, durata).
+struct ActiveEffect {
+    std::string code;
+    int duration = 0;  // turni rimasti; zero o meno = permanente
+    std::vector<Hook> hooks;
 };
 
 // Campi di cCharacter usati dai premi (offset originali nei commenti).
@@ -42,7 +56,20 @@ struct Combatant {
     std::array<int, 7> skills{};   // +0x34; indici 0-3 mana, 4 teschi, 5 jolly
     // Nell'ordine di cCharacter::vf09 (0x00186348): prima gli effetti, poi gli oggetti 0-3.
     std::vector<Hook> hooks;
+    std::string id;                    // GET_CHARACTER_ID
+    std::array<int, 7> skill_bonus{};  // record +0x68, ADD_TEMP_SKILL
+    std::array<int, 4> resistance{};   // record +0x94, ADD_TEMP_RESISTANCE
+    std::vector<ActiveEffect> effects;  // i loro gestori precedono quelli degli oggetti
+    bool spells_allowed = true;         // record +0x14
 };
+
+// Effetti di stato (decomp/StatusEffects.cpp).
+void AddStatusEffect(Combatant& combatant, ActiveEffect effect, int max_stack);
+// Inizio del turno di combatant: scadono gli effetti, poi OnStartTurn.
+void StartTurn(Combatant& combatant, Combatant& enemy, int turn_number);
+int BaseMaxMana(int skill);
+void AddTempSkill(Combatant& combatant, int index, int amount);
+int Resistance(Combatant& combatant, int element, int base = 0);
 
 // [Letta] 0x00186348: applica in ordine i gestori di un tipo. Un tipo già in esecuzione non
 // viene richiamato ([Letta] per gli oggetti, 0x00199948; [Ipotesi] per gli effetti).
@@ -67,7 +94,17 @@ struct RewardResult {
 // [Verificata] 0x001acd38 per i valori (tiri di turno extra e jolly solo [Letta]), in battaglia normale, senza gli script che modificano i valori:
 // premi di una linea al giocatore di turno; i teschi colpiscono l'avversario.
 // chance è il secondo dado della griglia (+0x39c).
-RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatant& enemy, cDice& chance);
+// Indicatori del cGridManager che gli script possono spegnere.
+struct RewardFlags {
+    bool wildcard_chance = true;    // +0x384
+    bool extra_turn_chance = true;  // +0x385
+    bool multipliers = true;        // +0x386
+    bool illegal_move_damage = true;  // +0x38b
+};
+
+// extra_turn_pending: turno extra già ottenuto (+0x2e), il tiro non lo notifica di nuovo.
+RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatant& enemy, cDice& chance,
+                              const RewardFlags& flags = {}, bool extra_turn_pending = false);
 
 // [Ipotesi] gemma distrutta da un teschio rosso: premio di una sola gemma, senza bonus né dadi.
 void ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy);

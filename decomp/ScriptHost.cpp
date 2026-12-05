@@ -15,8 +15,10 @@ namespace {
 
 static_assert(sizeof(lua_Number) == sizeof(float), "il gioco usa numeri a precisione singola");
 
-constexpr HookKind kKinds[] = {HookKind::QuerySkill,  HookKind::ReceiveDamage, HookKind::GiveDamage,
-                               HookKind::ReceiveMana, HookKind::ReceiveXp,     HookKind::ReceiveGold};
+constexpr HookKind kKinds[] = {HookKind::QuerySkill,  HookKind::ReceiveDamage,   HookKind::GiveDamage,
+                               HookKind::ReceiveMana, HookKind::ReceiveXp,       HookKind::ReceiveGold,
+                               HookKind::QueryResistance, HookKind::StartTurn,   HookKind::ExtraTurn,
+                               HookKind::Match4,      HookKind::Match5};
 
 const char* HookName(HookKind kind) {
     switch (kind) {
@@ -26,6 +28,11 @@ const char* HookName(HookKind kind) {
         case HookKind::ReceiveMana: return "OnReceiveMana";
         case HookKind::ReceiveXp: return "OnReceiveXP";
         case HookKind::ReceiveGold: return "OnReceiveGold";
+        case HookKind::QueryResistance: return "OnQueryResistance";
+        case HookKind::StartTurn: return "OnStartTurn";
+        case HookKind::ExtraTurn: return "OnExtraTurn";
+        case HookKind::Match4: return "OnMatch4";
+        case HookKind::Match5: return "OnMatch5";
     }
     return "";
 }
@@ -138,8 +145,16 @@ int RandomSync(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001be830. La notifica a OnExtraTurn non è ricostruita.
-int ExtraTurn(lua_State* L) { CurrentBattle(L).extra_turn = Number(L, 1) != 0; return 0; }
+// [Letta] 0x001be830 e 0x00184708: (attivo, notifica a OnExtraTurn).
+int ExtraTurn(lua_State* L) {
+    Battle& battle = CurrentBattle(L);
+    battle.extra_turn = Number(L, 1) != 0;
+    Combatant* current = Host(L).Find(battle.current);
+    if (battle.extra_turn && lua_tonumber(L, 2) != 0 && current) {
+        RunHooks(HookKind::ExtraTurn, 0, 0, *current, *current);
+    }
+    return 0;
+}
 // [Letta] 0x001846f8: (personaggio, turni).
 int MissTurns(lua_State* L) {
     const int character = Number(L, 1);
@@ -185,6 +200,94 @@ int DestroyGem(lua_State* L) {
     return 0;
 }
 
+// Effetti di stato ([Letta] 0x001bd5f0, 0x001c0c70, 0x001c0410, 0x001c23e0).
+int ApplyEffect(lua_State* L) {
+    if (!Host(L).AddEffect(Argument(L), luaL_checkstring(L, 2))) luaL_error(L, "effetto non definito");
+    return 0;
+}
+
+int EffectIndex(const Combatant& combatant, const std::string& code) {
+    for (std::size_t i = 0; i < combatant.effects.size(); ++i) {
+        if (combatant.effects[i].code == code) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+int HasEffect(lua_State* L) {
+    lua_pushboolean(L, EffectIndex(Argument(L), luaL_checkstring(L, 2)) >= 0);
+    return 1;
+}
+
+int GetEffectIndex(lua_State* L) {
+    Push(L, EffectIndex(Argument(L), luaL_checkstring(L, 2)));
+    return 1;
+}
+
+// A differenza dell'originale, un indice inesistente è un errore.
+int SetEffectDuration(lua_State* L) {
+    Combatant& combatant = Argument(L);
+    const int index = Number(L, 2);
+    if (index < 0 || index >= static_cast<int>(combatant.effects.size())) luaL_error(L, "effetto inesistente");
+    combatant.effects[index].duration = Number(L, 3);
+    return 0;
+}
+
+int TempSkill(lua_State* L) {
+    const int index = Number(L, 2);
+    if (index < 0 || index > 6) luaL_error(L, "abilità inesistente");
+    AddTempSkill(Argument(L), index, Number(L, 3));
+    return 0;
+}
+
+// [Letta] 0x001bd1d8.
+int TempResistance(lua_State* L) {
+    const int element = Number(L, 2);
+    if (element < 0 || element > 3) luaL_error(L, "resistenza inesistente");
+    Argument(L).resistance[element] += Number(L, 3);
+    return 0;
+}
+
+int CharacterId(lua_State* L) {
+    lua_pushstring(L, Argument(L).id.c_str());
+    return 1;
+}
+
+// [Letta] 0x001be5b8 (0x00164dc8): toglie tutti gli effetti e riabilita gli incantesimi.
+int ClearEffects(lua_State* L) {
+    Combatant& combatant = Argument(L);
+    combatant.effects.clear();
+    combatant.spells_allowed = true;
+    return 0;
+}
+
+// [Letta] 0x001be7c0: vale per il personaggio di turno.
+int DisallowSpells(lua_State* L) {
+    Combatant* current = Host(L).Find(CurrentBattle(L).current);
+    if (current) current->spells_allowed = false;
+    return 0;
+}
+
+// [Ipotesi] 0x001beee8 con due sole squadre: l'n-esimo avversario vivo, altrimenti sé stesso.
+int GetEnemy(lua_State* L) {
+    const int self = Number(L, 1);
+    int wanted = Number(L, 2);
+    for (const Combatant* combatant : CurrentBattle(L).combatants) {
+        if (combatant->index != self && combatant->life > 0 && wanted-- == 0) {
+            Push(L, combatant->index);
+            return 1;
+        }
+    }
+    Push(L, self);
+    return 1;
+}
+
+// [Letta] 0x001c24f0, 0x001c1650, 0x001c15e0, 0x001c1570.
+template <bool RewardFlags::*Flag>
+int SetRewardFlag(lua_State* L) {
+    CurrentBattle(L).flags.*Flag = Number(L, 1) != 0;
+    return 0;
+}
+
 // Grafica, suono e testi: nessun effetto sulle regole.
 int Ignore(lua_State*) { return 0; }
 int Zero(lua_State* L) { Push(L, 0); return 1; }
@@ -223,6 +326,14 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"PERCENTILE_CHANCE_SYNC", PercentileChance}, {"GET_RANDOM_SYNC", RandomSync},
         {"EXTRA_TURN", ExtraTurn}, {"MISS_TURNS", MissTurns}, {"IS_GAME_OVER", IsGameOver},
         {"GET_GEM", GetGem}, {"SET_GEM", SetGem}, {"DESTROY_GEM", DestroyGem},
+        {"ADD_STATUS_EFFECT", ApplyEffect}, {"HAS_STATUS_EFFECT", HasEffect},
+        {"GET_STATUS_EFFECT_INDEX", GetEffectIndex}, {"SET_STATUS_EFFECT_DURATION", SetEffectDuration},
+        {"SET_WILDCARD_CHANCE_ENABLED", SetRewardFlag<&RewardFlags::wildcard_chance>},
+        {"SET_EXTRATURN_CHANCE_ENABLED", SetRewardFlag<&RewardFlags::extra_turn_chance>},
+        {"SET_DAMAGE_MULTIPLIER_ENABLED", SetRewardFlag<&RewardFlags::multipliers>},
+        {"SET_ILLEGAL_MOVE_DAMAGE_ENABLED", SetRewardFlag<&RewardFlags::illegal_move_damage>},
+        {"CLEAR_STATUS_EFFECTS", ClearEffects}, {"DISALLOW_SPELLS_THIS_TURN", DisallowSpells},
+        {"GET_ENEMY", GetEnemy}, {"ADD_TEMP_SKILL", TempSkill}, {"ADD_TEMP_RESISTANCE", TempResistance}, {"GET_CHARACTER_ID", CharacterId},
         {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", Ignore}, {"ADD_EFFECT_TO_CHARACTER", Ignore},
         {"ADD_EFFECT_TO_GRID", Ignore}, {"ADD_ANIMEFFECT_TO_CHARACTER", Ignore}, {"ADD_LIGHTNING", Ignore},
         {"ADD_TEXT_MESSAGE2", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", Ignore},
@@ -263,8 +374,30 @@ bool ScriptHost::LoadFile(const std::string& code, const std::string& path) {
     return Load(code, std::string(std::istreambuf_iterator<char>(in), {}));
 }
 
+bool ScriptHost::LoadStandardScripts(const std::string& assets_dir) {
+    bool loaded = true;
+    for (const char* name : {"StandardConstants", "StandardUtilityScripts", "GridUtilities", "GetRandomGrid",
+                             "GridPatterns"}) {
+        loaded = LoadFile(name, assets_dir + "/Scripts/" + name + ".lua") && loaded;
+    }
+    return loaded;
+}
+
+void ScriptHost::DefineEffect(const std::string& code, EffectDefinition definition) {
+    effects_[code] = std::move(definition);
+}
+
+bool ScriptHost::AddEffect(Combatant& combatant, const std::string& code) {
+    const auto found = effects_.find(code);
+    if (found == effects_.end()) return false;
+    const EffectDefinition& definition = found->second;
+    AddStatusEffect(combatant, {code, definition.duration, Hooks(definition.object)}, definition.max_stack);
+    return true;
+}
+
 std::vector<Hook> ScriptHost::Hooks(const std::string& code) {
     std::vector<Hook> hooks;
+    const int top = lua_gettop(state_);  // può essere chiamata durante l'esecuzione di uno script
     for (const HookKind kind : kKinds) {
         lua_pushstring(state_, code.c_str());
         lua_gettable(state_, LUA_GLOBALSINDEX);
@@ -278,7 +411,7 @@ std::vector<Hook> ScriptHost::Hooks(const std::string& code) {
                                  }});
             }
         }
-        lua_settop(state_, 0);
+        lua_settop(state_, top);
     }
     return hooks;
 }
@@ -300,8 +433,13 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
         lua_pushnumber(state_, static_cast<lua_Number>(number));
         ++arguments;
     };
-    push(value);
-    if (kind == HookKind::ReceiveDamage) {  // (danno, attaccante, bersaglio)
+    const bool event = kind == HookKind::StartTurn || kind == HookKind::ExtraTurn ||
+                       kind == HookKind::Match4 || kind == HookKind::Match5;
+    if (!event) push(value);
+    if (event) {  // (personaggio) o (personaggio, turno)
+        push(owner.index);
+        if (kind == HookKind::StartTurn) push(value);
+    } else if (kind == HookKind::ReceiveDamage) {  // (danno, attaccante, bersaglio)
         push(other.index);
         push(owner.index);
     } else if (kind == HookKind::GiveDamage) {
@@ -309,13 +447,15 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
         push(other.index);
     } else {
         push(owner.index);
-        if (kind == HookKind::QuerySkill || kind == HookKind::ReceiveMana) push(element);
+        if (kind == HookKind::QuerySkill || kind == HookKind::ReceiveMana || kind == HookKind::QueryResistance) {
+            push(element);
+        }
     }
 
     int result = value;
     if (lua_pcall(state_, arguments, 1, 0) != 0) {
         errors_.emplace_back(lua_tostring(state_, -1));  // il valore resta invariato
-    } else {
+    } else if (!event) {
         // [Letta] per l'oro: troncato a intero; un risultato non numerico vale 0.
         result = lua_isnumber(state_, -1) ? static_cast<int>(lua_tonumber(state_, -1)) : 0;
     }
