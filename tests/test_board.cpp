@@ -3,6 +3,7 @@
 #include <random>
 
 #include "BoardRewards.hpp"
+#include "ScriptHost.hpp"
 #include "cGridManager.hpp"
 
 using namespace wargstone;
@@ -161,5 +162,24 @@ int main() {
     CHECK(target.life == 16 && attacker.mana[1] == 4 && attacker.mana[0] == 1);
     attacker.hooks.push_back({HookKind::QuerySkill, [](int value, int, Combatant&, Combatant&) { return value + 2000; }});
     CHECK(Skill(attacker, 0) == 999);
+
+    // Lua: script di prova (non del gioco) con la stessa forma degli oggetti.
+    ScriptHost host(random);
+    CHECK(host.Load("TEST", "local function OnGiveDamage(damage, sourceIdx, targetIdx)\n"
+                            "  if 5 <= damage then ADD_MANA_FIRE(sourceIdx, 2) NOTIFY_OF_ACTIVATED_ITEM() end\n"
+                            "  return damage / 2 + targetIdx\n"
+                            "end\n"
+                            "local function OnReceiveGold(value) MISSING_FUNCTION() end\n"
+                            "TEST = {OnGiveDamage = OnGiveDamage, OnReceiveGold = OnReceiveGold}\n"));
+    Combatant caster, victim;
+    victim.index = 1;
+    victim.life = 20;
+    caster.max_mana = {10, 10, 10, 10};
+    caster.hooks = host.Hooks("TEST");
+    CHECK(caster.hooks.size() == 2);
+    DealDamage(caster, victim, 7);
+    CHECK(caster.mana[1] == 2 && victim.life == 16);  // 7 / 2 + 1, troncato a 4
+    CHECK(host.errors().empty());
+    CHECK(RunHooks(HookKind::ReceiveGold, 5, 0, caster, victim) == 5 && host.errors().size() == 1);
     return 0;
 }
