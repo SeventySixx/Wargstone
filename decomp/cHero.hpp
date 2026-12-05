@@ -32,7 +32,7 @@ public:
 
     // [Letta] 0x001bc8ec-0x001bc928: modifica il valore, somma e limita solo verso l'alto.
     // La stessa sequenza, ripetuta in linea, è [Verificata] in PCSX2 senza modificatori attivi noti
-    // nelle monete del tabellone (0x001ad0a8) e a fine battaglia (0x0015a530, 0x0015a8a8).
+    // nelle monete del tabellone (0x001ad0a8) e a fine battaglia (0x0015a530, 0x0015a8a8) e nella ricompensa di missione (0x00140380).
     void AddGold(std::int32_t amount, std::int32_t character_index,
                  const std::vector<ReceiveGoldHook>& hooks = {});
 
