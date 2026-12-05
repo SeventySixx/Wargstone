@@ -31,6 +31,8 @@ public:
     bool dirty() const { return dirty_; }
 
     // [Letta] 0x001bc8ec-0x001bc928: modifica il valore, somma e limita solo verso l'alto.
+    // La stessa sequenza, ripetuta in linea, è [Verificata] in PCSX2 senza modificatori attivi noti
+    // nelle monete del tabellone (0x001ad0a8) e a fine battaglia (0x0015a530, 0x0015a8a8).
     void AddGold(std::int32_t amount, std::int32_t character_index,
                  const std::vector<ReceiveGoldHook>& hooks = {});
 
@@ -42,7 +44,8 @@ public:
     void PayShopPrice(std::int32_t price);
 
     // Vendita in negozio, 0x0014be30: somma il prezzo e limita solo verso l'alto,
-    // senza OnReceiveGold. [Ipotesi]: ricostruita dal solo decompilato.
+    // senza OnReceiveGold. [Verificata] l'istruzione di scrittura 0x0014beb4 e la somma
+    // (un caso: 9392 + prezzo mostrato 200); [Letta] il limite e l'assenza di modificatori.
     void ReceiveShopPrice(std::int32_t price);
 
 private:
