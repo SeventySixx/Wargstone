@@ -143,5 +143,23 @@ int main() {
     ApplyExplodedGem(Gold, hero, foe);
     ApplyExplodedGem(WildcardX2, hero, foe);
     CHECK(hero.gold == 1 && hero.xp == 0);
+
+    // Script: danno -> modificatore dell'attaccante -> del bersaglio, con effetti collaterali.
+    Combatant attacker, target;
+    attacker.max_mana = {10, 10, 10, 10};
+    target.life = 20;
+    attacker.hooks.push_back({HookKind::GiveDamage, [](int damage, int, Combatant& owner, Combatant&) {
+                                  if (damage >= 5) GiveMana(owner, 1, 2);
+                                  return damage + 1;
+                              }});
+    attacker.hooks.push_back({HookKind::ReceiveMana, [](int value, int, Combatant& owner, Combatant&) {
+                                  GiveMana(owner, 0, 1);  // lo stesso tipo non rientra nei gestori
+                                  return value * 2;
+                              }});
+    target.hooks.push_back({HookKind::ReceiveDamage, [](int damage, int, Combatant&, Combatant&) { return damage / 2; }});
+    DealDamage(attacker, target, 7);
+    CHECK(target.life == 16 && attacker.mana[1] == 4 && attacker.mana[0] == 1);
+    attacker.hooks.push_back({HookKind::QuerySkill, [](int value, int, Combatant&, Combatant&) { return value + 2000; }});
+    CHECK(Skill(attacker, 0) == 999);
     return 0;
 }
