@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Cattura dal gioco le linee riconosciute e le estrazioni casuali del tabellone.
+
+Scrive righe di testo lette da tests/replay_board.cpp:
+  M x y orizzontale lunghezza moltiplicatore totali[10] griglia[72]
+  R valore_a_16_bit risultato
+  G gemma
+Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
+"""
+import argparse
+import struct
+import time
+
+from pcsx2_watch_gold import DebugServer
+
+MATCH = 0x001AC0B8                       # linea valida, prima di applicare il moltiplicatore
+ROLLS = (0x001A861C, 0x001A8480)         # ritorno dell'estrazione: in partita, iniziale
+GEMS = (0x001A86B0,)                     # ritorno della gemma in arrivo
+MAX_MATCHES = 400
+
+
+def registers(server):
+    regs = server.call("read_registers", category=0)["data"]["GPR"]["regs"]
+    return {r["name"]: int(r["value"][-8:], 16) for r in regs}
+
+
+def match_line(server, values):
+    grid, result, stack = values["s2"], values["s6"], values["sp"]
+    data = server.read(result, 0x130)
+    x, y = struct.unpack_from("<2i", data, 0)
+    totals = [struct.unpack_from("<i", data, 0x14 + k * 0x1C)[0] for k in range(10)]
+    cells = server.read(grid, 0x240)
+    board = [struct.unpack_from("<i", cells, cx * 0x48 + cy * 8)[0] for cx in range(8) for cy in range(9)]
+    fields = [x, y, int(data[8] != 0), struct.unpack_from("<i", data, 0xC)[0], server.word(stack + 4)]
+    return "M " + " ".join(map(str, fields + totals + board))
+
+
+def last_raw_value(server, grid):
+    """Parola appena consumata dallo stato MT del dado della griglia, già temperata."""
+    state = server.word(grid + 0x38C + 8)
+    y = server.word(server.word(state + 0x9C0) - 4)
+    y ^= y >> 11
+    y ^= (y << 7) & 0x9D2C5680
+    y ^= (y << 15) & 0xEFC60000
+    y ^= y >> 18
+    return y & 0xFFFF
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--minutes", type=float, default=30)
+    parser.add_argument("--log", required=True)
+    args = parser.parse_args()
+
+    server = DebugServer()
+    sites = {MATCH, *ROLLS, *GEMS}
+    for address in sites:
+        server.call("set_breakpoint", address=address)
+    seen, counts = set(), {"M": 0, "R": 0, "G": 0}
+    deadline = time.monotonic() + args.minutes * 60
+    try:
+        with open(args.log, "a", encoding="ascii") as out:
+            while time.monotonic() < deadline:
+                status = server.call("status")["data"]
+                pc = int(status["pc"], 16)
+                if not status["paused"] or pc not in sites:
+                    time.sleep(0.01)
+                    continue
+                values = registers(server)
+                if pc == MATCH:
+                    line = match_line(server, values)
+                elif pc in ROLLS:
+                    grid = server.word(0x002F60B8)
+                    line = f"R {last_raw_value(server, grid)} {values['v0'] & 0xFFFF}"
+                else:
+                    line = f"G {values['v0']}"
+                if line[0] != "M" or line not in seen:
+                    seen.add(line)
+                    counts[line[0]] += 1
+                    out.write(line + "\n")
+                    out.flush()
+                if counts["M"] >= MAX_MATCHES and MATCH in sites:
+                    server.call("remove_breakpoint", address=MATCH)
+                    sites.discard(MATCH)
+                server.call("resume")
+    finally:
+        for address in sites:
+            server.call("remove_breakpoint", address=address)
+        print(counts)
+
+
+if __name__ == "__main__":
+    main()

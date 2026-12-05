@@ -37,7 +37,7 @@ enum class Gem : std::int32_t {
 constexpr bool IsMana(Gem gem) { return gem >= Gem::Earth && gem <= Gem::Water; }
 // [Letta] 0x001aba90
 constexpr bool IsWildcard(Gem gem) { return gem >= Gem::WildcardX2 && gem <= Gem::WildcardX8; }
-// [Letta] 0x001aba00
+// [Verificata] 0x001aba00 (nei casi delle linee osservate in gioco)
 bool Compatible(Gem a, Gem b);
 
 struct LineMatch {
@@ -58,7 +58,7 @@ public:
     Gem at(int x, int y) const { return cells_.at(x).at(y); }
     void set(int x, int y, Gem gem) { cells_.at(x).at(y) = gem; }
 
-    // [Letta] 0x001abad8 e 0x001ac118: linea di almeno 3 gemme che inizia in (x, y).
+    // [Verificata] 0x001abad8 e 0x001ac118 (bonus ai jolly solo [Letta]): linea di almeno 3 gemme che inizia in (x, y).
     // wildcard_bonus è la statistica 6 del personaggio (percentuale), usata solo se la linea
     // contiene un jolly. [Ipotesi] l'arrotondamento in virgola mobile coincide con la FPU PS2.
     std::optional<LineMatch> MatchLine(int x, int y, bool horizontal, float wildcard_bonus = 0.0f) const;
@@ -71,7 +71,7 @@ private:
 Gem RandomWildcard(cDice& dice);
 // [Letta] 0x001a8408 senza la sostituzione da script (0x001bb468).
 Gem RandomInitialGem(cDice& dice);
-// [Letta] 0x001a8570 senza la sostituzione da script. mode_five: campo +0x1c del singleton
+// [Verificata] 0x001a8570 (soglie, modalità normale) senza la sostituzione da script. mode_five: campo +0x1c del singleton
 // di 0x00165ab8 uguale a 5.
 Gem RandomIncomingGem(cDice& dice, bool mode_five);
 
