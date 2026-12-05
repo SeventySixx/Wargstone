@@ -1,0 +1,27 @@
+# Materiale originale e analisi locali
+/original/
+/analysis/
+
+# Immagini disco e dump
+*.iso
+*.elf
+*.bin
+*.gpr
+*.rep/
+*.gzf
+
+# IDE
+.idea/
+
+# Build
+/build/
+/cmake-build-*/
+
+# Python
+__pycache__/
+.venv/
+
+# Claude
+.claude/settings.local.json
+# Immagini compresse
+*.chd
