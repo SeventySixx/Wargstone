@@ -20,7 +20,7 @@ public:
     // [Letta] 0x00208548 con 0x00208460: intero fra i due estremi, inclusi.
     int Roll(int a, int b);
 
-    // [Letta] 0x00208460: conversione di un valore a 16 bit in 1..sides.
+    // [Verificata] 0x00208460: conversione di un valore a 16 bit in 1..sides.
     static int Face(std::uint32_t value, int sides);
 
 private:
