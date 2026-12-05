@@ -20,7 +20,8 @@ using ReceiveGoldHook = std::function<std::optional<ScriptResult>(float value, f
 
 class cHero {
 public:
-    static constexpr std::int32_t kMaxGold = 99999;  // [Letta] 0x001bc910
+    // [Letta] 0x001bc910; [Verificata] nella riscossione delle tasse (0x0016be80).
+    static constexpr std::int32_t kMaxGold = 99999;
 
     explicit cHero(std::int32_t gold = 0) : gold_(gold) {}
 
