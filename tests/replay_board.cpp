@@ -5,7 +5,9 @@
 #include <sstream>
 #include <string>
 
-#include "cGridManager.hpp"
+#include <vector>
+
+#include "BoardRewards.hpp"
 
 using namespace wargstone;
 
@@ -19,6 +21,8 @@ int main(int argc, char** argv) {
     bool have_expected = false;
     int steps = 0, predicted = 0, different = 0;
     cDice unused(0);
+    std::vector<Combatant> predicted_players;
+    int reward_checks = 0, reward_different = 0;
     while (std::getline(in, line)) {
         std::istringstream fields(line);
         char kind = 0;
@@ -71,6 +75,33 @@ int main(int argc, char** argv) {
                 gem = static_cast<Gem>(value);
             }
             ++steps;
+            int current = 0, extra = 0, count = 0;
+            fields >> current >> extra >> count;
+            std::vector<Combatant> players(fields ? count : 0);
+            std::vector<int> teams(players.size()), alive(players.size());
+            for (std::size_t p = 0; p < players.size(); ++p) {
+                Combatant& c = players[p];
+                fields >> teams[p] >> alive[p] >> c.xp >> c.life;
+                for (int& v : c.mana) fields >> v;
+                for (int& v : c.max_mana) fields >> v;
+                fields >> c.gold;
+                for (int& v : c.skills) fields >> v;
+            }
+            if (have_expected && predicted_players.size() == players.size() && !players.empty()) {
+                ++reward_checks;
+                bool same = true;
+                for (std::size_t p = 0; p < players.size(); ++p) {
+                    const Combatant &a = predicted_players[p], &b = players[p];
+                    if (a.xp != b.xp || a.life != b.life || a.mana != b.mana || a.gold != b.gold) {
+                        same = false;
+                        std::printf("passo %d giocatore %zu: previsto/gioco xp %d/%d vita %d/%d oro %d/%d "
+                                    "mana %d,%d,%d,%d/%d,%d,%d,%d\n",
+                                    steps, p, a.xp, b.xp, a.life, b.life, a.gold, b.gold, a.mana[0], a.mana[1],
+                                    a.mana[2], a.mana[3], b.mana[0], b.mana[1], b.mana[2], b.mana[3]);
+                    }
+                }
+                reward_different += !same;
+            }
             if (have_expected) {
                 ++predicted;
                 int wrong = 0;
@@ -86,10 +117,25 @@ int main(int argc, char** argv) {
                     std::printf("passo %d: %d celle diverse dal previsto\n", steps, wrong);
                 }
             }
-            const auto matches = grid.FindMatches();
+            // Il bonus ai jolly (abilità 5) appartiene a chi ha il turno.
+            const bool known = current >= 0 && current < static_cast<int>(players.size());
+            const auto matches = grid.FindMatches(known ? BonusCurve(players[current].skills[5]) : 0.0f);
             have_expected = !matches.empty();
             if (have_expected) {
-                grid.RemoveMatches(matches, unused);
+                std::vector<Gem> exploded;
+                grid.RemoveMatches(matches, unused, &exploded);
+                predicted_players = players;
+                int enemy = -1;
+                for (std::size_t p = 0; p < players.size() && enemy < 0; ++p) {
+                    if (alive[p] && teams[p] != teams[current]) enemy = static_cast<int>(p);
+                }
+                if (enemy >= 0) {
+                    Combatant &mine = predicted_players[current], &other = predicted_players[enemy];
+                    for (const Match& match : matches) ApplyLineRewards(match.line, mine, other, unused);
+                    for (const Gem gem : exploded) ApplyExplodedGem(gem, mine, other);
+                } else {
+                    predicted_players.clear();
+                }
                 grid.Settle(queue);
                 expected = grid;
             }
@@ -99,6 +145,7 @@ int main(int argc, char** argv) {
     }
     std::printf("linee %d (diverse %d, moltiplicatore diverso %d); estrazioni %d (diverse %d); gemme %d\n",
                 matches, bad_matches, bonus, rolls, bad_rolls, gems);
-    std::printf("passi %d; griglie previste %d (diverse %d)\n", steps, predicted, different);
-    return bad_matches || bad_rolls || different ? 1 : 0;
+    std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
+                predicted, different, reward_checks, reward_different);
+    return bad_matches || bad_rolls || different || reward_different ? 1 : 0;
 }

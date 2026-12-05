@@ -1,0 +1,77 @@
+#include "BoardRewards.hpp"
+
+#include <algorithm>
+
+namespace wargstone {
+
+float ChanceCurve(int skill) {
+    const float value = static_cast<float>(skill);
+    if (skill < 5) return value * 3.0f;
+    if (skill < 10) return (value - 4.0f) * 2.0f + 12.0f;
+    if (skill < 25) return (value - 9.0f) + 22.0f;
+    if (skill < 45) return (value - 24.0f) * 0.5f + 37.0f;
+    if (skill < 100) return (value - 44.0f) * 0.2f + 47.0f;
+    if (skill < 200) return (value - 99.0f) * 0.1f + 58.0f;
+    return (value - 199.0f) * 0.01f + 68.0f;
+}
+
+float BonusCurve(int skill) {
+    const float value = static_cast<float>(skill);
+    if (skill < 5) return value * 5.0f;
+    if (skill < 10) return (value - 4.0f) * 4.0f + 20.0f;
+    if (skill < 15) return (value - 9.0f) * 3.0f + 40.0f;
+    if (skill < 25) return (value - 14.0f) * 2.0f + 55.0f;
+    return (value - 24.0f) + 75.0f;
+}
+
+namespace {
+
+constexpr int kCap = 99999;
+// Voci di LineMatch::totals.
+constexpr int kSkulls = 4, kGold = 5, kStars = 6;
+
+void Give(int kind, int value, Combatant& active, Combatant& enemy) {
+    if (kind < 4) {
+        active.mana[kind] = std::min(active.mana[kind] + value, active.max_mana[kind]);
+    } else if (kind == kSkulls) {
+        enemy.life = std::max(enemy.life - value, 0);
+    } else if (kind == kGold) {
+        active.gold = std::min(active.gold + value, kCap);
+    } else {
+        active.xp = std::min(active.xp + value, kCap);
+    }
+}
+
+}  // namespace
+
+RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatant& enemy, cDice& chance) {
+    RewardResult result;
+    // Ordine delle chiamate in 0x001ac2d8.
+    for (const int kind : {0, 1, 2, 3, kGold, kStars, kSkulls}) {
+        int value = line.totals[kind];
+        if (value < 1) continue;
+        // Bonus percentuale: l'abilità del tipo per il mana, la 4 per i teschi.
+        if (kind <= kSkulls) {
+            const float factor = (BonusCurve(active.skills[kind]) + 100.0f) / 100.0f;
+            if (factor != 1.0f) value = static_cast<int>(factor * static_cast<float>(value) + 0.99f);
+        }
+        Give(kind, value, active, enemy);
+        // Due tiri per ogni tipo premiato: turno extra, poi jolly (solo linee sotto 5).
+        const float base = ChanceCurve(active.skills[kind]);
+        if (chance.Roll(1, 100) < static_cast<int>(base * 0.25f)) result.extra_turn = true;
+        if (line.length < 5 && chance.Roll(1, 100) < static_cast<int>(base * 0.125f)) ++result.wildcards;
+    }
+    return result;
+}
+
+void ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy) {
+    if (IsMana(gem)) {
+        Give(static_cast<int>(gem) - 1, 1, active, enemy);
+    } else if (gem == Gem::Skull || gem == Gem::RedSkull) {
+        Give(kSkulls, gem == Gem::RedSkull ? 5 : 1, active, enemy);
+    } else if (gem == Gem::Gold || gem == Gem::Star) {
+        Give(gem == Gem::Gold ? kGold : kStars, 1, active, enemy);
+    }
+}
+
+}  // namespace wargstone
