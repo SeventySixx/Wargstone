@@ -56,7 +56,8 @@ private:
     bool dirty_ = false;
 };
 
-// Applica in ordine i gestori OnReceiveGold. [Ipotesi] ricostruita dal decompilato di 0x001b76c8.
+// Applica in ordine i gestori OnReceiveGold (richiamo in 0x001b76c8). [Verificata] con un solo gestore
+// (Anello di rubini) e senza gestori; [Ipotesi] l'ordine con più gestori e i risultati non numerici.
 std::int32_t ApplyReceiveGoldHooks(std::int32_t amount, std::int32_t character_index,
                                    const std::vector<ReceiveGoldHook>& hooks);
 
