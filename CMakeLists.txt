@@ -1,10 +1,20 @@
 cmake_minimum_required(VERSION 3.20)
-project(Wargstone LANGUAGES CXX)
+project(Wargstone LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp)
+# Lua 5.0.2, la versione usata dal gioco, con numeri in precisione singola (third_party/README.md).
+set(LUA_DIR third_party/lua-5.0.2)
+file(GLOB LUA_SOURCES ${LUA_DIR}/src/*.c ${LUA_DIR}/src/lib/*.c)
+list(FILTER LUA_SOURCES EXCLUDE REGEX "ltests\\.c$")
+add_library(lua502 STATIC ${LUA_SOURCES})
+target_include_directories(lua502 PUBLIC ${LUA_DIR}/include PRIVATE ${LUA_DIR}/src)
+target_compile_definitions(lua502 PUBLIC LUA_NUMBER=float [=[LUA_NUMBER_SCAN="%f"]=])
+target_compile_options(lua502 PRIVATE -w)
+
+add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp)
+target_link_libraries(wargstone_decomp PUBLIC lua502)
 target_include_directories(wargstone_decomp PUBLIC decomp)
 target_compile_options(wargstone_decomp PRIVATE -Wall -Wextra)
 

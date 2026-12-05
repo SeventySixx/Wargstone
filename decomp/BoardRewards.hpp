@@ -31,6 +31,7 @@ struct Hook {
 
 // Campi di cCharacter usati dai premi (offset originali nei commenti).
 struct Combatant {
+    int index = 0;                 // +0x30, indice passato agli script
     int xp = 0;                    // +0x58
     int life = 0;                  // +0x5c
     std::array<int, 4> mana{};     // +0x60, ordine: Earth, Fire, Air, Water

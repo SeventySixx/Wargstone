@@ -1,6 +1,6 @@
 // Ricalcola con il codice ricostruito gli eventi catturati da tools/pcsx2_trace_board.py.
 // Uso: replay_board FILE [giocatore:OGGETTO ...] (i file catturati restano in analysis/).
-// Gli oggetti noti al confronto sono riscritti qui a mano; per ora solo ISPC.
+// Gli script degli oggetti si leggono da analysis/lua_src (non versionati).
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -8,25 +8,23 @@
 
 #include <vector>
 
-#include "BoardRewards.hpp"
+#include "ScriptHost.hpp"
 
 using namespace wargstone;
 
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
+    cDice script_dice(0);
+    ScriptHost scripts(script_dice);
     std::vector<std::pair<std::size_t, Hook>> equipped;
     for (int a = 2; a < argc; ++a) {
         const std::string item = argv[a];
-        if (item.size() < 3 || item.substr(1) != ":ISPC") {
-            std::printf("oggetto non gestito: %s\n", item.c_str());
+        const std::string code = item.size() > 2 ? item.substr(2) : "";
+        if (code.empty() || !scripts.LoadFile(code, "analysis/lua_src/Assets/Items/" + code + ".lua")) {
+            std::printf("oggetto non caricato: %s\n", item.c_str());
             return 2;
         }
-        // ISPC: almeno 5 danni inflitti danno 2 mana di fuoco.
-        equipped.push_back({static_cast<std::size_t>(item[0] - '0'),
-                            {HookKind::GiveDamage, [](int damage, int, Combatant& owner, Combatant&) {
-                                 if (damage >= 5) GiveMana(owner, 1, 2);
-                                 return damage;
-                             }}});
+        for (const Hook& hook : scripts.Hooks(code)) equipped.push_back({static_cast<std::size_t>(item[0] - '0'), hook});
     }
     std::ifstream in(argv[1]);
     int matches = 0, bad_matches = 0, bonus = 0, rolls = 0, bad_rolls = 0, gems = 0;
@@ -96,6 +94,7 @@ int main(int argc, char** argv) {
             std::vector<int> teams(players.size()), alive(players.size());
             for (std::size_t p = 0; p < players.size(); ++p) {
                 Combatant& c = players[p];
+                c.index = static_cast<int>(p);
                 fields >> teams[p] >> alive[p] >> c.xp >> c.life;
                 for (int& v : c.mana) fields >> v;
                 for (int& v : c.max_mana) fields >> v;
@@ -163,6 +162,7 @@ int main(int argc, char** argv) {
     }
     std::printf("linee %d (diverse %d, moltiplicatore diverso %d); estrazioni %d (diverse %d); gemme %d\n",
                 matches, bad_matches, bonus, rolls, bad_rolls, gems);
+    for (const std::string& error : scripts.errors()) std::printf("errore script: %s\n", error.c_str());
     std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
     return bad_matches || bad_rolls || different || reward_different ? 1 : 0;
