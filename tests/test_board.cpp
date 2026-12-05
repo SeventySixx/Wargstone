@@ -75,5 +75,54 @@ int main() {
         CHECK(IsWildcard(RandomWildcard(random)));
         CHECK(RandomIncomingGem(random, true) != Empty);
     }
+    // Parte 2. Tabellone senza linee: colori alternati a scacchi di due colonne.
+    cGridManager board;
+    for (int x = 0; x < 8; ++x) {
+        for (int y = 1; y < 9; ++y) board.set(x, y, static_cast<Gem>(1 + (x + 2 * (y % 2)) % 4));
+    }
+    CHECK(board.FindMatches().empty() && !board.HasLegalMove());
+
+    // La coda riempie il tabellone vuoto: la posizione i finisce nella riga i+1.
+    cGridManager empty;
+    auto queue = MakeInitialGems(random);
+    const auto original = queue;
+    empty.Settle(queue);
+    for (int x = 0; x < 8; ++x) {
+        CHECK(empty.at(x, 0) == Empty);
+        for (int i = 0; i < 8; ++i) CHECK(empty.at(x, i + 1) == original[x * 8 + i]);
+    }
+    CHECK(empty.FindMatches().empty());
+
+    // Scambio che crea una linea di quattro: lecito, turno extra, poi caduta.
+    cGridManager play = board;
+    for (int x : {0, 1, 3}) play.set(x, 8, Gold);
+    play.set(2, 7, Gold);
+    CHECK(play.IsLegalMove(2, 7, 2, 8) && play.HasLegalMove() && !play.IsLegalMove(5, 1, 6, 1));
+    play.Swap(2, 7, 2, 8);
+    auto found = play.FindMatches();
+    CHECK(found.size() == 1 && found[0].line.length == 4 && found[0].y == 8);
+    const Gem above = play.at(0, 7);
+    CHECK(play.RemoveMatches(found, random));
+    IncomingGems stars{};
+    stars.fill(Star);
+    play.Settle(stars);
+    CHECK(play.at(0, 8) == above && play.at(0, 1) == Star);
+
+    // Linea di cinque: resta un jolly nella terza cella.
+    cGridManager five = board;
+    for (int x = 0; x < 5; ++x) five.set(x, 8, Gold);
+    CHECK(five.RemoveMatches(five.FindMatches(), random));
+    CHECK(IsWildcard(five.at(2, 8)) && five.at(0, 8) == Empty && five.at(4, 8) == Empty);
+
+    // Teschio rosso abbinato: esplode il 3x3, e un teschio rosso colpito esplode a sua volta.
+    cGridManager blast = board;
+    blast.set(0, 5, Skull);
+    blast.set(1, 5, RedSkull);
+    blast.set(2, 5, Skull);
+    blast.set(2, 4, RedSkull);
+    blast.RemoveMatches(blast.FindMatches(), random);
+    for (int x = 0; x < 3; ++x) CHECK(blast.at(x, 4) == Empty && blast.at(x, 6) == Empty);
+    CHECK(blast.at(3, 3) == Empty && blast.at(1, 3) == Empty);
+    CHECK(blast.at(4, 4) != Empty && blast.at(0, 3) != Empty);
     return 0;
 }

@@ -49,6 +49,16 @@ struct LineMatch {
     int multiplier = 1;
 };
 
+struct Match {
+    int x = 0;
+    int y = 0;
+    bool horizontal = false;
+    LineMatch line;
+};
+
+// Coda delle gemme in arrivo (+0x248), indice [x*8 + i]: entra per prima la posizione 7.
+using IncomingGems = std::array<Gem, 64>;
+
 class cGridManager {
 public:
     static constexpr int kWidth = 8;
@@ -63,7 +73,34 @@ public:
     // contiene un jolly. [Ipotesi] l'arrotondamento in virgola mobile coincide con la FPU PS2.
     std::optional<LineMatch> MatchLine(int x, int y, bool horizontal, float wildcard_bonus = 0.0f) const;
 
+    // Parte 2. Stato: [Ipotesi] dove non indicato; le condizioni di modalità 5 e 6 non sono ricostruite.
+
+    // [Ipotesi] 0x001aa6f8: righe 1-8, da sinistra, orizzontale prima di verticale.
+    std::vector<Match> FindMatches(float wildcard_bonus = 0.0f) const;
+
+    // [Letta] 0x001ad768: scambia due celle (l'adiacenza è controllata altrove).
+    void Swap(int x1, int y1, int x2, int y2) { std::swap(cells_.at(x1).at(y1), cells_.at(x2).at(y2)); }
+    // [Ipotesi] 0x0015c7b8: lo scambio è lecito se dopo di esso esiste una linea qualsiasi.
+    bool IsLegalMove(int x1, int y1, int x2, int y2) const;
+    // [Ipotesi] che 0x0015e018 usi lo stesso criterio sulle coppie adiacenti.
+    bool HasLegalMove() const;
+
+    // [Ipotesi] 0x001ac2d8, battaglia normale: svuota le linee nell'ordine dato; da 5 gemme in su
+    // mette un jolly casuale nella terza cella. Restituisce true se spetta un turno extra
+    // (linea di almeno 4). Le due regole dipendono dal flag +0x389, qui supposto attivo.
+    // [Verificata] 0x001acd38 (due casi): i teschi rossi abbinati esplodono, svuotando il
+    // quadrato 3x3 (righe 1-8) salvo le celle appartenenti a linee; i teschi rossi colpiti
+    // esplodono a loro volta ([Letta]). I premi delle gemme distrutte non sono ricostruiti.
+    bool RemoveMatches(const std::vector<Match>& matches, cDice& dice);
+
+    // [Verificata] 0x001aa438: le gemme scendono verso la riga 8 e dalla coda ne entrano altre
+    // finché le righe 1-8 sono piene. Le animazioni non sono riprodotte.
+    void Settle(IncomingGems& incoming);
+
 private:
+    using Marks = std::array<std::array<bool, kRows>, kWidth>;
+    void Explode(const std::vector<std::pair<int, int>>& red_skulls, const Marks& matched);
+
     std::array<std::array<Gem, kRows>, kWidth> cells_{};
 };
 
@@ -75,8 +112,11 @@ Gem RandomInitialGem(cDice& dice);
 // di 0x00165ab8 uguale a 5.
 Gem RandomIncomingGem(cDice& dice, bool mode_five);
 
-// [Letta] 0x001a8ac0: blocco 8x8 iniziale senza linee di tre. L'indice è a*8+i; la
-// corrispondenza di a e i con x e y della griglia è [Ipotesi] non ricostruita.
+// [Letta] 0x001a8ac0: blocco 8x8 iniziale senza linee di tre, con la disposizione di
+// IncomingGems (indice x*8+i); scendendo, la posizione i finisce nella riga i+1.
 std::array<Gem, 64> MakeInitialGems(cDice& dice);
+
+// [Ipotesi] 0x001a8d50: rigenera tutta la coda, per posizione e poi per colonna.
+IncomingGems MakeIncomingGems(cDice& dice, bool mode_five = false);
 
 }  // namespace wargstone
