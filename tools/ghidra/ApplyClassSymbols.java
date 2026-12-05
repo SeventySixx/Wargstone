@@ -1,4 +1,4 @@
-// Applica i simboli generati da tools/ghidra_symbols.py. Argomento: file TSV.
+// Applica i simboli generati da tools/ghidra_symbols.py o tools/lua_bindings.py. Argomento: file TSV.
 // Rinomina solo funzioni con nome predefinito: i nomi assegnati a mano restano.
 //@category Wargstone
 
@@ -56,7 +56,8 @@ public class ApplyClassSymbols extends GhidraScript {
             }
             if (f[0].equals("function")) {
                 if (function.getSymbol().getSource() == SourceType.DEFAULT) {
-                    function.getSymbol().setNameAndNamespace(f[3], owner, SourceType.USER_DEFINED);
+                    function.getSymbol().setNameAndNamespace(f[3],
+                        owner != null ? owner : currentProgram.getGlobalNamespace(), SourceType.USER_DEFINED);
                     renamed++;
                 } else {
                     kept++;
