@@ -5,6 +5,7 @@ Scrive righe di testo lette da tests/replay_board.cpp:
   M x y orizzontale lunghezza moltiplicatore totali[10] griglia[72]
   R valore_a_16_bit risultato
   G gemma
+  S griglia[72] coda[64]   (solo con --steps: ingresso del passo di risoluzione)
 Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
 """
 import argparse
@@ -16,6 +17,7 @@ from pcsx2_watch_gold import DebugServer
 MATCH = 0x001AC0B8                       # linea valida, prima di applicare il moltiplicatore
 ROLLS = (0x001A861C, 0x001A8480)         # ritorno dell'estrazione: in partita, iniziale
 GEMS = (0x001A86B0,)                     # ritorno della gemma in arrivo
+STEP = 0x001AA6F8                        # passo di risoluzione: griglia ferma
 MAX_MATCHES = 400
 
 
@@ -35,6 +37,13 @@ def match_line(server, values):
     return "M " + " ".join(map(str, fields + totals + board))
 
 
+def step_state(server, grid):
+    cells = server.read(grid, 0x240)
+    board = [struct.unpack_from("<i", cells, x * 0x48 + y * 8)[0] for x in range(8) for y in range(9)]
+    queue = struct.unpack("<64i", server.read(grid + 0x248, 0x100))
+    return "S " + " ".join(map(str, [*board, *queue]))
+
+
 def last_raw_value(server, grid):
     """Parola appena consumata dallo stato MT del dado della griglia, già temperata."""
     state = server.word(grid + 0x38C + 8)
@@ -50,13 +59,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minutes", type=float, default=30)
     parser.add_argument("--log", required=True)
+    parser.add_argument("--steps", action="store_true", help="registra solo lo stato a ogni risoluzione")
     args = parser.parse_args()
 
     server = DebugServer()
-    sites = {MATCH, *ROLLS, *GEMS}
+    sites = {STEP} if args.steps else {MATCH, *ROLLS, *GEMS}
     for address in sites:
         server.call("set_breakpoint", address=address)
-    seen, counts = set(), {"M": 0, "R": 0, "G": 0}
+    seen, counts = set(), {"M": 0, "R": 0, "G": 0, "S": 0}
     deadline = time.monotonic() + args.minutes * 60
     try:
         with open(args.log, "a", encoding="ascii") as out:
@@ -67,7 +77,9 @@ def main():
                     time.sleep(0.01)
                     continue
                 values = registers(server)
-                if pc == MATCH:
+                if pc == STEP:
+                    line = step_state(server, values["a0"])
+                elif pc == MATCH:
                     line = match_line(server, values)
                 elif pc in ROLLS:
                     grid = server.word(0x002F60B8)

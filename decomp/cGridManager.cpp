@@ -81,6 +81,111 @@ std::optional<LineMatch> cGridManager::MatchLine(int x, int y, bool horizontal, 
     return match;
 }
 
+std::vector<Match> cGridManager::FindMatches(float wildcard_bonus) const {
+    std::vector<Match> matches;
+    for (int y = 1; y < kRows; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+            for (const bool horizontal : {true, false}) {
+                if (const auto line = MatchLine(x, y, horizontal, wildcard_bonus)) {
+                    matches.push_back({x, y, horizontal, *line});
+                }
+            }
+        }
+    }
+    return matches;
+}
+
+bool cGridManager::IsLegalMove(int x1, int y1, int x2, int y2) const {
+    cGridManager swapped = *this;
+    swapped.Swap(x1, y1, x2, y2);
+    return !swapped.FindMatches().empty();
+}
+
+bool cGridManager::HasLegalMove() const {
+    for (int y = 1; y < kRows; ++y) {
+        for (int x = 0; x < kWidth; ++x) {
+            if ((x + 1 < kWidth && IsLegalMove(x, y, x + 1, y)) ||
+                (y + 1 < kRows && IsLegalMove(x, y, x, y + 1))) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice) {
+    Marks matched{};
+    for (const Match& match : matches) {
+        for (int i = 0; i < match.line.length; ++i) {
+            matched[match.x + (match.horizontal ? i : 0)][match.y + (match.horizontal ? 0 : i)] = true;
+        }
+    }
+    bool extra_turn = false;
+    for (const Match& match : matches) {
+        const int dx = match.horizontal ? 1 : 0;
+        const int dy = match.horizontal ? 0 : 1;
+        for (int i = 0; i < match.line.length; ++i) {
+            set(match.x + i * dx, match.y + i * dy, Gem::Empty);
+        }
+        if (match.line.length >= 5) {
+            set(match.x + 2 * dx, match.y + 2 * dy, RandomWildcard(dice));
+        }
+        Explode(match.line.red_skulls, matched);
+        extra_turn = extra_turn || match.line.length >= 4;
+    }
+    return extra_turn;
+}
+
+void cGridManager::Explode(const std::vector<std::pair<int, int>>& red_skulls, const Marks& matched) {
+    // Prima si svuotano tutte le celle raggiunte, poi esplodono i teschi rossi fra quelle.
+    std::vector<std::pair<int, int>> caught;
+    for (const auto& [cx, cy] : red_skulls) {
+        for (int y = cy - 1; y <= cy + 1; ++y) {
+            for (int x = cx - 1; x <= cx + 1; ++x) {
+                if (x < 0 || x >= kWidth || y < 1 || y >= kRows || matched[x][y] || at(x, y) == Gem::Empty) {
+                    continue;
+                }
+                if (at(x, y) == Gem::RedSkull) {
+                    caught.emplace_back(x, y);
+                }
+                set(x, y, Gem::Empty);
+            }
+        }
+    }
+    for (const auto& position : caught) {
+        Explode({position}, matched);
+    }
+}
+
+void cGridManager::Settle(IncomingGems& incoming) {
+    // Un giro per ogni gemma entrata: compatta verso il basso, poi riempie la riga 0.
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (int x = 0; x < kWidth; ++x) {
+            auto& column = cells_[x];
+            int target = kRows - 1;
+            for (int y = kRows - 1; y >= 0; --y) {
+                if (column[y] != Gem::Empty) {
+                    if (y != target) {
+                        column[target] = column[y];
+                        column[y] = Gem::Empty;
+                        changed = true;
+                    }
+                    --target;
+                }
+            }
+            // target >= 0 significa meno di 9 gemme; ne servono 8 (righe 1-8).
+            if (target >= 1 && column[0] == Gem::Empty) {
+                column[0] = incoming[x * 8 + 7];
+                for (int i = 7; i > 0; --i) {
+                    incoming[x * 8 + i] = incoming[x * 8 + i - 1];
+                }
+                changed = changed || column[0] != Gem::Empty;
+            }
+        }
+    }
+}
+
 Gem RandomWildcard(cDice& dice) {
     const int roll = dice.Roll(1, 100);
     if (roll < 26) return Gem::WildcardX2;
@@ -155,6 +260,16 @@ std::array<Gem, 64> MakeInitialGems(cDice& dice) {
         while (reroll_along_a()) {
         }
     } while (reroll_along_i());
+    return gems;
+}
+
+IncomingGems MakeIncomingGems(cDice& dice, bool mode_five) {
+    IncomingGems gems{};
+    for (int i = 0; i < 8; ++i) {
+        for (int x = 0; x < 8; ++x) {
+            gems[x * 8 + i] = RandomIncomingGem(dice, mode_five);
+        }
+    }
     return gems;
 }
 
