@@ -80,6 +80,58 @@ int main(int argc, char** argv) {
         check(host.tutorial_calls()[1] == "TUTORIAL_OPEN Quest_T1", "poi si apre Quest_T1");
     }
     for (const std::string& call : host.tutorial_calls()) std::printf("tutorial: %s\n", call.c_str());
+    // Q0T2: QUEST_BATTLE_CUSTOM(myCode, 0, 0, myCode, "T2_StartTurn", "T2_StartBattle", "", "", "", "T2_Match4", "T2_Match5")
+    {
+        host.ClearTutorialCalls();
+        host.ClearErrors();
+        cGridManager arena2;
+        Combatant hero2, monster2;
+        monster2.index = 1;
+        Battle battle2{&arena2, &grid_dice, &chance_dice, {&hero2, &monster2}};
+        host.SetBattle(&battle2);
+        host.SetBattleScript({"Q0T2", "T2_StartTurn", "T2_StartBattle", "", "", "", "T2_Match4", "T2_Match5"});
+        RunHooks(HookKind::StartBattle, 0, 0, hero2, monster2);
+        for (int turn = 1; turn <= 12; ++turn) RunHooks(HookKind::StartTurn, turn, 0, hero2, monster2);
+        for (const std::string& error : host.errors()) std::printf("script: %s\n", error.c_str());
+        // Sequenza dei suggerimenti sulla stessa griglia: tre sui teschi, poi verde, rosso, giallo e blu, infine Quest_T2a.
+        const char* keys[] = {"[OT_MATCH_SKULLS3]", "[OT_MATCH_SKULLS4]", "[OT_MATCH_SKULLS5]", "[OT_MATCH_GREEN1]",
+                              "[OT_MATCH_RED1]", "[OT_MATCH_YELLOW1]", "[OT_MATCH_BLUE1]"};
+        const int totals_index[] = {4, 4, 4, 0, 1, 2, 3};  // teschi, terra, fuoco, aria, acqua
+        const auto& calls = host.tutorial_calls();
+        check(calls.size() == 9 && calls[1] == "TUTORIAL_OPEN Quest_T2" && calls.back() == "TUTORIAL_OPEN Quest_T2a",
+              "Q0T2: nove chiamate, da Quest_T2 a Quest_T2a");
+        if (calls.size() == 9) {
+            for (int i = 0; i < 7; ++i) {
+                const std::string& call = calls[i < 1 ? 0 : i + 1];
+                int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+                const bool parsed = std::sscanf(call.c_str(), "TUTORIAL_OPPTUTE_SWAP %d,%d,%d,%d", &x1, &y1, &x2, &y2) == 4;
+                check(parsed && call.find(keys[i]) != std::string::npos, "Q0T2: messaggio e scambio del suggerimento");
+                if (!parsed || x1 < 1 || x2 < 1) continue;
+                cGridManager copy = arena2;
+                copy.Swap(x1 - 1, y1, x2 - 1, y2);
+                bool formed = false;
+                for (const Match& match : copy.FindMatches()) formed = formed || match.line.totals[totals_index[i]] > 0;
+                check(formed, "Q0T2: lo scambio suggerito forma la linea del tipo annunciato");
+            }
+        }
+        // Con un incantesimo lanciabile i suggerimenti sull'incantesimo precedono quelli sui colori.
+        SpellTable table;
+        table.Add({"SFBA", {0, 9, 6, 0}, SpellInput::Grid, 1});
+        host.SetSpellTable(&table);
+        hero2.spells = {"SFBA"};
+        hero2.mana = {0, 9, 6, 0};
+        host.ClearTutorialCalls();
+        RunHooks(HookKind::StartBattle, 0, 0, hero2, monster2);
+        for (int turn = 2; turn <= 8; ++turn) RunHooks(HookKind::StartTurn, turn, 0, hero2, monster2);
+        const std::vector<std::string> expected = {"[OT_MATCH_SKULLS3]", "[OT_MATCH_SKULLS4]", "[OT_MATCH_SKULLS5]",
+                                                   "[OT_SPELLCASTING2]", "[OT_SPELLCASTING3]", "[OT_SPELLCASTING4]",
+                                                   "[OT_MATCH_GREEN1]"};
+        bool in_order = calls.size() >= expected.size();
+        for (std::size_t i = 0; in_order && i < expected.size(); ++i) in_order = calls[i].find(expected[i]) != std::string::npos;
+        check(in_order && calls.size() > 3 && calls[3].rfind("TUTORIAL_OPPTUTE_SPELL 0,", 0) == 0,
+              "Q0T2: con un incantesimo lanciabile, tre suggerimenti sull'incantesimo prima del verde");
+        check(host.errors().empty(), "T2_StartBattle e T2_StartTurn senza errori");
+    }
     host.SetBattleScript({});
     std::printf("controlli falliti %d\n", failures);
     return failures ? 1 : 0;

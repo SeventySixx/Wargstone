@@ -8,6 +8,7 @@
 
 #include "BoardRewards.hpp"
 #include "RuneTable.hpp"
+#include "Spells.hpp"
 
 struct lua_State;
 
@@ -75,6 +76,10 @@ public:
     // Codice dell'oggetto di cui si sta eseguendo un gestore ("" fuori da un gestore).
     const std::string& current_item() const { return items_.empty() ? empty_ : items_.back(); }
 
+    // Tabella degli incantesimi per IS_SPELL_CASTABLE (senza tabella nessun incantesimo è lanciabile).
+    void SetSpellTable(const SpellTable* table) { spell_table_ = table; }
+    const SpellTable* spell_table() const { return spell_table_; }
+
     // Senza battaglia le funzioni di tabellone e turno producono un errore.
     void SetBattle(Battle* battle) { battle_ = battle; }
     Battle* battle() const { return battle_; }
@@ -87,6 +92,8 @@ public:
     // aprono finestre e suggerimenti; qui non disegnano nulla e si registrano come "NOME arg,arg,...".
     const std::vector<std::string>& tutorial_calls() const { return tutorial_calls_; }
     void RecordTutorialCall(std::string call) { tutorial_calls_.push_back(std::move(call)); }
+    void ClearTutorialCalls() { tutorial_calls_.clear(); }
+    void ClearErrors() { errors_.clear(); }
 
     // Errori di caricamento o di esecuzione, per esempio funzioni del gioco non ancora fornite.
     const std::vector<std::string>& errors() const { return errors_; }
@@ -111,6 +118,7 @@ private:
     std::string empty_;
     std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
     std::vector<std::string> errors_;
+    const SpellTable* spell_table_ = nullptr;
     bool tutorial_active_ = true;
     std::vector<std::string> tutorial_calls_;
 };
