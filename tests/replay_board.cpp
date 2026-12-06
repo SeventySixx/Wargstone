@@ -27,6 +27,11 @@ bool LoadItemScript(ScriptHost& scripts, const std::string& code) {
             scripts.LoadStandardScripts("analysis/lua_src/Assets");
             ok = scripts.runes().Load("analysis/pak/Assets/Runes/Runes.xml") &&
                  scripts.LoadFile("JXXX", "analysis/lua_src/Assets/Runes/JXXX.lua");
+            // Effetti applicati dai poteri 9 e A (durata 6 e 4 copie: Assets/StatusEffects/Poison.xml, Disease.xml).
+            for (const auto& [effect, object] : {std::pair{"EPOI", "Poison"}, std::pair{"EDIS", "Disease"}}) {
+                scripts.LoadFile(object, std::string("analysis/lua_src/Assets/StatusEffects/") + object + ".lua");
+                scripts.DefineEffect(effect, {object, 6, 4});
+            }
         }
         return ok;
     }
