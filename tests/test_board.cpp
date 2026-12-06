@@ -6,6 +6,7 @@
 #include "BoardRewards.hpp"
 #include "ScriptHost.hpp"
 #include "RuneTable.hpp"
+#include "Spells.hpp"
 #include "TurnOrder.hpp"
 #include "cGridManager.hpp"
 
@@ -366,6 +367,90 @@ Fav = {OnReceiveXP = OnReceiveXP}
         CHECK(!end.turn_ended && end.state == BoardState::Refill && turns.Current() == before);
         end = FinishResolution(turns, players, start, 2, false);  // modalità 2: controlla la fine partita
         CHECK(!end.turn_ended && end.state == BoardState::Resolve && !turns.game_over);
+    }
+    // Incantesimi (0x0015ebb8, 0x0015ee90, 0x001135d8, 0x001658f8, 0x001a0850, 0x00164318).
+    {
+        const auto raw_for = [](int face) {  // un valore grezzo che dà la faccia voluta su 100
+            for (std::uint32_t raw = 0; raw < 0x10000; ++raw) {
+                if (cDice::Face(raw, 100) == face) return raw;
+            }
+            return 0u;
+        };
+        Spell fire{"SFBA", {0, 9, 6, 0}, SpellInput::Grid, 1};
+        Spell water{"STHR", {0, 6, 0, 6}, SpellInput::Grid, 0};
+        CHECK(SurchargedCost(fire.cost) == (std::array<int, 4>{0, 13, 9, 0}));
+        Combatant mage, foe;
+        mage.index = 0, foe.index = 1;
+        mage.mana = {0, 9, 6, 0};
+        mage.spells = {"SFBA", "STHR"};
+        mage.spell_cooldown_base = {1, 0};
+        mage.spell_cooldown = {0, 0};
+        CHECK(CanCastSlot(mage, fire, 0, false) && !CanCastSlot(mage, fire, 0, true));
+        mage.spells_allowed = false;  // blocco: nessun lancio, anche con i mana
+        CHECK(!CanCastSlot(mage, fire, 0, false));
+        mage.spells_allowed = true;
+        mage.mana = {0, 8, 6, 0};
+        CHECK(!CanCastSlot(mage, fire, 0, false));
+        mage.mana = {0, 9, 6, 0};
+        mage.spell_cooldown[0] = 1;
+        CHECK(!CanCastSlot(mage, fire, 0, false));
+        mage.spell_cooldown[0] = 0;
+        // Resistenza: solo gli elementi con costo e resistenza positivi consumano un tiro.
+        foe.spell_resistance = {50, 50, 0, 100};
+        cDice dice(1);
+        dice.Force({raw_for(70), raw_for(10)});  // fuoco 70 > 50 regge; acqua 10 <= 100 resiste
+        CHECK(ResistedElement(foe, water, dice) == 4 && dice.Forced() == 0);
+        dice.Force({raw_for(40)});
+        CHECK(ResistedElement(foe, fire, dice) == 2 && dice.Forced() == 0);  // aria senza resistenza: nessun tiro
+        // Lancio: lo script paga il costo; se non lo paga, lo paga il lancio. Tempo di attesa = base + 1.
+        std::vector<Combatant*> enemies{&foe};
+        int cast_hooks = 0, enemy_hooks = 0;
+        mage.hooks.push_back({HookKind::CastSpell, [&](int v, int, Combatant&, Combatant&) { ++cast_hooks; return v; }});
+        foe.hooks.push_back({HookKind::EnemyCastSpell, [&](int v, int, Combatant&, Combatant& c) {
+                                 enemy_hooks += c.index == 0 ? 1 : 100;
+                                 return v;
+                             }});
+        foe.spell_resistance = {};
+        auto out = CastSlot(mage, foe, enemies, fire, 0, dice, [] { return false; });
+        CHECK(!out.resisted && mage.mana == (std::array<int, 4>{0, 0, 0, 0}) && mage.spell_cooldown[0] == 2);
+        CHECK(cast_hooks == 1 && enemy_hooks == 1);
+        mage.mana = {0, 9, 6, 0};
+        out = CastSlot(mage, foe, enemies, fire, 0, dice, [] { return true; });  // pagato dallo script: nessun doppio costo
+        CHECK(out.paid_by_cast && mage.mana == (std::array<int, 4>{0, 9, 6, 0}));
+        foe.spell_resistance = {0, 100, 0, 0};  // resiste: lo script non gira, il costo si paga comunque
+        bool ran = false;
+        dice.Force({raw_for(1)});
+        out = CastSlot(mage, foe, enemies, fire, 0, dice, [&] { ran = true; return true; });
+        CHECK(out.resisted && out.element == 2 && !ran && mage.mana == (std::array<int, 4>{0, 0, 0, 0}));
+        // A inizio turno dell'avversario scende di uno il tempo di attesa di chi ha lanciato.
+        mage.spell_cooldown = {2, 0};
+        StartTurn(foe, mage, 1);  // inizia foe: scende il tempo di attesa di mage, che ha lanciato
+        CHECK(foe.spell_cooldown.empty() && mage.spell_cooldown == (std::vector<int>{1, 0}));
+        StartTurn(mage, foe, 2);  // inizia mage: scendono quelli di foe, non i suoi
+        CHECK(mage.spell_cooldown == (std::vector<int>{1, 0}));
+        foe.spell_cooldown = {3};
+        StartTurn(mage, foe, 3);
+        CHECK(foe.spell_cooldown == (std::vector<int>{2}));
+        // Scelta del mostro: difficoltà 0 richiede un tiro >= 50, 1 un tiro >= 25, 2 nessun tiro.
+        SpellTable table;
+        table.Add(fire);
+        table.Add(water);
+        mage.mana = {0, 9, 6, 0};
+        mage.spell_cooldown = {0, 0};
+        const auto yes = [](const Spell&) { return true; };
+        dice.Force({raw_for(49)});
+        CHECK(ChooseMonsterSpell(mage, table, 0, dice, yes) == -1);  // 49 scarta SFBA; STHR non ha i mana
+        dice.Force({raw_for(50)});
+        CHECK(ChooseMonsterSpell(mage, table, 0, dice, yes) == 0);
+        dice.Force({raw_for(24)});
+        CHECK(ChooseMonsterSpell(mage, table, 1, dice, yes) == -1);
+        dice.Force({});
+        CHECK(ChooseMonsterSpell(mage, table, 2, dice, yes) == 0 && ChooseMonsterSpell(mage, table, 2, dice, [](const Spell&) { return false; }) == -1);
+        mage.spell_cooldown[0] = 1;
+        CHECK(ChooseMonsterSpell(mage, table, 2, dice, yes) == -1);
+        mage.spell_cooldown[0] = 0;
+        mage.spells_allowed = false;
+        CHECK(ChooseMonsterSpell(mage, table, 2, dice, yes) == -1);
     }
     // Rune: codice 'J' + base + modificatore + potere, tabella JXXX e dati calcolati (0x001beba8, 0x001bedd0).
     {
