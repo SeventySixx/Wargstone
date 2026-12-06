@@ -79,6 +79,15 @@ public:
     void SetBattle(Battle* battle) { battle_ = battle; }
     Battle* battle() const { return battle_; }
 
+    // [Letta] 0x001c3100: TUTORIAL_ACTIVE restituisce il byte +0x10 del cTutorialManager (0x001ddab8), messo a 1
+    // dal costruttore (0x001dd8a8). [Da chiarire] chi lo cambia.
+    void SetTutorialActive(bool active) { tutorial_active_ = active; }
+    bool tutorial_active() const { return tutorial_active_; }
+    // Chiamate alle funzioni di interfaccia del tutorial (TUTORIAL_OPEN, GLOW_WIDGET, OPPTUTE_*): nell'originale
+    // aprono finestre e suggerimenti; qui non disegnano nulla e si registrano come "NOME arg,arg,...".
+    const std::vector<std::string>& tutorial_calls() const { return tutorial_calls_; }
+    void RecordTutorialCall(std::string call) { tutorial_calls_.push_back(std::move(call)); }
+
     // Errori di caricamento o di esecuzione, per esempio funzioni del gioco non ancora fornite.
     const std::vector<std::string>& errors() const { return errors_; }
 
@@ -102,6 +111,8 @@ private:
     std::string empty_;
     std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
     std::vector<std::string> errors_;
+    bool tutorial_active_ = true;
+    std::vector<std::string> tutorial_calls_;
 };
 
 }  // namespace wargstone

@@ -64,6 +64,22 @@ int main(int argc, char** argv) {
                   arena.at(4, 1) == Gem::Gold && arena.at(7, 1) == Gem::Skull && arena.at(0, 3) == Gem::Earth,
               "R**BO*RS e GRGSSOS*");
     }
+    // Primo turno con la griglia del tutorial: lo script suggerisce prima uno scambio di teschi, poi apre il testo
+    // Quest_T1 (nessun menu aperto, quindi niente evidenziazione).
+    check(host.tutorial_calls().size() == 2, "due chiamate di interfaccia al primo turno");
+    if (host.tutorial_calls().size() == 2) {
+        int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        check(std::sscanf(host.tutorial_calls()[0].c_str(), "TUTORIAL_OPPTUTE_SWAP %d,%d,%d,%d", &x1, &y1, &x2, &y2) == 4,
+              "il primo suggerimento è uno scambio");
+        // Le coordinate dello script partono da 1.
+        cGridManager copy = arena;
+        copy.Swap(x1 - 1, y1, x2 - 1, y2);
+        bool skulls = false;
+        for (const Match& match : copy.FindMatches()) skulls = skulls || match.line.totals[4] > 0;
+        check(skulls, "lo scambio suggerito forma una linea di teschi");
+        check(host.tutorial_calls()[1] == "TUTORIAL_OPEN Quest_T1", "poi si apre Quest_T1");
+    }
+    for (const std::string& call : host.tutorial_calls()) std::printf("tutorial: %s\n", call.c_str());
     host.SetBattleScript({});
     std::printf("controlli falliti %d\n", failures);
     return failures ? 1 : 0;

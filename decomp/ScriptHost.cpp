@@ -342,6 +342,28 @@ int RunePowerData(lua_State* L) {
 }
 
 // Grafica, suono e testi: nessun effetto sulle regole.
+// [Letta] 0x001c3100.
+int TutorialActive(lua_State* L) { Push(L, Host(L).tutorial_active() ? 1 : 0); return 1; }
+
+// Funzioni di interfaccia del tutorial: 0x001c35c8 OPEN, 0x001c32b0 GLOW_WIDGET, 0x001c49c0 OPPTUTE_GEM,
+// 0x001c4c80 OPPTUTE_SPELL, 0x001c4ef8 OPPTUTE_SWAP (quest Q0T1 e Q0T2). [Letta] aprono finestre o suggerimenti
+// (0x0013b0d8) senza toccare lo stato di gioco; qui si registrano gli argomenti.
+const char* const kTutorialUi[] = {"TUTORIAL_OPEN", "TUTORIAL_GLOW_WIDGET", "TUTORIAL_OPPTUTE_GEM",
+                                   "TUTORIAL_OPPTUTE_SPELL", "TUTORIAL_OPPTUTE_SWAP"};
+int TutorialUi(lua_State* L) {
+    std::string call = kTutorialUi[Element(L)];
+    for (int i = 1, n = lua_gettop(L); i <= n; ++i) {
+        call += i == 1 ? " " : ",";
+        call += lua_isstring(L, i) ? lua_tostring(L, i) : "?";
+    }
+    Host(L).RecordTutorialCall(std::move(call));
+    return 0;
+}
+
+// [Letta] 0x001cd5e8: cerca il menu per nome (0x00212e80) e restituisce il byte +0x0a, [Ipotesi] come booleano
+// (0x0024aee0 = lua_pushboolean). Senza interfaccia nessun menu è aperto.
+int IsMenuOpen(lua_State* L) { lua_pushboolean(L, 0); return 1; }
+
 int Ignore(lua_State*) { return 0; }
 int Zero(lua_State* L) { Push(L, 0); return 1; }
 int EmptyText(lua_State* L) { lua_pushstring(L, ""); return 1; }
@@ -398,6 +420,9 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_CHARACTER_X", Zero}, {"GET_CHARACTER_Y", Zero},
         {"GET_TEXT", EmptyText}, {"GET_TEXT_FORMAT_INT", EmptyText}};
     for (const auto& [name, function] : functions) Register(state_, this, name, function, 0);
+    Register(state_, this, "TUTORIAL_ACTIVE", TutorialActive, 0);
+    Register(state_, this, "IS_MENU_OPEN", IsMenuOpen, 0);
+    for (int i = 0; i < 5; ++i) Register(state_, this, kTutorialUi[i], TutorialUi, i);
 }
 
 ScriptHost::~ScriptHost() { lua_close(state_); }
