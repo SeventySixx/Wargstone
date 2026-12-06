@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "BoardRewards.hpp"
+#include "RuneTable.hpp"
 
 struct lua_State;
 
@@ -54,7 +55,13 @@ public:
     bool AddEffect(Combatant& combatant, const std::string& code, int duration = -1);
 
     // Gestori definiti dalla tabella `code`. L'host deve restare in vita finché sono usati.
+    // [Letta] 0x00199948: un oggetto con codice di 4 caratteri che inizia per 'J' (una runa) usa la tabella
+    // `JXXX`; il suo codice resta quello "corrente" per GET_CURRENT_RUNE_CODE/BASEDATA/POWERDATA.
     std::vector<Hook> Hooks(const std::string& code);
+    // Tabella da cui GET_CURRENT_RUNE_BASEDATA e GET_CURRENT_RUNE_POWERDATA calcolano i dati.
+    RuneTable& runes() { return runes_; }
+    // Codice dell'oggetto di cui si sta eseguendo un gestore ("" fuori da un gestore).
+    const std::string& current_item() const { return items_.empty() ? empty_ : items_.back(); }
 
     // Senza battaglia le funzioni di tabellone e turno producono un errore.
     void SetBattle(Battle* battle) { battle_ = battle; }
@@ -74,6 +81,9 @@ private:
     cDice& sync_dice_;
     Battle* battle_ = nullptr;
     std::map<std::string, EffectDefinition> effects_;
+    RuneTable runes_;
+    std::vector<std::string> items_;  // pila degli oggetti in esecuzione ([Letta] +0x3c..+0x40 del gestore oggetti)
+    std::string empty_;
     std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
     std::vector<std::string> errors_;
 };

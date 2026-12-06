@@ -18,7 +18,9 @@ static_assert(sizeof(lua_Number) == sizeof(float), "il gioco usa numeri a precis
 constexpr HookKind kKinds[] = {HookKind::QuerySkill,  HookKind::ReceiveDamage,   HookKind::GiveDamage,
                                HookKind::ReceiveMana, HookKind::ReceiveXp,       HookKind::ReceiveGold,
                                HookKind::QueryResistance, HookKind::StartTurn,   HookKind::ExtraTurn,
-                               HookKind::Match4,      HookKind::Match5};
+                               HookKind::Match4,      HookKind::Match5,         HookKind::StartBattle,
+                               HookKind::Victory,     HookKind::Defeat,         HookKind::CastSpell,
+                               HookKind::EnemyCastSpell};
 
 const char* HookName(HookKind kind) {
     switch (kind) {
@@ -33,6 +35,11 @@ const char* HookName(HookKind kind) {
         case HookKind::ExtraTurn: return "OnExtraTurn";
         case HookKind::Match4: return "OnMatch4";
         case HookKind::Match5: return "OnMatch5";
+        case HookKind::StartBattle: return "OnStartBattle";
+        case HookKind::Victory: return "OnVictory";
+        case HookKind::Defeat: return "OnDefeat";
+        case HookKind::CastSpell: return "OnCastSpell";
+        case HookKind::EnemyCastSpell: return "OnEnemyCastSpell";
     }
     return "";
 }
@@ -300,6 +307,26 @@ int SetRewardFlag(lua_State* L) {
     return 0;
 }
 
+// [Letta] 0x001becc0: (RUNE_BASE|RUNE_MODIFIER|RUNE_POWER) -> carattere del codice dell'oggetto corrente
+// (byte 1, 2 o 3 della parola). Senza numero segnala un errore e non restituisce nulla.
+int RuneCode(lua_State* L) {
+    if (!lua_isnumber(L, 1)) luaL_error(L, "GET_CURRENT_RUNE_CODE richiede un numero");
+    const std::string& item = Host(L).current_item();
+    const int position = Number(L, 1) + 1;
+    const char character = position >= 0 && position < static_cast<int>(item.size()) ? item[position] : '\0';
+    lua_pushlstring(L, &character, character ? 1 : 0);
+    return 1;
+}
+// [Letta] 0x001beba8 e 0x001bedd0.
+int RuneBaseData(lua_State* L) {
+    Push(L, Host(L).runes().BaseData(Host(L).current_item()));
+    return 1;
+}
+int RunePowerData(lua_State* L) {
+    Push(L, Host(L).runes().PowerData(Host(L).current_item()));
+    return 1;
+}
+
 // Grafica, suono e testi: nessun effetto sulle regole.
 int Ignore(lua_State*) { return 0; }
 int Zero(lua_State* L) { Push(L, 0); return 1; }
@@ -347,6 +374,8 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"SET_ILLEGAL_MOVE_DAMAGE_ENABLED", SetRewardFlag<&RewardFlags::illegal_move_damage>},
         {"CLEAR_STATUS_EFFECTS", ClearEffects}, {"DISALLOW_SPELLS_THIS_TURN", DisallowSpells},
         {"GET_ENEMY", GetEnemy}, {"ADD_TEMP_SKILL", TempSkill}, {"ADD_TEMP_RESISTANCE", TempResistance}, {"GET_CHARACTER_ID", CharacterId},
+        {"GET_CURRENT_RUNE_CODE", RuneCode}, {"GET_CURRENT_RUNE_BASEDATA", RuneBaseData},
+        {"GET_CURRENT_RUNE_POWERDATA", RunePowerData},
         {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", Ignore}, {"ADD_EFFECT_TO_CHARACTER", Ignore},
         {"ADD_EFFECT_TO_GRID", Ignore}, {"ADD_ANIMEFFECT_TO_CHARACTER", Ignore}, {"ADD_LIGHTNING", Ignore},
         {"ADD_TEXT_MESSAGE2", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", Ignore},
@@ -412,8 +441,9 @@ bool ScriptHost::AddEffect(Combatant& combatant, const std::string& code, int du
 std::vector<Hook> ScriptHost::Hooks(const std::string& code) {
     std::vector<Hook> hooks;
     const int top = lua_gettop(state_);  // può essere chiamata durante l'esecuzione di uno script
+    const std::string table = code.size() == 4 && code[0] == 'J' ? "JXXX" : code;
     for (const HookKind kind : kKinds) {
-        lua_pushstring(state_, code.c_str());
+        lua_pushstring(state_, table.c_str());
         lua_gettable(state_, LUA_GLOBALSINDEX);
         if (lua_istable(state_, -1)) {
             lua_pushstring(state_, HookName(kind));
@@ -436,8 +466,9 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
     combatants_[owner.index] = &owner;
     combatants_[other.index] = &other;
     const int top = lua_gettop(state_);
+    items_.push_back(code);
 
-    lua_pushstring(state_, code.c_str());
+    lua_pushstring(state_, (code.size() == 4 && code[0] == 'J' ? "JXXX" : code.c_str()));
     lua_gettable(state_, LUA_GLOBALSINDEX);
     lua_pushstring(state_, HookName(kind));
     lua_gettable(state_, -2);
@@ -447,12 +478,14 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
         lua_pushnumber(state_, static_cast<lua_Number>(number));
         ++arguments;
     };
-    const bool event = kind == HookKind::StartTurn || kind == HookKind::ExtraTurn ||
-                       kind == HookKind::Match4 || kind == HookKind::Match5;
+    const bool event = kind == HookKind::StartTurn || kind == HookKind::ExtraTurn || kind == HookKind::Match4 ||
+                       kind == HookKind::Match5 || kind == HookKind::StartBattle || kind == HookKind::Victory ||
+                       kind == HookKind::Defeat || kind == HookKind::CastSpell || kind == HookKind::EnemyCastSpell;
     if (!event) push(value);
     if (event) {  // (personaggio) o (personaggio, turno)
         push(owner.index);
         if (kind == HookKind::StartTurn) push(value);
+        if (kind == HookKind::EnemyCastSpell) push(other.index);  // (personaggio, avversario)
     } else if (kind == HookKind::ReceiveDamage) {  // (danno, attaccante, bersaglio)
         push(other.index);
         push(owner.index);
@@ -474,6 +507,7 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
         result = lua_isnumber(state_, -1) ? static_cast<int>(lua_tonumber(state_, -1)) : 0;
     }
     lua_settop(state_, top);
+    items_.pop_back();
     combatants_ = previous;
     return result;
 }

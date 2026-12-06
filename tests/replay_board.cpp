@@ -17,6 +17,22 @@
 
 using namespace wargstone;
 
+// Carica lo script di un oggetto. Le rune (codice di 4 caratteri con 'J' iniziale) usano la tabella JXXX e
+// i dati di Runes.xml ([Letta] 0x00199948).
+bool LoadItemScript(ScriptHost& scripts, const std::string& code) {
+    if (code.size() == 4 && code[0] == 'J') {
+        static bool loaded = false, ok = false;
+        if (!loaded) {
+            loaded = true;
+            scripts.LoadStandardScripts("analysis/lua_src/Assets");
+            ok = scripts.runes().Load("analysis/pak/Assets/Runes/Runes.xml") &&
+                 scripts.LoadFile("JXXX", "analysis/lua_src/Assets/Runes/JXXX.lua");
+        }
+        return ok;
+    }
+    return scripts.LoadFile(code, "analysis/lua_src/Assets/Items/" + code + ".lua");
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     cDice script_dice(0);
@@ -26,7 +42,7 @@ int main(int argc, char** argv) {
     for (int a = 2; a < argc; ++a) {
         const std::string item = argv[a];
         const std::string code = item.size() > 2 ? item.substr(2) : "";
-        if (code.empty() || !scripts.LoadFile(code, "analysis/lua_src/Assets/Items/" + code + ".lua")) {
+        if (code.empty() || !LoadItemScript(scripts, code)) {
             std::printf("oggetto non caricato: %s\n", item.c_str());
             return 2;
         }
@@ -156,7 +172,7 @@ int main(int argc, char** argv) {
                         }
                         if (!item_hooks.count(code)) {
                             scripts.LoadStandardScripts("analysis/lua_src/Assets");
-                            if (scripts.LoadFile(code, "analysis/lua_src/Assets/Items/" + code + ".lua")) {
+                            if (LoadItemScript(scripts, code)) {
                                 item_hooks[code] = scripts.Hooks(code);
                             } else {
                                 std::printf("oggetto senza script: %s\n", code.c_str());

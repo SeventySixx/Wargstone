@@ -28,6 +28,11 @@ enum class HookKind {
     ExtraTurn,   // OnExtraTurn (8)
     Match4,      // OnMatch4 (9)
     Match5,      // OnMatch5 (0x0a)
+    StartBattle,     // OnStartBattle (1)
+    Victory,         // OnVictory (2)
+    Defeat,          // OnDefeat (3)
+    CastSpell,       // OnCastSpell (6), owner = chi lancia
+    EnemyCastSpell,  // OnEnemyCastSpell (7), owner = chi subisce, other = chi lancia
 };
 
 // Un effetto o oggetto attivo. run restituisce il nuovo valore e può modificare i combattenti.
