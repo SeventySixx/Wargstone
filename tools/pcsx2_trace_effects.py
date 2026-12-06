@@ -11,6 +11,9 @@ Scrive le righe S di pcsx2_trace_board.py (lette da tests/replay_board.cpp) e ri
 Con --inject CODICE:GIOCATORE:COPIE:DOPO_PASSI il gioco esegue la propria funzione di aggiunta effetto
 (0x001647f0, durata della definizione) all'inizio di una risoluzione, dopo quel numero di passi: serve
 per provare effetti che nessuna fonte del giocatore applica. Il resto dello stato è ripristinato.
+Con --rune SLOT:CODICE:DOPO_PASSI il codice dell'oggetto equipaggiato dall'eroe nella posizione SLOT (0-3) è
+sostituito in memoria da quello di una runa ('J' + base + modificatore + potere); a fine registrazione i codici
+originali sono ripristinati (la memory card non viene toccata se non si salva). Le righe I seguenti mostrano la runa.
 Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
 """
 import argparse
@@ -102,12 +105,32 @@ def inject(server, code, player, copies):
         call_game_function(server, ADD_EFFECT, [players, player, packed, 0xFFFFFFFFFFFFFFFF])
 
 
+def set_item_code(server, character, slot, code):
+    """Scrive il codice (4 caratteri) del record dell'oggetto nella posizione `slot`; restituisce quello vecchio."""
+    table = server.word(server.word(ITEM_TABLE))
+    index = struct.unpack("<4i", server.read(character + 0x88, 16))[slot]
+    if index < 0:
+        raise RuntimeError(f"posizione {slot} senza oggetto")
+    address = table + index * 0x28
+    old = server.read(address, 4)
+    server.call("write_memory", address=address, data=code.encode("ascii").hex())
+    return address, old
+
+
+def hero_character(server):
+    players = server.word(PLAYERS)
+    return server.word(server.word(players))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minutes", type=float, default=30)
     parser.add_argument("--log", required=True)
     parser.add_argument("--inject", action="append", default=[], metavar="CODICE:GIOCATORE:COPIE:DOPO_PASSI")
+    parser.add_argument("--rune", action="append", default=[], metavar="SLOT:CODICE:DOPO_PASSI")
     args = parser.parse_args()
+    runes = [[int(a), c, int(s)] for s, c, a in (item.split(":") for item in args.rune)]
+    restore = []
     pending = []
     for item in args.inject:
         code, player, copies, after = item.split(":")
@@ -143,6 +166,10 @@ def main():
                     continue
                 if pc == STEP:
                     steps += 1
+                    for item in [r for r in runes if steps > r[0]]:
+                        runes.remove(item)
+                        out.write(f"EVENTO rune {item[1]} {item[2]}\n")
+                        restore.append(set_item_code(server, hero_character(server), item[2], item[1]))
                     for item in [i for i in pending if steps > i[0]]:
                         pending.remove(item)
                         out.write(f"EVENTO inject {item[1]} {item[2]} {item[3]}\n")
@@ -166,6 +193,8 @@ def main():
     finally:
         for address in sites:
             server.call("remove_breakpoint", address=address)
+        for address, old in restore:
+            server.call("write_memory", address=address, data=old.hex())
         print(f"arresti registrati: {count}")
 
 
