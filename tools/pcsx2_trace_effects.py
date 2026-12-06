@@ -31,6 +31,8 @@ EVENTS = {
     0x00164D40: ("duration", ("a1", "a2", "a3")),  # personaggio, indice, durata
     0x00184708: ("extra", ("a1", "a2")),  # attivo, notifica
     0x001A8DD8: ("swap", ("a1", "a2", "a3", "t0")),  # scambio di due gemme: x1 y1 x2 y2 (ingresso, prima della penalità)
+    0x0015EE90: ("ai_cast", ()),  # lancio del mostro (prima del costo e del tempo di attesa)
+    0x001A07E8: ("cast", ("a0",)),  # esecuzione di CastSpell: a0 = record dell'incantesimo (codice nei primi 4 byte)
     0x001A92A0: ("after_swap", ()),  # fine dello scambio (anche dopo la penalità di mossa illecita)
 }
 PLAYERS = 0x002F5A68
@@ -41,6 +43,7 @@ CHANCE_ROLLS = (0x001AD244, 0x001AD338)  # ritorno dei tiri di turno extra e di 
 GRID = 0x002F60B8  # puntatore al cGridManager
 SYNC_DICE_GP_OFFSET = -0x7178  # puntatore a un oggetto da 0x18 byte, dado a +4 (0x001b2958)
 MANAGER_GP_OFFSET = -0x75A0  # cStatusEffectManager, 0x001836b0
+SPELL_MANAGER = 0x002F5D08  # *(*SPELL_MANAGER): tabella di record da 0x30 byte, primi 4 = codice
 ITEM_TABLE = 0x002F5AF8  # *(*ITEM_TABLE): record da 0x28 byte, i primi 4 sono il codice
 
 
@@ -71,7 +74,23 @@ def players_state(server, gp):
         slots = struct.unpack("<4i", server.read(character + 0x88, 16))
         items = [code_name(server.word(table + slot * 0x28)) for slot in slots if slot >= 0]
         lines.append(" ".join(["I", str(index), f"L{server.word(character + 0x54)}", *items]))
+        lines.append(spell_line(server, index, data))
     return lines
+
+
+def spell_line(server, index, data):
+    """K giocatore r0 r1 r2 r3 [CODICE:attesa_base:attesa_corrente ...]: resistenze +0x84 e incantesimi (+0x28/+0x38/+0x48)."""
+    word = lambda offset: struct.unpack_from("<i", data, offset)[0]
+    table = server.word(server.word(SPELL_MANAGER))
+    def vector(offset):
+        begin, end = struct.unpack_from("<2I", data, offset)
+        return list(struct.unpack(f"<{(end - begin) // 4}i", server.read(begin, end - begin))) if end > begin else []
+    ids, base, current = vector(0x28), vector(0x38), vector(0x48)
+    entries = []
+    for slot, spell in enumerate(ids):
+        code = code_name(server.word(table + spell * 0x30))
+        entries.append(f"{code}:{base[slot] if slot < len(base) else -1}:{current[slot] if slot < len(current) else -1}")
+    return " ".join(["K", str(index), *[str(word(0x84 + k * 4)) for k in range(4)], *entries])
 
 
 def call_game_function(server, address, arguments, timeout=5.0):
@@ -183,6 +202,7 @@ def main():
                     name, arguments = EVENTS[pc]
                     numbers = [
                         code_name(values[r]) if name == "add" and r == "a2"
+                        else code_name(server.word(values[r])) if name == "cast"
                         else str(struct.unpack("<i", struct.pack("<I", values[r]))[0])
                         for r in arguments
                     ]

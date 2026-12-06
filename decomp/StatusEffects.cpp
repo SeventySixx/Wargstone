@@ -33,6 +33,11 @@ void StartTurn(Combatant& combatant, Combatant& enemy, int turn_number) {
     std::erase_if(combatant.effects,
                   [](ActiveEffect& effect) { return effect.duration > 0 && --effect.duration == 0; });
     combatant.spells_allowed = true;
+    // [Letta] 0x00164318: a inizio turno scendono di uno i tempi di attesa positivi dell'AVVERSARIO (il record
+    // con indice 0 se tocca al giocatore 1, altrimenti il record 1), non quelli di chi inizia.
+    for (int& wait : enemy.spell_cooldown) {
+        if (wait > 0) --wait;
+    }
     RunHooks(HookKind::StartTurn, turn_number, 0, combatant, enemy);
 }
 

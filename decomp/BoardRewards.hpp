@@ -66,6 +66,12 @@ struct Combatant {
     std::array<int, 4> resistance{};   // record +0x94, ADD_TEMP_RESISTANCE
     std::vector<ActiveEffect> effects;  // i loro gestori precedono quelli degli oggetti
     bool spells_allowed = true;         // record +0x14
+    // Incantesimi (decomp/Spells.hpp): codici in ordine di slot (+0x28), tempi di attesa base (+0x38, dal campo
+    // `cooldown` dell'XML) e correnti (+0x48), resistenze agli incantesimi per elemento (+0x84, [Da chiarire] da dove
+    // arrivino).
+    std::vector<std::string> spells;
+    std::vector<int> spell_cooldown_base, spell_cooldown;
+    std::array<int, 4> spell_resistance{};
     // Record +0x10 ([Letta] 0x001ab6d8, 0x001be8f8): diverso da 0 per l'eroe, 0 per i mostri
     // ([Verificato] sul bonus: l'eroe lo riceve, il mostro no). Significato esatto [Da chiarire].
     bool is_character = false;

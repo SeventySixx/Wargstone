@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "ScriptHost.hpp"
+#include "Spells.hpp"
 #include "TurnOrder.hpp"
 
 using namespace wargstone;
@@ -165,7 +166,7 @@ int main(int argc, char** argv) {
                 std::istringstream extra_fields(lines[next]);
                 std::string tag;
                 extra_fields >> tag;
-                if (tag == "F") continue;
+                if (tag == "F" || tag == "K") continue;  // K: incantesimi, tempi di attesa (vedi docs/analysis/spells.md)
                 if (tag == "I") {  // oggetti registrati: usati se non indicati sulla riga di comando
                     std::size_t owner = 0;
                     extra_fields >> owner;
@@ -447,11 +448,118 @@ int main(int argc, char** argv) {
         }
     }
     if (swaps) std::printf("scambi %d; mosse illecite controllate %d (diverse %d)\n", swaps, illegal_checked, illegal_different);
+    // Incantesimi (EVENTO cast, EVENTO turn e righe K): costo pagato, tempo di attesa dopo il lancio e discesa dei
+    // tempi di attesa all'inizio dei turni. Gli XML degli incantesimi si leggono da analysis/pak/Assets/Spells.
+    int spell_casts = 0, spell_different = 0, wait_checks = 0, wait_different = 0;
+    {
+        SpellTable table;
+        const auto snapshot = [&](std::size_t from) {  // righe E e K che seguono la riga `from`, fino al prossimo evento
+            std::vector<Combatant> out(2);
+            for (std::size_t j = from + 1; j < lines.size() && lines[j].rfind("EVENTO", 0) != 0 && lines[j][0] != 'S'; ++j) {
+                std::istringstream row(lines[j]);
+                std::string tag;
+                std::size_t who;
+                row >> tag >> who;
+                if (who >= out.size()) continue;
+                Combatant& c = out[who];
+                c.index = static_cast<int>(who);
+                if (tag == "E") {
+                    int allowed, skipped;
+                    row >> allowed >> c.life >> c.max_life;
+                    for (int& m : c.mana) row >> m;
+                    c.spells_allowed = allowed != 0;
+                    (void)skipped;
+                } else if (tag == "K") {
+                    for (int& r : c.spell_resistance) row >> r;
+                    for (std::string entry; row >> entry;) {
+                        const std::string code = entry.substr(0, 4);
+                        const std::size_t a = entry.find(':'), b = entry.find(':', a + 1);
+                        c.spells.push_back(code);
+                        c.spell_cooldown_base.push_back(std::stoi(entry.substr(a + 1, b - a - 1)));
+                        c.spell_cooldown.push_back(std::stoi(entry.substr(b + 1)));
+                        if (!table.Find(code)) table.LoadXmlFile("analysis/pak/Assets/Spells/" + code + ".xml");
+                    }
+                }
+            }
+            return out;
+        };
+        const auto current_after = [&](std::size_t from) {  // giocatore di turno nella prima riga S successiva
+            for (std::size_t j = from + 1; j < lines.size(); ++j) {
+                if (lines[j][0] != 'S') continue;
+                std::istringstream row(lines[j]);
+                std::string skip;
+                row >> skip;
+                for (int k = 0; k < cGridManager::kWidth * cGridManager::kRows + 64; ++k) row >> skip;
+                int current = -1;
+                row >> current;
+                return current;
+            }
+            return -1;
+        };
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            const bool cast = lines[i].rfind("EVENTO cast ", 0) == 0, turn = lines[i] == "EVENTO turn";
+            if (!cast && !turn) continue;
+            std::vector<Combatant> before = snapshot(i);
+            if (cast) {
+                const std::string code = lines[i].substr(12, 4);
+                std::size_t before_event = i;  // evento precedente (le righe E, I, K dello stato lo separano)
+                while (before_event > 0 && lines[before_event - 1].rfind("EVENTO", 0) != 0 && lines[before_event - 1][0] != 'S') --before_event;
+                const bool monster = before_event > 0 && lines[before_event - 1].rfind("EVENTO ai_cast", 0) == 0;
+                // Stato dopo il lancio: la prima riga after_swap successiva.
+                std::size_t end = i + 1;
+                while (end < lines.size() && lines[end].rfind("EVENTO after_swap", 0) != 0) ++end;
+                if (end >= lines.size() || before.size() < 2) continue;
+                std::vector<Combatant> after = snapshot(end);
+                Combatant& mage = before[monster ? 1 : 0];
+                Combatant& foe = before[monster ? 0 : 1];
+                const Spell* spell = table.Find(code);
+                int slot = -1;
+                for (std::size_t s = 0; s < mage.spells.size(); ++s) if (mage.spells[s] == code) slot = static_cast<int>(s);
+                if (!spell || slot < 0) continue;
+                ++spell_casts;
+                std::vector<Combatant*> enemies{&foe};
+                cDice resist(0);
+                const Spell& cost_spell = *spell;
+                CastSlot(mage, foe, enemies, *spell, slot, resist, [&] { PayCost(mage, cost_spell.cost); return true; });
+                const Combatant& real = after[monster ? 1 : 0];
+                if (mage.mana != real.mana || mage.spell_cooldown != real.spell_cooldown) {
+                    ++spell_different;
+                    std::printf("lancio %s riga %zu: mana previsti %d,%d,%d,%d registrati %d,%d,%d,%d; attesa prevista %d registrata %d%s",
+                                code.c_str(), i, mage.mana[0], mage.mana[1], mage.mana[2], mage.mana[3], real.mana[0],
+                                real.mana[1], real.mana[2], real.mana[3], mage.spell_cooldown[slot],
+                                real.spell_cooldown[slot], "\n");
+                }
+            } else {
+                const int next = current_after(i);
+                std::size_t after_row = i + 1;
+                while (after_row < lines.size() && lines[after_row][0] != 'E') ++after_row;
+                if (next < 0 || next > 1 || before.size() < 2) continue;
+                // Dopo `turn` il record successivo con righe E è l'evento seguente: cercare la riga evento.
+                std::size_t following = i + 1;
+                while (following < lines.size() && lines[following].rfind("EVENTO", 0) != 0 && lines[following][0] != 'S') ++following;
+                if (following >= lines.size()) continue;
+                std::vector<Combatant> after = snapshot(following);
+                if (after[0].spells.empty() && after[1].spells.empty()) continue;
+                StartTurn(before[next], before[1 - next], 0);
+                for (int p = 0; p < 2; ++p) {
+                    ++wait_checks;
+                    if (before[p].spell_cooldown != after[p].spell_cooldown) {
+                        ++wait_different;
+                        std::printf("attesa diversa riga %zu giocatore %d%s", i, p, "\n");
+                    }
+                }
+            }
+        }
+    }
+    if (spell_casts || wait_checks) {
+        std::printf("lanci %d (diversi %d); attese dopo i turni %d (diverse %d)%s", spell_casts, spell_different, wait_checks,
+                    wait_different, "\n");
+    }
     std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
     if (chance_steps) std::printf("passi con tiri di probabilità %d (consumo diverso in %d)\n", chance_steps, chance_mismatch);
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
-    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different ? 1 : 0;
+    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different ? 1 : 0;
 }
