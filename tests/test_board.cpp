@@ -452,6 +452,18 @@ Fav = {OnReceiveXP = OnReceiveXP}
         mage.spells_allowed = false;
         CHECK(ChooseMonsterSpell(mage, table, 2, dice, yes) == -1);
     }
+    // Modalità 4 (0x001ab314): contatore di mosse, mossa illecita e funzione di ritorno.
+    {
+        TutorialMoves moves;
+        moves.moves_left = 2;
+        moves.callback = "T1_Done";
+        std::string called;
+        const auto call = [&](const std::string& name) { called = name; };
+        CHECK(FinishTutorialResolution(moves, call) == BoardState::Resolve && moves.moves_left == 1 && called.empty());
+        MarkIllegalSwap(moves);  // la mossa illecita non si conta
+        CHECK(FinishTutorialResolution(moves, call) == BoardState::PlayerInput && moves.moves_left == 1 && !moves.illegal_move);
+        CHECK(FinishTutorialResolution(moves, call) == BoardState::End && called == "T1_Done" && moves.moves_left == 0);
+    }
     // Rune: codice 'J' + base + modificatore + potere, tabella JXXX e dati calcolati (0x001beba8, 0x001bedd0).
     {
         RuneTable table;
