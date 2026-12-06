@@ -549,7 +549,16 @@ int main(int argc, char** argv) {
                 if (next < 0 || next > 1 || before.size() < 2) continue;
                 // Dopo `turn` il record successivo con righe E è l'evento seguente: cercare la riga evento.
                 std::size_t following = i + 1;
-                while (following < lines.size() && lines[following].rfind("EVENTO", 0) != 0 && lines[following][0] != 'S') ++following;
+                // Gli eventi duration, clear e add dentro l'inizio del turno (effetti che cambiano la propria durata o si
+                // tolgono) sono a metà del turno: il confronto va fatto sul primo evento che non è interno.
+                const auto inner = [&](std::size_t row) {
+                    return lines[row].rfind("EVENTO duration", 0) == 0 || lines[row].rfind("EVENTO clear", 0) == 0 ||
+                           lines[row].rfind("EVENTO add", 0) == 0;
+                };
+                while (following < lines.size() &&
+                       ((lines[following].rfind("EVENTO", 0) != 0 && lines[following][0] != 'S') || inner(following))) {
+                    ++following;
+                }
                 if (following >= lines.size()) continue;
                 std::vector<Combatant> after = snapshot(following);
                 if (after[0].spells.empty() && after[1].spells.empty()) continue;
@@ -573,10 +582,17 @@ int main(int argc, char** argv) {
                         same_effects = before[p].effects[e].code == after[p].effects[e].code &&
                                        before[p].effects[e].duration == after[p].effects[e].duration;
                     }
-                    if (before[p].spells_allowed != after[p].spells_allowed || !same_effects) {
+                    if (before[p].spells_allowed != after[p].spells_allowed || !same_effects || before[p].mana != after[p].mana) {
                         ++lock_different;
-                        std::printf("blocco o durate diversi riga %zu giocatore %d: previsto %d, registrato %d (effetti %s)\n", i, p,
-                                    before[p].spells_allowed, after[p].spells_allowed, same_effects ? "uguali" : "diversi");
+                        const auto list = [](const Combatant& c) {
+                            std::string text;
+                            for (const ActiveEffect& e : c.effects) text += e.code + ":" + std::to_string(e.duration) + " ";
+                            return text;
+                        };
+                        std::printf("blocco o durate diversi riga %zu giocatore %d: previsto %d, registrato %d; effetti previsti [%s] registrati [%s] mana previsti %d,%d,%d,%d registrati %d,%d,%d,%d\n", i, p,
+                                    before[p].spells_allowed, after[p].spells_allowed, list(before[p]).c_str(), list(after[p]).c_str(),
+                                    before[p].mana[0], before[p].mana[1], before[p].mana[2], before[p].mana[3],
+                                    after[p].mana[0], after[p].mana[1], after[p].mana[2], after[p].mana[3]);
                     }
                 }
             }
@@ -593,5 +609,5 @@ int main(int argc, char** argv) {
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
-    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different ? 1 : 0;
+    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different ? 1 : 0;
 }
