@@ -7,6 +7,9 @@ Scrive le righe S di pcsx2_trace_board.py (lette da tests/replay_board.cpp) e ri
   F jolly turno_extra moltiplicatori   (indicatori +0x384..+0x386 del tabellone)
   Y valore_a_16_bit risultato  tiro del dado degli script (PERCENTILE_CHANCE_SYNC, GET_RANDOM_SYNC)
   I giocatore Llivello CODICE...  livello (+0x54) e oggetti equipaggiati (cCharacter +0x88, 4 indici)
+Con --inject CODICE:GIOCATORE:COPIE:DOPO_PASSI il gioco esegue la propria funzione di aggiunta effetto
+(0x001647f0, durata della definizione) all'inizio di una risoluzione, dopo quel numero di passi: serve
+per provare effetti che nessuna fonte del giocatore applica. Il resto dello stato è ripristinato.
 Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
 """
 import argparse
@@ -25,6 +28,8 @@ EVENTS = {
     0x00184708: ("extra", ("a1", "a2")),  # attivo, notifica
 }
 PLAYERS = 0x002F5A68
+ADD_EFFECT = 0x001647F0   # (giocatori, indice, codice, durata o -1)
+SAFE_RETURN = 0x001835C8  # cStatusEffectManager::vf01, mai raggiunto altrimenti: ritorno della chiamata
 SYNC_ROLLS = (0x001C13EC, 0x001C00CC)  # ritorno dell'estrazione in PERCENTILE_CHANCE_SYNC e GET_RANDOM_SYNC
 SYNC_DICE_GP_OFFSET = -0x7178  # puntatore a un oggetto da 0x18 byte, dado a +4 (0x001b2958)
 MANAGER_GP_OFFSET = -0x75A0  # cStatusEffectManager, 0x001836b0
@@ -61,11 +66,50 @@ def players_state(server, gp):
     return lines
 
 
+def call_game_function(server, address, arguments, timeout=5.0):
+    """Esegue una funzione del gioco dal punto in cui la CPU è ferma; poi ripristina i registri."""
+    regs = server.call("read_registers", category=0)["data"]["GPR"]["regs"]
+    saved = [(index, r["value"]) for index, r in enumerate(regs)]
+    pc = int(server.call("status")["data"]["pc"], 16)
+    for index, value in enumerate(arguments, start=4):  # a0..a3
+        server.call("write_register", category=0, index=index, value=hex(value))
+    server.call("write_register", category=0, index=31, value=hex(SAFE_RETURN))
+    server.call("set_breakpoint", address=SAFE_RETURN)
+    server.call("set_pc", value=address)
+    server.call("resume")
+    end = time.monotonic() + timeout
+    try:
+        while time.monotonic() < end:
+            status = server.call("status")["data"]
+            if status["paused"] and int(status["pc"], 16) == SAFE_RETURN:
+                return
+            time.sleep(0.005)
+        raise RuntimeError("la funzione del gioco non è tornata")
+    finally:
+        server.call("remove_breakpoint", address=SAFE_RETURN)
+        for index, value in saved:
+            server.call("write_register", category=0, index=index, value=value)
+        server.call("set_pc", value=pc)
+
+
+def inject(server, code, player, copies):
+    players = server.word(PLAYERS)
+    packed = int.from_bytes(code.encode("ascii"), "little")
+    for _ in range(copies):
+        call_game_function(server, ADD_EFFECT, [players, player, packed, 0xFFFFFFFFFFFFFFFF])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minutes", type=float, default=30)
     parser.add_argument("--log", required=True)
+    parser.add_argument("--inject", action="append", default=[], metavar="CODICE:GIOCATORE:COPIE:DOPO_PASSI")
     args = parser.parse_args()
+    pending = []
+    for item in args.inject:
+        code, player, copies, after = item.split(":")
+        pending.append([int(after), code, int(player), int(copies)])
+    steps = 0
 
     server = DebugServer()
     sites = {STEP, *EVENTS, *SYNC_ROLLS}
@@ -89,6 +133,11 @@ def main():
                     server.call("resume")
                     continue
                 if pc == STEP:
+                    steps += 1
+                    for item in [i for i in pending if steps > i[0]]:
+                        pending.remove(item)
+                        out.write(f"EVENTO inject {item[1]} {item[2]} {item[3]}\n")
+                        inject(server, item[1], item[2], item[3])
                     grid = values["a0"]
                     flags = server.read(grid + 0x384, 3)
                     lines = [step_state(server, grid), "F " + " ".join(map(str, flags))]
