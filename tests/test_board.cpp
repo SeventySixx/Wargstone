@@ -244,6 +244,28 @@ int main() {
     CHECK(effects.Load("T3", "SET_WILDCARD_CHANCE_ENABLED(0) SET_EXTRATURN_CHANCE_ENABLED(0)"));
     CHECK(effects.Load("T4", "ADD_STATUS_EFFECT_AND_DURATION(1, 'EVEN', 9.7)"));
     CHECK(healthy.effects.size() == 1 && healthy.effects[0].duration == 9);
+    // IS_GAME_OVER restituisce un booleano ([Letta] 0x001c0ec8): `not IS_GAME_OVER()` vale vero a partita in corso.
+    CHECK(effects.Load("T5", "assert(IS_GAME_OVER() == false and not IS_GAME_OVER()) T5 = {}"));
+    // Come Favored: un tiro per punto di esperienza, cura se <= 50; con i tiri 77, 78, 38 cura 1.
+    CHECK(effects.Load("FAV", R"lua(
+local function OnReceiveXP(value, idx)
+  if not IS_GAME_OVER() then
+    local heal = 0
+    for i = 1, value do
+      if PERCENTILE_CHANCE_SYNC() <= 50 then heal = heal + 1 end
+    end
+    if 0 < heal then ADD_LIFE(idx, heal) end
+  end
+  return value
+end
+Fav = {OnReceiveXP = OnReceiveXP}
+)lua"));
+    Combatant favored;
+    favored.life = 100;
+    favored.max_life = 137;
+    favored.effects.push_back({"EFAV", 5, effects.Hooks("Fav")});
+    random.Force({49909, 50637, 24884});
+    CHECK(RunHooks(HookKind::ReceiveXp, 3, 0, favored, healthy) == 3 && favored.life == 101);
     CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;
 }

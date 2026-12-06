@@ -64,7 +64,12 @@ def combatants(server):
 
 def last_raw_value(server, grid):
     """Parola appena consumata dallo stato MT del dado della griglia, già temperata."""
-    state = server.word(grid + 0x38C + 8)
+    return raw_value(server, grid + 0x38C)
+
+
+def raw_value(server, dice):
+    """Parola appena consumata dallo stato MT di un cDice (stato a +8), già temperata."""
+    state = server.word(dice + 8)
     y = server.word(server.word(state + 0x9C0) - 4)
     y ^= y >> 11
     y ^= (y << 7) & 0x9D2C5680

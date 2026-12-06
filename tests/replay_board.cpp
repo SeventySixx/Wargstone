@@ -2,6 +2,7 @@
 // Uso: replay_board FILE [giocatore:OGGETTO ...] (i file catturati restano in analysis/).
 // Gli script degli oggetti si leggono da analysis/lua_src (non versionati).
 #include <cstdio>
+#include <deque>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -51,7 +52,7 @@ int main(int argc, char** argv) {
     int steps = 0, predicted = 0, different = 0;
     cDice unused(0);
     std::vector<Combatant> predicted_players;
-    int reward_checks = 0, reward_different = 0;
+    int reward_checks = 0, reward_different = 0, steps_with_rolls = 0, starved_steps = 0;
     for (; at < lines.size(); ++at) {
         line = lines[at];
         std::istringstream fields(line);
@@ -219,9 +220,28 @@ int main(int argc, char** argv) {
                     Battle battle{&expected, &sync_grid, &sync_chance, {&mine, &other}};
                     battle.current = current;
                     scripts.SetBattle(&battle);
+                    // Tiri del dado degli script registrati tra questo passo e il successivo.
+                    std::deque<std::uint32_t> recorded;
+                    for (std::size_t next = at + 1; next < lines.size() && lines[next][0] != 'S'; ++next) {
+                        if (lines[next][0] != 'Y') continue;
+                        std::istringstream roll(lines[next].substr(1));
+                        std::uint32_t raw;
+                        roll >> raw;
+                        recorded.push_back(raw);
+                    }
+                    const bool have_rolls = !recorded.empty();
+                    if (have_rolls) script_dice.Force(std::move(recorded));
+                    const int starved_before = script_dice.Starved();
                     for (const Match& match : matches) ApplyLineRewards(match.line, mine, other, unused);
                     for (const Gem gem : exploded) ApplyExplodedGem(gem, mine, other);
                     scripts.SetBattle(nullptr);
+                    if (have_rolls) {
+                        ++steps_with_rolls;
+                        if (script_dice.Starved() != starved_before) {
+                            ++starved_steps;
+                            std::printf("passo %d: tiri registrati insufficienti\n", steps);
+                        }
+                    }
                 } else {
                     predicted_players.clear();
                 }
@@ -237,5 +257,8 @@ int main(int argc, char** argv) {
     for (const std::string& error : scripts.errors()) std::printf("errore script: %s\n", error.c_str());
     std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
+    if (steps_with_rolls) {
+        std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
+    }
     return bad_matches || bad_rolls || different || reward_different ? 1 : 0;
 }
