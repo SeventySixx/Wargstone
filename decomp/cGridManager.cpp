@@ -131,7 +131,8 @@ bool cGridManager::PlaceChanceWildcard(const Match& match, cDice& dice) {
     return true;
 }
 
-bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded) {
+bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded,
+                                 bool long_lines) {
     Marks matched{};
     for (const Match& match : matches) {
         for (int i = 0; i < match.line.length; ++i) {
@@ -145,11 +146,11 @@ bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice,
         for (int i = 0; i < match.line.length; ++i) {
             set(match.x + i * dx, match.y + i * dy, Gem::Empty);
         }
-        if (match.line.length >= 5) {
+        if (long_lines && match.line.length >= 5) {
             set(match.x + 2 * dx, match.y + 2 * dy, RandomWildcard(dice));
         }
         Explode(match.line.red_skulls, matched, exploded);
-        extra_turn = extra_turn || match.line.length >= 4;
+        extra_turn = extra_turn || (long_lines && match.line.length >= 4);
     }
     return extra_turn;
 }
@@ -241,12 +242,25 @@ Gem CommonGem(int roll) {
 
 }  // namespace
 
+GemSource& CurrentGemSource() {
+    static GemSource source;
+    return source;
+}
+
+void SetGemSource(GemSource source) { CurrentGemSource() = std::move(source); }
+
 Gem RandomInitialGem(cDice& dice) {
+    if (CurrentGemSource()) {
+        if (const int custom = CurrentGemSource()(true); custom >= 0) return static_cast<Gem>(custom);
+    }
     const int roll = dice.Roll(1, 99);
     return roll < 99 ? CommonGem(roll) : Gem::RedSkull;
 }
 
 Gem RandomIncomingGem(cDice& dice, bool mode_five) {
+    if (CurrentGemSource()) {
+        if (const int custom = CurrentGemSource()(false); custom >= 0) return static_cast<Gem>(custom);
+    }
     const int roll = dice.Roll(1, mode_five ? 102 : 101);
     if (roll < 99) return CommonGem(roll);
     if (roll < 100) return Gem::RedSkull;

@@ -205,7 +205,7 @@ int DestroyGem(lua_State* L) {
     }
     const Match match = battle.grid->SingleGem(x, y);
     std::vector<Gem> exploded;
-    battle.grid->RemoveMatches({match}, *battle.grid_dice, &exploded);
+    battle.grid->RemoveMatches({match}, *battle.grid_dice, &exploded, battle.flags.long_lines);
     if (ApplyLineRewards(match.line, *active, *enemy, *battle.chance_dice).extra_turn) battle.extra_turn = true;
     for (const Gem gem : exploded) ApplyExplodedGem(gem, *active, *enemy);
     return 0;
@@ -372,6 +372,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"SET_EXTRATURN_CHANCE_ENABLED", SetRewardFlag<&RewardFlags::extra_turn_chance>},
         {"SET_DAMAGE_MULTIPLIER_ENABLED", SetRewardFlag<&RewardFlags::multipliers>},
         {"SET_ILLEGAL_MOVE_DAMAGE_ENABLED", SetRewardFlag<&RewardFlags::illegal_move_damage>},
+        {"SET_45_PATTERN_ENABLED", SetRewardFlag<&RewardFlags::long_lines>},
         {"CLEAR_STATUS_EFFECTS", ClearEffects}, {"DISALLOW_SPELLS_THIS_TURN", DisallowSpells},
         {"GET_ENEMY", GetEnemy}, {"ADD_TEMP_SKILL", TempSkill}, {"ADD_TEMP_RESISTANCE", TempResistance}, {"GET_CHARACTER_ID", CharacterId},
         {"GET_CURRENT_RUNE_CODE", RuneCode}, {"GET_CURRENT_RUNE_BASEDATA", RuneBaseData},
@@ -436,6 +437,73 @@ bool ScriptHost::AddEffect(Combatant& combatant, const std::string& code, int du
     AddStatusEffect(combatant, {code, duration < 0 ? definition.duration : duration, Hooks(definition.object)},
                     definition.max_stack);
     return true;
+}
+
+int ScriptHost::CallBattleFunction(const std::string& table, const std::string& function, int first, int second,
+                                   bool has_second, bool want_result, Combatant* owner, Combatant* other) {
+    const auto previous = combatants_;
+    if (owner) combatants_[owner->index] = owner;
+    if (other) combatants_[other->index] = other;
+    const int top = lua_gettop(state_);
+    int result = want_result ? -1 : 0;
+    lua_pushstring(state_, table.c_str());
+    lua_gettable(state_, LUA_GLOBALSINDEX);
+    if (!lua_istable(state_, -1)) {
+        errors_.push_back("tabella non definita: " + table);
+    } else {
+        lua_pushstring(state_, function.c_str());
+        lua_gettable(state_, -2);
+        if (lua_isfunction(state_, -1)) {
+            lua_pushnumber(state_, static_cast<lua_Number>(first));
+            if (has_second) lua_pushnumber(state_, static_cast<lua_Number>(second));
+            if (lua_pcall(state_, has_second ? 2 : 1, want_result ? 1 : 0, 0) != 0) {
+                errors_.emplace_back(lua_tostring(state_, -1));
+            } else if (want_result) {
+                if (lua_isnumber(state_, -1)) {
+                    result = static_cast<int>(lua_tonumber(state_, -1));
+                } else {
+                    errors_.push_back("risultato non numerico: " + table + "." + function);
+                    result = 0;
+                }
+            }
+        }
+    }
+    lua_settop(state_, top);
+    combatants_ = previous;
+    return result;
+}
+
+void ScriptHost::SetBattleScript(const BattleScript& script) {
+    if (script.table.empty()) {
+        SetBattleScriptHooks({});
+        SetGemSource({});
+        return;
+    }
+    std::vector<Hook> hooks;
+    const auto add = [&](HookKind kind, const std::string& function) {
+        if (function.empty()) return;
+        hooks.push_back({kind, [this, table = script.table, function, kind](int value, int, Combatant& owner,
+                                                                         Combatant& other) {
+                             // StartTurn passa (personaggio, turno); gli altri solo il personaggio.
+                             CallBattleFunction(table, function, owner.index, value, kind == HookKind::StartTurn,
+                                                false, &owner, &other);
+                             return value;
+                         }});
+    };
+    add(HookKind::StartTurn, script.start_turn);
+    add(HookKind::StartBattle, script.start_battle);
+    add(HookKind::Victory, script.victory);
+    add(HookKind::Defeat, script.defeat);
+    add(HookKind::Match4, script.match4);
+    add(HookKind::Match5, script.match5);
+    SetBattleScriptHooks(std::move(hooks));
+    if (script.gem.empty()) {
+        SetGemSource({});
+    } else {
+        SetGemSource([this, table = script.table, function = script.gem](bool initial) {
+            return CallBattleFunction(table, function, initial ? 1 : 0, 0, false, true, nullptr, nullptr);
+        });
+    }
 }
 
 std::vector<Hook> ScriptHost::Hooks(const std::string& code) {

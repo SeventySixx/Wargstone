@@ -82,6 +82,10 @@ int Resistance(Combatant& combatant, int element, int base = 0);
 // [Letta] 0x00186348: applica in ordine i gestori di un tipo. Un tipo già in esecuzione non
 // viene richiamato ([Letta] per gli oggetti, 0x00199948; [Ipotesi] per gli effetti).
 int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant& other);
+// [Letta] 0x00186348 (fine di vf09): dopo effetti e oggetti, per i soli eventi StartBattle, Victory, Defeat,
+// StartTurn, Match4 e Match5 si richiamano le funzioni dello script globale di battaglia impostato da
+// QUEST_BATTLE_CUSTOM. Vuoto = nessuno script. Non è lo stato originale (stringhe a 0x002fa190), ma l'equivalente.
+void SetBattleScriptHooks(std::vector<Hook> hooks);
 // [Letta] 0x001868e0: abilità dopo i modificatori, al massimo 999.
 int Skill(Combatant& combatant, int index);
 // [Letta] come ADD_MANA_* (0x001bce78): modificatori, somma, limite al massimo.
@@ -116,6 +120,7 @@ struct RewardFlags {
     bool extra_turn_chance = true;  // +0x385
     bool multipliers = true;        // +0x386
     bool illegal_move_damage = true;  // +0x38b
+    bool long_lines = true;           // +0x389 (SET_45_PATTERN_ENABLED, [Letta] 0x001c1500): eventi e turno extra delle linee da 4 e 5
 };
 
 // extra_turn_pending: turno extra già ottenuto (+0x2e), il tiro non lo notifica di nuovo.

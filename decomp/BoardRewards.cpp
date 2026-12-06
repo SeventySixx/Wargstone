@@ -44,7 +44,14 @@ void Give(int kind, int value, Combatant& active, Combatant& enemy) {
     }
 }
 
+std::vector<Hook>& BattleScriptHooks() {
+    static thread_local std::vector<Hook> hooks;
+    return hooks;
+}
+
 }  // namespace
+
+void SetBattleScriptHooks(std::vector<Hook> hooks) { BattleScriptHooks() = std::move(hooks); }
 
 int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant& other) {
     static thread_local unsigned running = 0;
@@ -57,6 +64,15 @@ int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant&
         hooks.insert(hooks.end(), effect.hooks.begin(), effect.hooks.end());
     }
     hooks.insert(hooks.end(), owner.hooks.begin(), owner.hooks.end());
+    // Lo script globale agisce dopo gli oggetti ed è l'unico che non appartiene al personaggio.
+    switch (kind) {
+        case HookKind::StartBattle: case HookKind::Victory: case HookKind::Defeat:
+        case HookKind::StartTurn: case HookKind::Match4: case HookKind::Match5:
+            hooks.insert(hooks.end(), BattleScriptHooks().begin(), BattleScriptHooks().end());
+            break;
+        default:
+            break;
+    }
     for (const Hook& hook : hooks) {
         if (hook.kind == kind) value = hook.run(value, element, owner, other);
     }
@@ -88,7 +104,7 @@ RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatan
         RunHooks(HookKind::ExtraTurn, 0, 0, active, enemy);
     };
     // [Letta] 0x001ac2d8: gli eventi delle linee lunghe precedono i premi.
-    if (line.length >= 4) {
+    if (flags.long_lines && line.length >= 4) {
         RunHooks(line.length == 4 ? HookKind::Match4 : HookKind::Match5, 0, 0, active, enemy);
         extra_turn();
     }

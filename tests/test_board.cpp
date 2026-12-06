@@ -376,6 +376,87 @@ Fav = {OnReceiveXP = OnReceiveXP}
         RunHooks(HookKind::StartBattle, 0, 0, wearer, wearer);
         CHECK(wearer.max_life == 24 && host.current_item().empty());
     }
+    // Script globale di battaglia (QUEST_BATTLE_CUSTOM): gestori dopo gli oggetti e sorgente delle gemme.
+    {
+        cDice sync(6), grid(7);
+        ScriptHost host(sync);
+        CHECK(host.Load("QT", "calls = {}\n"
+                              "QT = {Turn = function(idx, turn) table.insert(calls, 'T' .. idx .. ':' .. turn) end,\n"
+                              "      Start = function(idx) table.insert(calls, 'S' .. idx) end,\n"
+                              "      M4 = function(idx) table.insert(calls, 'M' .. idx) end,\n"
+                              "      Gem = function(initial) if initial == 1 then return 5 end return -1 end}\n"));
+        Combatant owner, other;
+        owner.index = 3;
+        other.index = 4;
+        std::vector<int> order;
+        owner.hooks.push_back({HookKind::StartTurn, [&](int value, int, Combatant&, Combatant&) {
+                                   order.push_back(1);
+                                   return value;
+                               }});
+        BattleScript script;
+        script.table = "QT";
+        script.start_turn = "Turn";
+        script.start_battle = "Start";
+        script.match4 = "M4";
+        script.gem = "Gem";
+        host.SetBattleScript(script);
+        RunHooks(HookKind::StartTurn, 7, 0, owner, other);
+        RunHooks(HookKind::StartBattle, 0, 0, owner, other);
+        RunHooks(HookKind::Match4, 0, 0, owner, other);
+        RunHooks(HookKind::Match5, 0, 0, owner, other);   // nome vuoto: saltato
+        RunHooks(HookKind::GiveDamage, 4, 0, owner, other);  // tipo senza script globale
+        CHECK(host.Load("CHK", "assert(table.getn(calls) == 3 and calls[1] == 'T3:7' and calls[2] == 'S3' and calls[3] == 'M3')\n"));
+        CHECK(order == std::vector<int>{1} && host.errors().empty());
+        // Gemme: l'iniziale è sostituita (5), quelle in arrivo ripiegano sul dado (negativo).
+        CHECK(RandomInitialGem(grid) == Gem::Skull);
+        cDice reference(7);
+        CHECK(RandomIncomingGem(grid, false) == RandomIncomingGem(reference, false));
+        // Tabella mancante: errore; funzione mancante: nulla.
+        script.table = "NONE";
+        host.SetBattleScript(script);
+        RunHooks(HookKind::StartBattle, 0, 0, owner, other);
+        CHECK(host.errors().size() == 1);
+        script.table = "";
+        host.SetBattleScript(script);  // tabella vuota: nessuno script
+        RunHooks(HookKind::StartBattle, 0, 0, owner, other);
+        CHECK(host.errors().size() == 1);
+        cDice a(9), b(9);
+        CHECK(RandomInitialGem(a) == RandomInitialGem(b));
+    }
+    // Indicatore +0x389 (SET_45_PATTERN_ENABLED): spento, le linee da 4 e 5 non hanno eventi né turno extra né gemma centrale.
+    {
+        LineMatch four;
+        four.length = 4;
+        four.totals[0] = 4;
+        Combatant a, b;
+        b.index = 1;
+        int events = 0;
+        a.hooks.push_back({HookKind::Match4, [&](int value, int, Combatant&, Combatant&) { ++events; return value; }});
+        cDice dice(5);
+        RewardFlags off;
+        off.long_lines = false;
+        off.extra_turn_chance = off.wildcard_chance = false;
+        CHECK(!ApplyLineRewards(four, a, b, dice, off).extra_turn && events == 0);
+        CHECK(ApplyLineRewards(four, a, b, dice, RewardFlags{false, false}).extra_turn && events == 1);
+        cGridManager flat;
+        for (int x = 0; x < 5; ++x) flat.set(x, 0, Gem::Skull);
+        cDice grid_dice(3);
+        Match five;
+        five.line.length = 5;
+        five.horizontal = true;
+        CHECK(!flat.RemoveMatches({five}, grid_dice, nullptr, false) && flat.at(2, 0) == Gem::Empty);
+        for (int x = 0; x < 5; ++x) flat.set(x, 0, Gem::Skull);
+        CHECK(flat.RemoveMatches({five}, grid_dice, nullptr, true) && IsWildcard(flat.at(2, 0)));
+        cDice sync(2);
+        ScriptHost host(sync);
+        std::array<Combatant, 2> pair;
+        cGridManager arena;
+        cDice gd(1), cd(2);
+        Battle battle{&arena, &gd, &cd, {&pair[0], &pair[1]}};
+        host.SetBattle(&battle);
+        CHECK(host.Load("FLAG", "SET_45_PATTERN_ENABLED(0)\n") && !battle.flags.long_lines);
+        CHECK(host.Load("FLAG2", "SET_45_PATTERN_ENABLED(1)\n") && battle.flags.long_lines);
+    }
     CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;
 }
