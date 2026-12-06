@@ -97,6 +97,10 @@ public:
     // exploded, se fornito, riceve le gemme distrutte dai teschi rossi.
     bool RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded = nullptr);
 
+    // [Letta] 0x001ad308..0x001ad460: jolly casuale di una linea sotto 5, nella cella lunghezza/2 della
+    // linea se è vuota (dopo la rimozione). [Verificato] nel gioco (posizione). true se piazzato.
+    bool PlaceChanceWildcard(const Match& match, cDice& dice);
+
     // [Verificata] 0x001aa438: le gemme scendono verso la riga 8 e dalla coda ne entrano altre
     // finché le righe 1-8 sono piene. Le animazioni non sono riprodotte.
     void Settle(IncomingGems& incoming);

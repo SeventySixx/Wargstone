@@ -114,6 +114,12 @@ RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatan
     return result;
 }
 
+void ApplyConsecutiveBonus(Combatant& active, Combatant& enemy) {
+    if (!active.is_character) return;
+    const int xp = RunHooks(HookKind::ReceiveXp, kConsecutiveBonusXp, 0, active, enemy);
+    active.xp = std::min(active.xp + xp, kCap);
+}
+
 void ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy) {
     if (IsMana(gem)) {
         Give(static_cast<int>(gem) - 1, 1, active, enemy);

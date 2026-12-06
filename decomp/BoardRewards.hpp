@@ -61,6 +61,9 @@ struct Combatant {
     std::array<int, 4> resistance{};   // record +0x94, ADD_TEMP_RESISTANCE
     std::vector<ActiveEffect> effects;  // i loro gestori precedono quelli degli oggetti
     bool spells_allowed = true;         // record +0x14
+    // Record +0x10 ([Letta] 0x001ab6d8, 0x001be8f8): diverso da 0 per l'eroe, 0 per i mostri
+    // ([Verificato] sul bonus: l'eroe lo riceve, il mostro no). Significato esatto [Da chiarire].
+    bool is_character = false;
 };
 
 // Effetti di stato (decomp/StatusEffects.cpp).
@@ -94,6 +97,14 @@ struct RewardResult {
 // [Verificata] 0x001acd38 per i valori (tiri di turno extra e jolly solo [Letta]), in battaglia normale, senza gli script che modificano i valori:
 // premi di una linea al giocatore di turno; i teschi colpiscono l'avversario.
 // chance è il secondo dado della griglia (+0x39c).
+// [Letta] 0x001ab6d8: alla quinta risoluzione consecutiva con linee (contatore +0x3ac, azzerato quando
+// non ce ne sono più) il giocatore di turno riceve 100 punti esperienza, modificati da OnReceiveXP.
+// Solo se ha il campo +0x10 ([Verificato]: eroe sì, mostro no) e se un flag globale (0x002f90a2,
+// [Da chiarire]) è attivo, qui assunto attivo.
+constexpr int kConsecutiveBonusStep = 5;
+constexpr int kConsecutiveBonusXp = 100;
+void ApplyConsecutiveBonus(Combatant& active, Combatant& enemy);
+
 // Indicatori del cGridManager che gli script possono spegnere.
 struct RewardFlags {
     bool wildcard_chance = true;    // +0x384

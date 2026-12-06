@@ -2,6 +2,7 @@
 // Uso: replay_board FILE [giocatore:OGGETTO ...] (i file catturati restano in analysis/).
 // Gli script degli oggetti si leggono da analysis/lua_src (non versionati).
 #include <cstdio>
+#include <cstdlib>
 #include <deque>
 #include <fstream>
 #include <map>
@@ -49,10 +50,10 @@ int main(int argc, char** argv) {
     // Passi di risoluzione: dal precedente si prevede la griglia del successivo.
     cGridManager expected;
     bool have_expected = false;
-    int steps = 0, predicted = 0, different = 0;
+    int steps = 0, predicted = 0, different = 0, consecutive = 0;
     cDice unused(0);
     std::vector<Combatant> predicted_players;
-    int reward_checks = 0, reward_different = 0, steps_with_rolls = 0, starved_steps = 0;
+    int reward_checks = 0, reward_different = 0, steps_with_rolls = 0, starved_steps = 0, chance_steps = 0, chance_mismatch = 0;
     for (; at < lines.size(); ++at) {
         line = lines[at];
         std::istringstream fields(line);
@@ -113,6 +114,7 @@ int main(int argc, char** argv) {
             for (std::size_t p = 0; p < players.size(); ++p) {
                 Combatant& c = players[p];
                 c.index = static_cast<int>(p);
+                c.is_character = p == 0;  // [Ipotesi] l'eroe è il giocatore 0; il campo +0x10 non è registrato
                 fields >> teams[p] >> alive[p] >> c.xp >> c.life;
                 for (int& v : c.mana) fields >> v;
                 for (int& v : c.max_mana) fields >> v;
@@ -201,12 +203,21 @@ int main(int argc, char** argv) {
                 if (wrong) {
                     ++different;
                     std::printf("passo %d: %d celle diverse dal previsto\n", steps, wrong);
+                    if (std::getenv("SHOW_DIFF")) {
+                        for (int y = 1; y < cGridManager::kRows; ++y) {
+                            for (int x = 0; x < cGridManager::kWidth; ++x) std::printf("%2d ", static_cast<int>(expected.at(x, y)));
+                            std::printf("   ");
+                            for (int x = 0; x < cGridManager::kWidth; ++x) std::printf("%2d ", static_cast<int>(grid.at(x, y)));
+                            std::printf("\n");
+                        }
+                    }
                 }
             }
             // Il bonus ai jolly (abilità 5) appartiene a chi ha il turno.
             const bool known = current >= 0 && current < static_cast<int>(players.size());
             const auto matches = grid.FindMatches(known ? BonusCurve(Skill(players[current], 5)) : 0.0f);
             have_expected = !matches.empty();
+            consecutive = have_expected ? consecutive + 1 : 0;  // [Letta] 0x001ab308 azzera, 0x001ab550 conta
             if (have_expected) {
                 std::vector<Gem> exploded;
                 grid.RemoveMatches(matches, unused, &exploded);
@@ -229,11 +240,48 @@ int main(int argc, char** argv) {
                         roll >> raw;
                         recorded.push_back(raw);
                     }
+                    // Tiri del dado di probabilità (+0x39c): turno extra e jolly casuali.
+                    std::deque<std::uint32_t> chance_rolls;
+                    for (std::size_t next = at + 1; next < lines.size() && lines[next][0] != 'S'; ++next) {
+                        if (lines[next][0] != 'C') continue;
+                        std::istringstream roll(lines[next].substr(1));
+                        std::uint32_t raw;
+                        roll >> raw;
+                        chance_rolls.push_back(raw);
+                    }
+                    const std::size_t chance_rolls_count = chance_rolls.size();
+                    const bool have_chance = !chance_rolls.empty();
+                    if (have_chance) unused.Force(std::move(chance_rolls));
+                    const int chance_starved_before = unused.Starved();
+                    if (std::getenv("SHOW_ROLLS")) {
+                        std::printf("passo %d: tiri di probabilità %zu, linee %zu, gemme esplose", steps, chance_rolls_count, matches.size());
+                        for (const Gem g : exploded) std::printf(" %d", static_cast<int>(g));
+                        std::printf("\n");
+                    }
                     const bool have_rolls = !recorded.empty();
                     if (have_rolls) script_dice.Force(std::move(recorded));
                     const int starved_before = script_dice.Starved();
-                    for (const Match& match : matches) ApplyLineRewards(match.line, mine, other, unused);
+                    for (const Match& match : matches) {
+                        const RewardResult reward = ApplyLineRewards(match.line, mine, other, unused);
+                        if (have_chance) {
+                            for (int k = 0; k < reward.wildcards; ++k) grid.PlaceChanceWildcard(match, sync_grid);  // il valore usa il dado della griglia, non quello di probabilità
+                        }
+                    }
                     for (const Gem gem : exploded) ApplyExplodedGem(gem, mine, other);
+                    if (consecutive == kConsecutiveBonusStep) ApplyConsecutiveBonus(mine, other);
+                    if (have_chance) {
+                        ++chance_steps;
+                        if (unused.Starved() != chance_starved_before || unused.Forced() != 0) {
+                            ++chance_mismatch;
+                            for (const Match& m : matches) {
+                                std::printf("   linea x=%d y=%d %s lunghezza %d totali", m.x, m.y, m.horizontal ? "orizz" : "vert", m.line.length);
+                                for (int total : m.line.totals) std::printf(" %d", total);
+                                std::printf("\n");
+                            }
+                            std::printf("passo %d: tiri di probabilità registrati e consumati diversi (avanzati %zu, mancanti %d)\n", steps,
+                                        unused.Forced(), unused.Starved() - chance_starved_before);
+                        }
+                    }
                     scripts.SetBattle(nullptr);
                     if (have_rolls) {
                         ++steps_with_rolls;
@@ -257,6 +305,7 @@ int main(int argc, char** argv) {
     for (const std::string& error : scripts.errors()) std::printf("errore script: %s\n", error.c_str());
     std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
+    if (chance_steps) std::printf("passi con tiri di probabilità %d (consumo diverso in %d)\n", chance_steps, chance_mismatch);
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
