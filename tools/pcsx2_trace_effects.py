@@ -5,6 +5,7 @@ Scrive le righe S di pcsx2_trace_board.py (lette da tests/replay_board.cpp) e ri
   EVENTO nome argomenti        turn, add, clear, duration, extra (ingresso delle funzioni)
   E giocatore consentiti vita vita_max mana[4] massimo[4] bonus[7] resistenze[4] CODICE:durata...
   F jolly turno_extra moltiplicatori   (indicatori +0x384..+0x386 del tabellone)
+  Y valore_a_16_bit risultato  tiro del dado degli script (PERCENTILE_CHANCE_SYNC, GET_RANDOM_SYNC)
   I giocatore Llivello CODICE...  livello (+0x54) e oggetti equipaggiati (cCharacter +0x88, 4 indici)
 Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
 """
@@ -12,7 +13,7 @@ import argparse
 import struct
 import time
 
-from pcsx2_trace_board import STEP, registers, step_state
+from pcsx2_trace_board import STEP, raw_value, registers, step_state
 from pcsx2_watch_gold import DebugServer
 
 # Indirizzo di ingresso: (nome, registri degli argomenti dopo this)
@@ -24,6 +25,8 @@ EVENTS = {
     0x00184708: ("extra", ("a1", "a2")),  # attivo, notifica
 }
 PLAYERS = 0x002F5A68
+SYNC_ROLLS = (0x001C13EC, 0x001C00CC)  # ritorno dell'estrazione in PERCENTILE_CHANCE_SYNC e GET_RANDOM_SYNC
+SYNC_DICE_GP_OFFSET = -0x7178  # puntatore a un oggetto da 0x18 byte, dado a +4 (0x001b2958)
 MANAGER_GP_OFFSET = -0x75A0  # cStatusEffectManager, 0x001836b0
 ITEM_TABLE = 0x002F5AF8  # *(*ITEM_TABLE): record da 0x28 byte, i primi 4 sono il codice
 
@@ -65,7 +68,7 @@ def main():
     args = parser.parse_args()
 
     server = DebugServer()
-    sites = {STEP, *EVENTS}
+    sites = {STEP, *EVENTS, *SYNC_ROLLS}
     for address in sites:
         server.call("set_breakpoint", address=address)
     count = 0
@@ -79,6 +82,12 @@ def main():
                     time.sleep(0.01)
                     continue
                 values = registers(server)
+                if pc in SYNC_ROLLS:
+                    dice = server.word(values["gp"] + SYNC_DICE_GP_OFFSET) + 4
+                    out.write(f"Y {raw_value(server, dice)} {values['v0'] & 0xFFFF}\n")
+                    out.flush()
+                    server.call("resume")
+                    continue
                 if pc == STEP:
                     grid = values["a0"]
                     flags = server.read(grid + 0x384, 3)

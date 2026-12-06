@@ -161,7 +161,11 @@ int MissTurns(lua_State* L) {
     CurrentBattle(L).missed_turns[character] = Number(L, 2);
     return 0;
 }
-int IsGameOver(lua_State* L) { Push(L, CurrentBattle(L).game_over ? 1 : 0); return 1; }
+// [Letta] 0x001c0ec8 con 0x0024aee0: restituisce un booleano (in Lua 5.0 anche 0 è vero).
+int IsGameOver(lua_State* L) {
+    lua_pushboolean(L, CurrentBattle(L).game_over);
+    return 1;
+}
 
 int GetGem(lua_State* L) {
     const auto [x, y] = Cell(L);
