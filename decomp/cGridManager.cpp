@@ -318,4 +318,32 @@ IncomingGems MakeIncomingGems(cDice& dice, bool mode_five) {
     return gems;
 }
 
+Gem cGridManager::GemFromTutorialChar(char c) {
+    switch (c) {
+        case '*': return Gem::Star;
+        case '2': return Gem::WildcardX2;
+        case '3': return Gem::WildcardX3;
+        case '4': return Gem::WildcardX4;
+        case '5': return Gem::WildcardX5;
+        case '6': return Gem::WildcardX6;
+        case '7': return Gem::WildcardX7;
+        case '8': return Gem::WildcardX8;
+        case 'B': return Gem::Water;
+        case 'G': return Gem::Earth;
+        case 'O': return Gem::Gold;
+        case 'R': return Gem::Fire;
+        case 'S': return Gem::Skull;
+        case 'X': return Gem::RedSkull;
+        case 'Y': return Gem::Air;
+        default: return Gem::Empty;
+    }
+}
+
+void cGridManager::SetTutorialRow(int index, const std::string& text) {
+    for (int x = 0; x < kWidth; ++x) {
+        const char c = x < static_cast<int>(text.size()) ? text[x] : ' ';
+        set(x, index + 1, GemFromTutorialChar(c));
+    }
+}
+
 }  // namespace wargstone

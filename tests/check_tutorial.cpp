@@ -52,6 +52,18 @@ int main(int argc, char** argv) {
     check(!battle.flags.multipliers && !battle.flags.extra_turn_chance && !battle.flags.wildcard_chance &&
               !battle.flags.long_lines && !battle.flags.illegal_move_damage,
           "T1_StartTurn spegne i cinque indicatori al primo turno");
+    // TUTORIAL_GAME_SET_GEMS (0x001c3948) ha riempito le righe 1..8 con i testi dello script.
+    {
+        const char* rows[8] = {"R**BO*RS", "*BYOBYYR", "GRGSSOS*", "YGBROBR*", "OOYR*BSO", "*YBGRRGB", "O*YGGBRY", "GRSR*YBB"};
+        bool same = true;
+        for (int y = 0; y < 8; ++y) {
+            for (int x = 0; x < cGridManager::kWidth; ++x) same = same && arena.at(x, y + 1) == cGridManager::GemFromTutorialChar(rows[y][x]);
+        }
+        check(same, "SET_GEMS di Q0T1 scrive la griglia");
+        check(arena.at(0, 1) == Gem::Fire && arena.at(1, 1) == Gem::Star && arena.at(3, 1) == Gem::Water &&
+                  arena.at(4, 1) == Gem::Gold && arena.at(7, 1) == Gem::Skull && arena.at(0, 3) == Gem::Earth,
+              "R**BO*RS e GRGSSOS*");
+    }
     host.SetBattleScript({});
     std::printf("controlli falliti %d\n", failures);
     return failures ? 1 : 0;

@@ -190,6 +190,20 @@ int SetGem(lua_State* L) {
     return 0;
 }
 
+// [Letta] 0x001c3948: otto testi, uno per riga (1..8 dall'alto), otto caratteri ciascuno. Se un argomento non è
+// una stringa l'originale scrive un messaggio nel registro e non modifica nulla.
+int TutorialSetGems(lua_State* L) {
+    Battle& battle = CurrentBattle(L);
+    if (!battle.grid) luaL_error(L, "nessun tabellone");
+    std::array<std::string, 8> rows;
+    for (int i = 0; i < 8; ++i) {
+        if (!lua_isstring(L, i + 1)) return 0;
+        rows[i] = lua_tostring(L, i + 1);
+    }
+    for (int i = 0; i < 8; ++i) battle.grid->SetTutorialRow(i, rows[i]);
+    return 0;
+}
+
 // [Letta] 0x001a95a8: la gemma è risolta come una linea di una cella per il personaggio di turno.
 int DestroyGem(lua_State* L) {
     const auto [x, y] = Cell(L);
@@ -365,6 +379,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"PERCENTILE_CHANCE_SYNC", PercentileChance}, {"GET_RANDOM_SYNC", RandomSync},
         {"EXTRA_TURN", ExtraTurn}, {"MISS_TURNS", MissTurns}, {"IS_GAME_OVER", IsGameOver},
         {"GET_GEM", GetGem}, {"SET_GEM", SetGem}, {"DESTROY_GEM", DestroyGem},
+        {"TUTORIAL_GAME_SET_GEMS", TutorialSetGems},
         {"ADD_STATUS_EFFECT", ApplyEffect}, {"ADD_STATUS_EFFECT_AND_DURATION", ApplyEffectFor},
         {"HAS_STATUS_EFFECT", HasEffect},
         {"GET_STATUS_EFFECT_INDEX", GetEffectIndex}, {"SET_STATUS_EFFECT_DURATION", SetEffectDuration},

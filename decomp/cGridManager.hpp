@@ -104,6 +104,14 @@ public:
     // [Letta] 0x001ad308..0x001ad460: jolly casuale di una linea sotto 5, nella cella lunghezza/2 della
     // linea se è vuota (dopo la rimozione). [Verificato] nel gioco (posizione). true se piazzato.
     bool PlaceChanceWildcard(const Match& match, cDice& dice);
+
+    // [Letta] 0x001a92d8 (usata da TUTORIAL_GAME_SET_GEMS, 0x001c3948): gemma di un carattere del testo.
+    // '*' stella, '2'..'8' jolly ×2..×8, 'B' acqua, 'G' terra, 'O' oro, 'R' fuoco, 'S' teschio, 'X' teschio
+    // rosso, 'Y' aria; ogni altro carattere (anche la fine del testo) lascia la cella vuota.
+    static Gem GemFromTutorialChar(char c);
+    // [Letta] 0x001a92d8: scrive la riga y = index + 1 (index 0..7) con un carattere per colonna x = 0..7.
+    // Un testo più corto dà celle vuote; [Ipotesi] oltre la fine l'originale legge dati non definiti.
+    void SetTutorialRow(int index, const std::string& text);
     // [Letta] 0x001ac2d8 (primo ciclo, 0x001a97a8): i premi si applicano linea per linea e ognuna svuota
     // per prima le proprie celle. [Verificato] nel gioco: in linee sovrapposte il jolly casuale della
     // prima viene cancellato dalla seconda. Chiamarla prima dei premi di ciascuna linea.
