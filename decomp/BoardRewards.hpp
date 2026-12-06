@@ -114,8 +114,10 @@ struct RewardResult {
 // chance è il secondo dado della griglia (+0x39c).
 // [Letta] 0x001ab6d8: alla quinta risoluzione consecutiva con linee (contatore +0x3ac, azzerato quando
 // non ce ne sono più) il giocatore di turno riceve 100 punti esperienza, modificati da OnReceiveXP.
-// Solo se ha il campo +0x10 ([Verificato]: eroe sì, mostro no) e se un flag globale (0x002f90a2,
-// [Da chiarire]) è attivo, qui assunto attivo.
+// Solo se ha il campo +0x10 ([Verificato]: eroe sì, mostro no) e se il flag globale 0x002f90a2 è attivo:
+// [Letta] è il flag della partita di combattimento (battaglia); con le partite a oggetti e a incantesimi, dove è
+// spento, la quinta risoluzione fa altro (0x00153708, 0x0012d1a8), non ricostruito. Qui assunto attivo
+// ([Verificato] indirettamente: il bonus di 100 XP si è visto in battaglia).
 constexpr int kConsecutiveBonusStep = 5;
 constexpr int kConsecutiveBonusXp = 100;
 void ApplyConsecutiveBonus(Combatant& active, Combatant& enemy);
