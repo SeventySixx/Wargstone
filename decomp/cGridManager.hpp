@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -95,7 +96,10 @@ public:
     // quadrato 3x3 (righe 1-8) salvo le celle appartenenti a linee; i teschi rossi colpiti
     // esplodono a loro volta ([Letta]). I premi delle gemme distrutte non sono ricostruiti.
     // exploded, se fornito, riceve le gemme distrutte dai teschi rossi.
-    bool RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded = nullptr);
+    // long_lines = indicatore +0x389 ([Letta] 0x001ac2d8, SET_45_PATTERN_ENABLED): spento, le linee da 4 e 5 non danno
+    // turno extra né la gemma al centro.
+    bool RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded = nullptr,
+                       bool long_lines = true);
 
     // [Letta] 0x001ad308..0x001ad460: jolly casuale di una linea sotto 5, nella cella lunghezza/2 della
     // linea se è vuota (dopo la rimozione). [Verificato] nel gioco (posizione). true se piazzato.
@@ -116,6 +120,13 @@ private:
 
     std::array<std::array<Gem, kRows>, kWidth> cells_{};
 };
+
+// [Letta] 0x001a8408 e 0x001a8570: se lo script globale di battaglia (QUEST_BATTLE_CUSTOM, quinta stringa)
+// definisce una funzione per le gemme, la si chiama prima di estrarre ([Letta] 0x001bb468): argomento 1 per il
+// riempimento iniziale, 0 per le gemme in arrivo; un risultato maggiore o uguale a 0 è la gemma e non si estrae
+// nulla dal dado del tabellone. Valore negativo = nessuna sostituzione. Vuota = nessuno script.
+using GemSource = std::function<int(bool initial)>;
+void SetGemSource(GemSource source);
 
 // [Letta] 0x001a84f0
 Gem RandomWildcard(cDice& dice);

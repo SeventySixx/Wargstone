@@ -26,6 +26,14 @@ struct Battle {
     RewardFlags flags;
 };
 
+// Script globale di battaglia ([Letta] QUEST_BATTLE_CUSTOM 0x001c7320, stringhe a 0x002fa190..0x002fa1ac): il nome
+// di una tabella Lua e di una funzione per evento. Il nome vuoto salta l'evento. Usato dai quest tutorial Q0T1 e
+// Q0T2 (gli unici nei dati). Funzione di ogni evento: (personaggio) tranne start_turn (personaggio, turno);
+// gem riceve 1 per il riempimento iniziale e 0 per le gemme in arrivo e restituisce la gemma o un valore negativo.
+struct BattleScript {
+    std::string table, start_turn, start_battle, gem, victory, defeat, match4, match5;
+};
+
 // Dati di un effetto, da Assets/StatusEffects/*.xml (id, object, duration, stack).
 struct EffectDefinition {
     std::string object;  // tabella Lua
@@ -58,6 +66,10 @@ public:
     // [Letta] 0x00199948: un oggetto con codice di 4 caratteri che inizia per 'J' (una runa) usa la tabella
     // `JXXX`; il suo codice resta quello "corrente" per GET_CURRENT_RUNE_CODE/BASEDATA/POWERDATA.
     std::vector<Hook> Hooks(const std::string& code);
+    // Imposta (o con tabella vuota toglie) lo script globale: gestori dopo gli oggetti ([Letta] 0x00186348) e
+    // sorgente delle gemme ([Letta] 0x001a8408, 0x001a8570, 0x001bb468).
+    void SetBattleScript(const BattleScript& script);
+
     // Tabella da cui GET_CURRENT_RUNE_BASEDATA e GET_CURRENT_RUNE_POWERDATA calcolano i dati.
     RuneTable& runes() { return runes_; }
     // Codice dell'oggetto di cui si sta eseguendo un gestore ("" fuori da un gestore).
@@ -75,6 +87,10 @@ public:
     cDice& sync_dice() { return sync_dice_; }
 
 private:
+    // [Letta] 0x001bb058 e simili: chiama table.function; senza tabella segnala un errore, senza funzione non fa nulla.
+    // Con result restituisce il numero della funzione ([Letta] 0x001bb468: non numerico = errore e 0, assente = -1).
+    int CallBattleFunction(const std::string& table, const std::string& function, int first, int second,
+                           bool has_second, bool want_result, Combatant* owner, Combatant* other);
     int Call(const std::string& code, HookKind kind, int value, int element, Combatant& owner, Combatant& other);
 
     lua_State* state_;

@@ -260,7 +260,7 @@ int main(int argc, char** argv) {
             consecutive = have_expected ? consecutive + 1 : 0;  // [Letta] 0x001ab308 azzera, 0x001ab550 conta
             if (have_expected) {
                 std::vector<Gem> exploded;
-                grid.RemoveMatches(matches, unused, &exploded);
+                grid.RemoveMatches(matches, unused, &exploded);  // +0x389 non registrato: assunto attivo
                 predicted_players = players;
                 int enemy = -1;
                 for (std::size_t p = 0; p < players.size() && enemy < 0; ++p) {
