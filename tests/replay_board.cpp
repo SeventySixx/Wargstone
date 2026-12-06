@@ -450,7 +450,7 @@ int main(int argc, char** argv) {
     if (swaps) std::printf("scambi %d; mosse illecite controllate %d (diverse %d)\n", swaps, illegal_checked, illegal_different);
     // Incantesimi (EVENTO cast, EVENTO turn e righe K): costo pagato, tempo di attesa dopo il lancio e discesa dei
     // tempi di attesa all'inizio dei turni. Gli XML degli incantesimi si leggono da analysis/pak/Assets/Spells.
-    int spell_casts = 0, spell_different = 0, wait_checks = 0, wait_different = 0;
+    int spell_casts = 0, spell_different = 0, wait_checks = 0, wait_different = 0, lock_checks = 0, lock_different = 0;
     {
         SpellTable table;
         const auto snapshot = [&](std::size_t from) {  // righe E e K che seguono la riga `from`, fino al prossimo evento
@@ -469,6 +469,19 @@ int main(int argc, char** argv) {
                     for (int& m : c.mana) row >> m;
                     c.spells_allowed = allowed != 0;
                     (void)skipped;
+                    for (int k = 0; k < 15; ++k) row >> skipped;  // massimi del mana, bonus delle abilità, resistenze
+                    c.effects.clear();
+                    for (std::string entry; row >> entry;) {
+                        const std::string code = entry.substr(0, 4);
+                        const auto object = effect_objects.find(code);
+                        if (object == effect_objects.end()) continue;
+                        if (!effect_hooks.count(code)) {
+                            scripts.LoadStandardScripts("analysis/lua_src/Assets");
+                            scripts.LoadFile(code, "analysis/lua_src/Assets/StatusEffects/" + object->second + ".lua");
+                            effect_hooks[code] = scripts.Hooks(object->second);
+                        }
+                        c.effects.push_back({code, std::stoi(entry.substr(5)), effect_hooks[code]});
+                    }
                 } else if (tag == "K") {
                     for (int& r : c.spell_resistance) row >> r;
                     for (std::string entry; row >> entry;) {
@@ -540,12 +553,30 @@ int main(int argc, char** argv) {
                 if (following >= lines.size()) continue;
                 std::vector<Combatant> after = snapshot(following);
                 if (after[0].spells.empty() && after[1].spells.empty()) continue;
+                // Il blocco (DISALLOW_SPELLS_THIS_TURN) agisce sul personaggio di turno della battaglia.
+                cGridManager turn_grid;
+                Battle turn_battle{&turn_grid, &sync_grid, &sync_chance, {&before[0], &before[1]}};
+                turn_battle.current = next;
+                scripts.SetBattle(&turn_battle);
                 StartTurn(before[next], before[1 - next], 0);
+                scripts.SetBattle(nullptr);
                 for (int p = 0; p < 2; ++p) {
                     ++wait_checks;
                     if (before[p].spell_cooldown != after[p].spell_cooldown) {
                         ++wait_different;
                         std::printf("attesa diversa riga %zu giocatore %d%s", i, p, "\n");
+                    }
+                    // Blocco degli incantesimi (+0x14) e durate degli effetti dopo l'inizio del turno.
+                    ++lock_checks;
+                    bool same_effects = before[p].effects.size() == after[p].effects.size();
+                    for (std::size_t e = 0; same_effects && e < before[p].effects.size(); ++e) {
+                        same_effects = before[p].effects[e].code == after[p].effects[e].code &&
+                                       before[p].effects[e].duration == after[p].effects[e].duration;
+                    }
+                    if (before[p].spells_allowed != after[p].spells_allowed || !same_effects) {
+                        ++lock_different;
+                        std::printf("blocco o durate diversi riga %zu giocatore %d: previsto %d, registrato %d (effetti %s)\n", i, p,
+                                    before[p].spells_allowed, after[p].spells_allowed, same_effects ? "uguali" : "diversi");
                     }
                 }
             }
@@ -554,6 +585,7 @@ int main(int argc, char** argv) {
     if (spell_casts || wait_checks) {
         std::printf("lanci %d (diversi %d); attese dopo i turni %d (diverse %d)%s", spell_casts, spell_different, wait_checks,
                     wait_different, "\n");
+        std::printf("blocco incantesimi e durate degli effetti dopo l'inizio del turno %d (diversi %d)\n", lock_checks, lock_different);
     }
     std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
