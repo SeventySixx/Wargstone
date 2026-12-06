@@ -374,11 +374,84 @@ int main(int argc, char** argv) {
     std::printf("linee %d (diverse %d, moltiplicatore diverso %d); estrazioni %d (diverse %d); gemme %d\n",
                 matches, bad_matches, bonus, rolls, bad_rolls, gems);
     for (const std::string& error : scripts.errors()) std::printf("errore script: %s\n", error.c_str());
+    // Mosse illecite (EVENTO swap, 0x001a8dd8): la penalità dell'eroe si ricalcola dai tiri Y tra lo scambio e la fine
+    // dello scambio (EVENTO after_swap). Senza tiri lo scambio era lecito e la vita non cambia.
+    int swaps = 0, illegal_checked = 0, illegal_different = 0;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].rfind("EVENTO swap", 0) != 0) continue;
+        std::deque<std::uint32_t> recorded;
+        int before = -1, after = -1;
+        std::vector<std::string> items;
+        bool finished = false;
+        for (std::size_t j = i + 1; j < lines.size() && lines[j].rfind("EVENTO swap", 0) != 0; ++j) {
+            std::istringstream row(lines[j]);
+            std::string tag;
+            row >> tag;
+            if (tag == "EVENTO") {
+                std::string name;
+                row >> name;
+                if (name == "after_swap") finished = true;
+            } else if (tag == "Y" && !finished) {
+                std::uint32_t raw;
+                row >> raw;
+                recorded.push_back(raw);
+            } else if (tag == "E") {
+                int player, skipped, life;
+                row >> player >> skipped >> life;  // incantesimi permessi, vita
+                if (player != 0) continue;
+                if (!finished && before < 0) before = life;
+                if (finished && after < 0) after = life;
+            } else if (tag == "I" && items.empty()) {
+                int player;
+                row >> player;
+                if (player != 0) continue;
+                for (std::string code; row >> code;) if (code[0] != 'L') items.push_back(code);
+            }
+            if (finished && after >= 0) break;
+        }
+        if (before < 0 || after < 0 || items.empty()) continue;
+        ++swaps;
+        Combatant hero;
+        hero.index = 0;
+        hero.level = 30;
+        hero.life = before;
+        scripts.LoadStandardScripts("analysis/lua_src/Assets");
+        for (const std::string& code : items) {
+            if (!item_hooks.count(code)) {
+                LoadItemScript(scripts, code);
+                item_hooks[code] = scripts.Hooks(code);
+            }
+            hero.hooks.insert(hero.hooks.end(), item_hooks[code].begin(), item_hooks[code].end());
+        }
+        Combatant other;
+        other.index = 1;
+        cGridManager swap_grid;
+        Battle battle{&swap_grid, &sync_grid, &sync_chance, {&hero, &other}};
+        battle.current = 0;
+        scripts.SetBattle(&battle);
+        if (recorded.empty()) {
+            if (before != after) {
+                ++illegal_different;
+                std::printf("mossa %zu: senza tiri ma la vita cambia %d -> %d\n", i, before, after);
+            }
+            continue;
+        }
+        ++illegal_checked;
+        script_dice.Force(std::move(recorded));
+        ApplyIllegalMovePenalty(hero);
+        scripts.SetBattle(nullptr);
+        if (hero.life != after || script_dice.Forced() != 0) {
+            ++illegal_different;
+            std::printf("mossa illecita %zu: vita prevista %d, registrata %d (tiri avanzati %zu)\n", i, hero.life, after,
+                        script_dice.Forced());
+        }
+    }
+    if (swaps) std::printf("scambi %d; mosse illecite controllate %d (diverse %d)\n", swaps, illegal_checked, illegal_different);
     std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
     if (chance_steps) std::printf("passi con tiri di probabilità %d (consumo diverso in %d)\n", chance_steps, chance_mismatch);
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
-    return bad_matches || bad_rolls || different || reward_different || turn_different ? 1 : 0;
+    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different ? 1 : 0;
 }
