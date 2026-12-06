@@ -113,6 +113,15 @@ bool cGridManager::HasLegalMove() const {
     return false;
 }
 
+void cGridManager::ClearMatchCells(const Match& match) {
+    for (int i = 0; i < match.line.length; ++i) {
+        const int x = match.x + (match.horizontal ? i : 0), y = match.y + (match.horizontal ? 0 : i);
+        // Il jolly delle linee da 5 è piazzato dopo la pulizia ([Letta] 0x001a84f0): non va toccato.
+        if (i == 2 && match.line.length >= 5 && IsWildcard(at(x, y))) continue;
+        set(x, y, Gem::Empty);
+    }
+}
+
 bool cGridManager::PlaceChanceWildcard(const Match& match, cDice& dice) {
     const int half = match.line.length / 2;
     const int x = match.x + (match.horizontal ? half : 0);

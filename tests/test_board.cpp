@@ -275,6 +275,39 @@ Fav = {OnReceiveXP = OnReceiveXP}
     hero_bonus.xp = 99950;
     ApplyConsecutiveBonus(hero_bonus, monster_bonus);
     CHECK(hero_bonus.xp == 99999);
+    // Dado di probabilità: un teschio rosso (voce 7) aggiunge due tiri (turno extra e jolly) con soglia 0.
+    {
+        LineMatch skulls, with_red;
+        skulls.length = with_red.length = 3;
+        skulls.totals[4] = 3;
+        with_red.totals[4] = 7;
+        with_red.totals[7] = 1;
+        cDice plain(11), red(11), reference(11);
+        Combatant a, b;
+        b.index = 1;
+        a.skills = {10, 10, 10, 10, 10, 10, 10};
+        b.skills = a.skills;
+        ApplyLineRewards(skulls, a, b, plain);
+        ApplyLineRewards(with_red, a, b, red);
+        for (int i = 0; i < 2; ++i) reference.Roll(1, 100);
+        CHECK(plain.Next() == reference.Next());
+        cDice reference_red(11);
+        for (int i = 0; i < 4; ++i) reference_red.Roll(1, 100);
+        CHECK(red.Next() == reference_red.Next());
+    }
+    // Linee sovrapposte: la seconda svuota le sue celle e cancella il jolly casuale della prima.
+    {
+        cGridManager board;
+        for (int x = 0; x < 8; ++x) board.set(x, 1, Gem::Skull);
+        Match first, second;
+        first.x = 3; first.y = 1; first.horizontal = true; first.line.length = 4;
+        second.x = 5; second.y = 1; second.horizontal = true; second.line.length = 3;
+        board.ClearMatchCells(first);
+        cDice any(5);
+        CHECK(board.PlaceChanceWildcard(first, any) && IsWildcard(board.at(5, 1)));  // cella lunghezza/2
+        board.ClearMatchCells(second);
+        CHECK(board.at(5, 1) == Gem::Empty && board.at(3, 1) == Gem::Empty);
+    }
     CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;
 }
