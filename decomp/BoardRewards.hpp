@@ -114,6 +114,7 @@ constexpr int kConsecutiveBonusStep = 5;
 constexpr int kConsecutiveBonusXp = 100;
 void ApplyConsecutiveBonus(Combatant& active, Combatant& enemy);
 
+
 // Indicatori del cGridManager che gli script possono spegnere.
 struct RewardFlags {
     bool wildcard_chance = true;    // +0x384
@@ -122,6 +123,13 @@ struct RewardFlags {
     bool illegal_move_damage = true;  // +0x38b
     bool long_lines = true;           // +0x389 (SET_45_PATTERN_ENABLED, [Letta] 0x001c1500): eventi e turno extra delle linee da 4 e 5
 };
+
+// [Letta] 0x001a8dd8: uno scambio che non forma linee costa al giocatore di turno kIllegalMoveDamage danni, se
+// l'indicatore +0x38b è attivo (SET_ILLEGAL_MOVE_DAMAGE_ENABLED). Il danno passa da `vf08` (0x001867f0): OnGiveDamage
+// (che con sorgente = bersaglio non agisce, 0x001b65d0) e poi OnReceiveDamage di chi muove. Restituisce il valore
+// mostrato ("-%d", dopo OnGiveDamage); la vita cala del valore dopo OnReceiveDamage, senza scendere sotto 0.
+constexpr int kIllegalMoveDamage = 5;
+int ApplyIllegalMovePenalty(Combatant& mover, const RewardFlags& flags = {});
 
 // extra_turn_pending: turno extra già ottenuto (+0x2e), il tiro non lo notifica di nuovo.
 RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatant& enemy, cDice& chance,

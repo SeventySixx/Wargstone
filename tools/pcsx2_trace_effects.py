@@ -2,7 +2,7 @@
 """Registra effetti di stato, turni extra e risoluzioni del tabellone durante una battaglia.
 
 Scrive le righe S di pcsx2_trace_board.py (lette da tests/replay_board.cpp) e righe aggiuntive:
-  EVENTO nome argomenti        turn, add, clear, duration, extra (ingresso delle funzioni)
+  EVENTO nome argomenti        turn, add, clear, duration, extra, swap, after_swap (ingresso delle funzioni)
   E giocatore consentiti vita vita_max mana[4] massimo[4] bonus[7] resistenze[4] CODICE:durata...
   F jolly turno_extra moltiplicatori   (indicatori +0x384..+0x386 del tabellone)
   Y valore_a_16_bit risultato  tiro del dado degli script (PERCENTILE_CHANCE_SYNC, GET_RANDOM_SYNC)
@@ -30,6 +30,8 @@ EVENTS = {
     0x00164DC8: ("clear", ("a1",)),
     0x00164D40: ("duration", ("a1", "a2", "a3")),  # personaggio, indice, durata
     0x00184708: ("extra", ("a1", "a2")),  # attivo, notifica
+    0x001A8DD8: ("swap", ("a1", "a2", "a3", "t0")),  # scambio di due gemme: x1 y1 x2 y2 (ingresso, prima della penalità)
+    0x001A92A0: ("after_swap", ()),  # fine dello scambio (anche dopo la penalità di mossa illecita)
 }
 PLAYERS = 0x002F5A68
 ADD_EFFECT = 0x001647F0   # (giocatori, indice, codice, durata o -1)

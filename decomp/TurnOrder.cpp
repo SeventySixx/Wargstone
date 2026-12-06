@@ -90,4 +90,28 @@ void TurnOrder::EndTurn(std::vector<Participant>& players, const std::function<v
     }
 }
 
+ResolutionEnd FinishResolution(TurnOrder& turns, std::vector<Participant>& players,
+                               const std::function<void(int, int)>& start_turn, int mode, bool has_legal_move,
+                               bool free_play, bool everyone_controlled) {
+    ResolutionEnd end;
+    if (!has_legal_move) {
+        if (mode == 2) {
+            turns.CheckGameOver(players);
+        } else {
+            end.state = BoardState::Refill;
+        }
+        return end;
+    }
+    turns.EndTurn(players, start_turn);
+    end.turn_ended = true;
+    // [Letta] 0x001aa6f8 richiama 0x001ab608 dopo il passaggio: la griglia è la stessa, quindi lo stesso esito.
+    const Participant& next = players[turns.Current()];
+    if (next.flag10 || everyone_controlled) {  // 0x00184658
+        end.state = next.flag11 ? BoardState::PlayerInput : BoardState::PlayerInputIdle;  // 0x001846b0
+    } else {
+        end.state = free_play ? BoardState::AiMove : BoardState::Resolve;
+    }
+    return end;
+}
+
 }  // namespace wargstone

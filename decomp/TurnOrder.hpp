@@ -51,4 +51,32 @@ private:
     void Advance();
 };
 
+// Stato della macchina a stati della griglia (+0x348 di cGridManager), smistata da 0x001a9cc0. I valori sono quelli
+// originali; i nomi sono di lavoro e dedotti dai punti di scrittura ([Ipotesi]).
+enum class BoardState : int {
+    Resolve = 1,         // 0x001aa6f8: cerca le linee, premi, caduta; a fine catena passa il turno
+    SwapAnimation = 2,   // 0x001aa438: scambio in corso (anche quello illecito) e caduta delle gemme
+    PlayerInput = 3,     // attesa della mossa di chi gioca con il controllo (flag +0x11 del record attivo)
+    PlayerInputIdle = 4, // come 3, con +0x11 spento
+    AiMove = 5,          // 0x001aa1d8: sceglie la mossa del mostro
+    Refill = 6,          // nessuna mossa disponibile (0x001ab608): 0x001a9e78 rimescola
+};
+
+struct ResolutionEnd {
+    BoardState state = BoardState::Resolve;
+    bool turn_ended = false;  // 0x00184098 è stato chiamato
+};
+
+// [Letta] Coda di 0x001aa6f8 quando la risoluzione non trova altre linee (vale anche per uno scambio illecito, che
+// passa da SwapAnimation a Resolve senza linee). `mode` è +0x1c del record di modalità.
+//  - nessuna mossa disponibile (0x001ab608): modalità 2 verifica la fine partita, le altre vanno a Refill; il turno
+//    non passa;
+//  - altrimenti 0x00184098 passa il turno e lo stato dipende dal nuovo giocatore: con il controllo (flag +0x10 del
+//    record, o DAT_002f7518) va a PlayerInput se il flag +0x11 è acceso, a PlayerInputIdle altrimenti; senza controllo
+//    va a AiMove, ma resta su Resolve se +0x388 è spento (tutorial, prima di TUTORIAL_GAME_PLAY).
+// Non ricostruita la modalità 4 (contatore di mosse +0x354 e flag +0x35c) [Da chiarire].
+ResolutionEnd FinishResolution(TurnOrder& turns, std::vector<Participant>& players,
+                               const std::function<void(int, int)>& start_turn, int mode, bool has_legal_move,
+                               bool free_play = true, bool everyone_controlled = false);
+
 }  // namespace wargstone

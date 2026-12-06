@@ -335,6 +335,38 @@ Fav = {OnReceiveXP = OnReceiveXP}
         turns.EndTurn(players, start);
         CHECK(turns.game_over && !players[2].alive);
     }
+    // Fine della risoluzione (0x001aa6f8), anche dopo uno scambio illecito: il turno passa all'avversario.
+    {
+        std::array<Combatant, 2> c;
+        for (int i = 0; i < 2; ++i) c[i].index = i, c[i].life = 10;
+        c[0].skills[5] = 9;  // inizia l'eroe
+        std::vector<Participant> players(2);
+        for (int i = 0; i < 2; ++i) players[i].combatant = &c[i], players[i].team = i;
+        players[0].flag10 = players[0].flag11 = true;
+        TurnOrder turns;
+        turns.Begin(players);
+        std::vector<int> started;
+        const auto start = [&](int who, int) { started.push_back(who); };
+        CHECK(turns.Current() == 0 && started.empty());
+        auto end = FinishResolution(turns, players, start, 0, true);
+        CHECK(end.turn_ended && end.state == BoardState::AiMove && turns.Current() == 1 && started == std::vector<int>{1});
+        end = FinishResolution(turns, players, start, 0, true);
+        CHECK(end.state == BoardState::PlayerInput && turns.Current() == 0);
+        turns.extra_turn = true;  // turno extra: resta all'eroe
+        end = FinishResolution(turns, players, start, 0, true);
+        CHECK(end.state == BoardState::PlayerInput && turns.Current() == 0 && !turns.extra_turn);
+        players[0].flag11 = false;
+        end = FinishResolution(turns, players, start, 0, true);  // passa al mostro
+        end = FinishResolution(turns, players, start, 0, true);  // e torna all'eroe
+        CHECK(end.state == BoardState::PlayerInputIdle);
+        end = FinishResolution(turns, players, start, 0, true, false);  // tutorial: l'eroe passa e il mostro non muove
+        CHECK(end.state == BoardState::Resolve && turns.Current() == 1);
+        const int before = turns.Current();
+        end = FinishResolution(turns, players, start, 0, false);  // nessuna mossa: rimescola, il turno non passa
+        CHECK(!end.turn_ended && end.state == BoardState::Refill && turns.Current() == before);
+        end = FinishResolution(turns, players, start, 2, false);  // modalità 2: controlla la fine partita
+        CHECK(!end.turn_ended && end.state == BoardState::Resolve && !turns.game_over);
+    }
     // Rune: codice 'J' + base + modificatore + potere, tabella JXXX e dati calcolati (0x001beba8, 0x001bedd0).
     {
         RuneTable table;
@@ -456,6 +488,22 @@ Fav = {OnReceiveXP = OnReceiveXP}
         host.SetBattle(&battle);
         CHECK(host.Load("FLAG", "SET_45_PATTERN_ENABLED(0)\n") && !battle.flags.long_lines);
         CHECK(host.Load("FLAG2", "SET_45_PATTERN_ENABLED(1)\n") && battle.flags.long_lines);
+    }
+    // Mossa illecita (0x001a8dd8): 5 danni a chi muove, con i suoi modificatori; spento l'indicatore, nessun danno.
+    {
+        Combatant mover;
+        mover.life = 20;
+        CHECK(ApplyIllegalMovePenalty(mover) == 5 && mover.life == 15);
+        RewardFlags off;
+        off.illegal_move_damage = false;
+        CHECK(ApplyIllegalMovePenalty(mover, off) == 0 && mover.life == 15);
+        // OnGiveDamage non agisce (sorgente = bersaglio); OnReceiveDamage sì: 5 - 4 = 1.
+        mover.hooks.push_back({HookKind::GiveDamage, [](int value, int, Combatant&, Combatant&) { return value + 4; }});
+        mover.hooks.push_back({HookKind::ReceiveDamage, [](int value, int, Combatant&, Combatant&) { return value - 4; }});
+        CHECK(ApplyIllegalMovePenalty(mover) == 5 && mover.life == 14);
+        mover.life = 1;
+        mover.hooks.back() = {HookKind::ReceiveDamage, [](int value, int, Combatant&, Combatant&) { return value + 5; }};
+        CHECK(ApplyIllegalMovePenalty(mover) == 5 && mover.life == 0);
     }
     CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;

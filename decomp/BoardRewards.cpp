@@ -57,6 +57,9 @@ int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant&
     static thread_local unsigned running = 0;
     const unsigned bit = 1u << static_cast<unsigned>(kind);
     if (running & bit) return value;
+    // [Letta] 0x001b65d0: OnGiveDamage non viene chiamato se sorgente e bersaglio coincidono (nessun controllo
+    // analogo in OnReceiveDamage, 0x001b7380).
+    if (kind == HookKind::GiveDamage && &owner == &other) return value;
     running |= bit;
     // Copia: uno script può aggiungere o togliere effetti mentre si scorre l'elenco.
     std::vector<Hook> hooks;
@@ -141,6 +144,14 @@ void ApplyConsecutiveBonus(Combatant& active, Combatant& enemy) {
     if (!active.is_character) return;
     const int xp = RunHooks(HookKind::ReceiveXp, kConsecutiveBonusXp, 0, active, enemy);
     active.xp = std::min(active.xp + xp, kCap);
+}
+
+int ApplyIllegalMovePenalty(Combatant& mover, const RewardFlags& flags) {
+    if (!flags.illegal_move_damage) return 0;
+    const int shown = RunHooks(HookKind::GiveDamage, kIllegalMoveDamage, 0, mover, mover);
+    const int taken = RunHooks(HookKind::ReceiveDamage, shown, 0, mover, mover);
+    mover.life = std::max(mover.life - taken, 0);
+    return shown;
 }
 
 void ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy) {
