@@ -13,7 +13,7 @@ target_include_directories(lua502 PUBLIC ${LUA_DIR}/include PRIVATE ${LUA_DIR}/s
 target_compile_definitions(lua502 PUBLIC LUA_NUMBER=float [=[LUA_NUMBER_SCAN="%f"]=])
 target_compile_options(lua502 PRIVATE -w)
 
-add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp)
+add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp decomp/TurnOrder.cpp)
 target_link_libraries(wargstone_decomp PUBLIC lua502)
 target_include_directories(wargstone_decomp PUBLIC decomp)
 target_compile_options(wargstone_decomp PRIVATE -Wall -Wextra)

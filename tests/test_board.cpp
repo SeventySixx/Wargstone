@@ -1,9 +1,11 @@
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <random>
 
 #include "BoardRewards.hpp"
 #include "ScriptHost.hpp"
+#include "TurnOrder.hpp"
 #include "cGridManager.hpp"
 
 using namespace wargstone;
@@ -307,6 +309,30 @@ Fav = {OnReceiveXP = OnReceiveXP}
         CHECK(board.PlaceChanceWildcard(first, any) && IsWildcard(board.at(5, 1)));  // cella lunghezza/2
         board.ClearMatchCells(second);
         CHECK(board.at(5, 1) == Gem::Empty && board.at(3, 1) == Gem::Empty);
+    }
+    // Turni (0x00184098): ordine, turno extra, turni da saltare, morti e fine partita.
+    {
+        std::array<Combatant, 3> c;
+        for (int i = 0; i < 3; ++i) c[i].index = i, c[i].life = 10;
+        c[1].skills[5] = 7;  // iniziativa più alta: inizia il giocatore 1
+        std::vector<Participant> players(3);
+        for (int i = 0; i < 3; ++i) players[i].combatant = &c[i], players[i].team = i == 2 ? 1 : 0;
+        TurnOrder turns;
+        turns.Begin(players);
+        CHECK(turns.order == (std::vector<int>{1, 2, 0}) && turns.Current() == 1);
+        std::vector<int> started;
+        const auto start = [&](int who, int) { started.push_back(who); };
+        turns.EndTurn(players, start);
+        CHECK(turns.Current() == 2 && started == std::vector<int>{2});
+        turns.extra_turn = true;  // il turno extra non richiama l'inizio del turno
+        turns.EndTurn(players, start);
+        CHECK(turns.Current() == 2 && !turns.extra_turn && started.size() == 1);
+        turns.missed[0] = 2;  // chi salta due turni viene scavalcato e perde un turno ogni volta
+        turns.EndTurn(players, start);
+        CHECK(turns.Current() == 1 && turns.missed[0] == 1 && turns.round == 2);
+        c[2].life = 0;  // muore l'unico avversario del giocatore 1 e 0: restano 0 e 1, stessa squadra
+        turns.EndTurn(players, start);
+        CHECK(turns.game_over && !players[2].alive);
     }
     CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;

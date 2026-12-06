@@ -1,6 +1,7 @@
 // Ricalcola con il codice ricostruito gli eventi catturati da tools/pcsx2_trace_board.py.
 // Uso: replay_board FILE [giocatore:OGGETTO ...] (i file catturati restano in analysis/).
 // Gli script degli oggetti si leggono da analysis/lua_src (non versionati).
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "ScriptHost.hpp"
+#include "TurnOrder.hpp"
 
 using namespace wargstone;
 
@@ -51,6 +53,12 @@ int main(int argc, char** argv) {
     cGridManager expected;
     bool have_expected = false;
     int steps = 0, predicted = 0, different = 0, consecutive = 0;
+    struct TurnRecord {  // stato dei turni registrato a ogni passo
+        int current, extra;
+        std::vector<Participant> players;
+        std::vector<Combatant> combatants;
+    };
+    std::vector<TurnRecord> turn_log;
     cDice unused(0);
     std::vector<Combatant> predicted_players;
     int reward_checks = 0, reward_different = 0, steps_with_rolls = 0, starved_steps = 0, chance_steps = 0, chance_mismatch = 0;
@@ -120,6 +128,17 @@ int main(int argc, char** argv) {
                 for (int& v : c.max_mana) fields >> v;
                 fields >> c.gold;
                 for (int& v : c.skills) fields >> v;
+            }
+            {
+                TurnRecord record{current, extra, {}, players};
+                for (std::size_t p = 0; p < players.size(); ++p) {
+                    Participant participant;
+                    participant.team = teams[p];
+                    participant.alive = alive[p] != 0;
+                    participant.flag10 = participant.flag11 = p == 0;  // [Ipotesi] come is_character
+                    record.players.push_back(participant);
+                }
+                turn_log.push_back(std::move(record));
             }
             for (std::size_t next = at + 1; next < lines.size(); ++next) {
                 std::istringstream extra_fields(lines[next]);
@@ -306,6 +325,31 @@ int main(int argc, char** argv) {
             ++gems;
         }
     }
+    // Turni: il primo giocatore e ogni cambio di giocatore devono coincidere con TurnOrder.
+    int turn_changes = 0, turn_different = 0;
+    if (!turn_log.empty()) {
+        TurnRecord& first = turn_log.front();
+        for (std::size_t p = 0; p < first.players.size(); ++p) first.players[p].combatant = &first.combatants[p];
+        TurnOrder start;
+        start.Begin(first.players);
+        std::printf("primo giocatore previsto %d, registrato %d\n", start.Current(), first.current);
+        for (std::size_t k = 0; k + 1 < turn_log.size(); ++k) {
+            TurnRecord &a = turn_log[k], &b = turn_log[k + 1];
+            if (a.current == b.current) continue;
+            ++turn_changes;
+            for (std::size_t p = 0; p < a.players.size(); ++p) a.players[p].combatant = &a.combatants[p];
+            TurnOrder order = start;
+            order.round = 2;
+            order.position = static_cast<int>(std::find(order.order.begin(), order.order.end(), a.current) - order.order.begin());
+            order.extra_turn = a.extra != 0;
+            order.EndTurn(a.players, [](int, int) {});
+            if (order.Current() != b.current || a.extra) {
+                ++turn_different;
+                std::printf("passo %zu: turno previsto %d, registrato %d (extra %d)\n", k + 2, order.Current(), b.current, a.extra);
+            }
+        }
+        std::printf("cambi di turno %d (diversi %d)\n", turn_changes, turn_different);
+    }
     std::printf("linee %d (diverse %d, moltiplicatore diverso %d); estrazioni %d (diverse %d); gemme %d\n",
                 matches, bad_matches, bonus, rolls, bad_rolls, gems);
     for (const std::string& error : scripts.errors()) std::printf("errore script: %s\n", error.c_str());
@@ -315,5 +359,5 @@ int main(int argc, char** argv) {
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
-    return bad_matches || bad_rolls || different || reward_different ? 1 : 0;
+    return bad_matches || bad_rolls || different || reward_different || turn_different ? 1 : 0;
 }
