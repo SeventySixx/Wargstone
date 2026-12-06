@@ -464,6 +464,23 @@ Fav = {OnReceiveXP = OnReceiveXP}
         CHECK(FinishTutorialResolution(moves, call) == BoardState::PlayerInput && moves.moves_left == 1 && !moves.illegal_move);
         CHECK(FinishTutorialResolution(moves, call) == BoardState::End && called == "T1_Done" && moves.moves_left == 0);
     }
+    // TUTORIAL_GAME_SET_GEMS (0x001a92d8): tabella dei caratteri e righe 1..8.
+    {
+        using G = cGridManager;
+        CHECK(G::GemFromTutorialChar('*') == Gem::Star && G::GemFromTutorialChar('2') == Gem::WildcardX2 &&
+              G::GemFromTutorialChar('8') == Gem::WildcardX8 && G::GemFromTutorialChar('7') == Gem::WildcardX7);
+        CHECK(G::GemFromTutorialChar('G') == Gem::Earth && G::GemFromTutorialChar('R') == Gem::Fire &&
+              G::GemFromTutorialChar('Y') == Gem::Air && G::GemFromTutorialChar('B') == Gem::Water);
+        CHECK(G::GemFromTutorialChar('O') == Gem::Gold && G::GemFromTutorialChar('S') == Gem::Skull &&
+              G::GemFromTutorialChar('X') == Gem::RedSkull && G::GemFromTutorialChar('1') == Gem::Empty &&
+              G::GemFromTutorialChar('g') == Gem::Empty && G::GemFromTutorialChar(' ') == Gem::Empty);
+        cGridManager grid;
+        grid.SetTutorialRow(0, "R**BO*RS");
+        grid.SetTutorialRow(7, "GX2");  // più corta: il resto resta vuoto
+        CHECK(grid.at(0, 1) == Gem::Fire && grid.at(1, 1) == Gem::Star && grid.at(7, 1) == Gem::Skull);
+        CHECK(grid.at(0, 8) == Gem::Earth && grid.at(1, 8) == Gem::RedSkull && grid.at(2, 8) == Gem::WildcardX2 &&
+              grid.at(3, 8) == Gem::Empty && grid.at(7, 8) == Gem::Empty);
+    }
     // Rune: codice 'J' + base + modificatore + potere, tabella JXXX e dati calcolati (0x001beba8, 0x001bedd0).
     {
         RuneTable table;
