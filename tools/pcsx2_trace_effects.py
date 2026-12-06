@@ -11,6 +11,8 @@ Scrive le righe S di pcsx2_trace_board.py (lette da tests/replay_board.cpp) e ri
 Con --inject CODICE:GIOCATORE:COPIE:DOPO_PASSI il gioco esegue la propria funzione di aggiunta effetto
 (0x001647f0, durata della definizione) all'inizio di una risoluzione, dopo quel numero di passi: serve
 per provare effetti che nessuna fonte del giocatore applica. Il resto dello stato è ripristinato.
+Con --keep CODICE:GIOCATORE l'effetto è riapplicato (una copia) all'inizio di ogni risoluzione in cui il giocatore non
+lo ha più: serve per effetti che scadono da soli, come Hidden dopo il primo colpo subito.
 Con --rune SLOT:CODICE:DOPO_PASSI il codice dell'oggetto equipaggiato dall'eroe nella posizione SLOT (0-3) è
 sostituito in memoria da quello di una runa ('J' + base + modificatore + potere); a fine registrazione i codici
 originali sono ripristinati (la memory card non viene toccata se non si salva). Le righe I seguenti mostrano la runa.
@@ -138,6 +140,14 @@ def set_item_code(server, character, slot, code):
     return address, old
 
 
+def has_effect(server, gp, player, code):
+    """Vero se il giocatore ha l'effetto `code` (record giocatore +0x58..+0x5c, voci da 8 byte)."""
+    definitions = server.word(server.word(gp + MANAGER_GP_OFFSET))
+    record = server.word(server.word(PLAYERS)) + player * 0xA8
+    begin, end = struct.unpack("<2I", server.read(record + 0x58, 8))
+    return any(code_name(server.word(definitions + server.word(entry) * 0x24)) == code for entry in range(begin, end, 8))
+
+
 def hero_character(server):
     players = server.word(PLAYERS)
     return server.word(server.word(players))
@@ -148,6 +158,7 @@ def main():
     parser.add_argument("--minutes", type=float, default=30)
     parser.add_argument("--log", required=True)
     parser.add_argument("--inject", action="append", default=[], metavar="CODICE:GIOCATORE:COPIE:DOPO_PASSI")
+    parser.add_argument("--keep", action="append", default=[], metavar="CODICE:GIOCATORE")
     parser.add_argument("--rune", action="append", default=[], metavar="SLOT:CODICE:DOPO_PASSI")
     args = parser.parse_args()
     runes = [[int(a), c, int(s)] for s, c, a in (item.split(":") for item in args.rune)]
@@ -156,6 +167,7 @@ def main():
     for item in args.inject:
         code, player, copies, after = item.split(":")
         pending.append([int(after), code, int(player), int(copies)])
+    keep = [(code, int(player)) for code, player in (item.split(":") for item in args.keep)]
     steps = 0
 
     server = DebugServer()
@@ -195,6 +207,10 @@ def main():
                         pending.remove(item)
                         out.write(f"EVENTO inject {item[1]} {item[2]} {item[3]}\n")
                         inject(server, item[1], item[2], item[3])
+                    for code, player in keep:
+                        if not has_effect(server, values["gp"], player, code):
+                            out.write(f"EVENTO inject {code} {player} 1" + chr(10))
+                            inject(server, code, player, 1)
                     grid = values["a0"]
                     flags = server.read(grid + 0x384, 3)
                     lines = [step_state(server, grid), "F " + " ".join(map(str, flags))]
