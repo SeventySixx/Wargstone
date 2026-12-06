@@ -5,6 +5,7 @@
 
 #include "BoardRewards.hpp"
 #include "ScriptHost.hpp"
+#include "RuneTable.hpp"
 #include "TurnOrder.hpp"
 #include "cGridManager.hpp"
 
@@ -333,6 +334,47 @@ Fav = {OnReceiveXP = OnReceiveXP}
         c[2].life = 0;  // muore l'unico avversario del giocatore 1 e 0: restano 0 e 1, stessa squadra
         turns.EndTurn(players, start);
         CHECK(turns.game_over && !players[2].alive);
+    }
+    // Rune: codice 'J' + base + modificatore + potere, tabella JXXX e dati calcolati (0x001beba8, 0x001bedd0).
+    {
+        RuneTable table;
+        table.Add(RuneTable::Base{'0', 1});
+        table.Add(RuneTable::Base{'2', 3});
+        table.Add(RuneTable::Modifier{'0', 0, 1, 0, 1});
+        table.Add(RuneTable::Modifier{'2', 1, 1, 0, 1.25f});
+        table.Add(RuneTable::Modifier{'5', -1, 1, 0, 2.5f});
+        table.Add(RuneTable::Modifier{'7', 3, 1, 0, 0.5f});
+        table.Add(RuneTable::Power{'0', 2});
+        table.Add(RuneTable::Power{'4', 8});
+        CHECK(table.BaseData("J000") == 1 && table.BaseData("J200") == 3 && table.BaseData("J220") == 4);
+        CHECK(table.BaseData("J225") == 4 && table.BaseData("J250") == 2 && table.BaseData("J270") == 6);
+        CHECK(table.PowerData("J204") == 8 && table.PowerData("J224") == 10 && table.PowerData("J254") == 20 &&
+              table.PowerData("J274") == 4);
+        CHECK(table.BaseData("JZZZ") == 1);  // codice sconosciuto: primo record ([Letta] 0x0017f5e0)
+
+        cDice sync(4);
+        ScriptHost host(sync);
+        host.runes() = table;
+        CHECK(host.Load("JXXX",
+                        "local function OnStartBattle(idx)\n"
+                        "  if GET_CURRENT_RUNE_CODE(RUNE_POWER) == '4' then ADD_MAX_LIFE(idx, GET_CURRENT_RUNE_POWERDATA()) end\n"
+                        "end\n"
+                        "local function OnQuerySkill(value, idx, skill)\n"
+                        "  if GET_CURRENT_RUNE_CODE(RUNE_BASE) == '2' and skill == 2 then value = value + GET_CURRENT_RUNE_BASEDATA() end\n"
+                        "  return value\n"
+                        "end\n"
+                        "JXXX = {OnStartBattle = OnStartBattle, OnQuerySkill = OnQuerySkill}\n"));
+        CHECK(host.Load("CONST", "RUNE_BASE = 0 RUNE_MODIFIER = 1 RUNE_POWER = 2\n"));
+        Combatant wearer;
+        wearer.max_life = 20;
+        wearer.hooks = host.Hooks("J254");
+        RunHooks(HookKind::StartBattle, 0, 0, wearer, wearer);
+        CHECK(host.errors().empty() && wearer.max_life == 40);  // base 0 e potere '4' con modificatore Caos: 20 vita
+        CHECK(Skill(wearer, 2) == 2);                           // base '2' (3) con modificatore '5' (-1) = 2
+        wearer.hooks = host.Hooks("J274");
+        wearer.max_life = 20;
+        RunHooks(HookKind::StartBattle, 0, 0, wearer, wearer);
+        CHECK(wearer.max_life == 24 && host.current_item().empty());
     }
     CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;
