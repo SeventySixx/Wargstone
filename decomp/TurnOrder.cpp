@@ -114,4 +114,14 @@ ResolutionEnd FinishResolution(TurnOrder& turns, std::vector<Participant>& playe
     return end;
 }
 
+BoardState FinishTutorialResolution(TutorialMoves& moves, const std::function<void(const std::string&)>& callback) {
+    if (moves.illegal_move) {
+        moves.illegal_move = false;
+        return BoardState::PlayerInput;
+    }
+    if (--moves.moves_left > 0) return BoardState::Resolve;
+    if (callback) callback(moves.callback);
+    return BoardState::End;
+}
+
 }  // namespace wargstone

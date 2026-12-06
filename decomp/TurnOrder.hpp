@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "BoardRewards.hpp"
@@ -60,6 +61,7 @@ enum class BoardState : int {
     PlayerInputIdle = 4, // come 3, con +0x11 spento
     AiMove = 5,          // 0x001aa1d8: sceglie la mossa del mostro
     Refill = 6,          // nessuna mossa disponibile (0x001ab608): 0x001a9e78 rimescola
+    End = 8,             // fine della partita nella modalità 4 (contatore di mosse esaurito)
 };
 
 struct ResolutionEnd {
@@ -73,10 +75,32 @@ struct ResolutionEnd {
 //    non passa;
 //  - altrimenti 0x00184098 passa il turno e lo stato dipende dal nuovo giocatore: con il controllo (flag +0x10 del
 //    record, o DAT_002f7518) va a PlayerInput se il flag +0x11 è acceso, a PlayerInputIdle altrimenti; senza controllo
-//    va a AiMove, ma resta su Resolve se +0x388 è spento (tutorial, prima di TUTORIAL_GAME_PLAY).
-// Non ricostruita la modalità 4 (contatore di mosse +0x354 e flag +0x35c) [Da chiarire].
+//    va a AiMove, ma resta su Resolve se +0x388 è spento. [Letto] +0x388 è spento dai setup delle modalità 2, 5 e 6
+//    (0x00169040, 0x00169920, 0x0016a060, 0x0016a640), acceso dal reset (0x001a8840) e da TUTORIAL_GAME_PLAY.
+// La modalità 4 ha una coda propria: vedi TutorialMoves.
 ResolutionEnd FinishResolution(TurnOrder& turns, std::vector<Participant>& players,
                                const std::function<void(int, int)>& start_turn, int mode, bool has_legal_move,
                                bool free_play = true, bool everyone_controlled = false);
+
+// Modalità 4 della griglia (+0x1c del record di setup, 0x00165ab8): coda di 0x001aa6f8 con contatore di mosse.
+// [Letta] Stato nei campi della griglia: +0x354 mosse rimaste, +0x358 nome della funzione da chiamare alla fine,
+// +0x35c mossa illecita appena fatta. TUTORIAL_GAME_RUN(mosse, nome) li imposta e va allo stato 3
+// (0x001c36e8); TUTORIAL_GAME_PLAY (0x001c38a0) rimette contatore 9999, modalità 1, stato 1 e accende gli indicatori.
+// [Verificato per assenza] Nessuno script del disco chiama TUTORIAL_GAME_RUN/OPEN/ADD_* e nessun codice scrive 4
+// nel campo `+0x1c` del record di setup: la modalità 4 sembra non raggiungibile nel gioco originale.
+struct TutorialMoves {
+    int moves_left = 9999;       // +0x354
+    std::string callback;        // +0x358
+    bool illegal_move = false;   // +0x35c
+};
+
+// [Letta] 0x001a8f9c: in modalità 4 uno scambio illecito accende +0x35c prima della penalità.
+inline void MarkIllegalSwap(TutorialMoves& moves) { moves.illegal_move = true; }
+
+// [Letta] 0x001ab314..0x001ab380 (risoluzione senza altre linee, modalità 4): dopo una mossa illecita il flag
+// si spegne e si torna allo stato 3 senza consumare la mossa; altrimenti scende il contatore e, sotto 1, lo stato
+// diventa End e si chiama `callback` (0x0032e024, con il nome o la stringa vuota). Con mosse rimaste lo stato non
+// cambia (Resolve). [Da chiarire] Resta in Resolve: il corpo di 0x001aa6f8 sarebbe ripetuto a ogni ciclo.
+BoardState FinishTutorialResolution(TutorialMoves& moves, const std::function<void(const std::string&)>& callback);
 
 }  // namespace wargstone
