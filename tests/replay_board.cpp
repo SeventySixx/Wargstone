@@ -256,12 +256,18 @@ int main(int argc, char** argv) {
                     if (std::getenv("SHOW_ROLLS")) {
                         std::printf("passo %d: tiri di probabilità %zu, linee %zu, gemme esplose", steps, chance_rolls_count, matches.size());
                         for (const Gem g : exploded) std::printf(" %d", static_cast<int>(g));
+                        for (const Match& m : matches) {
+                            std::printf(" [x=%d y=%d %s len %d totali", m.x, m.y, m.horizontal ? "orizz" : "vert", m.line.length);
+                            for (int total : m.line.totals) std::printf(" %d", total);
+                            std::printf("]");
+                        }
                         std::printf("\n");
                     }
                     const bool have_rolls = !recorded.empty();
                     if (have_rolls) script_dice.Force(std::move(recorded));
                     const int starved_before = script_dice.Starved();
                     for (const Match& match : matches) {
+                        grid.ClearMatchCells(match);
                         const RewardResult reward = ApplyLineRewards(match.line, mine, other, unused);
                         if (have_chance) {
                             for (int k = 0; k < reward.wildcards; ++k) grid.PlaceChanceWildcard(match, sync_grid);  // il valore usa il dado della griglia, non quello di probabilità

@@ -92,10 +92,17 @@ RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatan
         RunHooks(line.length == 4 ? HookKind::Match4 : HookKind::Match5, 0, 0, active, enemy);
         extra_turn();
     }
-    // Ordine delle chiamate in 0x001ac2d8.
-    for (const int kind : {0, 1, 2, 3, kGold, kStars, kSkulls}) {
+    // Ordine delle chiamate in 0x001ac2d8 a 0x001acd38, una per voce di totals (0-6 con premio e soglie
+    // dall'abilità; 7, 8 e 9 senza premio e con soglie 0). [Verificato] nel gioco: con un teschio rosso
+    // (voce 7) il dado di probabilità viene tirato due volte in più. Un tiro con soglia 0 non riesce mai.
+    for (const int kind : {0, 1, 2, 3, kGold, kStars, kSkulls, 7, 8, 9}) {
         int value = line.totals[kind];
         if (value < 1) continue;
+        if (kind > kStars) {
+            if (flags.extra_turn_chance) chance.Roll(1, 100);
+            if (flags.wildcard_chance && line.length < 5) chance.Roll(1, 100);
+            continue;
+        }
         // Bonus percentuale: l'abilità del tipo per il mana, la 4 per i teschi.
         if (kind <= kSkulls && flags.multipliers) {
             const float factor = (BonusCurve(Skill(active, kind)) + 100.0f) / 100.0f;
