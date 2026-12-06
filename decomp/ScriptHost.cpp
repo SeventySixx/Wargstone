@@ -342,6 +342,29 @@ int RunePowerData(lua_State* L) {
 }
 
 // Grafica, suono e testi: nessun effetto sulle regole.
+// [Letta] 0x001bfe20: numero di incantesimi del personaggio, (fine - inizio) / 4 del vettore +0x28.
+int GetNumSpells(lua_State* L) {
+    Push(L, static_cast<int>(Argument(L).spells.size()));
+    return 1;
+}
+
+// [Letta] 0x001c1020: copia il record dell'incantesimo dello slot, con la maggiorazione del costo ([Letta]
+// 0x001a0948) per i personaggi con il controllo, e restituisce (booleano, [Ipotesi] 0x0024aee0 = lua_pushboolean) se
+// i mana coprono il costo e il blocco +0x14 è spento. Non guarda il tempo di attesa dello slot.
+int IsSpellCastable(lua_State* L) {
+    const Combatant& caster = Argument(L);
+    const int slot = Number(L, 2);
+    bool castable = false;
+    const SpellTable* table = Host(L).spell_table();
+    if (table && slot >= 0 && slot < static_cast<int>(caster.spells.size())) {
+        if (const Spell* spell = table->Find(caster.spells[slot])) {
+            castable = CanPay(caster, caster.is_character ? SurchargedCost(spell->cost) : spell->cost);
+        }
+    }
+    lua_pushboolean(L, castable ? 1 : 0);
+    return 1;
+}
+
 // [Letta] 0x001c3100.
 int TutorialActive(lua_State* L) { Push(L, Host(L).tutorial_active() ? 1 : 0); return 1; }
 
@@ -367,6 +390,11 @@ int IsMenuOpen(lua_State* L) { lua_pushboolean(L, 0); return 1; }
 int Ignore(lua_State*) { return 0; }
 int Zero(lua_State* L) { Push(L, 0); return 1; }
 int EmptyText(lua_State* L) { lua_pushstring(L, ""); return 1; }
+// Non è la tabella dei testi del gioco (non ricostruita): restituisce la chiave, per riconoscere i messaggi negli script.
+int TextKey(lua_State* L) {
+    lua_pushstring(L, lua_isstring(L, 1) ? lua_tostring(L, 1) : "");
+    return 1;
+}
 
 void Register(lua_State* L, ScriptHost* host, const std::string& name, lua_CFunction function, int element) {
     lua_pushstring(L, name.c_str());
@@ -418,7 +446,8 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"ADD_EFFECT_TO_GRID", Ignore}, {"ADD_ANIMEFFECT_TO_CHARACTER", Ignore}, {"ADD_LIGHTNING", Ignore},
         {"ADD_TEXT_MESSAGE2", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", Ignore},
         {"GET_CHARACTER_X", Zero}, {"GET_CHARACTER_Y", Zero},
-        {"GET_TEXT", EmptyText}, {"GET_TEXT_FORMAT_INT", EmptyText}};
+        {"GET_NUM_SPELLS", GetNumSpells}, {"IS_SPELL_CASTABLE", IsSpellCastable},
+        {"GET_TEXT", TextKey}, {"GET_TEXT_FORMAT_INT", EmptyText}};
     for (const auto& [name, function] : functions) Register(state_, this, name, function, 0);
     Register(state_, this, "TUTORIAL_ACTIVE", TutorialActive, 0);
     Register(state_, this, "IS_MENU_OPEN", IsMenuOpen, 0);

@@ -603,6 +603,41 @@ Fav = {OnReceiveXP = OnReceiveXP}
         CHECK(host.Load("FLAG", "SET_45_PATTERN_ENABLED(0)\n") && !battle.flags.long_lines);
         CHECK(host.Load("FLAG2", "SET_45_PATTERN_ENABLED(1)\n") && battle.flags.long_lines);
     }
+    // GET_NUM_SPELLS (0x001bfe20) e IS_SPELL_CASTABLE (0x001c1020): costo, blocco +0x14 e maggiorazione; il tempo
+    // di attesa non conta.
+    {
+        cDice sync(2);
+        ScriptHost host(sync);
+        SpellTable table;
+        table.Add({"SFBA", {0, 9, 6, 0}, SpellInput::Grid, 1});
+        host.SetSpellTable(&table);
+        std::array<Combatant, 2> pair;
+        pair[1].index = 1;
+        pair[0].spells = {"SFBA", "NONE"};
+        pair[0].spell_cooldown = {3, 0};  // in attesa: IS_SPELL_CASTABLE non lo guarda
+        pair[0].mana = {0, 9, 6, 0};
+        cGridManager arena;
+        cDice gd(1), cd(2);
+        Battle battle{&arena, &gd, &cd, {&pair[0], &pair[1]}};
+        host.SetBattle(&battle);
+        // Lo script confronta da solo i risultati e solleva un errore se non coincidono.
+        const auto run = [&](int count, bool first, bool second, bool outside) {
+            const auto flag = [](bool value) { return value ? "true" : "false"; };
+            return host.Load("SPL", std::string("local n = GET_NUM_SPELLS(0); local a = IS_SPELL_CASTABLE(0, 0); ") +
+                                        "local b = IS_SPELL_CASTABLE(0, 1); local c = IS_SPELL_CASTABLE(0, 5); " +
+                                        "if n ~= " + std::to_string(count) + " or a ~= " + flag(first) + " or b ~= " + flag(second) +
+                                        " or c ~= " + flag(outside) + " then error('SPL') end; SPL = {}");
+        };
+        CHECK(run(2, true, false, false) && host.errors().empty());
+        pair[0].spells_allowed = false;
+        CHECK(run(2, false, false, false));
+        pair[0].spells_allowed = true;
+        pair[0].is_character = true;  // maggiorazione: 13 di fuoco e 9 di aria
+        CHECK(run(2, false, false, false));
+        pair[0].mana = {0, 13, 9, 0};
+        CHECK(run(2, true, false, false));
+        CHECK(!run(2, false, false, false));  // il controllo stesso funziona: un valore errato dà un errore
+    }
     // Mossa illecita (0x001a8dd8): 5 danni a chi muove, con i suoi modificatori; spento l'indicatore, nessun danno.
     {
         Combatant mover;
