@@ -266,6 +266,15 @@ Fav = {OnReceiveXP = OnReceiveXP}
     favored.effects.push_back({"EFAV", 5, effects.Hooks("Fav")});
     random.Force({49909, 50637, 24884});
     CHECK(RunHooks(HookKind::ReceiveXp, 3, 0, favored, healthy) == 3 && favored.life == 101);
+    // Quinta risoluzione consecutiva: 100 XP all'eroe, non al mostro; passano da OnReceiveXP.
+    Combatant hero_bonus, monster_bonus;
+    hero_bonus.is_character = true;
+    ApplyConsecutiveBonus(hero_bonus, monster_bonus);
+    ApplyConsecutiveBonus(monster_bonus, hero_bonus);
+    CHECK(hero_bonus.xp == 100 && monster_bonus.xp == 0);
+    hero_bonus.xp = 99950;
+    ApplyConsecutiveBonus(hero_bonus, monster_bonus);
+    CHECK(hero_bonus.xp == 99999);
     CHECK(!ward.flags.wildcard_chance && !ward.flags.extra_turn_chance && ward.flags.multipliers);
     return 0;
 }

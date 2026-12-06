@@ -6,6 +6,7 @@ Scrive le righe S di pcsx2_trace_board.py (lette da tests/replay_board.cpp) e ri
   E giocatore consentiti vita vita_max mana[4] massimo[4] bonus[7] resistenze[4] CODICE:durata...
   F jolly turno_extra moltiplicatori   (indicatori +0x384..+0x386 del tabellone)
   Y valore_a_16_bit risultato  tiro del dado degli script (PERCENTILE_CHANCE_SYNC, GET_RANDOM_SYNC)
+  C valore_a_16_bit risultato  tiro del dado di probabilità del tabellone (+0x39c): turno extra e jolly casuali
   I giocatore Llivello CODICE...  livello (+0x54) e oggetti equipaggiati (cCharacter +0x88, 4 indici)
 Con --inject CODICE:GIOCATORE:COPIE:DOPO_PASSI il gioco esegue la propria funzione di aggiunta effetto
 (0x001647f0, durata della definizione) all'inizio di una risoluzione, dopo quel numero di passi: serve
@@ -31,6 +32,8 @@ PLAYERS = 0x002F5A68
 ADD_EFFECT = 0x001647F0   # (giocatori, indice, codice, durata o -1)
 SAFE_RETURN = 0x001835C8  # cStatusEffectManager::vf01, mai raggiunto altrimenti: ritorno della chiamata
 SYNC_ROLLS = (0x001C13EC, 0x001C00CC)  # ritorno dell'estrazione in PERCENTILE_CHANCE_SYNC e GET_RANDOM_SYNC
+CHANCE_ROLLS = (0x001AD244, 0x001AD338)  # ritorno dei tiri di turno extra e di jolly in 0x001ac2d8
+GRID = 0x002F60B8  # puntatore al cGridManager
 SYNC_DICE_GP_OFFSET = -0x7178  # puntatore a un oggetto da 0x18 byte, dado a +4 (0x001b2958)
 MANAGER_GP_OFFSET = -0x75A0  # cStatusEffectManager, 0x001836b0
 ITEM_TABLE = 0x002F5AF8  # *(*ITEM_TABLE): record da 0x28 byte, i primi 4 sono il codice
@@ -112,7 +115,7 @@ def main():
     steps = 0
 
     server = DebugServer()
-    sites = {STEP, *EVENTS, *SYNC_ROLLS}
+    sites = {STEP, *EVENTS, *SYNC_ROLLS, *CHANCE_ROLLS}
     for address in sites:
         server.call("set_breakpoint", address=address)
     count = 0
@@ -126,6 +129,12 @@ def main():
                     time.sleep(0.01)
                     continue
                 values = registers(server)
+                if pc in CHANCE_ROLLS:
+                    dice = server.word(GRID) + 0x39C
+                    out.write(f"C {raw_value(server, dice)} {values['v0'] & 0xFFFF}\n")
+                    out.flush()
+                    server.call("resume")
+                    continue
                 if pc in SYNC_ROLLS:
                     dice = server.word(values["gp"] + SYNC_DICE_GP_OFFSET) + 4
                     out.write(f"Y {raw_value(server, dice)} {values['v0'] & 0xFFFF}\n")

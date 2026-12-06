@@ -113,6 +113,15 @@ bool cGridManager::HasLegalMove() const {
     return false;
 }
 
+bool cGridManager::PlaceChanceWildcard(const Match& match, cDice& dice) {
+    const int half = match.line.length / 2;
+    const int x = match.x + (match.horizontal ? half : 0);
+    const int y = match.y + (match.horizontal ? 0 : half);
+    if (at(x, y) != Gem::Empty) return false;
+    set(x, y, RandomWildcard(dice));
+    return true;
+}
+
 bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded) {
     Marks matched{};
     for (const Match& match : matches) {
