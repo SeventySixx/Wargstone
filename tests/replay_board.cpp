@@ -15,6 +15,7 @@
 
 #include "ScriptHost.hpp"
 #include "Spells.hpp"
+#include "MonsterAI.hpp"
 #include "TurnOrder.hpp"
 
 using namespace wargstone;
@@ -731,5 +732,110 @@ int main(int argc, char** argv) {
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
-    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different || extra_different || choices_different ? 1 : 0;
+    // Valutazione del tabellone (righe `A board`, `A gate/noise/hero` e `A best`): si rifà con i tiri registrati.
+    int evaluations = 0, evaluations_different = 0, evaluation_rolls = 0;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].rfind("A board ", 0) != 0) continue;
+        std::istringstream row(lines[i].substr(8));
+        int difficulty = 0, flag = 0;
+        AiWeights weights{};
+        AiOpponent opponent;
+        row >> difficulty;
+        for (int& w : weights) row >> w;
+        row >> flag >> opponent.total >> opponent.value;
+        opponent.controlled = flag != 0;
+        cGridManager grid;
+        for (int x = 0; x < cGridManager::kWidth; ++x) {
+            for (int y = 0; y < cGridManager::kRows; ++y) {
+                int value = 0;
+                row >> value;
+                grid.set(x, y, static_cast<Gem>(value));
+            }
+        }
+        // I tiri sono registrati come risultati: per ciascuno si cerca un valore grezzo che lo produce.
+        std::deque<std::uint32_t> rolls;
+        std::size_t end = i + 1;
+        const auto raw_for = [](int face, int sides) {
+            std::uint32_t raw = 0;
+            while (raw < 0xFFFF && cDice::Face(raw, sides) != face) ++raw;
+            return raw;
+        };
+        int range = 0;  // ampiezza del disturbo dell'eroe, per ricavare il valore grezzo
+        if (opponent.controlled && opponent.value >= 0) {
+            const int v = opponent.value, t = opponent.total;
+            if (v < 5) range = 50 - v * 10;
+            else if (v < t / 4) range = (t / 4 - v) * 20 + 30;
+            else if (v < t / 2) range = (t / 2 - v) * 15 + 20;
+            else if (v < t * 3 / 4) range = (t * 3 / 4 - v) * 10 + 10;
+        }
+        for (; end < lines.size() && lines[end].rfind("A best ", 0) != 0; ++end) {
+            std::istringstream roll(lines[end]);
+            std::string tag, kind;
+            int value = 0;
+            roll >> tag >> kind >> value;
+            if (kind == "gate") rolls.push_back(raw_for(value, 100));
+            else if (kind == "noise") {
+                const int half = difficulty == 0 ? 50 : 20;
+                rolls.push_back(raw_for(value + half + 1, 2 * half + 1));
+            } else if (kind == "hero") rolls.push_back(raw_for(value + range + 1, 2 * range + 1));
+        }
+        if (end >= lines.size()) break;
+        std::istringstream result(lines[end].substr(7));
+        int found = 0, x = 0, y = 0, horizontal = 0, score = 0;
+        result >> found >> x >> y >> horizontal >> score;
+        cDice dice(0);
+        const std::size_t count = rolls.size();
+        dice.Force(std::move(rolls));
+        const BestMove best = EvaluateBoard(grid, weights, difficulty, opponent, dice);
+        ++evaluations;
+        evaluation_rolls += static_cast<int>(count);
+        const bool same_move = !found || (best.x == x && best.y == y && best.horizontal == (horizontal != 0));
+        if (best.found != (found != 0) || best.score != score || !same_move || dice.Forced() != 0 || dice.Starved() != 0) {
+            ++evaluations_different;
+            std::printf("valutazione riga %zu: prevista %d (%d,%d,%d) registrata %d (%d,%d,%d); tiri avanzati %zu mancanti %d\n",
+                        i + 1, best.score, best.x, best.y, best.horizontal, score, x, y, horizontal, dice.Forced(),
+                        dice.Starved());
+        }
+    }
+    if (evaluations) {
+        std::printf("valutazioni del tabellone %d (diverse %d), tiri %d\n", evaluations, evaluations_different,
+                    evaluation_rolls);
+    }
+    // Mossa del mostro: nei suoi turni lo scambio eseguito è la mossa dell'ultima valutazione (0x0015eb30). La
+    // funzione è chiamata anche nel turno dell'eroe, quindi conta il giocatore di turno (prima riga S successiva).
+    int monster_moves = 0, monster_moves_different = 0;
+    if (evaluations) {
+        std::array<int, 4> last{};  // x, y, x2, y2 dell'ultima valutazione
+        bool have_last = false;
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            if (lines[i].rfind("A best ", 0) == 0) {
+                std::istringstream row(lines[i].substr(7));
+                int found = 0, x = 0, y = 0, horizontal = 0;
+                row >> found >> x >> y >> horizontal;
+                have_last = found != 0;
+                last = {x, y, horizontal ? x + 1 : x, horizontal ? y : y + 1};
+                continue;
+            }
+            if (lines[i].rfind("EVENTO swap ", 0) != 0) continue;
+            int current = -1;
+            for (std::size_t j = i + 1; j < lines.size() && current < 0; ++j) {
+                if (lines[j].empty() || lines[j][0] != 'S') continue;
+                std::istringstream row(lines[j].substr(1));
+                std::string skip;
+                for (int k = 0; k < cGridManager::kWidth * cGridManager::kRows + 64; ++k) row >> skip;
+                row >> current;
+            }
+            if (current != 1 || !have_last) continue;
+            std::istringstream row(lines[i].substr(12));
+            std::array<int, 4> swap{};
+            for (int& v : swap) row >> v;
+            ++monster_moves;
+            if (swap != last) {
+                ++monster_moves_different;
+                std::printf("mossa del mostro riga %zu diversa dalla valutazione\n", i + 1);
+            }
+        }
+        std::printf("mosse del mostro %d (diverse %d)\n", monster_moves, monster_moves_different);
+    }
+    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different || extra_different || choices_different || evaluations_different || monster_moves_different ? 1 : 0;
 }
