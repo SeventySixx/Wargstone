@@ -3,6 +3,7 @@
 
 #include "ForgePuzzle.hpp"
 #include "HeroSave.hpp"
+#include "Quests.hpp"
 #include "RuneTable.hpp"
 #include "SpellStudy.hpp"
 
@@ -90,6 +91,29 @@ int main() {
     hunter.AddItem("J020");
     CHECK(hunter.inventory.back().code == "J020" && hunter.inventory.back().value == 0);
     CHECK(hunter.inventory.size() == 1 || hunter.inventory[hunter.inventory.size() - 2].code != "J020");
+
+    // Missioni: condizioni, registro e stato salvato.
+    QuestData errand;
+    errand.code = "Q1D4";
+    errand.location = "CGLK";
+    errand.min_level = 17;
+    errand.max_level = 1000;
+    errand.repeat = 1;
+    errand.done_quests[0] = "Q1D3";
+    SaveHero quester;
+    quester.level = 16;
+    CHECK(!QuestAvailable(errand, quester, "CGLK", true));
+    FinishQuest(quester, "Q1D3", true);
+    CHECK(QuestAvailable(errand, quester, "CGLK", true) && !QuestAvailable(errand, quester, "CGLK"));
+    quester.level = 17;
+    CHECK(QuestAvailable(errand, quester, "CGLK") && !QuestAvailable(errand, quester, "CBAR"));
+    CHECK(AcceptQuest(quester, "Q1D4") && !QuestAvailable(errand, quester, "CGLK"));
+    FinishQuest(quester, "Q1D4", false);
+    CHECK(QuestTries(quester, "Q1D4") == 1 && QuestDone(quester, "Q1D4") == 0 && quester.active_quests.empty());
+    FinishQuest(quester, "Q1D4", true);
+    CHECK(QuestTries(quester, "Q1D4") == 2 && !QuestAvailable(errand, quester, "CGLK"));
+    CHECK(WriteQuestState(quester, {1, 300, 0}));
+    CHECK((ReadQuestState(quester, 3) == std::vector<std::int32_t>{1, 300, 0}) && quester.quest_state[1] == 0xff);
 
     // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";
