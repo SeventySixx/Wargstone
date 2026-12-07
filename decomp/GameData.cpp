@@ -113,7 +113,7 @@ Combatant MakeMonster(const MonsterData& data, int level, bool force) {
     monster.id = data.code;
     monster.skills = data.skills;
     monster.level = data.base_level;
-    monster.spell_resistance = data.resistance;  // base; il valore finale si ottiene con StartBattleStats
+    monster.base_resistance = data.resistance;
     monster.spells = data.spells;
     monster.types = data.types;
     monster.max_life = monster.life = data.life;
@@ -151,8 +151,13 @@ void StartBattleStats(Combatant& combatant, int base_life, int life_per_level) {
         const int skill = Skill(combatant, k);
         combatant.max_mana[k] = BaseMaxMana(skill);
         combatant.mana[k] = StartingMana(skill);
-        // [Letta] 0x001634e0 e 0x00186348: resistenza = base + gestori + temporanea + morale / 20, limitata a 0..100.
-        combatant.spell_resistance[k] = std::clamp(Resistance(combatant, k, combatant.spell_resistance[k]), 0, 100);
+    }
+    RefreshResistance(combatant);
+}
+
+void RefreshResistance(Combatant& combatant) {
+    for (int k = 0; k < 4; ++k) {
+        combatant.spell_resistance[k] = std::clamp(Resistance(combatant, k, combatant.base_resistance[k]), 0, 100);
     }
 }
 

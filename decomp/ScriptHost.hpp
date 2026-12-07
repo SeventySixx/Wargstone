@@ -3,6 +3,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -86,7 +87,13 @@ public:
 
     // [Letta] 0x001be7e8: EVALUATE_BOARD restituisce il voto di 0x0015e018, non ricostruito: lo fornisce l'host.
     void SetBoardEvaluation(int value) { board_evaluation_ = value; }
-    int board_evaluation() const { return board_evaluation_; }
+    // In una battaglia vera la valutazione si rifà a ogni chiamata.
+    void SetBoardEvaluator(std::function<int()> evaluator) { board_evaluator_ = std::move(evaluator); }
+    int board_evaluation() const { return board_evaluator_ ? board_evaluator_() : board_evaluation_; }
+    // IsCastSpellLegal(indice di chi lancia) dello script; senza la funzione il lancio è ammesso.
+    bool IsCastSpellLegal(const std::string& code, Combatant& caster, Combatant& other) {
+        return CallBattleFunction(code, "IsCastSpellLegal", caster.index, 0, false, true, &caster, &other) != 0;
+    }
     // [Letta] 0x001b5b50: ShouldAICastSpell(indice di chi lancia) dello script dell'incantesimo `code`.
     int ShouldAICastSpell(const std::string& code, Combatant& caster, Combatant& other) {
         return CallBattleFunction(code, "ShouldAICastSpell", caster.index, 0, false, true, &caster, &other);
@@ -151,6 +158,7 @@ private:
     bool spell_paid_ = false;
     bool tutorial_active_ = true;
     int board_evaluation_ = 0;
+    std::function<int()> board_evaluator_;
     std::vector<std::string> tutorial_calls_;
 };
 

@@ -1,0 +1,85 @@
+// Una battaglia intera con il codice ricostruito: griglia, turni, premi, incantesimi, effetti e mostro.
+// Non è la ricostruzione di una funzione originale: riproduce l'ordine degli stati di cGridManager (+0x348) senza
+// animazioni. Le scelte non lette nel gioco sono segnate [Ipotesi].
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "MonsterAI.hpp"
+#include "ScriptHost.hpp"
+#include "Spells.hpp"
+#include "TurnOrder.hpp"
+
+namespace wargstone {
+
+// Mossa di chi ha il turno. Coordinate come negli script: x e y da 1 a 8, y = 1 in alto.
+struct Action {
+    int slot = -1;  // incantesimo da lanciare; -1 = scambio
+    int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+    // Bersaglio dell'incantesimo: GET_INPUT_DATA(0) e (1). [Letta] dagli script del mostro: griglia (x, y),
+    // riga (y), colonna (x).
+    int input0 = 0, input1 = 0;
+};
+
+class BattleLoop {
+public:
+    // I combattenti devono avere indice 0 (eroe) e 1 (mostro) ed essere già preparati (BattleSetup).
+    // `difficulty` è il campo +0x44 dell'intelligenza del mostro (1 nella partita osservata).
+    BattleLoop(ScriptHost& scripts, const SpellTable& spells, Combatant& hero, Combatant& monster, std::uint32_t seed,
+               int difficulty = 1);
+    ~BattleLoop();
+    BattleLoop(const BattleLoop&) = delete;
+    BattleLoop& operator=(const BattleLoop&) = delete;
+
+    // Riempie il tabellone, esegue OnStartBattle e sceglie chi inizia.
+    void Start();
+    bool Over() const { return turns_.game_over; }
+    int Current() const { return turns_.Current(); }
+    int Turn() const { return turns_.round; }
+    const cGridManager& grid() const { return grid_; }
+    cGridManager& grid() { return grid_; }
+
+    // Il giocatore di turno può lanciare lo slot adesso?
+    bool CanCast(int slot);
+    // La scelta del gioco per chi ha il turno: un incantesimo oppure lo scambio migliore.
+    Action Suggest();
+    // Esegue la mossa e tutto ciò che segue fino al turno successivo. false se la mossa non è ammessa.
+    bool Play(const Action& action);
+
+    // Messaggi di quello che succede.
+    void SetLog(std::function<void(const std::string&)> log) { log_ = std::move(log); }
+
+private:
+    Combatant& Active() { return *combatants_[turns_.Current()]; }
+    Combatant& Other() { return *combatants_[1 - turns_.Current()]; }
+    void Resolve();
+    void ResolveMatches(const std::vector<Match>& matches);
+    void Fall();
+    void Drain();
+    bool CheckOver();
+    void ToScripts();
+    void FromScripts();
+    void Report();
+    void Log(const std::string& text) {
+        if (log_) log_(text);
+    }
+
+    ScriptHost& scripts_;
+    const SpellTable& spells_;
+    Combatant* combatants_[2];
+    cGridManager grid_;
+    cDice grid_dice_, chance_dice_, resist_dice_, ai_dice_;
+    int difficulty_;
+    AiWeights weights_{};
+    TurnOrder turns_;
+    std::vector<Participant> players_;
+    Battle battle_;
+    int consecutive_ = 0;  // +0x3ac
+    int shown_life_[2] = {0, 0};
+    std::function<void(const std::string&)> log_;
+};
+
+}  // namespace wargstone

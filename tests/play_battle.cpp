@@ -1,0 +1,184 @@
+// Gioca una battaglia a testo con il solo codice ricostruito (dati da analysis/, non versionati).
+// Uso: play_battle [--auto] [--quiet] [--seed N] [--monster MSCO] [--level 30]
+// Va eseguito dalla radice del progetto. Senza --auto l'eroe è comandato da tastiera; --auto fa scegliere al gioco
+// anche per l'eroe.
+#include <cstdio>
+#include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+#include "BattleLoop.hpp"
+#include "BattleSetup.hpp"
+
+using namespace wargstone;
+
+namespace {
+
+char Symbol(Gem gem) {
+    switch (gem) {
+        case Gem::Earth: return 'G';
+        case Gem::Fire: return 'R';
+        case Gem::Air: return 'Y';
+        case Gem::Water: return 'B';
+        case Gem::Skull: return 'S';
+        case Gem::Star: return '*';
+        case Gem::Gold: return 'O';
+        case Gem::RedSkull: return 'X';
+        default: break;
+    }
+    if (IsWildcard(gem)) return static_cast<char>('2' + (static_cast<int>(gem) - static_cast<int>(Gem::WildcardX2)));
+    return '.';
+}
+
+std::string CostText(const std::array<int, 4>& cost) {
+    const char* names[4] = {"terra", "fuoco", "aria", "acqua"};
+    std::string text;
+    for (int k = 0; k < 4; ++k) {
+        if (cost[k]) text += (text.empty() ? "" : ", ") + std::to_string(cost[k]) + " " + names[k];
+    }
+    return text;
+}
+
+void Show(BattleLoop& loop, const Combatant& hero, const Combatant& monster, const SpellTable& spells,
+          const TextLibrary& texts) {
+    std::printf("\n     1 2 3 4 5 6 7 8\n");
+    for (int y = 1; y < cGridManager::kRows; ++y) {
+        std::printf("  %d  ", y);
+        for (int x = 0; x < cGridManager::kWidth; ++x) std::printf("%c ", Symbol(loop.grid().at(x, y)));
+        std::printf("\n");
+    }
+    for (const Combatant* c : {&hero, &monster}) {
+        std::printf("%-6s vita %3d/%d  terra %2d  fuoco %2d  aria %2d  acqua %2d", c == &hero ? "Eroe" : "Mostro",
+                    c->life, c->max_life, c->mana[0], c->mana[1], c->mana[2], c->mana[3]);
+        for (const ActiveEffect& effect : c->effects) std::printf("  %s:%d", effect.code.c_str(), effect.duration);
+        std::printf("\n");
+    }
+    for (std::size_t s = 0; s < hero.spells.size(); ++s) {
+        const Spell* spell = spells.Find(hero.spells[s]);
+        if (!spell) continue;
+        const char* target = spell->input == SpellInput::Grid     ? " (colonna riga)"
+                             : spell->input == SpellInput::Row    ? " (riga)"
+                             : spell->input == SpellInput::Column ? " (colonna)"
+                                                                  : "";
+        // Senza testi Get restituisce la chiave: in quel caso resta il solo codice.
+        const std::string key = "[SPELL_" + spell->code + "_NAME]", found = texts.Get(key);
+        const std::string name = found == key ? spell->code : spell->code + " " + found;
+        std::printf("  m %zu  %s%s: %s%s%s\n", s + 1, name.c_str(), target,
+                    CostText(SpellCost(hero, *spell)).c_str(), loop.CanCast(static_cast<int>(s)) ? "  [pronta]" : "",
+                    hero.spell_cooldown[s] > 0 ? "  [in attesa]" : "");
+    }
+}
+
+// "x y d" (d = s, d, a, g per sinistra, destra, alto, giù) oppure "m N [bersaglio]".
+bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spells, Action& action) {
+    std::istringstream in(line);
+    std::string first;
+    if (!(in >> first)) return false;
+    if (first == "m") {
+        int number = 0;
+        if (!(in >> number) || number < 1 || number > static_cast<int>(hero.spells.size())) return false;
+        action.slot = number - 1;
+        const Spell* spell = spells.Find(hero.spells[action.slot]);
+        if (!spell) return false;
+        if (spell->input == SpellInput::None) return true;
+        if (!(in >> action.input0)) return false;
+        return spell->input != SpellInput::Grid || static_cast<bool>(in >> action.input1);
+    }
+    std::string direction;
+    std::istringstream number(first);
+    if (!(number >> action.x1) || !(in >> action.y1 >> direction)) return false;
+    action.x2 = action.x1 + (direction == "d" ? 1 : direction == "s" ? -1 : 0);
+    action.y2 = action.y1 + (direction == "g" ? 1 : direction == "a" ? -1 : 0);
+    return action.x2 != action.x1 || action.y2 != action.y1;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    bool automatic = false, quiet = false;
+    unsigned seed = 1;
+    std::string monster_code = "MSCO";
+    int level = 30;
+    for (int a = 1; a < argc; ++a) {
+        const std::string option = argv[a];
+        if (option == "--auto") automatic = true;
+        else if (option == "--quiet") quiet = true;
+        else if (option == "--seed" && a + 1 < argc) seed = static_cast<unsigned>(std::stoul(argv[++a]));
+        else if (option == "--monster" && a + 1 < argc) monster_code = argv[++a];
+        else if (option == "--level" && a + 1 < argc) level = std::stoi(argv[++a]);
+        else {
+            std::printf("opzione sconosciuta: %s\n", option.c_str());
+            return 2;
+        }
+    }
+    cDice script_dice(seed + 4);
+    ScriptHost scripts(script_dice);
+    SpellTable spells;
+    BattleSetup setup(scripts, spells);
+    if (!setup.Load()) {
+        std::printf("dati di gioco non trovati (analysis/pak, analysis/lua_src): eseguire dalla radice del progetto\n");
+        return 2;
+    }
+    TextLibrary texts;
+    std::error_code ignored;
+    for (const auto& entry : std::filesystem::directory_iterator("analysis/pak/Italian", ignored)) {
+        if (entry.path().extension() == ".xml") texts.Load(entry.path().string());
+    }
+    scripts.SetTexts(&texts);
+    // Eroe di prova: cavaliere di livello 30 su un lupo di livello 4.
+    HeroSetup knight;
+    knight.state.level = 30;
+    knight.state.skills = {11, 10, 10, 9, 19, 12, 18};
+    knight.state.base_life = 50;
+    knight.state.mount_level = 4;
+    knight.state.spells = {"STHR", "SDIV", "SSTU", "STRM", "SFAV", "SCHG", "SHWL"};
+    knight.state.learned_spells = knight.state.spells;
+    knight.profession = "PKNI";
+    knight.mount = "MWLF";
+    knight.items = {"IMSH", "ILEA", "IEBW", "IIMH"};
+    knight.companions = {"NDKH", "NSER", "NKHA"};
+    auto hero = setup.Hero(knight);
+    auto monster = setup.Monster(monster_code, level);
+    if (!hero || !monster) {
+        std::printf("combattente non preparato\n");
+        return 2;
+    }
+
+    BattleLoop loop(scripts, spells, *hero, *monster, seed);
+    if (!quiet) loop.SetLog([](const std::string& text) { std::printf("%s\n", text.c_str()); });
+    loop.Start();
+    int moves = 0;
+    while (!loop.Over() && moves < 2000) {
+        Action action;
+        if (automatic || loop.Current() == 1) {
+            action = loop.Suggest();
+        } else {
+            Show(loop, *hero, *monster, spells, texts);
+            std::printf("mossa (x y s|d|a|g, m N [bersaglio], ? suggerimento, q esce): ");
+            std::fflush(stdout);
+            std::string line;
+            if (!std::getline(std::cin, line) || line == "q") break;
+            if (line == "?") {
+                const Action hint = loop.Suggest();
+                if (hint.slot >= 0) std::printf("suggerito: m %d\n", hint.slot + 1);
+                else std::printf("suggerito: (%d,%d) con (%d,%d)\n", hint.x1, hint.y1, hint.x2, hint.y2);
+                continue;
+            }
+            if (!Parse(line, *hero, spells, action)) {
+                std::printf("comando non capito\n");
+                continue;
+            }
+        }
+        if (!loop.Play(action)) {
+            std::printf("mossa non ammessa\n");
+            if (automatic || loop.Current() == 1) break;
+            continue;
+        }
+        ++moves;
+    }
+    for (const std::string& error : scripts.errors()) std::printf("errore di script: %s\n", error.c_str());
+    const char* result = !loop.Over() ? "interrotta" : hero->life > 0 ? "vince l'eroe" : "vince il mostro";
+    std::printf("%s dopo %d mosse (vita eroe %d, mostro %d)\n", result, moves, hero->life, monster->life);
+    return scripts.errors().empty() && (loop.Over() || !automatic) ? 0 : 1;
+}

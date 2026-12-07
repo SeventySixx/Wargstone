@@ -17,8 +17,8 @@
 
 namespace wargstone {
 
-// Valori di +0x18 ([Verificato] su STHR, SDIV, SCHG: grid = 3, none = 0, row = 2). Il valore 1 (colonna?) [Da chiarire].
-enum class SpellInput : int { None = 0, Row = 2, Grid = 3 };
+// Valori di +0x18 ([Verificato] su STHR, SDIV, SCHG: grid = 3, none = 0, row = 2). [Ipotesi] che column valga 1.
+enum class SpellInput : int { None = 0, Column = 1, Row = 2, Grid = 3 };
 
 struct Spell {
     std::string code;
