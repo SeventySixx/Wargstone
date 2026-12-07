@@ -67,8 +67,8 @@ struct Combatant {
     std::vector<ActiveEffect> effects;  // i loro gestori precedono quelli degli oggetti
     bool spells_allowed = true;         // record +0x14
     // Incantesimi (decomp/Spells.hpp): codici in ordine di slot (+0x28), tempi di attesa base (+0x38, dal campo
-    // `cooldown` dell'XML) e correnti (+0x48), resistenze agli incantesimi per elemento (+0x84, [Da chiarire] da dove
-    // arrivino).
+    // `cooldown` dell'XML) e correnti (+0x48), resistenze agli incantesimi per elemento (+0x84: base del personaggio
+    // +0x98, gestori, temporanea e morale / 20, ricalcolate da 0x001634e0; GameData::StartBattleStats).
     std::vector<std::string> spells;
     // Elenco +0xd0 (voci da 12 byte, codice a +0): [Verificato in gioco] gli incantesimi che l'eroe ha appreso; uno slot
     // che non vi compare costa di più (SpellCost). Il campo +8 delle voci non è modellato (tutte 0 nell'eroe).

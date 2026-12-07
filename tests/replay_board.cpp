@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
+#include <filesystem>
 #include <set>
 #include <fstream>
 #include <map>
@@ -15,6 +16,7 @@
 
 #include "ScriptHost.hpp"
 #include "Spells.hpp"
+#include "GameData.hpp"
 #include "MonsterAI.hpp"
 #include "TurnOrder.hpp"
 
@@ -23,15 +25,17 @@ using namespace wargstone;
 // Carica lo script di un oggetto. Le rune (codice di 4 caratteri con 'J' iniziale) usano la tabella JXXX e
 // i dati di Runes.xml ([Letta] 0x00199948).
 bool LoadItemScript(ScriptHost& scripts, const std::string& code) {
-    // Effetti che oggetti e rune applicano (ISTG, poteri 9 e A): durata 6 e 4 copie, Assets/StatusEffects/Poison.xml e
-    // Disease.xml. Vanno definiti prima di eseguire gli script.
+    // Effetti che oggetti e rune applicano (ISTG, poteri 9 e A): dati da Assets/StatusEffects. Vanno definiti prima di
+    // eseguire gli script.
     static ScriptHost* defined_for = nullptr;
     if (defined_for != &scripts) {
         defined_for = &scripts;
         scripts.LoadStandardScripts("analysis/lua_src/Assets");
-        for (const auto& [effect, object] : {std::pair{"EPOI", "Poison"}, std::pair{"EDIS", "Disease"}}) {
-            scripts.LoadFile(object, std::string("analysis/lua_src/Assets/StatusEffects/") + object + ".lua");
-            scripts.DefineEffect(effect, {object, 6, 4});
+        for (const std::string name : {"Poison", "Disease"}) {
+            const auto data = LoadEffectData("analysis/pak/Assets/StatusEffects/" + name + ".xml");
+            if (!data) continue;
+            scripts.LoadFile(data->script_object, "analysis/lua_src/Assets/StatusEffects/" + name + ".lua");
+            scripts.DefineEffect(data->code, {data->script_object, data->duration, data->max_stack});
         }
     }
     if (code.size() == 4 && code[0] == 'J') {
@@ -69,13 +73,12 @@ int main(int argc, char** argv) {
     while (std::getline(in, line)) lines.push_back(line);
     // Righe E di pcsx2_trace_effects.py: effetti, bonus e resistenze al momento del passo precedente.
     // Codici e tabelle Lua degli effetti, da Assets/StatusEffects/*.xml.
-    const std::map<std::string, std::string> effect_objects = {
-        {"EBLI", "Blinded"},         {"ECHA", "Challenged"},     {"EDIS", "Disease"},
-        {"EENR", "Enraged"},         {"EFAV", "Favored"},        {"EFEA", "Fear"},
-        {"EFBO", "FireBombed"},      {"EFSH", "FireShielded"},   {"EHOP", "HandOfPowered"},
-        {"EHAS", "Hasted"},          {"EHID", "Hidden"},         {"EPAU", "PaladinsAuraed"},
-        {"EPOI", "Poison"},          {"ESBL", "SingingBladesed"}, {"EVIG", "Vigiled"},
-        {"EWOF", "WallOfFired"},     {"EWOT", "WallOfThornsed"}};
+    std::map<std::string, std::string> effect_objects;  // codice -> tabella Lua (e nome del file)
+    if (std::filesystem::exists("analysis/pak/Assets/StatusEffects")) {
+        for (const auto& entry : std::filesystem::directory_iterator("analysis/pak/Assets/StatusEffects")) {
+            if (const auto data = LoadEffectData(entry.path().string())) effect_objects[data->code] = data->script_object;
+        }
+    }
     std::map<std::string, std::vector<Hook>> effect_hooks, item_hooks;
     std::size_t at = 0;
     cDice sync_grid(0), sync_chance(0);
