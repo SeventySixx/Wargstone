@@ -46,6 +46,13 @@ std::optional<MonsterData> LoadMonsterData(const std::string& path) {
             data.life_add = Real(e, "life");
         } else if (e.name == "Data") {
             data.life = Int(e, "life");
+            data.rideable = Int(e, "mount") != 0;
+            data.boss = Int(e, "boss") != 0;
+        } else if (e.name == "Capture") {
+            int row = 0;
+            for (const XmlElement& child : e.children) {
+                if (child.name == "Row" && row < 8) data.capture[row++] = child.Attribute("data");
+            }
         } else if (e.name == "Reward") {
             data.min_xp = Int(e, "minxp");
             data.max_xp = Int(e, "maxxp");
