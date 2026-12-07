@@ -49,7 +49,14 @@ AI_SITES = {
     0x0015EDD4: "roll1",    # tiro 1..100 con difficoltà 1 (scarta se < 25)
     0x001BE804: "eval",     # valore di EVALUATE_BOARD
     0x0015EE2C: "should",   # risposta di ShouldAICastSpell
+    # Valutazione del tabellone e scelta della mossa (0x0015e018).
+    0x0015E018: "board",    # ingresso: difficoltà, 10 pesi, flag e +0x1ae/+0x1b0 del giocatore 0, 72 celle (x, poi y)
+    0x0015E9D4: "gate",     # difficoltà 1: tiro 1..100 (< 40 aggiunge il disturbo)
+    0x0015E9F0: "noise",    # disturbo della difficoltà 0 o 1
+    0x0015EB0C: "hero",     # disturbo legato ai valori del giocatore 0
+    0x0015E914: "best",     # uscita: mossa trovata, x, y, orizzontale, punteggio
 }
+AI_OBJECT = 0x002F5948
 GRID = 0x002F60B8  # puntatore al cGridManager
 SYNC_DICE_GP_OFFSET = -0x7178  # puntatore a un oggetto da 0x18 byte, dado a +4 (0x001b2958)
 MANAGER_GP_OFFSET = -0x75A0  # cStatusEffectManager, 0x001836b0
@@ -212,7 +219,19 @@ def main():
                 values = registers(server)
                 if pc in AI_SITES:
                     kind = AI_SITES[pc]
-                    if kind == "choose":
+                    if kind == "board":
+                        ai = values["a0"]
+                        record = server.word(server.word(PLAYERS))
+                        total, wins = struct.unpack("<2h", server.read(server.word(record) + 0x1AE, 4))
+                        grid = server.read(server.word(GRID), 8 * 0x48)
+                        cells = [struct.unpack_from("<i", grid, x * 0x48 + y * 8)[0] for x in range(8) for y in range(9)]
+                        value = " ".join(map(str, [server.word(ai + 0x44), *struct.unpack("<10i", server.read(ai, 40)),
+                                                   server.read(record + 0x10, 1)[0], total, wins, *cells]))
+                    elif kind == "best":
+                        data = server.read(server.word(AI_OBJECT), 0x40)
+                        x, y = struct.unpack_from("<2i", data, 0x2C)
+                        value = " ".join(map(str, [data[0x28], x, y, data[0x34], struct.unpack_from("<i", data, 0x3C)[0]]))
+                    elif kind == "choose":
                         value = server.word(values["a0"] + 0x44)
                     elif kind.startswith("roll"):
                         value = values["v0"] & 0xFFFF

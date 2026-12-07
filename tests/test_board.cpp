@@ -4,6 +4,7 @@
 #include <random>
 
 #include "BoardRewards.hpp"
+#include "MonsterAI.hpp"
 #include "ScriptHost.hpp"
 #include "RuneTable.hpp"
 #include "Spells.hpp"
@@ -32,6 +33,28 @@ cGridManager Row(std::initializer_list<Gem> gems) {
 }  // namespace
 
 int main() {
+    // Intelligenza del mostro (0x0015c368, 0x0015e920, 0x0015e018).
+    {
+        // Costi di SHID (5, 0, 3, 5): +2 a terra e acqua, +1 all'aria; a difficoltà 2 il disturbo non si applica.
+        cDice dice(1);
+        CHECK(InitAiWeights({{{5, 0, 3, 5}}}, 2, dice) == (AiWeights{4, 2, 3, 4, 10, 1, 1, 20, 20, 20}));
+        LineMatch line;
+        line.length = 4;
+        line.totals[0] = 4;
+        const AiWeights weights{2, 2, 2, 2, 10, 1, 1, 20, 20, 20};
+        CHECK(ScoreLine(line, 3, weights, 2, {}, dice) == 3 + 12 + 8 + 30);
+        // Griglia senza linee né scambi utili tranne uno: terra in (0,1), (1,1) e (2,2).
+        cGridManager grid;
+        for (int x = 0; x < 8; ++x) {
+            for (int y = 0; y < cGridManager::kRows; ++y) grid.set(x, y, static_cast<Gem>((x + 2 * y) % 4 + 1));
+        }
+        grid.set(0, 1, Gem{1});
+        grid.set(1, 1, Gem{1});
+        grid.set(2, 1, Gem{2});
+        grid.set(2, 2, Gem{1});
+        const BestMove best = EvaluateBoard(grid, weights, 2, {}, dice);
+        CHECK(best.found && best.score >= 1 + 9 + 3 * 2);
+    }
     using enum Gem;
 
     CHECK(Compatible(Fire, Fire) && Compatible(Skull, RedSkull) && Compatible(WildcardX2, Water));
