@@ -5,6 +5,7 @@
 #include "ForgePuzzle.hpp"
 #include "HeroSave.hpp"
 #include "QuestHost.hpp"
+#include "Shop.hpp"
 #include "Quests.hpp"
 #include "RuneTable.hpp"
 #include "SpellStudy.hpp"
@@ -189,6 +190,27 @@ int main() {
     CHECK(parts.ProgressText().empty() && parts.ResumePart() && parts.ProgressText() == "CBAR1");
     CHECK(!parts.ResumePart() && parts.error().empty());
     std::filesystem::remove(part_script);
+
+    // Negozio: la merce segue il seme, i posseduti non compaiono, si vende a un quarto.
+    ItemTable wares;
+    for (int i = 0; i < 40; ++i) wares.push_back({"I" + std::to_string(100 + i), i / 10, 100 + i, 1 + i % 3, 0, 0, 0});
+    SaveHero buyer;
+    buyer.name = u"M";
+    buyer.battles = 7;
+    buyer.gold = 1000;
+    const auto stock = ShopStock(buyer, wares);
+    CHECK(stock.size() == 24 && stock[0].heading && stock[0].location == 0 && !stock[1].heading);
+    for (std::size_t i = 1; i < stock.size(); ++i) {
+        CHECK(stock[i - 1].location < stock[i].location || stock[i].heading || stock[i - 1].price <= stock[i].price);
+    }
+    CHECK(Buy(buyer, stock[1], wares) && buyer.gold == 1000 - stock[1].price);
+    CHECK(buyer.inventory.size() == 1 && buyer.inventory[0].value == 1);  // posizione libera: subito indossato
+    CHECK(!Buy(buyer, stock[1], wares) && ShopStock(buyer, wares).size() < stock.size() && ShopSales(buyer, wares).empty());
+    CHECK(Buy(buyer, stock[2], wares) && buyer.inventory[1].value == 0);
+    const auto sales = ShopSales(buyer, wares);
+    const int gold = buyer.gold;
+    CHECK(sales.size() == 2 && sales[1].price == stock[2].price / 4 && Sell(buyer, sales[1]));
+    CHECK(buyer.gold == gold + stock[2].price / 4 && buyer.inventory.size() == 1);
 
     // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";
