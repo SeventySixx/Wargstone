@@ -110,6 +110,9 @@ std::optional<Combatant> BattleSetup::Hero(const HeroSetup& hero) {
     for (const std::string& spell : hero.state.spells) {
         if (!AddSpell(combatant, spell)) return std::nullopt;
     }
+    // [Letta] 0x001636d8: l'incantesimo della cavalcatura si aggiunge in coda. [Verificato] non è tra quelli appresi
+    // (nelle registrazioni), quindi costa la metà in più.
+    if (mount && !mount->mount.spell.empty() && !AddSpell(combatant, mount->mount.spell)) return std::nullopt;
     StartBattleStats(combatant, hero.state.base_life, profession->life_per_level);
     return combatant;
 }

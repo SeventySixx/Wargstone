@@ -65,28 +65,27 @@ void BattleLoop::Report() {
     }
 }
 
+// [Letta] 0x001a8d50: la coda è rigenerata a ogni scambio o incantesimo (0x001a92a0) e alla fine di ogni caduta
+// (0x001aa438).
+void BattleLoop::Refill() { queue_ = MakeIncomingGems(grid_dice_); }
+
 void BattleLoop::Fall() {
-    // [Ipotesi] la coda è rigenerata prima di ogni caduta (0x001a8d50, chiamata da 0x001a92a0 e 0x001aa438).
-    IncomingGems incoming = MakeIncomingGems(grid_dice_);
-    grid_.Settle(incoming);
+    grid_.Settle(queue_);
+    Refill();
 }
 
-void BattleLoop::Start() {
+void BattleLoop::NewBoard() {
     const std::array<Gem, 64> initial = MakeInitialGems(grid_dice_);
     IncomingGems incoming{};
     for (std::size_t i = 0; i < initial.size(); ++i) incoming[i] = initial[i];
+    grid_ = {};
     grid_.Settle(incoming);
+    Refill();
+}
 
-    std::vector<std::vector<std::array<int, 4>>> costs;
-    for (const Combatant* combatant : combatants_) {
-        if (combatant->is_character) continue;
-        costs.emplace_back();
-        for (const std::string& code : combatant->spells) {
-            if (const Spell* spell = spells_.Find(code)) costs.back().push_back(spell->cost);
-        }
-    }
-    weights_ = InitAiWeights(costs, difficulty_, ai_dice_);
-
+// [Letta] fine della preparazione (0x00166268): giocatori e OnStartBattle (0x001636d8), pesi del mostro (0x0015c368),
+// tabellone (0x001a8ac0), chi inizia (0x00183e90), inizio turno del primo (0x00184070).
+void BattleLoop::Start() {
     players_.clear();
     for (int p = 0; p < 2; ++p) {
         Combatant& c = *combatants_[p];
@@ -98,11 +97,26 @@ void BattleLoop::Start() {
     reward_ = {};
     battle_gold_ = combatants_[0]->gold;
     battle_xp_ = combatants_[0]->xp;
-    // [Ipotesi] OnStartBattle nell'ordine dei giocatori, prima di scegliere chi inizia.
     ToScripts();
     for (int p = 0; p < 2; ++p) RunHooks(HookKind::StartBattle, 0, 0, *combatants_[p], *combatants_[1 - p]);
+
+    std::vector<std::vector<std::array<int, 4>>> costs;
+    for (const Combatant* combatant : combatants_) {
+        if (combatant->is_character) continue;
+        costs.emplace_back();
+        for (const std::string& code : combatant->spells) {
+            if (const Spell* spell = spells_.Find(code)) costs.back().push_back(spell->cost);
+        }
+    }
+    weights_ = InitAiWeights(costs, difficulty_, ai_dice_);
+    NewBoard();
+
     turns_.Begin(players_);
-    // Il primo passaggio dei turni (round 0) non cambia giocatore e non esegue OnStartTurn.
+    ToScripts();
+    const int first = turns_.Current();
+    StartTurn(*combatants_[first], *combatants_[1 - first], 0);
+    FromScripts();
+    // La risoluzione del tabellone iniziale chiama il passaggio del turno, che al round 0 non cambia giocatore.
     turns_.EndTurn(players_, [](int, int) {});
     ToScripts();
     Report();
@@ -180,6 +194,8 @@ bool BattleLoop::Play(const Action& action) {
         scripts_.SetInputData(1, action.input1);
         Log(std::string(Name(player)) + " lancia " + spell.code);
         std::vector<Combatant*> enemies{&other};
+        // [Letta] 0x001634e0 ricalcola le resistenze ogni 1000 millisecondi circa: al lancio sono quelle correnti.
+        RefreshResistance(other);
         const std::array<int, 4> cost = SpellCost(caster, spell);
         const CastOutcome outcome = CastSlot(caster, other, enemies, spell, action.slot, resist_dice_, [&] {
             return scripts_.CastSpell(spell.code, caster, other, cost);
@@ -187,6 +203,7 @@ bool BattleLoop::Play(const Action& action) {
         if (outcome.resisted) Log("Incantesimo contrastato");
         FromScripts();
         Report();
+        Refill();
         Fall();
     } else {
         const int x1 = action.x1 - 1, x2 = action.x2 - 1, y1 = action.y1, y2 = action.y2;
@@ -195,6 +212,7 @@ bool BattleLoop::Play(const Action& action) {
         // Nei messaggi prima la riga, poi la colonna.
         Log(std::string(Name(player)) + " scambia (" + std::to_string(action.y1) + "," + std::to_string(action.x1) +
             ") con (" + std::to_string(action.y2) + "," + std::to_string(action.x2) + ")");
+        Refill();
         if (grid_.IsLegalMove(x1, y1, x2, y2)) {
             grid_.Swap(x1, y1, x2, y2);
         } else {  // le gemme tornano al loro posto e il turno passa
@@ -232,11 +250,7 @@ void BattleLoop::Drain() {
     // [Letta] 0x001a9e78: senza mosse possibili tutti perdono il mana e il tabellone viene rifatto.
     Log("Nessuna mossa possibile: mana azzerato, nuovo tabellone");
     for (Combatant* combatant : combatants_) combatant->mana = {};
-    grid_ = {};
-    const std::array<Gem, 64> initial = MakeInitialGems(grid_dice_);
-    IncomingGems incoming{};
-    for (std::size_t i = 0; i < initial.size(); ++i) incoming[i] = initial[i];
-    grid_.Settle(incoming);
+    NewBoard();
 }
 
 void BattleLoop::Resolve() {
@@ -262,7 +276,6 @@ void BattleLoop::Resolve() {
             },
             1, grid_.HasLegalMove());
         ToScripts();
-        for (Combatant* combatant : combatants_) RefreshResistance(*combatant);
         Report();
         if (end.state == BoardState::Refill) {
             Drain();
