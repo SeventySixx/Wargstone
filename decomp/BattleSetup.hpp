@@ -16,7 +16,7 @@ namespace wargstone {
 struct HeroSetup {
     HeroState state;
     std::string profession;  // PKNI, PWIZ, PWAR, PDRU
-    std::string mount;       // codice del mostro cavalcato, vuoto se a piedi
+    std::string mount;       // codice del mostro cavalcato, vuoto se a piedi; il suo incantesimo si aggiunge da sé
     std::vector<std::string> items, companions;
 };
 

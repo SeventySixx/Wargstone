@@ -133,7 +133,7 @@ int main(int argc, char** argv) {
     knight.state.skills = {11, 10, 10, 9, 19, 12, 18};
     knight.state.base_life = 50;
     knight.state.mount_level = 4;
-    knight.state.spells = {"STHR", "SDIV", "SSTU", "STRM", "SFAV", "SCHG", "SHWL"};
+    knight.state.spells = {"STHR", "SDIV", "SSTU", "STRM", "SFAV", "SCHG"};  // SHWL arriva dal lupo
     knight.state.learned_spells = knight.state.spells;
     knight.profession = "PKNI";
     knight.mount = "MWLF";

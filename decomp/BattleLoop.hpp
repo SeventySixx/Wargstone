@@ -63,6 +63,8 @@ private:
     void Resolve();
     void ResolveMatches(const std::vector<Match>& matches);
     void Fall();
+    void Refill();
+    void NewBoard();
     void Drain();
     bool CheckOver();
     void Finish();
@@ -77,6 +79,7 @@ private:
     const SpellTable& spells_;
     Combatant* combatants_[2];
     cGridManager grid_;
+    IncomingGems queue_{};  // +0x248
     cDice grid_dice_, chance_dice_, resist_dice_, ai_dice_, reward_dice_;
     Reward reward_;
     int battle_gold_ = 0, battle_xp_ = 0;  // valori iniziali finché la battaglia è in corso (record +0x1c, +0x20)
