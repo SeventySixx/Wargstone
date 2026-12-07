@@ -488,7 +488,8 @@ int main(int argc, char** argv) {
                     for (int& m : c.mana) row >> m;
                     c.spells_allowed = allowed != 0;
                     (void)skipped;
-                    for (int k = 0; k < 15; ++k) row >> skipped;  // massimi del mana, bonus delle abilità, resistenze
+                    for (int& m : c.max_mana) row >> m;
+                    for (int k = 0; k < 11; ++k) row >> skipped;  // bonus delle abilità, resistenze
                     c.effects.clear();
                     for (std::string entry; row >> entry;) {
                         const std::string code = entry.substr(0, 4);
@@ -528,6 +529,17 @@ int main(int argc, char** argv) {
             }
             return -1;
         };
+        // Righe `L giocatore CODICE...`: incantesimi appresi (+0xd0). Senza di esse (registrazioni vecchie) si considerano
+        // appresi tutti gli slot, quindi nessuna maggiorazione del costo.
+        std::map<int, std::vector<std::string>> learned_by_player;
+        for (const std::string& text : lines) {
+            if (text.size() < 2 || text[0] != 'L' || text[1] != ' ') continue;
+            std::istringstream row(text);
+            std::string tag;
+            int who = 0;
+            row >> tag >> who;
+            for (std::string code; row >> code;) learned_by_player[who].push_back(code);
+        }
         for (std::size_t i = 0; i < lines.size(); ++i) {
             const bool cast = lines[i].rfind("EVENTO cast ", 0) == 0, turn = lines[i] == "EVENTO turn";
             if (!cast && !turn) continue;
@@ -552,7 +564,14 @@ int main(int argc, char** argv) {
                 std::vector<Combatant*> enemies{&foe};
                 cDice resist(0);
                 const Spell& cost_spell = *spell;
-                CastSlot(mage, foe, enemies, *spell, slot, resist, [&] { PayCost(mage, cost_spell.cost); return true; });
+                mage.is_character = !monster;  // [Ipotesi] l'eroe è il giocatore 0 (campo +0x10 non registrato)
+                const auto learned = learned_by_player.find(monster ? 1 : 0);
+                mage.learned_spells = learned != learned_by_player.end() ? learned->second : mage.spells;
+                const std::array<int, 4> cost = SpellCost(mage, cost_spell);
+                CastSlot(mage, foe, enemies, *spell, slot, resist, [&] { PayCost(mage, cost); return true; });
+                // Gli script degli incantesimi non sono eseguiti qui; l'unico effetto sul mana registrato finora è
+                // quello di SHWL ([Letta] Assets/Spells/SHWL.lua: ADD_MANA_EARTH(idxCaster, 4), prima del costo).
+                if (code == "SHWL") GiveMana(mage, 0, 4);
                 const Combatant& real = after[monster ? 1 : 0];
                 if (mage.mana != real.mana || mage.spell_cooldown != real.spell_cooldown) {
                     ++spell_different;

@@ -44,6 +44,12 @@ private:
 // il campo +8 diverso da 0 ([Da chiarire] il significato dell'elenco).
 std::array<int, 4> SurchargedCost(const std::array<int, 4>& cost);
 
+// [Letta] 0x001a0948 e 0x00113a28; [Verificato in gioco, 2026-12-07] costo di un lancio: per i personaggi con il
+// controllo, se il codice non è tra gli incantesimi appresi (+0xd0) il costo del record cresce della metà (troncata). È il
+// costo usato sia per il controllo (0x001135d8, IS_SPELL_CASTABLE) sia per il pagamento (0x00113a28 sottrae i costi
+// della copia maggiorata). Gli altri personaggi usano il costo del record.
+std::array<int, 4> SpellCost(const Combatant& caster, const Spell& spell);
+
 // [Letta] 0x001c1020, 0x001135d8, 0x0015ebb8: tutti i mana disponibili coprono il costo e il blocco +0x14 è spento.
 bool CanPay(const Combatant& caster, const std::array<int, 4>& cost);
 

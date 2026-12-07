@@ -358,7 +358,7 @@ int IsSpellCastable(lua_State* L) {
     const SpellTable* table = Host(L).spell_table();
     if (table && slot >= 0 && slot < static_cast<int>(caster.spells.size())) {
         if (const Spell* spell = table->Find(caster.spells[slot])) {
-            castable = CanPay(caster, caster.is_character ? SurchargedCost(spell->cost) : spell->cost);
+            castable = CanPay(caster, SpellCost(caster, *spell));
         }
     }
     lua_pushboolean(L, castable ? 1 : 0);

@@ -80,6 +80,19 @@ def players_state(server, gp):
     return lines
 
 
+def learned_lines(server):
+    """L giocatore CODICE...: elenco +0xd0 del personaggio (voci da 12 byte, codice a +0), gli incantesimi appresi."""
+    players = server.word(PLAYERS)
+    begin, end = server.word(players), server.word(players + 4)
+    lines = []
+    for index, record in enumerate(range(begin, end, 0xA8)):
+        character = server.word(record)
+        first, last = server.word(character + 0xD0), server.word(character + 0xD4)
+        codes = [code_name(server.word(entry)) for entry in range(first, last, 12)] if 0 < last - first < 12 * 200 else []
+        lines.append(" ".join(["L", str(index), *codes]))
+    return lines
+
+
 def spell_line(server, index, data):
     """K giocatore r0 r1 r2 r3 [CODICE:attesa_base:attesa_corrente ...]: resistenze +0x84 e incantesimi (+0x28/+0x38/+0x48)."""
     word = lambda offset: struct.unpack_from("<i", data, offset)[0]
@@ -178,6 +191,7 @@ def main():
     deadline = time.monotonic() + args.minutes * 60
     try:
         with open(args.log, "a", encoding="ascii") as out:
+            out.write("\n".join(learned_lines(server)) + "\n")
             while time.monotonic() < deadline:
                 status = server.call("status")["data"]
                 pc = int(status["pc"], 16)
