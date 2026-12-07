@@ -390,10 +390,24 @@ int IsMenuOpen(lua_State* L) { lua_pushboolean(L, 0); return 1; }
 
 int Ignore(lua_State*) { return 0; }
 int Zero(lua_State* L) { Push(L, 0); return 1; }
-int EmptyText(lua_State* L) { lua_pushstring(L, ""); return 1; }
 // Non è la tabella dei testi del gioco (non ricostruita): restituisce la chiave, per riconoscere i messaggi negli script.
-int TextKey(lua_State* L) {
-    lua_pushstring(L, lua_isstring(L, 1) ? lua_tostring(L, 1) : "");
+// [Letta] 0x001c07b8: testo della chiave (la chiave se manca); con un argomento non stringa nessun risultato.
+int GetText(lua_State* L) {
+    if (!lua_isstring(L, 1)) return 0;
+    const std::string key = lua_tostring(L, 1);
+    const TextLibrary* texts = Host(L).texts();
+    const std::string& text = texts ? texts->Get(key) : key;
+    lua_pushstring(L, text.c_str());
+    return 1;
+}
+
+// [Letta] 0x001c08c8: come sopra, con il testo usato da formato per l'intero (secondo argomento, troncato).
+int GetTextFormatInt(lua_State* L) {
+    if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) return 0;
+    const std::string key = lua_tostring(L, 1);
+    const TextLibrary* texts = Host(L).texts();
+    const std::string text = texts ? texts->FormatInt(key, static_cast<int>(lua_tonumber(L, 2))) : key;
+    lua_pushstring(L, text.c_str());
     return 1;
 }
 
@@ -448,7 +462,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"ADD_TEXT_MESSAGE2", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", Ignore},
         {"GET_CHARACTER_X", Zero}, {"GET_CHARACTER_Y", Zero},
         {"GET_NUM_SPELLS", GetNumSpells}, {"IS_SPELL_CASTABLE", IsSpellCastable},
-        {"GET_TEXT", TextKey}, {"GET_TEXT_FORMAT_INT", EmptyText}};
+        {"GET_TEXT", GetText}, {"GET_TEXT_FORMAT_INT", GetTextFormatInt}};
     for (const auto& [name, function] : functions) Register(state_, this, name, function, 0);
     Register(state_, this, "TUTORIAL_ACTIVE", TutorialActive, 0);
     Register(state_, this, "IS_MENU_OPEN", IsMenuOpen, 0);
