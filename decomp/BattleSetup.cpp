@@ -74,10 +74,10 @@ bool BattleSetup::AddSpell(Combatant& combatant, const std::string& code) {
     return true;
 }
 
-std::optional<Combatant> BattleSetup::Monster(const std::string& code, int level) {
+std::optional<Combatant> BattleSetup::Monster(const std::string& code, int level, bool force) {
     const auto data = LoadMonsterData(data_ + "/Monsters/" + code + ".xml");
     if (!data) return std::nullopt;
-    Combatant monster = MakeMonster(*data, level);
+    Combatant monster = MakeMonster(*data, level, force);
     monster.index = 1;
     monster.spells.clear();
     for (const std::string& item : data->items) {

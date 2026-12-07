@@ -60,5 +60,7 @@ int main() {
         CHECK(BuySkill(real, *data, 0) && real.gold == 0 && real.skills[0] == 12 && TemplePurchasesLeft(real) == 59);
         CHECK(!BuySkill(real, *data, 0));
     }
+    // Addestramento del lupo di livello 4 (base 4): avversario di livello 8, 13 secondi a turno.
+    CHECK(TrainingOpponentLevel(4, 4) == 8 && TrainingTurnSeconds(4) == 13 && TrainingTurnSeconds(30) == 3);
     return 0;
 }

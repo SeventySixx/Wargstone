@@ -103,6 +103,7 @@ int main(int argc, char** argv) {
     std::string monster_code = "MSCO";
     int level = 30;
     std::string save_path;
+    bool train = false;
     for (int a = 1; a < argc; ++a) {
         const std::string option = argv[a];
         if (option == "--auto") automatic = true;
@@ -111,6 +112,7 @@ int main(int argc, char** argv) {
         else if (option == "--monster" && a + 1 < argc) monster_code = argv[++a];
         else if (option == "--level" && a + 1 < argc) level = std::stoi(argv[++a]);
         else if (option == "--save" && a + 1 < argc) save_path = argv[++a];
+        else if (option == "--train") train = true;  // addestramento della cavalcatura (senza il limite di tempo)
         else {
             std::printf("opzione sconosciuta: %s\n", option.c_str());
             return 2;
@@ -152,7 +154,18 @@ int main(int argc, char** argv) {
         knight = saved->Setup();
     }
     auto hero = setup.Hero(knight);
-    auto monster = setup.Monster(monster_code, level);
+    if (train) {
+        const auto mount = LoadMonsterData("analysis/pak/Assets/Monsters/" + knight.mount + ".xml");
+        if (!mount) {
+            std::printf("nessuna cavalcatura da addestrare\n");
+            return 2;
+        }
+        monster_code = knight.mount;
+        level = TrainingOpponentLevel(mount->base_level, knight.state.mount_level);
+        std::printf("addestramento: %s di livello %d, %d secondi a turno\n", monster_code.c_str(), level,
+                    TrainingTurnSeconds(knight.state.mount_level));
+    }
+    auto monster = setup.Monster(monster_code, level, train);
     if (!hero || !monster) {
         std::printf("combattente non preparato\n");
         return 2;
