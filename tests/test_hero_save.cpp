@@ -40,6 +40,19 @@ int main() {
     CHECK(setup.items.size() == 1 && setup.items[0] == "IMSH" && setup.companions.size() == 1);
     CHECK(setup.state.spells.size() == 1 && setup.state.learned_spells.size() == 2 && setup.state.base_life == 50);
 
+    // Cattura: Segreta, 3 vittorie, non un boss, non già presa.
+    SaveHero hunter;
+    hunter.monster_record = {{"MWLF", (3u << 16) | 4u}, {"MRAT", (2u << 16) | 9u}};
+    MonsterData wolf, rat;
+    wolf.code = "MWLF";
+    wolf.rideable = true;
+    rat.code = "MRAT";
+    CHECK(!hunter.CanCapture(wolf));
+    hunter.buildings[0] = 1;
+    CHECK(hunter.CanCapture(wolf) && !hunter.CanCapture(rat));
+    hunter.AddCaptured(wolf);
+    CHECK(!hunter.CanCapture(wolf) && hunter.mounts.size() == 1 && hunter.captured.empty());
+
     // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";
     if (std::filesystem::exists(path)) {

@@ -47,12 +47,12 @@ struct SaveHero {
     std::string last_encounter;                    // +0x1ec
     std::uint8_t unknown_1f0 = 0;
     std::vector<std::string> encounters;  // +0x214
-    std::vector<SaveEntry> captured;      // +0x120 [Ipotesi] mostri catturati
+    std::vector<SaveEntry> captured;      // +0x120: mostri prigionieri
     std::vector<SaveEntry> mounts;        // +0x130: mostro, livello della cavalcatura
     std::int32_t mount = -1;              // +0x1a0: indice in mounts
     std::vector<std::string> awards;      // +0x140
     std::vector<SaveEntry> rumors;        // +0x150
-    SaveBytes<9> unknown_190{};           // +0x190
+    SaveBytes<9> buildings{};             // +0x190: edifici della cittadella; [0] la Segreta
     std::int32_t unknown_19c = 0;
     std::vector<SaveEntry> companions;     // +0x160
     std::vector<std::string> unknown_170;  // +0x170
@@ -62,6 +62,11 @@ struct SaveHero {
 
     // L'eroe pronto per la battaglia (cavalcatura, oggetti indossati, compagni, incantesimi negli slot).
     HeroSetup Setup() const;
+    // [Letta] 0x00189f30: con la Segreta e almeno 3 vittorie si può catturare un mostro che non sia un boss o una
+    // città e che non sia già prigioniero o cavalcatura.
+    bool CanCapture(const MonsterData& monster) const;
+    // [Letta] 0x00102a68: dopo il tabellone svuotato diventa una cavalcatura (livello 1) o un prigioniero.
+    void AddCaptured(const MonsterData& monster);
     HeroProgress Progress() const;
 };
 

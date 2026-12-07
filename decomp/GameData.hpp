@@ -39,6 +39,9 @@ struct MonsterData {
     std::vector<std::string> spells;
     std::vector<std::string> types;  // Types/type1..4, +0x138
     MountData mount;
+    bool rideable = false;  // Data/mount, +0x249: catturato diventa una cavalcatura
+    bool boss = false;      // Data/boss, +0x24a: non catturabile
+    std::array<std::string, 8> capture;  // Capture/Row: il tabellone della cattura (+0x148)
 };
 
 struct ProfessionData {

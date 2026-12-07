@@ -1,5 +1,6 @@
 #include "HeroSave.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -140,7 +141,7 @@ void Fields(S& s, SaveHero& h) {
     Io(s, h.mount);
     Codes(s, h.awards);
     List(s, h.rumors);
-    Io(s, h.unknown_190);
+    Io(s, h.buildings);
     Io(s, h.unknown_19c);
     List(s, h.companions);
     Codes(s, h.unknown_170);
@@ -209,6 +210,21 @@ HeroSetup SaveHero::Setup() const {
     }
     for (const SaveEntry& companion : companions) setup.companions.push_back(companion.code);
     return setup;
+}
+
+bool SaveHero::CanCapture(const MonsterData& monster) const {
+    if (!buildings[0] || monster.boss) return false;
+    if (std::find(monster.types.begin(), monster.types.end(), "City") != monster.types.end()) return false;
+    const auto same = [&](const SaveEntry& entry) { return entry.code == monster.code; };
+    if (std::any_of(captured.begin(), captured.end(), same) || std::any_of(mounts.begin(), mounts.end(), same)) {
+        return false;
+    }
+    return std::any_of(monster_record.begin(), monster_record.end(),
+                       [&](const SaveEntry& entry) { return same(entry) && (entry.value >> 16) >= 3; });
+}
+
+void SaveHero::AddCaptured(const MonsterData& monster) {
+    (monster.rideable ? mounts : captured).push_back({monster.code, 1});
 }
 
 HeroProgress SaveHero::Progress() const {
