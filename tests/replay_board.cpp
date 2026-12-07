@@ -82,6 +82,9 @@ int main(int argc, char** argv) {
     // Passi di risoluzione: dal precedente si prevede la griglia del successivo.
     cGridManager expected;
     bool have_expected = false;
+    // [Letta] 0x001acd38: con un turno extra già in attesa (+0x2e, registrato a ogni passo) un tiro riuscito non ne
+    // concede un altro.
+    bool step_extra = false;
     int steps = 0, predicted = 0, different = 0, consecutive = 0;
     struct TurnRecord {  // stato dei turni registrato a ogni passo
         int current, extra;
@@ -147,6 +150,7 @@ int main(int argc, char** argv) {
             ++steps;
             int current = 0, extra = 0, count = 0;
             fields >> current >> extra >> count;
+            step_extra = extra != 0;
             std::vector<Combatant> players(fields ? count : 0);
             std::vector<int> teams(players.size()), alive(players.size());
             for (std::size_t p = 0; p < players.size(); ++p) {
@@ -319,7 +323,8 @@ int main(int argc, char** argv) {
                     bool predicted_extra = false, long_line = false;
                     for (const Match& match : matches) {
                         grid.ClearMatchCells(match);
-                        const RewardResult reward = ApplyLineRewards(match.line, mine, other, unused);
+                        const RewardResult reward =
+                            ApplyLineRewards(match.line, mine, other, unused, {}, step_extra || predicted_extra);
                         predicted_extra = predicted_extra || reward.extra_turn;
                         long_line = long_line || match.line.length >= 4;
                         if (have_chance) {
