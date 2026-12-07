@@ -84,6 +84,10 @@ Combatant MakeMonster(const MonsterData& data, int level, bool force = false);
 // ([Letta] cHero::vf05, 0x00189228) e viene dalla professione.
 void StartBattleStats(Combatant& combatant, int base_life, int life_per_level = 0);
 
+// [Letta] 0x001634e0 e 0x00186348: resistenza agli incantesimi = base + gestori + temporanea + morale / 20, limitata a
+// 0..100. Il gioco la ricalcola periodicamente.
+void RefreshResistance(Combatant& combatant);
+
 // [Letta] 0x00166268: bonus della cavalcatura, sommato alle abilità temporanee prima dei valori di inizio battaglia.
 int MountBonus(const MountData& mount, int mount_level);
 

@@ -6,6 +6,7 @@
 #include <random>
 
 #include "BinaryXml.hpp"
+#include "BattleLoop.hpp"
 #include "BoardRewards.hpp"
 #include "GameData.hpp"
 #include "MonsterAI.hpp"
@@ -37,6 +38,30 @@ cGridManager Row(std::initializer_list<Gem> gems) {
 }  // namespace
 
 int main() {
+    // Ciclo di battaglia senza dati di gioco: due combattenti senza incantesimi giocano finché uno muore.
+    {
+        cDice dice(0);
+        ScriptHost scripts(dice);
+        SpellTable spells;
+        Combatant hero, monster;
+        hero.is_character = true;
+        monster.index = 1;
+        for (Combatant* c : {&hero, &monster}) {
+            c->life = c->max_life = 30;
+            c->max_mana = {30, 30, 30, 30};
+        }
+        BattleLoop loop(scripts, spells, hero, monster, 7);
+        loop.Start();
+        CHECK(!loop.Over() && loop.grid().HasLegalMove() && loop.grid().FindMatches().empty());
+        CHECK(!loop.Play(Action{-1, 1, 1, 3, 1}));  // celle non adiacenti
+        CHECK(!loop.Play(Action{0}));               // nessun incantesimo
+        int moves = 0;
+        while (!loop.Over() && moves < 500) {
+            CHECK(loop.Play(loop.Suggest()));
+            ++moves;
+        }
+        CHECK(loop.Over() && (hero.life == 0) != (monster.life == 0) && scripts.errors().empty());
+    }
     // Funzioni usate da compagni e incantesimi (0x001be448, 0x001c0aa8, 0x001c1350, 0x001be630).
     {
         cDice dice(0);

@@ -76,6 +76,7 @@ struct Combatant {
     std::vector<std::string> learned_spells;
     std::vector<int> spell_cooldown_base, spell_cooldown;
     std::array<int, 4> spell_resistance{};
+    std::array<int, 4> base_resistance{};  // personaggio +0x98, base di spell_resistance
     // Record +0x10 ([Letta] 0x001ab6d8, 0x001be8f8): diverso da 0 per l'eroe, 0 per i mostri
     // ([Verificato] sul bonus: l'eroe lo riceve, il mostro no). Significato esatto [Da chiarire].
     bool is_character = false;

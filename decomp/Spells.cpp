@@ -56,7 +56,10 @@ bool SpellTable::LoadXml(const std::string& bytes) {
     const auto input_at = std::find(tokens.begin(), tokens.end(), "Input");
     const std::string input =
         input_at == tokens.end() ? std::string() : ValueAfter(tokens, "type", static_cast<std::size_t>(input_at - tokens.begin()));
-    spell.input = input == "grid" ? SpellInput::Grid : input == "row" ? SpellInput::Row : SpellInput::None;
+    spell.input = input == "grid"     ? SpellInput::Grid
+                  : input == "row"    ? SpellInput::Row
+                  : input == "column" ? SpellInput::Column
+                                      : SpellInput::None;
     // Data/cooldown manca per la maggior parte degli incantesimi (valore 0).
     const auto data = std::find(tokens.begin(), tokens.end(), "Data");
     if (data != tokens.end()) spell.cooldown = std::atoi(ValueAfter(tokens, "cooldown", data - tokens.begin()).c_str());
