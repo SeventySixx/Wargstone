@@ -116,6 +116,10 @@ Combatant MakeMonster(const MonsterData& data, int level, bool force) {
     monster.base_resistance = data.resistance;
     monster.spells = data.spells;
     monster.types = data.types;
+    monster.min_xp = data.min_xp;
+    monster.max_xp = data.max_xp;
+    monster.min_gold = data.min_gold;
+    monster.max_gold = data.max_gold;
     monster.max_life = monster.life = data.life;
     const int target = force ? level : std::min(level, data.level_to);
     if (target > data.base_level) {
@@ -131,6 +135,49 @@ int MountBonus(const MountData& mount, int mount_level) {
     // Il gioco si ferma (trap) se addlevel è zero; qui in quel caso resta il solo bonus fisso.
     const int steps = mount.add_level ? mount_level / mount.add_level : 0;
     return mount.add_stat + steps * mount.add_per_level;
+}
+
+int ScaleRewardByLevel(int amount, int hero_level, int monster_level) {
+    const int over = hero_level - monster_level - 2;
+    if (over < 1) return amount;
+    return over < 10 ? (10 - over) * amount / 10 : amount / 10;
+}
+
+int ScaleRewardByDifficulty(int amount, int difficulty) {
+    if (difficulty == 0) return amount * 3 / 4;
+    if (difficulty == 2) return amount * 5 / 4;
+    return amount;
+}
+
+Reward GiveVictoryReward(Combatant& hero, Combatant& monster, bool won, int difficulty, int steps, cDice& dice) {
+    Reward reward;
+    // [Letta] 0x00208548: intero nell'intervallo, estremi compresi.
+    const auto roll = [&](int low, int high) {
+        if (high < low) std::swap(low, high);
+        return dice.Roll(1, high - low + 1) + low - 1;
+    };
+    const auto scale = [&](int amount) {
+        amount = ScaleRewardByLevel(amount, hero.level, monster.level);
+        amount += amount * (steps * 5) / 100;
+        return ScaleRewardByDifficulty(amount, difficulty);
+    };
+    if (won) {
+        reward.gold = scale(roll(monster.min_gold, monster.max_gold));  // il gioco estrae prima l'oro
+        reward.xp = scale(roll(monster.min_xp, monster.max_xp));
+    }
+    const auto give = [&](int gold, int xp) {
+        constexpr int kCap = 99999;
+        hero.gold = std::min(hero.gold + RunHooks(HookKind::ReceiveGold, gold, 0, hero, monster), kCap);
+        hero.xp = std::min(hero.xp + RunHooks(HookKind::ReceiveXp, xp, 0, hero, monster), kCap);
+    };
+    give(reward.gold, reward.xp);
+    if (won) {
+        const float percent = BonusCurve(Skill(hero, 5));
+        reward.bonus_gold = static_cast<int>(static_cast<float>(reward.gold) * percent / 100.0f);
+        reward.bonus_xp = static_cast<int>(static_cast<float>(reward.xp) * percent / 100.0f);
+        give(reward.bonus_gold, reward.bonus_xp);
+    }
+    return reward;
 }
 
 Combatant MakeHero(const HeroState& hero, const MountData* mount) {

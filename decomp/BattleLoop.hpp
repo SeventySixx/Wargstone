@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "GameData.hpp"
 #include "MonsterAI.hpp"
 #include "ScriptHost.hpp"
 #include "Spells.hpp"
@@ -40,6 +41,10 @@ public:
     int Current() const { return turns_.Current(); }
     int Turn() const { return turns_.round; }
     const cGridManager& grid() const { return grid_; }
+    // Validi a battaglia finita: il premio, e quanto l'eroe ha raccolto sul tabellone durante la battaglia.
+    const Reward& reward() const { return reward_; }
+    int battle_gold() const { return battle_gold_; }
+    int battle_xp() const { return battle_xp_; }
     cGridManager& grid() { return grid_; }
 
     // Il giocatore di turno può lanciare lo slot adesso?
@@ -60,6 +65,7 @@ private:
     void Fall();
     void Drain();
     bool CheckOver();
+    void Finish();
     void ToScripts();
     void FromScripts();
     void Report();
@@ -71,7 +77,10 @@ private:
     const SpellTable& spells_;
     Combatant* combatants_[2];
     cGridManager grid_;
-    cDice grid_dice_, chance_dice_, resist_dice_, ai_dice_;
+    cDice grid_dice_, chance_dice_, resist_dice_, ai_dice_, reward_dice_;
+    Reward reward_;
+    int battle_gold_ = 0, battle_xp_ = 0;  // valori iniziali finché la battaglia è in corso (record +0x1c, +0x20)
+    bool finished_ = false;
     int difficulty_;
     AiWeights weights_{};
     TurnOrder turns_;

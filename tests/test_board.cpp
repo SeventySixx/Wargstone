@@ -38,6 +38,30 @@ cGridManager Row(std::initializer_list<Gem> gems) {
 }  // namespace
 
 int main() {
+    // Premi di vittoria (0x00159ca0, 0x00159618, 0x001596a8).
+    {
+        CHECK(ScaleRewardByLevel(50, 12, 10) == 50 && ScaleRewardByLevel(50, 15, 10) == 35);
+        CHECK(ScaleRewardByLevel(50, 21, 10) == 5 && ScaleRewardByLevel(50, 60, 10) == 5);
+        CHECK(ScaleRewardByDifficulty(50, 0) == 37 && ScaleRewardByDifficulty(50, 1) == 50);
+        CHECK(ScaleRewardByDifficulty(50, 2) == 62);
+        cDice dice(0);
+        Combatant hero, monster;
+        hero.level = monster.level = 30;
+        hero.skills[5] = 12;  // curva dei bonus: 49%
+        monster.min_gold = monster.max_gold = 40;
+        monster.min_xp = monster.max_xp = 60;
+        const Reward won = GiveVictoryReward(hero, monster, true, 1, 0, dice);
+        CHECK(won.gold == 40 && won.xp == 60 && won.bonus_gold == 19 && won.bonus_xp == 29);
+        CHECK(hero.gold == 59 && hero.xp == 89);
+        const Reward lost = GiveVictoryReward(hero, monster, false, 1, 0, dice);
+        CHECK(lost.gold == 0 && lost.bonus_xp == 0 && hero.gold == 59 && hero.xp == 89);
+        CHECK(GiveVictoryReward(hero, monster, true, 1, 2, dice).gold == 44);
+        // Valori della vittoria osservata in gioco (2026-12-07).
+        monster.min_gold = monster.max_gold = 27;
+        monster.min_xp = monster.max_xp = 38;
+        const Reward seen = GiveVictoryReward(hero, monster, true, 1, 0, dice);
+        CHECK(seen.bonus_gold == 13 && seen.bonus_xp == 18);
+    }
     // Ciclo di battaglia senza dati di gioco: due combattenti senza incantesimi giocano finché uno muore.
     {
         cDice dice(0);
