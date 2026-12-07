@@ -37,6 +37,7 @@ private:
     void ResolveLine(const Match& match, const std::vector<Match>& matches);
     void Explode(const std::vector<std::pair<int, int>>& red_skulls, const std::vector<Match>& matches);
     void Count(int target, int amount);
+    void ClearUseless();
     void Resolve();
 
     Combatant& hero_;

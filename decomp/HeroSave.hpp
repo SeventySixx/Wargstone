@@ -55,7 +55,7 @@ struct SaveHero {
     SaveBytes<9> buildings{};             // +0x190: edifici della cittadella; [0] la Segreta
     std::int32_t unknown_19c = 0;
     std::vector<SaveEntry> companions;     // +0x160
-    std::vector<std::string> unknown_170;  // +0x170
+    std::vector<std::string> runes;  // +0x170: rune per la forgia
     std::vector<SaveBytes<50>> messages;   // +0x180: avvisi già mostrati
     std::uint8_t unknown_1a4 = 0;
     std::int32_t skill_purchases = 0;  // +0x248: abilità comprate al Tempio
@@ -72,6 +72,8 @@ struct SaveHero {
     // [Letta] 0x00153398 e 0x0018a498: dopo lo studio riuscito la voce è sbloccata, con origine 2, ed entra negli slot
     // se ce ne sono meno di 6.
     void Learn(const std::string& code);
+    // [Letta] 0x0018b518: l'oggetto creato entra nell'inventario, se non c'è già. [Ipotesi] non indossato.
+    void AddItem(const std::string& code);
     HeroProgress Progress() const;
 };
 

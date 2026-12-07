@@ -69,15 +69,34 @@ bool RuneTable::LoadFromBytes(const std::string& bytes) {
             fields[tokens[i]] = tokens[i + 1];
         }
         if (name == "Base") {
-            bases_.push_back({CodeOf(fields), IntOf(fields, "data")});
+            bases_.push_back({CodeOf(fields), IntOf(fields, "data"), fields["id"], FloatOf(fields, "diff_add", 0),
+                              FloatOf(fields, "diff_mult", 1)});
         } else if (name == "Power") {
-            powers_.push_back({CodeOf(fields), IntOf(fields, "data")});
+            powers_.push_back({CodeOf(fields), IntOf(fields, "data"), fields["id"], FloatOf(fields, "diff_add", 0),
+                               FloatOf(fields, "diff_mult", 1)});
         } else {
             modifiers_.push_back({CodeOf(fields), FloatOf(fields, "data_add", 0), FloatOf(fields, "data_mult", 1),
-                                  FloatOf(fields, "power_add", 0), FloatOf(fields, "power_mult", 1)});
+                                  FloatOf(fields, "power_add", 0), FloatOf(fields, "power_mult", 1), fields["id"],
+                                  FloatOf(fields, "diff_add", 0), FloatOf(fields, "diff_mult", 1)});
         }
     }
     return !bases_.empty() && !modifiers_.empty() && !powers_.empty();
+}
+
+std::optional<RuneTable::Recipe> RuneTable::Craft(const std::string& base, const std::string& modifier,
+                                                  const std::string& power) const {
+    const auto find = [](const auto& list, const std::string& id) -> decltype(list.data()) {
+        for (const auto& rune : list) {
+            if (rune.id == id) return &rune;
+        }
+        return nullptr;
+    };
+    const Base* b = find(bases_, base);
+    const Modifier* m = find(modifiers_, modifier);
+    const Power* p = find(powers_, power);
+    if (!b || !m || !p) return std::nullopt;
+    const float difficulty = (b->diff_add + m->diff_add + p->diff_add) * b->diff_mult * m->diff_mult * p->diff_mult;
+    return Recipe{{'J', b->code, m->code, p->code}, static_cast<int>(difficulty + 0.5f)};
 }
 
 const RuneTable::Base& RuneTable::FindBase(char code) const {

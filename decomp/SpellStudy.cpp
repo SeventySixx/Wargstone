@@ -46,13 +46,18 @@ bool SpellStudy::Play(int x1, int y1, int x2, int y2) {
 }
 
 void SpellStudy::Resolve() {
+    int cascades = 0;
     while (!Learned()) {
         const auto matches = grid_.FindMatches(BonusCurve(Skill(hero_, 5)));
         if (matches.empty()) break;
+        // Prima si svuotano tutte le linee, poi se ne applicano gli effetti.
+        for (const Match& match : matches) grid_.ClearLine(match, grid_dice_, false);
         for (const Match& match : matches) {
             ResolveLine(match, matches);
             if (Learned()) return;
         }
+        // [Letta] 0x001ab6d8 e 0x00153708: alla quinta cascata di fila spariscono teschi, stelle e oro.
+        if (++cascades == 5) ClearUseless();
         grid_.Settle(queue_);
         queue_ = MakeIncomingGems(grid_dice_);
     }
@@ -63,7 +68,6 @@ void SpellStudy::ResolveLine(const Match& match, const std::vector<Match>& match
     const auto scroll = [&](int i) {
         grid_.set(match.x + (match.horizontal ? i : 0), match.y + (match.horizontal ? 0 : i), Gem::Scroll);
     };
-    grid_.ClearLine(match, grid_dice_, false);
     if (length == 4) scroll(2);
     if (length >= 5) {
         scroll(1);
@@ -87,6 +91,17 @@ void SpellStudy::ResolveLine(const Match& match, const std::vector<Match>& match
         }
     }
     Explode(match.line.red_skulls, matches);
+}
+
+void SpellStudy::ClearUseless() {
+    for (int x = 0; x < cGridManager::kWidth; ++x) {
+        for (int y = 1; y < cGridManager::kRows; ++y) {
+            const Gem gem = grid_.at(x, y);
+            if (gem != Gem::Skull && gem != Gem::Star && gem != Gem::Gold && gem != Gem::RedSkull) continue;
+            grid_.set(x, y, Gem::Empty);
+            if (gem == Gem::RedSkull) Explode({{x, y}}, {});
+        }
+    }
 }
 
 // [Letta] 0x001acd38 (voce 7): le gemme colpite contano una a una, senza moltiplicatori.

@@ -32,7 +32,7 @@ enum class Gem : std::int32_t {
     WildcardX8 = 14,  // valore dal codice (×8); negli script non visto
     RedSkull = 15,
     Scroll = 16,      // pergamena dello studio degli incantesimi (nome nostro)
-    Unknown17 = 17,   // sostituisce il jolly nella modalità 5
+    Hammer = 17,      // martelli e incudini della forgia (nome nostro)
 };
 
 constexpr bool IsMana(Gem gem) { return gem >= Gem::Earth && gem <= Gem::Water; }
