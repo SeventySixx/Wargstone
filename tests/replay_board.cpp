@@ -469,7 +469,7 @@ int main(int argc, char** argv) {
     if (swaps) std::printf("scambi %d; mosse illecite controllate %d (diverse %d)\n", swaps, illegal_checked, illegal_different);
     // Incantesimi (EVENTO cast, EVENTO turn e righe K): costo pagato, tempo di attesa dopo il lancio e discesa dei
     // tempi di attesa all'inizio dei turni. Gli XML degli incantesimi si leggono da analysis/pak/Assets/Spells.
-    int spell_casts = 0, spell_different = 0, wait_checks = 0, wait_different = 0, lock_checks = 0, lock_different = 0;
+    int resisted_casts = 0, spell_casts = 0, spell_different = 0, wait_checks = 0, wait_different = 0, lock_checks = 0, lock_different = 0;
     {
         SpellTable table;
         const auto snapshot = [&](std::size_t from) {  // righe E e K che seguono la riga `from`, fino al prossimo evento
@@ -568,10 +568,12 @@ int main(int argc, char** argv) {
                 const auto learned = learned_by_player.find(monster ? 1 : 0);
                 mage.learned_spells = learned != learned_by_player.end() ? learned->second : mage.spells;
                 const std::array<int, 4> cost = SpellCost(mage, cost_spell);
-                CastSlot(mage, foe, enemies, *spell, slot, resist, [&] { PayCost(mage, cost); return true; });
+                const CastOutcome outcome =
+                    CastSlot(mage, foe, enemies, *spell, slot, resist, [&] { PayCost(mage, cost); return true; });
+                if (outcome.resisted) ++resisted_casts;
                 // Gli script degli incantesimi non sono eseguiti qui; l'unico effetto sul mana registrato finora è
                 // quello di SHWL ([Letta] Assets/Spells/SHWL.lua: ADD_MANA_EARTH(idxCaster, 4), prima del costo).
-                if (code == "SHWL") GiveMana(mage, 0, 4);
+                if (code == "SHWL" && !outcome.resisted) GiveMana(mage, 0, 4);
                 const Combatant& real = after[monster ? 1 : 0];
                 if (mage.mana != real.mana || mage.spell_cooldown != real.spell_cooldown) {
                     ++spell_different;
@@ -637,6 +639,7 @@ int main(int argc, char** argv) {
         }
     }
     if (spell_casts || wait_checks) {
+        if (resisted_casts) std::printf("lanci resistiti previsti %d\n", resisted_casts);
         std::printf("lanci %d (diversi %d); attese dopo i turni %d (diverse %d)%s", spell_casts, spell_different, wait_checks,
                     wait_different, "\n");
         std::printf("blocco incantesimi e durate degli effetti dopo l'inizio del turno %d (diversi %d)\n", lock_checks, lock_different);
