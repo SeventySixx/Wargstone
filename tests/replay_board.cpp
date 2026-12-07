@@ -17,6 +17,7 @@
 #include "ScriptHost.hpp"
 #include "Spells.hpp"
 #include "GameData.hpp"
+#include "BattleSetup.hpp"
 #include "MonsterAI.hpp"
 #include "TurnOrder.hpp"
 
@@ -488,7 +489,7 @@ int main(int argc, char** argv) {
     // tempi di attesa all'inizio dei turni. Gli XML degli incantesimi si leggono da analysis/pak/Assets/Spells.
     int choices = 0, choices_different = 0, scripts_asked = 0, monster_casts = 0;
     std::set<std::string> spell_scripts;
-    int resisted_casts = 0, spell_casts = 0, spell_different = 0, wait_checks = 0, wait_different = 0, lock_checks = 0, lock_different = 0;
+    int resisted_casts = 0, spell_casts = 0, spell_state_different = 0, spell_different = 0, wait_checks = 0, wait_different = 0, lock_checks = 0, lock_different = 0;
     {
         SpellTable table;
         const auto snapshot = [&](std::size_t from) {  // righe E e K che seguono la riga `from`, fino al prossimo evento
@@ -587,12 +588,54 @@ int main(int argc, char** argv) {
                 const auto learned = learned_by_player.find(monster ? 1 : 0);
                 mage.learned_spells = learned != learned_by_player.end() ? learned->second : mage.spells;
                 const std::array<int, 4> cost = SpellCost(mage, cost_spell);
-                const CastOutcome outcome =
-                    CastSlot(mage, foe, enemies, *spell, slot, resist, [&] { PayCost(mage, cost); return true; });
+                // Lo script vero dell'incantesimo, su una griglia vuota (nessuno di quelli registrati la usa).
+                BattleSetup setup(scripts, table);
+                if (!setup.Load() || !setup.LoadSpell(code)) continue;
+                spell = table.Find(code);
+                before[0].index = 0;
+                before[1].index = 1;
+                cGridManager cast_grid;
+                cDice cast_grid_dice(0), cast_chance(0);
+                Battle cast_battle{&cast_grid, &cast_grid_dice, &cast_chance, {&before[0], &before[1]}};
+                cast_battle.current = monster ? 1 : 0;
+                scripts.SetBattle(&cast_battle);
+                // Oggetti dalle righe I. Quelli a probabilità si lasciano fuori: il tiro del lancio non è registrato.
+                for (std::size_t row_index = i + 1; row_index < lines.size() && lines[row_index].rfind("EVENTO", 0) != 0;
+                     ++row_index) {
+                    std::istringstream row(lines[row_index]);
+                    std::string tag;
+                    int who = -1;
+                    row >> tag >> who;
+                    if (tag != "I" || who < 0 || who > 1) continue;
+                    for (std::string item; row >> item;) {
+                        if (item[0] == 'L') {
+                            before[who].level = std::stoi(item.substr(1));
+                            continue;
+                        }
+                        std::ifstream source("analysis/lua_src/Assets/Items/" + item + ".lua");
+                        const std::string text((std::istreambuf_iterator<char>(source)), {});
+                        if (!text.empty() && text.find("PERCENTILE_CHANCE") == std::string::npos) {
+                            setup.Equip(before[who], item);
+                        }
+                    }
+                }
+                const CastOutcome outcome = CastSlot(mage, foe, enemies, *spell, slot, resist,
+                                                     [&] { return scripts.CastSpell(code, mage, foe, cost); });
+                scripts.SetBattle(nullptr);
                 if (outcome.resisted) ++resisted_casts;
-                // Gli script degli incantesimi non sono eseguiti qui; l'unico effetto sul mana registrato finora è
-                // quello di SHWL ([Letta] Assets/Spells/SHWL.lua: ADD_MANA_EARTH(idxCaster, 4), prima del costo).
-                if (code == "SHWL" && !outcome.resisted) GiveMana(mage, 0, 4);
+                for (int k = 0; k < 2; ++k) {  // vita ed effetti di entrambi
+                    const auto describe = [](const Combatant& c) {
+                        std::string text = "vita " + std::to_string(c.life);
+                        for (const ActiveEffect& e : c.effects) text += " " + e.code + ":" + std::to_string(e.duration);
+                        return text;
+                    };
+                    const std::string expected = describe(before[k]), recorded_state = describe(after[k]);
+                    if (expected != recorded_state) {
+                        ++spell_state_different;
+                        std::printf("lancio %s riga %zu, giocatore %d: previsto %s, registrato %s\n", code.c_str(), i,
+                                    k, expected.c_str(), recorded_state.c_str());
+                    }
+                }
                 const Combatant& real = after[monster ? 1 : 0];
                 if (mage.mana != real.mana || mage.spell_cooldown != real.spell_cooldown) {
                     ++spell_different;
@@ -845,5 +888,8 @@ int main(int argc, char** argv) {
         }
         std::printf("mosse del mostro %d (diverse %d)\n", monster_moves, monster_moves_different);
     }
-    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different || extra_different || choices_different || evaluations_different || monster_moves_different ? 1 : 0;
+    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different || extra_different || choices_different || evaluations_different || monster_moves_different ||
+                   spell_state_different
+               ? 1
+               : 0;
 }

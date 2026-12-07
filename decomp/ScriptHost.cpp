@@ -50,6 +50,15 @@ ScriptHost& Host(lua_State* L) {
 
 int Number(lua_State* L, int position) { return static_cast<int>(luaL_checknumber(L, position)); }
 
+// [Letta] 0x001beee8, 0x001bf008: se un argomento non è un numero l'originale scrive nel registro e non restituisce
+// valori, e lo script continua (SKLO e SDDI passano variabili inesistenti).
+bool HasNumbers(lua_State* L, int count) {
+    for (int i = 1; i <= count; ++i) {
+        if (!lua_isnumber(L, i)) return false;
+    }
+    return true;
+}
+
 void Push(lua_State* L, int value) { lua_pushnumber(L, static_cast<lua_Number>(value)); }
 
 Combatant& Argument(lua_State* L, int position = 1) {
@@ -176,6 +185,7 @@ int IsGameOver(lua_State* L) {
 }
 
 int GetGem(lua_State* L) {
+    if (!HasNumbers(L, 2)) return 0;
     const auto [x, y] = Cell(L);
     Battle& battle = CurrentBattle(L);
     if (!battle.grid) luaL_error(L, "nessun tabellone");
@@ -303,6 +313,7 @@ int DisallowSpells(lua_State* L) {
 
 // [Ipotesi] 0x001beee8 con due sole squadre: l'n-esimo avversario vivo, altrimenti sé stesso.
 int GetEnemy(lua_State* L) {
+    if (!HasNumbers(L, 2)) return 0;
     const int self = Number(L, 1);
     int wanted = Number(L, 2);
     for (const Combatant* combatant : CurrentBattle(L).combatants) {
@@ -411,6 +422,81 @@ int GetTextFormatInt(lua_State* L) {
     return 1;
 }
 
+// [Letta] 0x001be448 e 0x001651b8: 0 per chi ha il controllo (record +0x10); per un mostro 1 se il nome è vuoto o è
+// uno dei suoi tipi (0x0019b338). [Da chiarire] se il confronto distingue le maiuscole.
+int CheckType(lua_State* L) {
+    const Combatant& target = Argument(L);
+    const std::string type = luaL_checkstring(L, 2);
+    const bool found = type.empty() || std::find(target.types.begin(), target.types.end(), type) != target.types.end();
+    Push(L, !target.is_character && found ? 1 : 0);
+    return 1;
+}
+
+int IsMonster(lua_State* L) {  // [Letta] 0x001c0f90: record +0x10 nullo
+    Push(L, Argument(L).is_character ? 0 : 1);
+    return 1;
+}
+
+int GetNumEnemies(lua_State* L) {  // nella battaglia a due c'è un solo avversario
+    Argument(L);
+    Push(L, 1);
+    return 1;
+}
+
+int GetNumEffects(lua_State* L) {  // [Letta] 0x001bfec8
+    Push(L, static_cast<int>(Argument(L).effects.size()));
+    return 1;
+}
+
+int GetGold(lua_State* L) {  // [Letta] 0x001bf500
+    Push(L, Argument(L).gold);
+    return 1;
+}
+
+int SubtractGold(lua_State* L) {  // [Letta] 0x001c2560: non scende sotto 0
+    Combatant& target = Argument(L);
+    target.gold = std::max(target.gold - Number(L, 2), 0);
+    return 0;
+}
+
+int SetMaxMana(lua_State* L) {  // [Letta] 0x001c21d0: anche il mana corrente è limitato al nuovo massimo
+    Combatant& target = Argument(L);
+    const int element = static_cast<int>(lua_tonumber(L, lua_upvalueindex(2)));
+    target.max_mana[element] = Number(L, 2);
+    target.mana[element] = std::min(target.mana[element], target.max_mana[element]);
+    return 0;
+}
+
+// [Letta] 0x001be630, 0x001a9570: svuota la cella, senza premi.
+int DeleteGem(lua_State* L) {
+    const auto [x, y] = Cell(L);
+    Battle& battle = CurrentBattle(L);
+    if (!battle.grid) luaL_error(L, "nessun tabellone");
+    battle.grid->set(x, y, static_cast<Gem>(0));
+    return 0;
+}
+
+int HandleSpellCost(lua_State* L) {
+    PayCost(Argument(L), Host(L).spell_cost());
+    Host(L).MarkSpellPaid();
+    return 0;
+}
+
+int FreeSpell(lua_State* L) {  // [Letta] 0x001c1350
+    Host(L).MarkSpellPaid();
+    return 0;
+}
+
+int LuaGetInputData(lua_State* L) {
+    Push(L, Host(L).input_data(Number(L, 1)));
+    return 1;
+}
+
+int LuaSetInputData(lua_State* L) {
+    Host(L).SetInputData(Number(L, 1), Number(L, 2));
+    return 0;
+}
+
 void Register(lua_State* L, ScriptHost* host, const std::string& name, lua_CFunction function, int element) {
     lua_pushstring(L, name.c_str());
     lua_pushlightuserdata(L, host);
@@ -436,6 +522,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         Register(state_, this, "GET_MANA_" + suffix, GetMana, element);
         Register(state_, this, "GET_MAX_MANA_" + suffix, GetMaxMana, element);
         Register(state_, this, "SET_MANA_" + suffix, SetMana, element);
+        Register(state_, this, "SET_MAX_MANA_" + suffix, SetMaxMana, element);
     }
     const std::pair<const char*, lua_CFunction> functions[] = {
         {"GET_LIFE", GetLife}, {"GET_MAX_LIFE", GetMaxLife}, {"GET_LEVEL", GetLevel}, {"GET_SKILL", GetSkill},
@@ -462,7 +549,14 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"ADD_TEXT_MESSAGE2", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", Ignore},
         {"GET_CHARACTER_X", Zero}, {"GET_CHARACTER_Y", Zero},
         {"GET_NUM_SPELLS", GetNumSpells}, {"IS_SPELL_CASTABLE", IsSpellCastable},
-        {"GET_TEXT", GetText}, {"GET_TEXT_FORMAT_INT", GetTextFormatInt}};
+        {"GET_TEXT", GetText}, {"GET_TEXT_FORMAT_INT", GetTextFormatInt},
+        {"CHECK_TYPE", CheckType}, {"IS_MONSTER", IsMonster}, {"GET_NUM_ENEMIES", GetNumEnemies},
+        {"GET_NUM_STATUS_EFFECTS", GetNumEffects}, {"GET_GOLD", GetGold}, {"SUBTRACT_GOLD", SubtractGold},
+        {"DELETE_GEM", DeleteGem}, {"HANDLE_SPELL_COST", HandleSpellCost}, {"NOTIFY_OF_FREE_SPELL", FreeSpell},
+        {"GET_INPUT_DATA", LuaGetInputData}, {"SET_INPUT_DATA", LuaSetInputData},
+        // Solo interfaccia. ACTIVATE_COMPANION (0x001bbf60) chiama 0x00161370: [Ipotesi] segnala il compagno a video.
+        {"ACTIVATE_COMPANION", Ignore}, {"ADD_TEXT_MESSAGE", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER2", Ignore},
+        {"ADD_ANIMEFFECT_TO_GRID", Ignore}, {"GET_GRID_X", Zero}, {"GET_GRID_Y", Zero}};
     for (const auto& [name, function] : functions) Register(state_, this, name, function, 0);
     Register(state_, this, "TUTORIAL_ACTIVE", TutorialActive, 0);
     Register(state_, this, "IS_MENU_OPEN", IsMenuOpen, 0);
@@ -555,6 +649,14 @@ int ScriptHost::CallBattleFunction(const std::string& table, const std::string& 
     lua_settop(state_, top);
     combatants_ = previous;
     return result;
+}
+
+bool ScriptHost::CastSpell(const std::string& code, Combatant& caster, Combatant& other,
+                           const std::array<int, 4>& cost) {
+    spell_cost_ = cost;
+    spell_paid_ = false;
+    CallBattleFunction(code, "CastSpell", caster.index, 0, false, false, &caster, &other);
+    return spell_paid_;
 }
 
 void ScriptHost::SetBattleScript(const BattleScript& script) {

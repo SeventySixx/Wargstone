@@ -2,6 +2,7 @@
 // Non è la ricostruzione del codice originale: i nomi delle funzioni Lua sono quelli del gioco.
 #pragma once
 
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -92,6 +93,19 @@ public:
     }
     const SpellTable* spell_table() const { return spell_table_; }
 
+    // [Letta] 0x001b58c8: CastSpell(indice di chi lancia) dello script. `cost` è il costo che HANDLE_SPELL_COST
+    // (0x001c0aa8) sottrae. true se lo script ha pagato o dichiarato gratuito il lancio (NOTIFY_OF_FREE_SPELL).
+    bool CastSpell(const std::string& code, Combatant& caster, Combatant& other, const std::array<int, 4>& cost);
+    // Bersaglio scelto (GET_INPUT_DATA, SET_INPUT_DATA; vettore globale 0x002f9120).
+    void SetInputData(int index, int value) { input_data_[index] = value; }
+    int input_data(int index) const {
+        const auto found = input_data_.find(index);
+        return found == input_data_.end() ? 0 : found->second;
+    }
+    // Usati da HANDLE_SPELL_COST e NOTIFY_OF_FREE_SPELL.
+    const std::array<int, 4>& spell_cost() const { return spell_cost_; }
+    void MarkSpellPaid() { spell_paid_ = true; }
+
     // Senza battaglia le funzioni di tabellone e turno producono un errore.
     void SetBattle(Battle* battle) { battle_ = battle; }
     Battle* battle() const { return battle_; }
@@ -132,6 +146,9 @@ private:
     std::vector<std::string> errors_;
     const SpellTable* spell_table_ = nullptr;
     const TextLibrary* texts_ = nullptr;
+    std::map<int, int> input_data_;
+    std::array<int, 4> spell_cost_{};
+    bool spell_paid_ = false;
     bool tutorial_active_ = true;
     int board_evaluation_ = 0;
     std::vector<std::string> tutorial_calls_;
