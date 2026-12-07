@@ -1,4 +1,4 @@
-// Dati di gioco letti dai file .xml (mostri, oggetti, effetti di stato) e costruzione del mostro per una battaglia.
+// Dati di gioco letti dai file .xml (mostri, oggetti, effetti di stato, professioni) e costruzione dei combattenti.
 // I nomi sono nostri; cMonster e cCharacter sono i nomi originali delle classi (RTTI).
 #pragma once
 
@@ -10,6 +10,15 @@
 #include "BoardRewards.hpp"
 
 namespace wargstone {
+
+// Bonus della cavalcatura (elemento Mount del mostro; cMonster +0x108..+0x114).
+struct MountData {
+    int add_stat = 0;
+    int stat = 0;  // indice dell'abilità
+    int add_per_level = 0;
+    int add_level = 0;
+    std::string spell;
+};
 
 // [Letta] 0x0019b3e8 (lettura di Assets/Monsters/*.xml); fra parentesi l'offset in cMonster.
 struct MonsterData {
@@ -26,6 +35,22 @@ struct MonsterData {
     int min_xp = 0, max_xp = 0, min_gold = 0, max_gold = 0;  // +0xc4..+0xd0
     std::vector<std::string> items;
     std::vector<std::string> spells;
+    MountData mount;
+};
+
+struct ProfessionData {
+    std::string code;
+    int life_per_level = 0;  // Level/life, record della professione +0x15c
+};
+
+// Stato dell'eroe che nel gioco arriva dal salvataggio (offset in cHero).
+struct HeroState {
+    int level = 0;                    // +0x54
+    std::array<int, 7> skills{};      // +0x34
+    int base_life = 0;                // +0x84
+    std::vector<std::string> spells;  // incantesimi negli slot di battaglia
+    std::vector<std::string> learned_spells;  // +0xd0
+    int mount_level = 0;                      // elenco cavalcature +0x130, voce +4
 };
 
 struct ItemData {
@@ -42,6 +67,7 @@ struct EffectData {
 };
 
 std::optional<MonsterData> LoadMonsterData(const std::string& path);
+std::optional<ProfessionData> LoadProfessionData(const std::string& path);
 std::optional<ItemData> LoadItemData(const std::string& path);
 std::optional<EffectData> LoadEffectData(const std::string& path);
 
@@ -53,7 +79,14 @@ int StartingMana(int skill);
 Combatant MakeMonster(const MonsterData& data, int level, bool force = false);
 
 // [Letta] cCharacter::vf05 (0x00186ca8): valori di inizio battaglia ricavati dalle abilità, dopo aver collegato gli
-// oggetti (le abilità passano dai loro gestori). `base_life` è il campo +0x84.
-void StartBattleStats(Combatant& combatant, int base_life);
+// oggetti (le abilità passano dai loro gestori). `base_life` è il campo +0x84; `life_per_level` vale solo per l'eroe
+// ([Letta] cHero::vf05, 0x00189228) e viene dalla professione.
+void StartBattleStats(Combatant& combatant, int base_life, int life_per_level = 0);
+
+// [Letta] 0x00166268: bonus della cavalcatura, sommato alle abilità temporanee prima dei valori di inizio battaglia.
+int MountBonus(const MountData& mount, int mount_level);
+
+// L'eroe prima di collegare gli oggetti; `mount` può essere nullo. Poi va chiamata StartBattleStats.
+Combatant MakeHero(const HeroState& hero, const MountData* mount = nullptr);
 
 }  // namespace wargstone

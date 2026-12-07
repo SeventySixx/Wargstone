@@ -28,6 +28,13 @@ int main(int argc, char** argv) {
     for (const auto& entry : fs::directory_iterator("analysis/pak/Assets/StatusEffects")) {
         if (entry.path().extension() == ".xml") LoadEffectData(entry.path().string()) ? ++effects : ++bad;
     }
+    int professions = 0;
+    for (const auto& entry : fs::directory_iterator("analysis/pak/Assets/Professions")) {
+        if (entry.path().extension() != ".xml") continue;
+        const auto data = LoadProfessionData(entry.path().string());
+        data && data->life_per_level > 0 ? ++professions : ++bad;
+    }
+    std::printf("professioni %d\n", professions);
     std::printf("mostri %zu, oggetti %d, effetti %d, file non letti %d\n", monsters.size(), items, effects, bad);
 
     int checked = 0, different = 0;

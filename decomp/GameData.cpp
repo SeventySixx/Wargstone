@@ -55,8 +55,20 @@ std::optional<MonsterData> LoadMonsterData(const std::string& path) {
             data.items.push_back(e.Attribute("tag"));
         } else if (e.name == "Spell") {
             data.spells.push_back(e.Attribute("tag"));
+        } else if (e.name == "Mount") {
+            data.mount = {Int(e, "addstat"), Int(e, "stat"), Int(e, "addperlevel"), Int(e, "addlevel"),
+                          e.Attribute("spell")};
         }
     }
+    return data;
+}
+
+std::optional<ProfessionData> LoadProfessionData(const std::string& path) {
+    const auto root = Root(path, "Profession");
+    if (!root) return std::nullopt;
+    ProfessionData data;
+    data.code = root->Attribute("id");
+    if (const XmlElement* e = root->Child("Level")) data.life_per_level = Int(*e, "life");
     return data;
 }
 
@@ -110,8 +122,26 @@ Combatant MakeMonster(const MonsterData& data, int level, bool force) {
     return monster;
 }
 
-void StartBattleStats(Combatant& combatant, int base_life) {
-    combatant.max_life = combatant.life = base_life + Skill(combatant, 6) * 3 / 2;
+int MountBonus(const MountData& mount, int mount_level) {
+    // Il gioco si ferma (trap) se addlevel è zero; qui in quel caso resta il solo bonus fisso.
+    const int steps = mount.add_level ? mount_level / mount.add_level : 0;
+    return mount.add_stat + steps * mount.add_per_level;
+}
+
+Combatant MakeHero(const HeroState& hero, const MountData* mount) {
+    Combatant combatant;
+    combatant.is_character = true;
+    combatant.level = hero.level;
+    combatant.skills = hero.skills;
+    combatant.spells = hero.spells;
+    combatant.learned_spells = hero.learned_spells;
+    if (mount) combatant.skill_bonus.at(mount->stat) += MountBonus(*mount, hero.mount_level);
+    return combatant;
+}
+
+void StartBattleStats(Combatant& combatant, int base_life, int life_per_level) {
+    combatant.max_life = combatant.life =
+        base_life + Skill(combatant, 6) * 3 / 2 + combatant.level * life_per_level;
     for (int k = 0; k < 4; ++k) {
         const int skill = Skill(combatant, k);
         combatant.max_mana[k] = BaseMaxMana(skill);
