@@ -38,6 +38,31 @@ cGridManager Row(std::initializer_list<Gem> gems) {
 }  // namespace
 
 int main() {
+    // GET_ITEM e SET_ITEM (0x001bf370, 0x001c1890), usate da SDUP per copiare un oggetto del nemico.
+    {
+        cDice dice(0);
+        ScriptHost scripts(dice);
+        CHECK(scripts.Load("TEST", R"(
+            local function CastSpell(c)
+              local e = GET_ENEMY(c, 0)
+              if GET_ITEM(e, 2) ~= GET_ITEM(c, 2) and GET_ITEM(c, 2) == "" then
+                SET_ITEM(c, 2, GET_ITEM(e, 2))
+              end
+            end
+            TEST = {CastSpell = CastSpell}
+            IAXE = {OnGiveDamage = function(damage) return damage + 3 end}
+        )"));
+        Combatant hero, monster;
+        monster.index = 1;
+        hero.life = monster.life = 10;
+        hero.items[2] = "IAXE";
+        hero.item_hooks[2] = scripts.Hooks("IAXE");
+        Battle battle{nullptr, &dice, &dice, {&hero, &monster}};
+        scripts.SetBattle(&battle);
+        scripts.CastSpell("TEST", monster, hero, {});
+        CHECK(monster.items[2] == "IAXE" && RunHooks(HookKind::GiveDamage, 1, 0, monster, hero) == 4);
+        CHECK(scripts.errors().empty());
+    }
     // Premi di vittoria (0x00159ca0, 0x00159618, 0x001596a8).
     {
         CHECK(ScaleRewardByLevel(50, 12, 10) == 50 && ScaleRewardByLevel(50, 15, 10) == 35);

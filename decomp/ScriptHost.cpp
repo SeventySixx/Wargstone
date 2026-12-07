@@ -497,6 +497,26 @@ int LuaSetInputData(lua_State* L) {
     return 0;
 }
 
+// [Letta] 0x001bf370: codice dell'oggetto nella casella (+0x88), testo vuoto se non c'è.
+int GetItem(lua_State* L) {
+    const Combatant& target = Argument(L);
+    const int slot = Number(L, 2);
+    if (slot < 0 || slot >= static_cast<int>(target.items.size())) luaL_error(L, "casella fuori limite");
+    lua_pushstring(L, target.items[slot].c_str());
+    return 1;
+}
+
+// [Letta] 0x001c1890: scrive nella casella l'oggetto con quel codice; i valori di inizio battaglia non si rifanno.
+int SetItem(lua_State* L) {
+    Combatant& target = Argument(L);
+    const int slot = Number(L, 2);
+    const std::string code = luaL_checkstring(L, 3);
+    if (slot < 0 || slot >= static_cast<int>(target.items.size())) luaL_error(L, "casella fuori limite");
+    target.items[slot] = code;
+    target.item_hooks[slot] = code.empty() ? std::vector<Hook>{} : Host(L).Hooks(code);
+    return 0;
+}
+
 void Register(lua_State* L, ScriptHost* host, const std::string& name, lua_CFunction function, int element) {
     lua_pushstring(L, name.c_str());
     lua_pushlightuserdata(L, host);
@@ -556,7 +576,8 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_INPUT_DATA", LuaGetInputData}, {"SET_INPUT_DATA", LuaSetInputData},
         // Solo interfaccia. ACTIVATE_COMPANION (0x001bbf60) chiama 0x00161370: [Ipotesi] segnala il compagno a video.
         {"ACTIVATE_COMPANION", Ignore}, {"ADD_TEXT_MESSAGE", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER2", Ignore},
-        {"ADD_ANIMEFFECT_TO_GRID", Ignore}, {"GET_GRID_X", Zero}, {"GET_GRID_Y", Zero}};
+        {"ADD_ANIMEFFECT_TO_GRID", Ignore}, {"GET_GRID_X", Zero}, {"GET_GRID_Y", Zero},
+        {"GET_ITEM", GetItem}, {"SET_ITEM", SetItem}};
     for (const auto& [name, function] : functions) Register(state_, this, name, function, 0);
     Register(state_, this, "TUTORIAL_ACTIVE", TutorialActive, 0);
     Register(state_, this, "IS_MENU_OPEN", IsMenuOpen, 0);

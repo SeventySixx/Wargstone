@@ -31,13 +31,25 @@ bool BattleSetup::Load() {
 }
 
 bool BattleSetup::Equip(Combatant& combatant, const std::string& code) {
+    // [Verificato] posizione -> casella, dalla tabella degli oggetti in memoria (record +0x14), 160 oggetti su 160.
+    static constexpr const char* kLocations[4] = {"head", "body", "weapon", "misc"};
+    int slot = -1;
     if (code.size() == 4 && code[0] == 'J') {  // rune: tabella JXXX e dati di Runes.xml
         if (!loaded_.count("JXXX") && !scripts_.runes().Load(data_ + "/Runes/Runes.xml")) return false;
         if (!LoadTable("JXXX", "Runes")) return false;
-    } else if (!LoadTable(code, "Items")) {
-        return false;
+        for (int k = 3; k >= 0; --k) {
+            if (combatant.items[k].empty()) slot = k;
+        }
+    } else {
+        const auto data = LoadItemData(data_ + "/Items/" + code + ".xml");
+        if (!data || !LoadTable(code, "Items")) return false;
+        for (int k = 0; k < 4; ++k) {
+            if (data->location == kLocations[k]) slot = k;
+        }
     }
-    for (Hook& hook : scripts_.Hooks(code)) combatant.hooks.push_back(std::move(hook));
+    if (slot < 0) return false;
+    combatant.items[slot] = code;
+    combatant.item_hooks[slot] = scripts_.Hooks(code);
     return true;
 }
 

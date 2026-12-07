@@ -59,7 +59,10 @@ struct Combatant {
     std::array<int, 4> max_mana{}; // +0x70
     int gold = 0;                  // +0x80
     std::array<int, 7> skills{};   // +0x34; indici 0-3 mana, 4 teschi, 5 jolly
-    // Nell'ordine di cCharacter::vf09 (0x00186348): prima gli effetti, poi gli oggetti 0-3.
+    // Nell'ordine di cCharacter::vf09 (0x00186348): prima gli effetti, poi gli oggetti 0-3, poi `hooks` (compagni, e
+    // gli oggetti di chi non usa le caselle).
+    std::array<std::string, 4> items;  // +0x88: testa, corpo, arma, vario
+    std::array<std::vector<Hook>, 4> item_hooks;
     std::vector<Hook> hooks;
     std::string id;                    // GET_CHARACTER_ID
     std::vector<std::string> types;    // tipi del mostro (CHECK_TYPE); vuoto per l'eroe
