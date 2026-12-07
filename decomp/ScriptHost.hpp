@@ -9,6 +9,7 @@
 #include "BoardRewards.hpp"
 #include "RuneTable.hpp"
 #include "Spells.hpp"
+#include "TextLibrary.hpp"
 
 struct lua_State;
 
@@ -78,6 +79,9 @@ public:
 
     // Tabella degli incantesimi per IS_SPELL_CASTABLE (senza tabella nessun incantesimo è lanciabile).
     void SetSpellTable(const SpellTable* table) { spell_table_ = table; }
+    // Testi di GET_TEXT; senza libreria gli script ricevono la chiave.
+    void SetTexts(const TextLibrary* texts) { texts_ = texts; }
+    const TextLibrary* texts() const { return texts_; }
 
     // [Letta] 0x001be7e8: EVALUATE_BOARD restituisce il voto di 0x0015e018, non ricostruito: lo fornisce l'host.
     void SetBoardEvaluation(int value) { board_evaluation_ = value; }
@@ -127,6 +131,7 @@ private:
     std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
     std::vector<std::string> errors_;
     const SpellTable* spell_table_ = nullptr;
+    const TextLibrary* texts_ = nullptr;
     bool tutorial_active_ = true;
     int board_evaluation_ = 0;
     std::vector<std::string> tutorial_calls_;
