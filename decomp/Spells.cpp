@@ -128,7 +128,8 @@ CastOutcome CastSlot(Combatant& caster, Combatant& opponent, std::vector<Combata
     outcome.element = ResistedElement(opponent, spell, resist_dice);
     outcome.resisted = outcome.element != 0;
     if (!outcome.resisted) outcome.paid_by_cast = cast();
-    if (!outcome.paid_by_cast) PayCost(caster, spell.cost);
+    // [Letta] 0x00113a28: se la risoluzione non ha pagato, si sottrae il costo della copia (maggiorato per l'eroe).
+    if (!outcome.paid_by_cast) PayCost(caster, SpellCost(caster, spell));
     if (slot >= 0 && slot < static_cast<int>(caster.spell_cooldown_base.size()) && caster.spell_cooldown_base[slot] > 0) {
         if (slot >= static_cast<int>(caster.spell_cooldown.size())) caster.spell_cooldown.resize(slot + 1, 0);
         caster.spell_cooldown[slot] = caster.spell_cooldown_base[slot] + 1;
