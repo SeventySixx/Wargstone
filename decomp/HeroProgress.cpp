@@ -1,0 +1,67 @@
+#include "HeroProgress.hpp"
+
+namespace wargstone {
+
+HeroState HeroProgress::State() const {
+    HeroState state;
+    state.level = level;
+    state.skills = skills;
+    state.base_life = base_life;
+    for (const ClassSpell& spell : spells) {
+        state.learned_spells.push_back(spell.code);
+        if (spell.equipped) state.spells.push_back(spell.code);
+    }
+    return state;
+}
+
+int XpForLevel(const ProfessionData& profession, int level) {
+    if (level > kMaxLevel) return -1;
+    return level < 2 ? 0 : profession.xp[level];
+}
+
+HeroProgress NewHero(const ProfessionData& profession) {
+    HeroProgress hero;
+    hero.profession = profession.code;
+    hero.skills = profession.start_skills;
+    hero.gold = profession.start_gold;
+    for (const auto& [level, code] : profession.spells) hero.spells.push_back({code, level, false, false});
+    UnlockSpells(hero);
+    return hero;
+}
+
+void UnlockSpells(HeroProgress& hero) {
+    int equipped = 0;
+    for (const ClassSpell& spell : hero.spells) equipped += spell.equipped;
+    for (ClassSpell& spell : hero.spells) {
+        if (spell.unlocked || spell.level > hero.level) continue;
+        spell.unlocked = true;
+        spell.equipped = equipped < kSpellSlots;
+        equipped += spell.equipped;
+    }
+}
+
+int LevelUp(HeroProgress& hero, const ProfessionData& profession) {
+    int gained = 0;
+    while (hero.level < kMaxLevel) {
+        const int needed = XpForLevel(profession, hero.level + 1);
+        if (needed <= 0 || hero.xp < needed) break;
+        ++hero.level;
+        hero.skill_points += kSkillPointsPerLevel;
+        ++gained;
+    }
+    if (gained) UnlockSpells(hero);
+    return gained;
+}
+
+int SkillCap(int level, int cost) { return (level + 1) * (5 - cost); }
+
+bool RaiseSkill(HeroProgress& hero, const ProfessionData& profession, int skill) {
+    if (skill < 0 || skill >= static_cast<int>(hero.skills.size())) return false;
+    const int cost = profession.skill_cost[skill];
+    if (cost > hero.skill_points || hero.skills[skill] >= SkillCap(hero.level, cost)) return false;
+    ++hero.skills[skill];
+    hero.skill_points -= cost;
+    return true;
+}
+
+}  // namespace wargstone
