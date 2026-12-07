@@ -1,0 +1,105 @@
+#include "BattleSetup.hpp"
+
+#include <filesystem>
+
+namespace wargstone {
+
+BattleSetup::BattleSetup(ScriptHost& scripts, SpellTable& spells, std::string data_dir, std::string script_dir)
+    : scripts_(scripts), spells_(spells), data_(std::move(data_dir)), source_(std::move(script_dir)) {
+    scripts_.SetSpellTable(&spells_);
+}
+
+bool BattleSetup::LoadTable(const std::string& table, const std::string& folder) {
+    if (loaded_.count(table)) return true;
+    if (!scripts_.LoadFile(table, source_ + "/" + folder + "/" + table + ".lua")) return false;
+    loaded_.insert(table);
+    return true;
+}
+
+bool BattleSetup::Load() {
+    if (!scripts_.LoadStandardScripts(source_)) return false;
+    std::error_code error;
+    bool loaded = true;
+    for (const auto& entry : std::filesystem::directory_iterator(data_ + "/StatusEffects", error)) {
+        if (entry.path().extension() != ".xml") continue;
+        const auto data = LoadEffectData(entry.path().string());
+        // Il file Lua ha il nome della tabella.
+        if (!data || !LoadTable(data->script_object, "StatusEffects")) loaded = false;
+        else scripts_.DefineEffect(data->code, {data->script_object, data->duration, data->max_stack});
+    }
+    return loaded && !error;
+}
+
+bool BattleSetup::Equip(Combatant& combatant, const std::string& code) {
+    if (code.size() == 4 && code[0] == 'J') {  // rune: tabella JXXX e dati di Runes.xml
+        if (!loaded_.count("JXXX") && !scripts_.runes().Load(data_ + "/Runes/Runes.xml")) return false;
+        if (!LoadTable("JXXX", "Runes")) return false;
+    } else if (!LoadTable(code, "Items")) {
+        return false;
+    }
+    for (Hook& hook : scripts_.Hooks(code)) combatant.hooks.push_back(std::move(hook));
+    return true;
+}
+
+bool BattleSetup::AddCompanion(Combatant& combatant, const std::string& code) {
+    if (!LoadTable(code, "Companions")) return false;
+    for (Hook& hook : scripts_.Hooks(code)) {
+        if (hook.kind == HookKind::StartBattle) combatant.hooks.push_back(std::move(hook));
+    }
+    return true;
+}
+
+bool BattleSetup::LoadSpell(const std::string& code) {
+    if (!spells_.Find(code) && !spells_.LoadXmlFile(data_ + "/Spells/" + code + ".xml")) return false;
+    return LoadTable(code, "Spells");
+}
+
+bool BattleSetup::AddSpell(Combatant& combatant, const std::string& code) {
+    if (!LoadSpell(code)) return false;
+    combatant.spells.push_back(code);
+    combatant.spell_cooldown_base.push_back(spells_.Find(code)->cooldown);
+    combatant.spell_cooldown.push_back(0);
+    return true;
+}
+
+std::optional<Combatant> BattleSetup::Monster(const std::string& code, int level) {
+    const auto data = LoadMonsterData(data_ + "/Monsters/" + code + ".xml");
+    if (!data) return std::nullopt;
+    Combatant monster = MakeMonster(*data, level);
+    monster.index = 1;
+    monster.spells.clear();
+    for (const std::string& item : data->items) {
+        if (!Equip(monster, item)) return std::nullopt;
+    }
+    for (const std::string& spell : data->spells) {
+        if (!AddSpell(monster, spell)) return std::nullopt;
+    }
+    StartBattleStats(monster, monster.max_life);
+    return monster;
+}
+
+std::optional<Combatant> BattleSetup::Hero(const HeroSetup& hero) {
+    const auto profession = LoadProfessionData(data_ + "/Professions/" + hero.profession + ".xml");
+    if (!profession) return std::nullopt;
+    std::optional<MonsterData> mount;
+    if (!hero.mount.empty()) {
+        mount = LoadMonsterData(data_ + "/Monsters/" + hero.mount + ".xml");
+        if (!mount) return std::nullopt;
+    }
+    Combatant combatant = MakeHero(hero.state, mount ? &mount->mount : nullptr);
+    combatant.index = 0;
+    combatant.spells.clear();
+    for (const std::string& item : hero.items) {
+        if (!Equip(combatant, item)) return std::nullopt;
+    }
+    for (const std::string& companion : hero.companions) {
+        if (!AddCompanion(combatant, companion)) return std::nullopt;
+    }
+    for (const std::string& spell : hero.state.spells) {
+        if (!AddSpell(combatant, spell)) return std::nullopt;
+    }
+    StartBattleStats(combatant, hero.state.base_life, profession->life_per_level);
+    return combatant;
+}
+
+}  // namespace wargstone

@@ -55,6 +55,10 @@ std::optional<MonsterData> LoadMonsterData(const std::string& path) {
             data.items.push_back(e.Attribute("tag"));
         } else if (e.name == "Spell") {
             data.spells.push_back(e.Attribute("tag"));
+        } else if (e.name == "Types") {
+            for (const char* key : {"type1", "type2", "type3", "type4"}) {
+                if (!e.Attribute(key).empty()) data.types.push_back(e.Attribute(key));
+            }
         } else if (e.name == "Mount") {
             data.mount = {Int(e, "addstat"), Int(e, "stat"), Int(e, "addperlevel"), Int(e, "addlevel"),
                           e.Attribute("spell")};
@@ -111,6 +115,7 @@ Combatant MakeMonster(const MonsterData& data, int level, bool force) {
     monster.level = data.base_level;
     monster.spell_resistance = data.resistance;  // base; il valore finale si ottiene con StartBattleStats
     monster.spells = data.spells;
+    monster.types = data.types;
     monster.max_life = monster.life = data.life;
     const int target = force ? level : std::min(level, data.level_to);
     if (target > data.base_level) {

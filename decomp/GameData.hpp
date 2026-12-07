@@ -35,6 +35,7 @@ struct MonsterData {
     int min_xp = 0, max_xp = 0, min_gold = 0, max_gold = 0;  // +0xc4..+0xd0
     std::vector<std::string> items;
     std::vector<std::string> spells;
+    std::vector<std::string> types;  // Types/type1..4, +0x138
     MountData mount;
 };
 

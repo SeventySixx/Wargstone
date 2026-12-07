@@ -62,6 +62,7 @@ struct Combatant {
     // Nell'ordine di cCharacter::vf09 (0x00186348): prima gli effetti, poi gli oggetti 0-3.
     std::vector<Hook> hooks;
     std::string id;                    // GET_CHARACTER_ID
+    std::vector<std::string> types;    // tipi del mostro (CHECK_TYPE); vuoto per l'eroe
     std::array<int, 7> skill_bonus{};  // record +0x68, ADD_TEMP_SKILL
     std::array<int, 4> resistance{};   // record +0x94, ADD_TEMP_RESISTANCE
     std::vector<ActiveEffect> effects;  // i loro gestori precedono quelli degli oggetti
