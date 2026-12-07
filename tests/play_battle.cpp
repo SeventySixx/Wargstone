@@ -42,7 +42,7 @@ std::string CostText(const std::array<int, 4>& cost) {
 
 void Show(BattleLoop& loop, const Combatant& hero, const Combatant& monster, const SpellTable& spells,
           const TextLibrary& texts) {
-    std::printf("\n     1 2 3 4 5 6 7 8\n");
+    std::printf("\nriga / colonna\n     1 2 3 4 5 6 7 8\n");
     for (int y = 1; y < cGridManager::kRows; ++y) {
         std::printf("  %d  ", y);
         for (int x = 0; x < cGridManager::kWidth; ++x) std::printf("%c ", Symbol(loop.grid().at(x, y)));
@@ -57,7 +57,7 @@ void Show(BattleLoop& loop, const Combatant& hero, const Combatant& monster, con
     for (std::size_t s = 0; s < hero.spells.size(); ++s) {
         const Spell* spell = spells.Find(hero.spells[s]);
         if (!spell) continue;
-        const char* target = spell->input == SpellInput::Grid     ? " (colonna riga)"
+        const char* target = spell->input == SpellInput::Grid     ? " (riga colonna)"
                              : spell->input == SpellInput::Row    ? " (riga)"
                              : spell->input == SpellInput::Column ? " (colonna)"
                                                                   : "";
@@ -70,7 +70,7 @@ void Show(BattleLoop& loop, const Combatant& hero, const Combatant& monster, con
     }
 }
 
-// "x y d" (d = s, d, a, g per sinistra, destra, alto, giù) oppure "m N [bersaglio]".
+// "riga colonna d" (d = s, d, a, g per sinistra, destra, alto, giù) oppure "m N [riga] [colonna]".
 bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spells, Action& action) {
     std::istringstream in(line);
     std::string first;
@@ -82,12 +82,13 @@ bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spe
         const Spell* spell = spells.Find(hero.spells[action.slot]);
         if (!spell) return false;
         if (spell->input == SpellInput::None) return true;
-        if (!(in >> action.input0)) return false;
-        return spell->input != SpellInput::Grid || static_cast<bool>(in >> action.input1);
+        if (spell->input != SpellInput::Grid) return static_cast<bool>(in >> action.input0);
+        // Gli script ricevono (colonna, riga).
+        return static_cast<bool>(in >> action.input1 >> action.input0);
     }
     std::string direction;
     std::istringstream number(first);
-    if (!(number >> action.x1) || !(in >> action.y1 >> direction)) return false;
+    if (!(number >> action.y1) || !(in >> action.x1 >> direction)) return false;
     action.x2 = action.x1 + (direction == "d" ? 1 : direction == "s" ? -1 : 0);
     action.y2 = action.y1 + (direction == "g" ? 1 : direction == "a" ? -1 : 0);
     return action.x2 != action.x1 || action.y2 != action.y1;
@@ -155,14 +156,14 @@ int main(int argc, char** argv) {
             action = loop.Suggest();
         } else {
             Show(loop, *hero, *monster, spells, texts);
-            std::printf("mossa (x y s|d|a|g, m N [bersaglio], ? suggerimento, q esce): ");
+            std::printf("mossa (riga colonna s|d|a|g, m N [riga] [colonna], ? suggerimento, q esce): ");
             std::fflush(stdout);
             std::string line;
             if (!std::getline(std::cin, line) || line == "q") break;
             if (line == "?") {
                 const Action hint = loop.Suggest();
                 if (hint.slot >= 0) std::printf("suggerito: m %d\n", hint.slot + 1);
-                else std::printf("suggerito: (%d,%d) con (%d,%d)\n", hint.x1, hint.y1, hint.x2, hint.y2);
+                else std::printf("suggerito: (%d,%d) con (%d,%d)\n", hint.y1, hint.x1, hint.y2, hint.x2);
                 continue;
             }
             if (!Parse(line, *hero, spells, action)) {
