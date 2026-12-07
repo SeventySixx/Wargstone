@@ -54,6 +54,15 @@ public:
     // Esegue la mossa e tutto ciò che segue fino al turno successivo. false se la mossa non è ammessa.
     bool Play(const Action& action);
 
+    // Per il confronto con il gioco (tests/replay_battle.cpp): riparte a metà battaglia da uno stato dato, con i
+    // combattenti già impostati; i dadi si possono sovrascrivere.
+    void Resume(const cGridManager& grid, const TurnOrder& turns, const std::vector<Participant>& players,
+                const RewardFlags& flags);
+    const TurnOrder& turns() const { return turns_; }
+    cDice& grid_dice() { return grid_dice_; }
+    cDice& chance_dice() { return chance_dice_; }
+    cDice& resist_dice() { return resist_dice_; }
+
     // Messaggi di quello che succede.
     void SetLog(std::function<void(const std::string&)> log) { log_ = std::move(log); }
 

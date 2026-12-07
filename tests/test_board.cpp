@@ -38,6 +38,28 @@ cGridManager Row(std::initializer_list<Gem> gems) {
 }  // namespace
 
 int main() {
+    // DESTROY_GEM rispetta gli indicatori impostati dagli script: con i tiri spenti il dado di probabilità non si usa.
+    {
+        cDice dice(0), grid_dice(1), chance(2), untouched(2);
+        ScriptHost scripts(dice);
+        CHECK(scripts.Load("TEST", R"(
+            TEST = {CastSpell = function()
+              SET_EXTRATURN_CHANCE_ENABLED(0)
+              SET_WILDCARD_CHANCE_ENABLED(0)
+              DESTROY_GEM(1, 1)
+            end}
+        )"));
+        Combatant hero, monster;
+        monster.index = 1;
+        hero.life = monster.life = 10;
+        cGridManager grid;
+        grid.set(0, 1, Gem::Star);
+        Battle battle{&grid, &grid_dice, &chance, {&hero, &monster}};
+        scripts.SetBattle(&battle);
+        scripts.CastSpell("TEST", hero, monster, {});
+        CHECK(scripts.errors().empty() && hero.xp > 0);
+        CHECK(chance.Next() == untouched.Next());
+    }
     // GET_ITEM e SET_ITEM (0x001bf370, 0x001c1890), usate da SDUP per copiare un oggetto del nemico.
     {
         cDice dice(0);
