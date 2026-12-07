@@ -125,6 +125,22 @@ void BattleLoop::Start() {
     Finish();
 }
 
+void BattleLoop::Resume(const cGridManager& grid, const TurnOrder& turns, const std::vector<Participant>& players,
+                        const RewardFlags& flags) {
+    grid_ = grid;
+    turns_ = turns;
+    players_ = players;
+    for (int p = 0; p < 2; ++p) {
+        players_[p].combatant = combatants_[p];
+        shown_life_[p] = combatants_[p]->life;
+    }
+    battle_.flags = flags;
+    finished_ = false;
+    battle_gold_ = combatants_[0]->gold;
+    battle_xp_ = combatants_[0]->xp;
+    ToScripts();
+}
+
 void BattleLoop::Finish() {
     if (!Over() || finished_) return;
     finished_ = true;
@@ -151,7 +167,7 @@ bool BattleLoop::CanCast(int slot) {
     Combatant& caster = Active();
     if (Over() || slot < 0 || slot >= static_cast<int>(caster.spells.size())) return false;
     const Spell* spell = spells_.Find(caster.spells[slot]);
-    return spell && CanCastSlot(caster, *spell, slot, caster.is_character) &&
+    return spell && CanCastSlot(caster, *spell, slot, SpellCost(caster, *spell) != spell->cost) &&
            scripts_.IsCastSpellLegal(spell->code, caster, Other());
 }
 
@@ -220,6 +236,9 @@ bool BattleLoop::Play(const Action& action) {
             Log("Mossa illecita: -" + std::to_string(damage));
             Report();
         }
+        // [Verificata] dopo lo scambio c'è sempre un giro di caduta (0x001aa438), che anche senza nulla da far cadere
+        // rigenera la coda.
+        Fall();
     }
     Resolve();
     Finish();

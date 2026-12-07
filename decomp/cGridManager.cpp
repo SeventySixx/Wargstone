@@ -1,5 +1,7 @@
 #include "cGridManager.hpp"
 
+#include <string>
+
 namespace wargstone {
 
 bool Compatible(Gem a, Gem b) {
@@ -341,7 +343,7 @@ Gem cGridManager::GemFromTutorialChar(char c) {
 
 void cGridManager::SetTutorialRow(int index, const std::string& text) {
     for (int x = 0; x < kWidth; ++x) {
-        const char c = x < static_cast<int>(text.size()) ? text[x] : ' ';
+        const char c = x < static_cast<int>(text.size()) ? text[x] : '\0';
         set(x, index + 1, GemFromTutorialChar(c));
     }
 }
