@@ -181,5 +181,10 @@ int main(int argc, char** argv) {
     for (const std::string& error : scripts.errors()) std::printf("errore di script: %s\n", error.c_str());
     const char* result = !loop.Over() ? "interrotta" : hero->life > 0 ? "vince l'eroe" : "vince il mostro";
     std::printf("%s dopo %d mosse (vita eroe %d, mostro %d)\n", result, moves, hero->life, monster->life);
+    if (loop.Over()) {
+        const Reward& reward = loop.reward();
+        std::printf("raccolti in battaglia: %d oro, %d esperienza; premio: %d oro e %d esperienza, bonus astuzia %d e %d\n",
+                    loop.battle_gold(), loop.battle_xp(), reward.gold, reward.xp, reward.bonus_gold, reward.bonus_xp);
+    }
     return scripts.errors().empty() && (loop.Over() || !automatic) ? 0 : 1;
 }

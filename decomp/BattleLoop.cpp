@@ -21,6 +21,7 @@ BattleLoop::BattleLoop(ScriptHost& scripts, const SpellTable& spells, Combatant&
       chance_dice_(seed + 1),
       resist_dice_(seed + 2),
       ai_dice_(seed + 3),
+      reward_dice_(seed + 5),
       difficulty_(difficulty) {
     battle_.grid = &grid_;
     battle_.grid_dice = &grid_dice_;
@@ -93,6 +94,10 @@ void BattleLoop::Start() {
         shown_life_[p] = c.life;
     }
     turns_ = {};
+    finished_ = false;
+    reward_ = {};
+    battle_gold_ = combatants_[0]->gold;
+    battle_xp_ = combatants_[0]->xp;
     // [Ipotesi] OnStartBattle nell'ordine dei giocatori, prima di scegliere chi inizia.
     ToScripts();
     for (int p = 0; p < 2; ++p) RunHooks(HookKind::StartBattle, 0, 0, *combatants_[p], *combatants_[1 - p]);
@@ -103,6 +108,23 @@ void BattleLoop::Start() {
     Report();
     CheckOver();
     Log(std::string("Inizia: ") + Name(turns_.Current()));
+    Finish();
+}
+
+void BattleLoop::Finish() {
+    if (!Over() || finished_) return;
+    finished_ = true;
+    Combatant& hero = *combatants_[0];
+    Combatant& monster = *combatants_[1];
+    ToScripts();
+    // [Letta] 0x00164e30: OnVictory per chi è vivo, OnDefeat per chi è morto.
+    for (int p = 0; p < 2; ++p) {
+        const HookKind kind = players_[p].alive ? HookKind::Victory : HookKind::Defeat;
+        RunHooks(kind, 0, 0, *combatants_[p], *combatants_[1 - p]);
+    }
+    reward_ = GiveVictoryReward(hero, monster, players_[0].alive, difficulty_, 0, reward_dice_);
+    battle_gold_ = hero.gold - battle_gold_ - reward_.gold - reward_.bonus_gold;
+    battle_xp_ = hero.xp - battle_xp_ - reward_.xp - reward_.bonus_xp;
 }
 
 bool BattleLoop::CheckOver() {
@@ -182,6 +204,7 @@ bool BattleLoop::Play(const Action& action) {
         }
     }
     Resolve();
+    Finish();
     return true;
 }
 

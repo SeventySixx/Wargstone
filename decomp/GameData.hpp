@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "BoardRewards.hpp"
+#include "cDice.hpp"
 
 namespace wargstone {
 
@@ -90,6 +91,23 @@ void RefreshResistance(Combatant& combatant);
 
 // [Letta] 0x00166268: bonus della cavalcatura, sommato alle abilità temporanee prima dei valori di inizio battaglia.
 int MountBonus(const MountData& mount, int mount_level);
+
+struct Reward {
+    int gold = 0, xp = 0;              // premio del mostro, prima dei modificatori degli oggetti
+    int bonus_gold = 0, bonus_xp = 0;  // bonus dall'astuzia
+};
+
+// [Letta] 0x00159618: premio ridotto se l'eroe supera il mostro di più di due livelli (di un decimo per livello,
+// fino a un decimo).
+int ScaleRewardByLevel(int amount, int hero_level, int monster_level);
+
+// [Letta] 0x001596a8: difficoltà 0 = tre quarti, 2 = cinque quarti, altrimenti invariato.
+int ScaleRewardByDifficulty(int amount, int difficulty);
+
+// [Letta] 0x00159ca0 e 0x00159710: premi a fine battaglia, già sommati a `hero` passando da OnReceiveGold e
+// OnReceiveXP. Se l'eroe ha perso i premi sono nulli. `steps` è il campo +0x30 dell'oggetto dei turni (5% in più per
+// unità; [Da chiarire] quando è diverso da zero).
+Reward GiveVictoryReward(Combatant& hero, Combatant& monster, bool won, int difficulty, int steps, cDice& dice);
 
 // L'eroe prima di collegare gli oggetti; `mount` può essere nullo. Poi va chiamata StartBattleStats.
 Combatant MakeHero(const HeroState& hero, const MountData* mount = nullptr);
