@@ -130,9 +130,9 @@ int RewardGold(lua_State* L) {
     Host(L).RewardGold(Num(L, 1));
     return 0;
 }
-// [Letta] 0x00140930 e 0x001c6930: l'oggetto entra nell'inventario se non c'è già.
+// [Letta] 0x00140930 e 0x001c6930: l'oggetto entra nell'inventario con la regola di 0x0018b518.
 int GiveItem(lua_State* L) {
-    Host(L).hero().AddItem(Str(L, 1));
+    AcquireItem(Host(L).hero(), Str(L, 1), Host(L).context().items);
     return 0;
 }
 int TakeItem(lua_State* L) {

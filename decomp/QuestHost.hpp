@@ -9,6 +9,7 @@
 
 #include "HeroSave.hpp"
 #include "QuestWorld.hpp"
+#include "Shop.hpp"
 #include "TextLibrary.hpp"
 #include "cDice.hpp"
 
@@ -35,6 +36,7 @@ struct QuestContext {
     const TextLibrary* texts = nullptr;
     std::string script_dir;  // "analysis/lua_src/Assets": costanti, funzioni comuni e script dei premi
     EncounterTable encounters;
+    ItemTable items;  // per indossare subito gli oggetti ricevuti
     unsigned seed = 1;
 };
 

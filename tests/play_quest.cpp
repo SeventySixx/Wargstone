@@ -80,6 +80,7 @@ int main(int argc, char** argv) {
     context.texts = &texts;
     context.script_dir = "analysis/lua_src/Assets";
     context.encounters = LoadEncounters("analysis/pak/Assets/Encounters");
+    context.items = LoadItemTable("analysis/pak/Assets/Items");
     QuestHost host(*hero, context);
     if (!host.Load(code, "analysis/lua_src/Assets/Quests/" + code + ".lua")) {
         std::printf("script: %s\n", host.error().c_str());
