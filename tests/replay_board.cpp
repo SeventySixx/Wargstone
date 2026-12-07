@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
+#include <set>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -21,6 +22,17 @@ using namespace wargstone;
 // Carica lo script di un oggetto. Le rune (codice di 4 caratteri con 'J' iniziale) usano la tabella JXXX e
 // i dati di Runes.xml ([Letta] 0x00199948).
 bool LoadItemScript(ScriptHost& scripts, const std::string& code) {
+    // Effetti che oggetti e rune applicano (ISTG, poteri 9 e A): durata 6 e 4 copie, Assets/StatusEffects/Poison.xml e
+    // Disease.xml. Vanno definiti prima di eseguire gli script.
+    static ScriptHost* defined_for = nullptr;
+    if (defined_for != &scripts) {
+        defined_for = &scripts;
+        scripts.LoadStandardScripts("analysis/lua_src/Assets");
+        for (const auto& [effect, object] : {std::pair{"EPOI", "Poison"}, std::pair{"EDIS", "Disease"}}) {
+            scripts.LoadFile(object, std::string("analysis/lua_src/Assets/StatusEffects/") + object + ".lua");
+            scripts.DefineEffect(effect, {object, 6, 4});
+        }
+    }
     if (code.size() == 4 && code[0] == 'J') {
         static bool loaded = false, ok = false;
         if (!loaded) {
@@ -28,11 +40,6 @@ bool LoadItemScript(ScriptHost& scripts, const std::string& code) {
             scripts.LoadStandardScripts("analysis/lua_src/Assets");
             ok = scripts.runes().Load("analysis/pak/Assets/Runes/Runes.xml") &&
                  scripts.LoadFile("JXXX", "analysis/lua_src/Assets/Runes/JXXX.lua");
-            // Effetti applicati dai poteri 9 e A (durata 6 e 4 copie: Assets/StatusEffects/Poison.xml, Disease.xml).
-            for (const auto& [effect, object] : {std::pair{"EPOI", "Poison"}, std::pair{"EDIS", "Disease"}}) {
-                scripts.LoadFile(object, std::string("analysis/lua_src/Assets/StatusEffects/") + object + ".lua");
-                scripts.DefineEffect(effect, {object, 6, 4});
-            }
         }
         return ok;
     }
@@ -269,7 +276,8 @@ int main(int argc, char** argv) {
                 }
                 if (enemy >= 0) {
                     Combatant &mine = predicted_players[current], &other = predicted_players[enemy];
-                    Battle battle{&expected, &sync_grid, &sync_chance, {&mine, &other}};
+                    // Gli script (per esempio ICAR) modificano la griglia della risoluzione in corso, prima della caduta.
+                    Battle battle{&grid, &sync_grid, &sync_chance, {&mine, &other}};
                     battle.current = current;
                     scripts.SetBattle(&battle);
                     // Tiri del dado degli script registrati tra questo passo e il successivo.
@@ -469,6 +477,8 @@ int main(int argc, char** argv) {
     if (swaps) std::printf("scambi %d; mosse illecite controllate %d (diverse %d)\n", swaps, illegal_checked, illegal_different);
     // Incantesimi (EVENTO cast, EVENTO turn e righe K): costo pagato, tempo di attesa dopo il lancio e discesa dei
     // tempi di attesa all'inizio dei turni. Gli XML degli incantesimi si leggono da analysis/pak/Assets/Spells.
+    int choices = 0, choices_different = 0, scripts_asked = 0, monster_casts = 0;
+    std::set<std::string> spell_scripts;
     int resisted_casts = 0, spell_casts = 0, spell_different = 0, wait_checks = 0, wait_different = 0, lock_checks = 0, lock_different = 0;
     {
         SpellTable table;
@@ -637,6 +647,76 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        // Scelta del mostro (righe `A choose difficoltà`, `A roll0/roll1 tiro`, `A eval voto`, `Y` e `A should esito`).
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            if (lines[i].rfind("A choose ", 0) != 0) continue;
+            const int difficulty = std::stoi(lines[i].substr(9));
+            std::deque<std::uint32_t> face_rolls, sync_rolls;
+            int recorded_should = -1;
+            std::size_t end = i + 1;
+            for (; end < lines.size() && (lines[end].rfind("A ", 0) == 0 || lines[end].rfind("Y ", 0) == 0); ++end) {
+                if (lines[end].rfind("A choose ", 0) == 0) break;
+                std::istringstream row(lines[end]);
+                std::string tag, kind;
+                row >> tag;
+                if (tag == "Y") {
+                    std::uint32_t raw = 0;
+                    row >> raw;
+                    sync_rolls.push_back(raw);
+                    continue;
+                }
+                int value = 0;
+                row >> kind >> value;
+                if (kind == "eval") scripts.SetBoardEvaluation(value);
+                if (kind == "should") recorded_should = value;
+                if (kind == "roll0" || kind == "roll1") {  // è registrato il risultato: un valore grezzo che lo produce
+                    std::uint32_t raw = 0;
+                    while (raw < 0xFFFF && cDice::Face(raw, 100) != value) ++raw;
+                    face_rolls.push_back(raw);
+                }
+            }
+            std::size_t from = i;
+            while (from > 0 && lines[from].rfind("EVENTO", 0) != 0 && lines[from][0] != 'S') --from;
+            std::vector<Combatant> state = snapshot(from);
+            Combatant& monster = state[1];
+            Combatant& hero = state[0];
+            monster.index = 1;
+            if (monster.spells.empty()) continue;
+            cGridManager choice_grid;
+            Battle choice_battle{&choice_grid, &sync_grid, &sync_chance, {&hero, &monster}};
+            choice_battle.current = 1;
+            scripts.SetBattle(&choice_battle);
+            if (lines[from] == "EVENTO turn") StartTurn(monster, hero, 0);  // lo stato registrato precede l'inizio turno
+            cDice difficulty_dice(0);
+            const bool have_faces = !face_rolls.empty(), have_sync = !sync_rolls.empty();
+            if (have_faces) difficulty_dice.Force(std::move(face_rolls));
+            if (have_sync) script_dice.Force(std::move(sync_rolls));
+            int predicted_should = -1;
+            const int slot = ChooseMonsterSpell(monster, table, difficulty, difficulty_dice, [&](const Spell& spell) {
+                if (!spell_scripts.count(spell.code)) {
+                    scripts.LoadStandardScripts("analysis/lua_src/Assets");
+                    scripts.LoadFile(spell.code, "analysis/lua_src/Assets/Spells/" + spell.code + ".lua");
+                    spell_scripts.insert(spell.code);
+                }
+                predicted_should = scripts.ShouldAICastSpell(spell.code, monster, hero);
+                return predicted_should != 0;
+            });
+            scripts.SetBattle(nullptr);
+            bool cast = false;
+            for (std::size_t j = end; j < lines.size() && j < end + 1; ++j) cast = lines[j].rfind("EVENTO ai_cast", 0) == 0;
+            ++choices;
+            if (predicted_should != recorded_should || (slot >= 0) != cast || difficulty_dice.Forced() != 0) {
+                ++choices_different;
+                std::printf("scelta del mostro riga %zu: should previsto %d registrato %d; lancio previsto %d registrato %d\n",
+                            i + 1, predicted_should, recorded_should, slot >= 0, cast);
+            }
+            if (recorded_should >= 0) ++scripts_asked;
+            if (cast) ++monster_casts;
+        }
+        if (choices) {
+            std::printf("scelte del mostro %d (diverse %d): script interpellato %d volte, lanci %d\n", choices,
+                        choices_different, scripts_asked, monster_casts);
+        }
     }
     if (spell_casts || wait_checks) {
         if (resisted_casts) std::printf("lanci resistiti previsti %d\n", resisted_casts);
@@ -651,5 +731,5 @@ int main(int argc, char** argv) {
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
-    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different || extra_different ? 1 : 0;
+    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different || extra_different || choices_different ? 1 : 0;
 }
