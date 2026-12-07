@@ -145,6 +145,7 @@ int SubtractXp(lua_State* L) {
 }
 
 // [Letta] 0x001c13c8 e 0x001c0040: stesso dado.
+int EvaluateBoard(lua_State* L) { Push(L, Host(L).board_evaluation()); return 1; }
 int PercentileChance(lua_State* L) { Push(L, Host(L).sync_dice().Roll(1, 100)); return 1; }
 int RandomSync(lua_State* L) {
     const int low = Number(L, 1), high = Number(L, 2);
@@ -426,7 +427,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_LIFE", GetLife}, {"GET_MAX_LIFE", GetMaxLife}, {"GET_LEVEL", GetLevel}, {"GET_SKILL", GetSkill},
         {"ADD_LIFE", AddLife}, {"ADD_MAX_LIFE", AddMaxLife}, {"SUBTRACT_LIFE", SubtractLife},
         {"ADD_XP", AddXp}, {"SUBTRACT_XP", SubtractXp}, {"ADD_GOLD", AddGold},
-        {"PERCENTILE_CHANCE_SYNC", PercentileChance}, {"GET_RANDOM_SYNC", RandomSync},
+        {"EVALUATE_BOARD", EvaluateBoard}, {"PERCENTILE_CHANCE_SYNC", PercentileChance}, {"GET_RANDOM_SYNC", RandomSync},
         {"EXTRA_TURN", ExtraTurn}, {"MISS_TURNS", MissTurns}, {"IS_GAME_OVER", IsGameOver},
         {"GET_GEM", GetGem}, {"SET_GEM", SetGem}, {"DESTROY_GEM", DestroyGem},
         {"TUTORIAL_GAME_SET_GEMS", TutorialSetGems},

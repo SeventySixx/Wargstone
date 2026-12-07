@@ -78,6 +78,14 @@ public:
 
     // Tabella degli incantesimi per IS_SPELL_CASTABLE (senza tabella nessun incantesimo è lanciabile).
     void SetSpellTable(const SpellTable* table) { spell_table_ = table; }
+
+    // [Letta] 0x001be7e8: EVALUATE_BOARD restituisce il voto di 0x0015e018, non ricostruito: lo fornisce l'host.
+    void SetBoardEvaluation(int value) { board_evaluation_ = value; }
+    int board_evaluation() const { return board_evaluation_; }
+    // [Letta] 0x001b5b50: ShouldAICastSpell(indice di chi lancia) dello script dell'incantesimo `code`.
+    int ShouldAICastSpell(const std::string& code, Combatant& caster, Combatant& other) {
+        return CallBattleFunction(code, "ShouldAICastSpell", caster.index, 0, false, true, &caster, &other);
+    }
     const SpellTable* spell_table() const { return spell_table_; }
 
     // Senza battaglia le funzioni di tabellone e turno producono un errore.
@@ -120,6 +128,7 @@ private:
     std::vector<std::string> errors_;
     const SpellTable* spell_table_ = nullptr;
     bool tutorial_active_ = true;
+    int board_evaluation_ = 0;
     std::vector<std::string> tutorial_calls_;
 };
 

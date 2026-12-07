@@ -42,6 +42,14 @@ ADD_EFFECT = 0x001647F0   # (giocatori, indice, codice, durata o -1)
 SAFE_RETURN = 0x001835C8  # cStatusEffectManager::vf01, mai raggiunto altrimenti: ritorno della chiamata
 SYNC_ROLLS = (0x001C13EC, 0x001C00CC)  # ritorno dell'estrazione in PERCENTILE_CHANCE_SYNC e GET_RANDOM_SYNC
 CHANCE_ROLLS = (0x001AD244, 0x001AD338)  # ritorno dei tiri di turno extra e di jolly in 0x001ac2d8
+# Scelta dell'incantesimo del mostro (0x0015ebb8): righe `A tipo valore`.
+AI_SITES = {
+    0x0015EBB8: "choose",   # ingresso: difficoltà (+0x44 dell'oggetto di gioco)
+    0x0015EDA4: "roll0",    # tiro 1..100 con difficoltà 0 (scarta se < 50)
+    0x0015EDD4: "roll1",    # tiro 1..100 con difficoltà 1 (scarta se < 25)
+    0x001BE804: "eval",     # valore di EVALUATE_BOARD
+    0x0015EE2C: "should",   # risposta di ShouldAICastSpell
+}
 GRID = 0x002F60B8  # puntatore al cGridManager
 SYNC_DICE_GP_OFFSET = -0x7178  # puntatore a un oggetto da 0x18 byte, dado a +4 (0x001b2958)
 MANAGER_GP_OFFSET = -0x75A0  # cStatusEffectManager, 0x001836b0
@@ -172,6 +180,8 @@ def main():
     parser.add_argument("--log", required=True)
     parser.add_argument("--inject", action="append", default=[], metavar="CODICE:GIOCATORE:COPIE:DOPO_PASSI")
     parser.add_argument("--keep", action="append", default=[], metavar="CODICE:GIOCATORE")
+    parser.add_argument("--feed", metavar="GIOCATORE:VALORE",
+                        help="a ogni cambio di turno porta i quattro mana del giocatore a VALORE")
     parser.add_argument("--rune", action="append", default=[], metavar="SLOT:CODICE:DOPO_PASSI")
     args = parser.parse_args()
     runes = [[int(a), c, int(s)] for s, c, a in (item.split(":") for item in args.rune)]
@@ -181,10 +191,11 @@ def main():
         code, player, copies, after = item.split(":")
         pending.append([int(after), code, int(player), int(copies)])
     keep = [(code, int(player)) for code, player in (item.split(":") for item in args.keep)]
+    feed = tuple(map(int, args.feed.split(":"))) if args.feed else None
     steps = 0
 
     server = DebugServer()
-    sites = {STEP, *EVENTS, *SYNC_ROLLS, *CHANCE_ROLLS}
+    sites = {STEP, *EVENTS, *SYNC_ROLLS, *CHANCE_ROLLS, *AI_SITES}
     for address in sites:
         server.call("set_breakpoint", address=address)
     count = 0
@@ -199,6 +210,18 @@ def main():
                     time.sleep(0.01)
                     continue
                 values = registers(server)
+                if pc in AI_SITES:
+                    kind = AI_SITES[pc]
+                    if kind == "choose":
+                        value = server.word(values["a0"] + 0x44)
+                    elif kind.startswith("roll"):
+                        value = values["v0"] & 0xFFFF
+                    else:
+                        value = struct.unpack("<i", struct.pack("<I", values["v0"] & 0xFFFFFFFF))[0]
+                    out.write(f"A {kind} {value}" + chr(10))
+                    out.flush()
+                    server.call("resume")
+                    continue
                 if pc in CHANCE_ROLLS:
                     dice = server.word(GRID) + 0x39C
                     out.write(f"C {raw_value(server, dice)} {values['v0'] & 0xFFFF}\n")
@@ -230,6 +253,11 @@ def main():
                     lines = [step_state(server, grid), "F " + " ".join(map(str, flags))]
                 else:
                     name, arguments = EVENTS[pc]
+                    if name == "turn" and feed:
+                        players = server.word(PLAYERS)
+                        character = server.word(server.word(players) + 0xA8 * feed[0])
+                        server.call("write_memory", address=character + 0x60,
+                                    data=struct.pack("<4i", *[feed[1]] * 4).hex())
                     numbers = [
                         code_name(values[r]) if name == "add" and r == "a2"
                         else code_name(server.word(values[r])) if name == "cast"
