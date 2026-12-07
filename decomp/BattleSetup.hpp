@@ -38,7 +38,7 @@ public:
     bool AddSpell(Combatant& combatant, const std::string& code);  // nel prossimo slot, senza attesa
 
     // Combattente completo, con i valori di inizio battaglia. L'eroe ha indice 0, il mostro 1.
-    std::optional<Combatant> Monster(const std::string& code, int level);
+    std::optional<Combatant> Monster(const std::string& code, int level, bool force = false);
     std::optional<Combatant> Hero(const HeroSetup& hero);
 
 private:

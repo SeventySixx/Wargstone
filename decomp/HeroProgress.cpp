@@ -1,5 +1,7 @@
 #include "HeroProgress.hpp"
 
+#include <algorithm>
+
 namespace wargstone {
 
 HeroState HeroProgress::State() const {
@@ -80,5 +82,9 @@ bool BuySkill(HeroProgress& hero, const ProfessionData& profession, int skill) {
     ++hero.skill_purchases;
     return true;
 }
+
+int TrainingOpponentLevel(int monster_base_level, int mount_level) { return monster_base_level + mount_level; }
+
+int TrainingTurnSeconds(int mount_level) { return std::max(17 - mount_level, 3); }
 
 }  // namespace wargstone

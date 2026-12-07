@@ -62,4 +62,12 @@ int TemplePurchasesLeft(const HeroProgress& hero);
 // modificatori (0x001868e0), qui quello base.
 bool BuySkill(HeroProgress& hero, const ProfessionData& profession, int skill);
 
+// La Stalla della cittadella: una cavalcatura si addestra battendo il mostro corrispondente a turni a tempo; vincendo
+// sale di 1. [Letta] cSelectMountMenu::vf11 (0x00142d90), 0x00166268 e 0x00165bc8 (battaglia di tipo 7).
+constexpr int kMountMaxLevel = 50;
+// Livello dell'avversario, da costruire senza il limite `levelto`.
+int TrainingOpponentLevel(int monster_base_level, int mount_level);
+// Secondi per ogni turno del giocatore (0x00184798).
+int TrainingTurnSeconds(int mount_level);
+
 }  // namespace wargstone
