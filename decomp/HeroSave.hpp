@@ -1,0 +1,80 @@
+// Salvataggio dell'eroe sulla memory card (file BESLES-54995): lettura e scrittura del record.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "BattleSetup.hpp"
+#include "HeroProgress.hpp"
+
+namespace wargstone {
+
+// Voce da 8 byte: codice di 4 caratteri e un valore, il cui significato dipende dall'elenco.
+struct SaveEntry {
+    std::string code;
+    std::uint32_t value = 0;
+};
+
+template <std::size_t N>
+using SaveBytes = std::array<std::uint8_t, N>;
+
+// I campi nell'ordine di scrittura ([Letta] 0x0018e540; offset di cHero nei commenti).
+struct SaveHero {
+    std::uint32_t version = 0x10004;
+    SaveBytes<8> id{};                  // +0xb8
+    std::u16string name, portrait;      // +4, +8
+    std::int32_t portrait_variant = 0;  // +0xc
+    std::array<std::int32_t, 7> skills{};  // +0x34
+    std::int32_t max_life = 0, level = 1, xp = 0, life = 0;  // +0x50..+0x5c
+    std::array<std::int32_t, 4> mana{};                      // +0x60
+    std::string profession;                                  // +0x1a8
+    std::int16_t profession_index = 0;                       // +0x1ac
+    std::int32_t gold = 0;                                   // +0x80
+    std::int16_t battles = 0, wins = 0, unknown_1b2 = 0, skill_points = 0;  // +0x1ae..+0x1b4
+    std::vector<ClassSpell> class_spells;                    // +0xd0
+    std::vector<SaveEntry> monster_record;  // +0x100: mostro; battaglie (16 bit bassi), vittorie (alti)
+    std::vector<SaveEntry> inventory;       // +0xe0: oggetto; 1 = indossato
+    std::vector<SaveEntry> quests;          // +0xf0: missioni
+    std::vector<SaveBytes<12>> places;      // +0x110: città e punti della mappa
+    std::string location;                   // +0x1b8: dove si trova
+    SaveBytes<9> unknown_1e0{};             // +0x1e0, +0x1e4, +0x1e8
+    std::vector<SaveBytes<8>> active_quests;  // +0x1bc, +0x1c0
+    SaveBytes<28> quest_state{};              // +0x227, solo se ci sono missioni attive
+    std::vector<SaveBytes<20>> ruins, more_ruins;  // +0x1f4, +0x204
+    std::string last_encounter;                    // +0x1ec
+    std::uint8_t unknown_1f0 = 0;
+    std::vector<std::string> encounters;  // +0x214
+    std::vector<SaveEntry> captured;      // +0x120 [Ipotesi] mostri catturati
+    std::vector<SaveEntry> mounts;        // +0x130: mostro, livello della cavalcatura
+    std::int32_t mount = -1;              // +0x1a0: indice in mounts
+    std::vector<std::string> awards;      // +0x140
+    std::vector<SaveEntry> rumors;        // +0x150
+    SaveBytes<9> unknown_190{};           // +0x190
+    std::int32_t unknown_19c = 0;
+    std::vector<SaveEntry> companions;     // +0x160
+    std::vector<std::string> unknown_170;  // +0x170
+    std::vector<SaveBytes<50>> messages;   // +0x180: avvisi già mostrati
+    std::uint8_t unknown_1a4 = 0;
+    std::int32_t skill_purchases = 0;  // +0x248: abilità comprate al Tempio
+
+    // L'eroe pronto per la battaglia (cavalcatura, oggetti indossati, compagni, incantesimi negli slot).
+    HeroSetup Setup() const;
+    HeroProgress Progress() const;
+};
+
+// nullopt se il record è troncato o non finisce dove dovrebbe.
+std::optional<SaveHero> ParseHero(const std::vector<std::uint8_t>& record);
+std::vector<std::uint8_t> WriteHero(const SaveHero& hero);
+
+// CRC-32 (polinomio riflesso 0xedb88320), usato dal file di salvataggio.
+std::uint32_t Crc32(const std::uint8_t* data, std::size_t size);
+
+// I record (grezzi) degli eroi presenti nel file; nullopt se intestazione o CRC non tornano.
+// [Verificato] intestazione: 0x3f3, CRC-32 e lunghezza di ciò che segue; poi 11 blocchi (byte usati, nome di 32
+// caratteri, 0x2000 byte): il primo sono le impostazioni, gli altri dieci gli eroi.
+std::optional<std::vector<std::vector<std::uint8_t>>> ReadSaveRecords(const std::string& path);
+
+}  // namespace wargstone

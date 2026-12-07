@@ -8,6 +8,7 @@
 #include <sstream>
 #include <string>
 
+#include "HeroSave.hpp"
 #include "BattleLoop.hpp"
 #include "BattleSetup.hpp"
 
@@ -101,6 +102,7 @@ int main(int argc, char** argv) {
     unsigned seed = 1;
     std::string monster_code = "MSCO";
     int level = 30;
+    std::string save_path;
     for (int a = 1; a < argc; ++a) {
         const std::string option = argv[a];
         if (option == "--auto") automatic = true;
@@ -108,6 +110,7 @@ int main(int argc, char** argv) {
         else if (option == "--seed" && a + 1 < argc) seed = static_cast<unsigned>(std::stoul(argv[++a]));
         else if (option == "--monster" && a + 1 < argc) monster_code = argv[++a];
         else if (option == "--level" && a + 1 < argc) level = std::stoi(argv[++a]);
+        else if (option == "--save" && a + 1 < argc) save_path = argv[++a];
         else {
             std::printf("opzione sconosciuta: %s\n", option.c_str());
             return 2;
@@ -139,6 +142,15 @@ int main(int argc, char** argv) {
     knight.mount = "MWLF";
     knight.items = {"IMSH", "ILEA", "IEBW", "IIMH"};
     knight.companions = {"NDKH", "NSER", "NKHA"};
+    if (!save_path.empty()) {  // il primo eroe del salvataggio al posto di quello di prova
+        const auto records = ReadSaveRecords(save_path);
+        const auto saved = records && !records->empty() ? ParseHero(records->front()) : std::nullopt;
+        if (!saved) {
+            std::printf("salvataggio non letto: %s\n", save_path.c_str());
+            return 2;
+        }
+        knight = saved->Setup();
+    }
     auto hero = setup.Hero(knight);
     auto monster = setup.Monster(monster_code, level);
     if (!hero || !monster) {

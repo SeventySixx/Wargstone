@@ -2,6 +2,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@ struct ClassSpell {
     int level = 0;
     bool equipped = false;
     bool unlocked = false;
+    std::int32_t source = 0;  // +8: 0 = incantesimo di classe
 };
 
 struct HeroProgress {
@@ -24,6 +26,7 @@ struct HeroProgress {
     int gold = 0;                  // +0x80
     int base_life = 50;            // +0x84
     int skill_points = 0;          // +0x1b4
+    int skill_purchases = 0;       // +0x248: abilità comprate al Tempio
     std::array<int, 7> skills{};   // +0x34
     std::vector<ClassSpell> spells;  // +0xd0, tutti quelli della classe
 
@@ -49,5 +52,14 @@ int LevelUp(HeroProgress& hero, const ProfessionData& profession);
 int SkillCap(int level, int cost);
 // [Letta] cLevelUpMenu::vf11 (0x00130030) e 0x001307c8: alza di 1 un'abilità, se bastano i punti e non è al massimo.
 bool RaiseSkill(HeroProgress& hero, const ProfessionData& profession, int skill);
+
+// Il Tempio della cittadella: abilità in cambio di oro, a parte dai punti dei livelli.
+// [Letta] cBuyStatsMenu::vf11 (0x001003b8): prezzo in oro dell'abilità che vale `value`.
+int TemplePrice(int value);
+// [Letta] 0x00100020: due acquisti per livello, in tutto.
+int TemplePurchasesLeft(const HeroProgress& hero);
+// [Letta] 0x00100838 (quando il pulsante è attivo) e cBuyStatsMenu::vf11. [Ipotesi] il gioco usa il valore con i
+// modificatori (0x001868e0), qui quello base.
+bool BuySkill(HeroProgress& hero, const ProfessionData& profession, int skill);
 
 }  // namespace wargstone
