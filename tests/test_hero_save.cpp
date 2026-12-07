@@ -130,7 +130,7 @@ int main() {
                              " OnExecuteAction = OnExecuteAction, OnCompleteAction = OnCompleteAction}\n";
     SaveHero player;
     CHECK(AcceptQuest(player, "QT00"));
-    QuestHost host(player, nullptr);
+    QuestHost host(player, QuestContext{});
     CHECK(host.Load("QT00", script));
     host.Restore(1);
     CHECK(host.State() == 1 && host.Action("CBAR") == "go" && host.Action("CDRA").empty());
@@ -142,6 +142,53 @@ int main() {
     CHECK(host.completed() && host.error().empty() && player.xp == 150 && player.active_quests.empty());
     CHECK(QuestDone(player, "QT00") == 1 && player.companions.size() == 1 && player.companions[0].value == 0x10001);
     std::filesystem::remove(script);
+
+    // Rovine: l'indice registrato è quello del gestore; le concluse sono al massimo tre.
+    SaveHero world;
+    AddRuin(world, "RWHV");
+    AddRuin(world, "RWHV");
+    CHECK(world.ruins.size() == 1 && RuinCount(world, "RWHV") == 2 && world.ruins[0][4] == 14);
+    FinishRuin(world, "RWHV");
+    CHECK(RuinCount(world, "RWHV") == 1 && world.more_ruins.empty());
+    FinishRuin(world, "RWHV");
+    for (const char* ruin : {"RWGS", "RTLH", "RWRO"}) {
+        AddRuin(world, ruin);
+        FinishRuin(world, ruin);
+    }
+    CHECK(world.ruins.empty() && world.more_ruins.size() == 3 && world.more_ruins[0][0] == 'R' &&
+          world.more_ruins[0][2] == 'G' && world.more_ruins[0][16] == 1);
+
+    SetCityStatus(world, "CBAR", 3);
+    CHECK(world.places.empty());  // lo stato si scrive solo su un luogo già presente
+    SetVisible(world, "CBAR", true);
+    SetCityStatus(world, "CBAR", 3);
+    CHECK(IsVisible(world, "CBAR") && world.places[0][6] == 3);
+
+    const EncounterTable roads{{"EAHG", {"CHTP", "WPAR"}}};
+    AddEncounter(world, "EAHG");
+    AddEncounter(world, "EAHG");
+    CHECK(world.encounters.size() == 1 && EncounterAt(world, roads, "WPAR", "CHTP") == "EAHG" &&
+          EncounterAt(world, roads, "WPAR", "CBAR").empty());
+    RemoveEncounter(world, "EAHG");
+    CHECK(world.encounters.empty());
+
+    // QUEST_COMPLETE_PART: OnCompleteAction arriva dopo; con due soli argomenti non succede nulla.
+    const std::string part_script = (std::filesystem::temp_directory_path() / "wargstone_part.lua").string();
+    std::ofstream(part_script) << "local seen = ''\n"
+                                  "local function OnEnterLocation(l) QUEST_COMPLETE_PART('QT01', l, 1) end\n"
+                                  "local function OnExecuteAction(l) QUEST_COMPLETE_PART('QT01', 1) end\n"
+                                  "local function OnCompleteAction(l, s) seen = l .. s end\n"
+                                  "local function OnQueryProgress() return seen end\n"
+                                  "QT01 = {OnEnterLocation = OnEnterLocation, OnExecuteAction = OnExecuteAction,\n"
+                                  "  OnCompleteAction = OnCompleteAction, OnQueryProgress = OnQueryProgress}\n";
+    QuestHost parts(world, QuestContext{});
+    CHECK(parts.Load("QT01", part_script));
+    parts.Execute("CBAR");
+    CHECK(!parts.ResumePart());
+    parts.EnterLocation("CBAR");
+    CHECK(parts.ProgressText().empty() && parts.ResumePart() && parts.ProgressText() == "CBAR1");
+    CHECK(!parts.ResumePart() && parts.error().empty());
+    std::filesystem::remove(part_script);
 
     // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";

@@ -128,7 +128,7 @@ void Fields(S& s, SaveHero& h) {
     List(s, h.quests);
     List(s, h.places);
     Code(s, h.location);
-    Io(s, h.unknown_1e0);
+    Io(s, h.last_part);
     List(s, h.active_quests);
     if (!h.active_quests.empty()) Io(s, h.quest_state);
     List(s, h.ruins);
@@ -142,7 +142,7 @@ void Fields(S& s, SaveHero& h) {
     Codes(s, h.awards);
     List(s, h.rumors);
     Io(s, h.buildings);
-    Io(s, h.unknown_19c);
+    Io(s, h.date);
     List(s, h.companions);
     Codes(s, h.runes);
     List(s, h.messages);

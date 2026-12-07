@@ -76,7 +76,11 @@ int main(int argc, char** argv) {
         texts.Load(std::string("analysis/pak/Italian/") + name + ".xml");
     }
     texts.Load("analysis/pak/Italian/Quests/" + code + "_Text.xml");
-    QuestHost host(*hero, &texts);
+    QuestContext context;
+    context.texts = &texts;
+    context.script_dir = "analysis/lua_src/Assets";
+    context.encounters = LoadEncounters("analysis/pak/Assets/Encounters");
+    QuestHost host(*hero, context);
     if (!host.Load(code, "analysis/lua_src/Assets/Quests/" + code + ".lua")) {
         std::printf("script: %s\n", host.error().c_str());
         return 2;
@@ -107,6 +111,7 @@ int main(int argc, char** argv) {
 
     std::string location;
     for (int step = 0; step < 50 && (!host.completed() || !host.requests().empty()); ++step) {
+        if (host.requests().empty() && host.ResumePart()) continue;
         if (host.requests().empty()) {
             std::printf("[%d%%] %s\n", host.Percentage(), host.ProgressText().c_str());
             std::string action;
@@ -146,11 +151,21 @@ int main(int argc, char** argv) {
             }
             case QuestRequestKind::Message:
                 std::printf("  [%s] %s\n", request.title.c_str(), request.text.c_str());
+                if (!request.callback.empty()) host.Callback(request.callback);
                 break;
             case QuestRequestKind::RewardMenu:
                 std::printf("  ricompensa [%s] %s (+%d esperienza, +%d oro)\n", request.title.c_str(), request.text.c_str(),
                             host.reward_xp(), host.reward_gold());
                 if (!request.callback.empty()) host.Callback(request.callback);
+                break;
+            case QuestRequestKind::Move:
+                std::printf("  spostamento a %s\n", place(request.location).c_str());
+                break;
+            case QuestRequestKind::Cutscene:
+                std::printf("  filmato %s\n", request.file.c_str());
+                break;
+            case QuestRequestKind::Credits:
+                std::printf("  titoli di coda\n");
                 break;
             case QuestRequestKind::CompanionMessage:
                 std::printf("  nuovo compagno: %s\n", texts.Get("[COMP_" + request.companion + "_NAME]").c_str());

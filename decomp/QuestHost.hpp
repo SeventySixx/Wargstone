@@ -8,13 +8,15 @@
 #include <vector>
 
 #include "HeroSave.hpp"
+#include "QuestWorld.hpp"
 #include "TextLibrary.hpp"
+#include "cDice.hpp"
 
 struct lua_State;
 
 namespace wargstone {
 
-enum class QuestRequestKind { Conversation, Battle, Message, RewardMenu, CompanionMessage };
+enum class QuestRequestKind { Conversation, Battle, Message, RewardMenu, CompanionMessage, Move, Cutscene, Credits };
 
 struct QuestRequest {
     QuestRequestKind kind = QuestRequestKind::Message;
@@ -28,9 +30,17 @@ struct QuestRequest {
     std::string companion;
 };
 
+// Quello che serve agli script oltre all'eroe. Tutto è facoltativo.
+struct QuestContext {
+    const TextLibrary* texts = nullptr;
+    std::string script_dir;  // "analysis/lua_src/Assets": costanti, funzioni comuni e script dei premi
+    EncounterTable encounters;
+    unsigned seed = 1;
+};
+
 class QuestHost {
 public:
-    QuestHost(SaveHero& hero, const TextLibrary* texts);
+    QuestHost(SaveHero& hero, const QuestContext& context);
     ~QuestHost();
     QuestHost(const QuestHost&) = delete;
     QuestHost& operator=(const QuestHost&) = delete;
@@ -44,11 +54,14 @@ public:
     std::string Action(const std::string& location);             // OnQueryAction: vuoto = niente da fare qui
     void Execute(const std::string& location);                   // OnExecuteAction
     void CompleteAction(const std::string& location, bool won);  // OnCompleteAction
+    void EnterLocation(const std::string& location);             // OnEnterLocation
+    bool ResumePart();  // da chiamare quando non restano richieste: la parte di QUEST_COMPLETE_PART
     std::string ProgressText();                                  // OnQueryProgress
     int Percentage();                                            // OnQueryPercentage
     void Callback(const std::string& function);                  // scriptcall delle conversazioni e dei menu
 
     bool completed() const { return completed_; }
+    bool abandoned() const { return abandoned_; }
     int reward_xp() const { return reward_xp_; }
     int reward_gold() const { return reward_gold_; }
     std::deque<QuestRequest>& requests() { return requests_; }
@@ -56,25 +69,30 @@ public:
 
     // Per le funzioni QUEST_*.
     SaveHero& hero() { return hero_; }
-    const TextLibrary* texts() const { return texts_; }
+    const QuestContext& context() const { return context_; }
+    cDice& dice() { return dice_; }
     void Complete(const std::string& code);
+    void Abandon(const std::string& code);
+    void AddAward(const std::string& code);
     void RewardXp(int value);
     void RewardGold(int value);
-    void AddCompanion(const std::string& code);
     void Store(int value) { stored_ = value; }
     int loaded() const { return loaded_value_; }
 
 private:
     bool Call(const char* function, const std::vector<std::string>& strings, std::optional<int> number, int results);
+    bool RunFile(const std::string& path, const std::string& name);
+    void CallObject(const std::string& object, const char* function);
 
     lua_State* state_;
     SaveHero& hero_;
-    const TextLibrary* texts_;
+    QuestContext context_;
+    cDice dice_;
     std::string code_, error_;
     std::deque<QuestRequest> requests_;
     int loaded_value_ = 0, reward_xp_ = 0, reward_gold_ = 0;
     std::optional<int> stored_;
-    bool completed_ = false;
+    bool completed_ = false, abandoned_ = false;
 };
 
 }  // namespace wargstone
