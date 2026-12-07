@@ -53,6 +53,12 @@ int main() {
         real.xp = 21134;
         LevelUp(real, *data);
         CHECK(real.level == 30 && real.spells.size() == 14 && real.State().spells.size() == 6);
+        // Tempio: prezzo 450 + 50 * valore, due acquisti per livello.
+        CHECK(TemplePrice(0) == 450 && TemplePrice(19) == 1400 && TemplePurchasesLeft(real) == 60);
+        real.gold = 1000;
+        real.skills[0] = 11;
+        CHECK(BuySkill(real, *data, 0) && real.gold == 0 && real.skills[0] == 12 && TemplePurchasesLeft(real) == 59);
+        CHECK(!BuySkill(real, *data, 0));
     }
     return 0;
 }

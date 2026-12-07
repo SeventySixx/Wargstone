@@ -64,4 +64,21 @@ bool RaiseSkill(HeroProgress& hero, const ProfessionData& profession, int skill)
     return true;
 }
 
+int TemplePrice(int value) { return (value - 1) * 50 + 500; }
+
+int TemplePurchasesLeft(const HeroProgress& hero) { return hero.level * 2 - hero.skill_purchases; }
+
+bool BuySkill(HeroProgress& hero, const ProfessionData& profession, int skill) {
+    if (skill < 0 || skill >= static_cast<int>(hero.skills.size())) return false;
+    const int price = TemplePrice(hero.skills[skill]);
+    if (hero.gold < price || hero.skills[skill] >= SkillCap(hero.level, profession.skill_cost[skill]) ||
+        TemplePurchasesLeft(hero) < 1) {
+        return false;
+    }
+    hero.gold -= price;
+    ++hero.skills[skill];
+    ++hero.skill_purchases;
+    return true;
+}
+
 }  // namespace wargstone
