@@ -66,6 +66,7 @@ int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant&
     for (const ActiveEffect& effect : owner.effects) {
         hooks.insert(hooks.end(), effect.hooks.begin(), effect.hooks.end());
     }
+    for (const std::vector<Hook>& item : owner.item_hooks) hooks.insert(hooks.end(), item.begin(), item.end());
     hooks.insert(hooks.end(), owner.hooks.begin(), owner.hooks.end());
     // Lo script globale agisce dopo gli oggetti ed è l'unico che non appartiene al personaggio.
     switch (kind) {

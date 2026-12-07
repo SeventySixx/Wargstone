@@ -29,7 +29,8 @@ public:
     // Script comuni ed effetti di stato. Va chiamata per prima.
     bool Load();
 
-    // Gestori di un oggetto o di una runa, nell'ordine in cui vanno indossati.
+    // Indossa un oggetto nella casella della sua posizione, o una runa nella prima casella libera ([Da chiarire]
+    // quale sia nel gioco). false se non si carica o se non c'è posto.
     bool Equip(Combatant& combatant, const std::string& code);
     // [Letta] cHero::vf09 (0x00193a98): di un compagno si usa solo OnStartBattle, dopo gli oggetti.
     bool AddCompanion(Combatant& combatant, const std::string& code);
