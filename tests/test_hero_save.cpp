@@ -1,7 +1,9 @@
 #include <cstdio>
 #include <filesystem>
 
+#include "ForgePuzzle.hpp"
 #include "HeroSave.hpp"
+#include "RuneTable.hpp"
 #include "SpellStudy.hpp"
 
 using namespace wargstone;
@@ -68,6 +70,26 @@ int main() {
     hunter.Learn("SCTO");
     CHECK(hunter.Studiable({teacher}).empty() && hunter.class_spells.back().source == 2);
     CHECK(hunter.Progress().State().learned_spells.empty() && hunter.Progress().State().spells.size() == 1);
+
+    // Forgia: difficoltà, punti da fare e oggetto creato.
+    RuneTable runes;
+    runes.Add(RuneTable::Base{'0', 1, "UDAG", 100, 1});
+    runes.Add(RuneTable::Modifier{'2', 1, 1, 0, 1.25f, "UGOB", 0, 1.4f});
+    runes.Add(RuneTable::Power{'0', 2, "UFIR", 100, 1});
+    const auto recipe = runes.Craft("UDAG", "UGOB", "UFIR");
+    CHECK(recipe && recipe->item == "J020" && recipe->difficulty == 280);
+    CHECK(ForgeTarget(280) == 3 && ForgeDifficultyLabel(280) == 0 && ForgeTarget(5000) == 21);
+    CHECK(ForgeDifficultyLabel(5000) == 9 && !runes.Craft("UFIR", "UGOB", "UDAG"));
+    const ForgePuzzle forge(3, 7);
+    int hammers = 0;
+    for (int x = 0; x < 8; ++x) {
+        for (int y = 1; y < 9; ++y) hammers += forge.grid().at(x, y) == Gem::Hammer;
+    }
+    CHECK(hammers == 3);
+    hunter.AddItem("J020");
+    hunter.AddItem("J020");
+    CHECK(hunter.inventory.back().code == "J020" && hunter.inventory.back().value == 0);
+    CHECK(hunter.inventory.size() == 1 || hunter.inventory[hunter.inventory.size() - 2].code != "J020");
 
     // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";

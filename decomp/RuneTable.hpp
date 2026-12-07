@@ -4,6 +4,7 @@
 // 0x001c6d60: parola = c0 | c1<<8 | c2<<16 | c3<<24). Tutti gli oggetti 'J' usano la tabella Lua `JXXX`.
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,14 +15,24 @@ public:
     struct Base {
         char code = 0;
         int data = 0;
+        std::string id;
+        float diff_add = 0, diff_mult = 1;
     };
     struct Modifier {
         char code = 0;
         float data_add = 0, data_mult = 1, power_add = 0, power_mult = 1;
+        std::string id;
+        float diff_add = 0, diff_mult = 1;
     };
     struct Power {
         char code = 0;
         int data = 0;
+        std::string id;
+        float diff_add = 0, diff_mult = 1;
+    };
+    struct Recipe {
+        std::string item;  // codice dell'oggetto: 'J' e i caratteri delle tre rune
+        int difficulty = 0;
     };
 
     // Legge il file binario del gioco. Se il formato non è quello atteso restituisce false.
@@ -36,6 +47,9 @@ public:
     void Add(Power power) { powers_.push_back(power); }
 
     // [Letta] 0x001beba8: int((dato della base + aggiunta del modificatore) * moltiplicatore + 0.5).
+    // [Letta] 0x00146830 e 0x001476a0: oggetto e difficoltà di una runa di base, una di modifica e una di
+    // potenza (identificativi come nel salvataggio). Vuoto se una non è del tipo richiesto.
+    std::optional<Recipe> Craft(const std::string& base, const std::string& modifier, const std::string& power) const;
     int BaseData(const std::string& item_code) const;
     // [Letta] 0x001bedd0: come sopra con il dato del potere e i campi `power_*` del modificatore.
     int PowerData(const std::string& item_code) const;

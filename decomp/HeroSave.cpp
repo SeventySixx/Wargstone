@@ -144,7 +144,7 @@ void Fields(S& s, SaveHero& h) {
     Io(s, h.buildings);
     Io(s, h.unknown_19c);
     List(s, h.companions);
-    Codes(s, h.unknown_170);
+    Codes(s, h.runes);
     List(s, h.messages);
     Io(s, h.unknown_1a4);
     Io(s, h.skill_purchases);
@@ -243,6 +243,12 @@ void SaveHero::Learn(const std::string& code) {
     const auto equipped = std::count_if(class_spells.begin(), class_spells.end(),
                                         [](const ClassSpell& spell) { return spell.equipped; });
     class_spells.push_back({code, 0, equipped < kSpellSlots, true, 2});
+}
+
+void SaveHero::AddItem(const std::string& code) {
+    const bool owned = std::any_of(inventory.begin(), inventory.end(),
+                                   [&](const SaveEntry& item) { return item.code == code; });
+    if (!owned) inventory.push_back({code, 0});
 }
 
 HeroProgress SaveHero::Progress() const {

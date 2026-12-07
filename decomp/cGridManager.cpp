@@ -34,7 +34,7 @@ void Accumulate(Gem gem, int x, int y, LineMatch& match, bool& has_wildcard) {
         match.red_skulls.emplace_back(x, y);
     } else if (gem == Gem::Scroll) {
         ++match.totals[8];
-    } else if (gem == Gem::Unknown17) {
+    } else if (gem == Gem::Hammer) {
         ++match.totals[9];
     }
 }
@@ -294,7 +294,7 @@ Gem RandomIncomingGem(cDice& dice, bool mode_five) {
     const int roll = dice.Roll(1, mode_five ? 102 : 101);
     if (roll < 99) return CommonGem(roll);
     if (roll < 100) return Gem::RedSkull;
-    return mode_five ? Gem::Unknown17 : RandomWildcard(dice);
+    return mode_five ? Gem::Hammer : RandomWildcard(dice);
 }
 
 std::array<Gem, 64> MakeInitialGems(cDice& dice) {
