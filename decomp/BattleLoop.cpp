@@ -170,8 +170,9 @@ bool BattleLoop::Play(const Action& action) {
         const int x1 = action.x1 - 1, x2 = action.x2 - 1, y1 = action.y1, y2 = action.y2;
         const auto inside = [](int x, int y) { return x >= 0 && x < cGridManager::kWidth && y >= 1 && y < cGridManager::kRows; };
         if (!inside(x1, y1) || !inside(x2, y2) || std::abs(x1 - x2) + std::abs(y1 - y2) != 1) return false;
-        Log(std::string(Name(player)) + " scambia (" + std::to_string(action.x1) + "," + std::to_string(action.y1) +
-            ") con (" + std::to_string(action.x2) + "," + std::to_string(action.y2) + ")");
+        // Nei messaggi prima la riga, poi la colonna.
+        Log(std::string(Name(player)) + " scambia (" + std::to_string(action.y1) + "," + std::to_string(action.x1) +
+            ") con (" + std::to_string(action.y2) + "," + std::to_string(action.x2) + ")");
         if (grid_.IsLegalMove(x1, y1, x2, y2)) {
             grid_.Swap(x1, y1, x2, y2);
         } else {  // le gemme tornano al loro posto e il turno passa
