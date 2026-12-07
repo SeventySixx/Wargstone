@@ -38,6 +38,22 @@ cGridManager Row(std::initializer_list<Gem> gems) {
 }  // namespace
 
 int main() {
+    // L'esplosione avviene dopo i premi della linea: una gemma cambiata nel frattempo esplode com'è diventata.
+    {
+        cDice dice(0);
+        cGridManager grid;
+        for (int x = 0; x < 3; ++x) grid.set(x, 8, x == 1 ? Gem::RedSkull : Gem::Skull);
+        grid.set(1, 7, Gem::Earth);
+        const std::vector<Match> matches = grid.FindMatches();
+        CHECK(matches.size() == 1);
+        grid.ClearLine(matches[0], dice);
+        CHECK(grid.at(1, 7) == Gem::Earth);
+        grid.set(1, 7, Gem::Star);
+        Combatant active, enemy;
+        enemy.index = 1;
+        ResolveExplosion(grid, matches[0].line.red_skulls, matches, active, enemy);
+        CHECK(grid.at(1, 7) == Gem::Empty && active.xp == 1 && active.mana[0] == 0);
+    }
     // DESTROY_GEM rispetta gli indicatori impostati dagli script: con i tiri spenti il dado di probabilità non si usa.
     {
         cDice dice(0), grid_dice(1), chance(2), untouched(2);

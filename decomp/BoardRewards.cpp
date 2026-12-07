@@ -155,6 +155,15 @@ int ApplyIllegalMovePenalty(Combatant& mover, const RewardFlags& flags) {
     return shown;
 }
 
+void ResolveExplosion(cGridManager& grid, const std::vector<std::pair<int, int>>& red_skulls,
+                      const std::vector<Match>& matches, Combatant& active, Combatant& enemy) {
+    if (red_skulls.empty()) return;
+    for (const cGridManager::Caught& caught : grid.Blast(red_skulls, matches)) {
+        ApplyExplodedGem(caught.gem, active, enemy);
+        if (caught.gem == Gem::RedSkull) ResolveExplosion(grid, {{caught.x, caught.y}}, matches, active, enemy);
+    }
+}
+
 void ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy) {
     if (IsMana(gem)) {
         Give(static_cast<int>(gem) - 1, 1, active, enemy);
