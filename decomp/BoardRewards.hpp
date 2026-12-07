@@ -155,5 +155,8 @@ RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatan
 
 // [Ipotesi] gemma distrutta da un teschio rosso: premio di una sola gemma, senza bonus né dadi.
 void ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy);
+// [Letta] 0x001acd38 e 0x001ac2d8: esplosione dei teschi rossi di una linea già premiata. matches = linee del passo.
+void ResolveExplosion(cGridManager& grid, const std::vector<std::pair<int, int>>& red_skulls,
+                      const std::vector<Match>& matches, Combatant& active, Combatant& enemy);
 
 }  // namespace wargstone

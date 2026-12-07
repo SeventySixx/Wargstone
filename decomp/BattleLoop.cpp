@@ -248,10 +248,8 @@ bool BattleLoop::Play(const Action& action) {
 void BattleLoop::ResolveMatches(const std::vector<Match>& matches) {
     Combatant& active = Active();
     Combatant& other = Other();
-    std::vector<Gem> exploded;
-    grid_.RemoveMatches(matches, grid_dice_, &exploded, battle_.flags.long_lines);
     for (const Match& match : matches) {
-        grid_.ClearMatchCells(match);
+        grid_.ClearLine(match, grid_dice_, battle_.flags.long_lines);
         const bool pending = battle_.extra_turn;
         const RewardResult reward =
             ApplyLineRewards(match.line, active, other, chance_dice_, battle_.flags, pending);
@@ -260,8 +258,8 @@ void BattleLoop::ResolveMatches(const std::vector<Match>& matches) {
             battle_.extra_turn = true;
         }
         for (int k = 0; k < reward.wildcards; ++k) grid_.PlaceChanceWildcard(match, grid_dice_);
+        ResolveExplosion(grid_, match.line.red_skulls, matches, active, other);
     }
-    for (const Gem gem : exploded) ApplyExplodedGem(gem, active, other);
     if (++consecutive_ == kConsecutiveBonusStep) ApplyConsecutiveBonus(active, other);
 }
 

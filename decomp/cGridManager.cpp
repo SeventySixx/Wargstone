@@ -124,6 +124,34 @@ void cGridManager::ClearMatchCells(const Match& match) {
     }
 }
 
+void cGridManager::ClearLine(const Match& match, cDice& dice, bool long_lines) {
+    const int dx = match.horizontal ? 1 : 0;
+    const int dy = match.horizontal ? 0 : 1;
+    for (int i = 0; i < match.line.length; ++i) set(match.x + i * dx, match.y + i * dy, Gem::Empty);
+    if (long_lines && match.line.length >= 5) set(match.x + 2 * dx, match.y + 2 * dy, RandomWildcard(dice));
+}
+
+std::vector<cGridManager::Caught> cGridManager::Blast(const std::vector<std::pair<int, int>>& red_skulls,
+                                                      const std::vector<Match>& matches) {
+    Marks matched{};
+    for (const Match& match : matches) {
+        for (int i = 0; i < match.line.length; ++i) {
+            matched[match.x + (match.horizontal ? i : 0)][match.y + (match.horizontal ? 0 : i)] = true;
+        }
+    }
+    std::vector<Caught> caught;
+    for (const auto& [cx, cy] : red_skulls) {
+        for (int y = cy - 1; y <= cy + 1; ++y) {
+            for (int x = cx - 1; x <= cx + 1; ++x) {
+                if (x < 0 || x >= kWidth || y < 1 || y >= kRows || matched[x][y] || at(x, y) == Gem::Empty) continue;
+                caught.push_back({x, y, at(x, y)});
+                set(x, y, Gem::Empty);
+            }
+        }
+    }
+    return caught;
+}
+
 bool cGridManager::PlaceChanceWildcard(const Match& match, cDice& dice) {
     const int half = match.line.length / 2;
     const int x = match.x + (match.horizontal ? half : 0);

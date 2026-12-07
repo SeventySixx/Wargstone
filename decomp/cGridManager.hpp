@@ -101,6 +101,18 @@ public:
     bool RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded = nullptr,
                        bool long_lines = true);
 
+    // Le due parti di RemoveMatches per la risoluzione con i premi, che nel gioco avviene una linea alla volta:
+    // celle della linea (ed eventuale jolly da 5), premi, poi l'esplosione. [Verificato] nel gioco: durante i premi
+    // le gemme accanto ai teschi rossi sono ancora sul tabellone, e un oggetto può cambiarle.
+    void ClearLine(const Match& match, cDice& dice, bool long_lines = true);
+    struct Caught {
+        int x, y;
+        Gem gem;
+    };
+    // [Letta] 0x001acd38 (voce 7): svuota insieme le celle nei quadrati 3x3 dei teschi rossi, salvo quelle delle
+    // linee del passo, e le restituisce nell'ordine dei premi. I teschi rossi tra queste esplodono quando premiati.
+    std::vector<Caught> Blast(const std::vector<std::pair<int, int>>& red_skulls, const std::vector<Match>& matches);
+
     // [Letta] 0x001ad308..0x001ad460: jolly casuale di una linea sotto 5, nella cella lunghezza/2 della
     // linea se è vuota (dopo la rimozione). [Verificato] nel gioco (posizione). true se piazzato.
     bool PlaceChanceWildcard(const Match& match, cDice& dice);

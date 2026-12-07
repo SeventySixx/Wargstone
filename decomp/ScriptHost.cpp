@@ -229,15 +229,14 @@ int DestroyGem(lua_State* L) {
         luaL_error(L, "battaglia incompleta");
     }
     const Match match = battle.grid->SingleGem(x, y);
-    std::vector<Gem> exploded;
-    battle.grid->RemoveMatches({match}, *battle.grid_dice, &exploded, battle.flags.long_lines);
+    battle.grid->ClearLine(match, *battle.grid_dice, battle.flags.long_lines);
     // La stessa funzione dei premi delle linee (0x001ac2d8): valgono gli indicatori impostati dagli script, il turno
     // extra già in attesa e il jolly casuale. [Verificata] SDIV distrugge le stelle con i tiri spenti.
     const RewardResult reward = ApplyLineRewards(match.line, *active, *enemy, *battle.chance_dice, battle.flags,
                                                  battle.extra_turn);
     if (reward.extra_turn) battle.extra_turn = true;
     for (int k = 0; k < reward.wildcards; ++k) battle.grid->PlaceChanceWildcard(match, *battle.grid_dice);
-    for (const Gem gem : exploded) ApplyExplodedGem(gem, *active, *enemy);
+    ResolveExplosion(*battle.grid, match.line.red_skulls, {match}, *active, *enemy);
     return 0;
 }
 
