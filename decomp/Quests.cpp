@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "BinaryXml.hpp"
+#include "QuestWorld.hpp"
 
 namespace wargstone {
 
@@ -20,19 +21,6 @@ const SaveEntry* Record(const SaveHero& hero, const std::string& code) {
 std::string ActiveCode(const SaveBytes<8>& entry) {
     const char* text = reinterpret_cast<const char*>(entry.data());
     return std::string(text, strnlen(text, 4));
-}
-
-bool HasItem(const SaveHero& hero, const std::string& code) {
-    return std::any_of(hero.inventory.begin(), hero.inventory.end(),
-                       [&](const SaveEntry& item) { return item.code == code; });
-}
-
-// [Letta] 0x0019fda8: conta solo il compagno con l'indicatore alto acceso.
-bool HasCompanion(const SaveHero& hero, const std::string& code) {
-    for (const SaveEntry& companion : hero.companions) {
-        if (companion.code == code) return ((companion.value >> 16) & 0xff) != 0;
-    }
-    return false;
 }
 
 }  // namespace
@@ -92,12 +80,10 @@ bool QuestAvailable(const QuestData& quest, const SaveHero& hero, const std::str
     if (!quest.item.empty() && !HasItem(hero, quest.item)) return false;
     if (!quest.not_item.empty() && HasItem(hero, quest.not_item)) return false;
     for (const std::string& companion : quest.companions) {
-        if (!companion.empty() && !HasCompanion(hero, companion)) return false;
+        if (!companion.empty() && !CompanionSelected(hero, companion)) return false;
     }
-    if (!quest.not_companion.empty() && HasCompanion(hero, quest.not_companion)) return false;
-    const auto has_award = [&](const std::string& code) {
-        return !code.empty() && std::find(hero.awards.begin(), hero.awards.end(), code) != hero.awards.end();
-    };
+    if (!quest.not_companion.empty() && CompanionSelected(hero, quest.not_companion)) return false;
+    const auto has_award = [&](const std::string& code) { return !code.empty() && HasAward(hero, code); };
     if (!quest.award.empty() && !has_award(quest.award)) return false;
     // Difetto originale: il divieto confronta i premi con `award` invece che con `notaward`.
     if (!quest.not_award.empty() && has_award(quest.award)) return false;

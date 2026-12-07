@@ -40,7 +40,7 @@ struct SaveHero {
     std::vector<SaveEntry> quests;          // +0xf0: missioni
     std::vector<SaveBytes<12>> places;      // +0x110: città e punti della mappa
     std::string location;                   // +0x1b8: dove si trova
-    SaveBytes<9> unknown_1e0{};             // +0x1e0, +0x1e4, +0x1e8
+    SaveBytes<9> last_part{};             // +0x1e0: missione, luogo, numero di QUEST_COMPLETE_PART
     std::vector<SaveBytes<8>> active_quests;  // +0x1bc, +0x1c0
     SaveBytes<28> quest_state{};              // +0x227, solo se ci sono missioni attive
     std::vector<SaveBytes<20>> ruins, more_ruins;  // +0x1f4, +0x204
@@ -53,7 +53,7 @@ struct SaveHero {
     std::vector<std::string> awards;      // +0x140
     std::vector<SaveEntry> rumors;        // +0x150
     SaveBytes<9> buildings{};             // +0x190: edifici della cittadella; [0] la Segreta
-    std::int32_t unknown_19c = 0;
+    std::int32_t date = 0;  // +0x19c: letto da QUEST_GET_DATE
     std::vector<SaveEntry> companions;     // +0x160
     std::vector<std::string> runes;  // +0x170: rune per la forgia
     std::vector<SaveBytes<50>> messages;   // +0x180: avvisi già mostrati

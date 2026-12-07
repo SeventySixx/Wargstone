@@ -1,5 +1,6 @@
 #include "QuestHost.hpp"
 
+#include <cstring>
 #include <algorithm>
 #include <fstream>
 #include <iterator>
@@ -18,7 +19,6 @@ namespace {
 
 constexpr const char* kHostKey = "quest_host";
 constexpr int kCap = 99999;
-constexpr int kPartySize = 8;
 
 QuestHost& Host(lua_State* L) {
     lua_pushstring(L, kHostKey);
@@ -33,7 +33,7 @@ int Num(lua_State* L, int i) { return static_cast<int>(lua_tonumber(L, i)); }
 
 int GetText(lua_State* L) {
     const std::string key = Str(L, 1);
-    const TextLibrary* texts = Host(L).texts();
+    const TextLibrary* texts = Host(L).context().texts;
     lua_pushstring(L, (texts ? texts->Get(key) : key).c_str());
     return 1;
 }
@@ -61,6 +61,8 @@ int BattleCapture(lua_State* L) { return Battle(L, true); }
 int BattleNoCapture(lua_State* L) { return Battle(L, false); }
 
 int Message(lua_State* L) {
+    // [Letta] 0x001caf00: senza tutti e tre i testi il gioco segnala l'errore e non mostra nulla.
+    if (!lua_isstring(L, 1) || !lua_isstring(L, 2) || !lua_isstring(L, 3)) return 0;
     QuestRequest request;
     request.kind = QuestRequestKind::Message;
     request.title = Str(L, 1);
@@ -70,13 +72,25 @@ int Message(lua_State* L) {
     return 0;
 }
 
-// QUEST_REWARD_MENU(titolo, testo[, missione, funzione]).
+// QUEST_REWARD_MENU(titolo, testo) e QUEST_REWARD_MENU_CALLBACK(titolo, testo, missione, funzione).
 int RewardMenu(lua_State* L) {
     QuestRequest request;
     request.kind = QuestRequestKind::RewardMenu;
     request.title = Str(L, 1);
     request.text = Str(L, 2);
     request.callback = Str(L, 4);
+    Host(L).requests().push_back(request);
+    return 0;
+}
+
+// QUEST_MESSAGE_CALLBACK(titolo, testo, luogo, missione, funzione).
+int MessageCallback(lua_State* L) {
+    QuestRequest request;
+    request.kind = QuestRequestKind::Message;
+    request.title = Str(L, 1);
+    request.text = Str(L, 2);
+    request.location = Str(L, 3);
+    request.callback = Str(L, 5);
     Host(L).requests().push_back(request);
     return 0;
 }
@@ -89,6 +103,25 @@ int CompanionMessage(lua_State* L) {
     return 0;
 }
 
+// [Letta] 0x001c7320: come QUEST_BATTLE (missione, indice, livello), poi le funzioni dello script da richiamare
+// durante lo scontro (lezioni della missione iniziale), non ancora eseguite.
+int BattleCustom(lua_State* L) { return Battle(L, false); }
+
+template <QuestRequestKind kind>
+int Screen(lua_State* L) {
+    QuestRequest request;
+    request.kind = kind;
+    request.location = Str(L, 1);
+    request.file = Str(L, 1);
+    Host(L).requests().push_back(request);
+    return 0;
+}
+
+int Push(lua_State* L, int value) {
+    lua_pushnumber(L, static_cast<lua_Number>(value));
+    return 1;
+}
+
 int RewardXp(lua_State* L) {
     Host(L).RewardXp(Num(L, 1));
     return 0;
@@ -97,28 +130,110 @@ int RewardGold(lua_State* L) {
     Host(L).RewardGold(Num(L, 1));
     return 0;
 }
-int AddCompanion(lua_State* L) {
-    Host(L).AddCompanion(Str(L, 1));
+// [Letta] 0x00140930 e 0x001c6930: l'oggetto entra nell'inventario se non c'è già.
+int GiveItem(lua_State* L) {
+    Host(L).hero().AddItem(Str(L, 1));
+    return 0;
+}
+int TakeItem(lua_State* L) {
+    RemoveItem(Host(L).hero(), Str(L, 1));
+    return 0;
+}
+int HeroHasItem(lua_State* L) { return Push(L, HasItem(Host(L).hero(), Str(L, 1))); }
+int HeroHasAward(lua_State* L) { return Push(L, HasAward(Host(L).hero(), Str(L, 1))); }
+int HeroHasCompanion(lua_State* L) { return Push(L, HasCompanion(Host(L).hero(), Str(L, 1))); }
+int HeroCompanionSelected(lua_State* L) { return Push(L, CompanionSelected(Host(L).hero(), Str(L, 1))); }
+int JoinCompanion(lua_State* L) {
+    AddCompanion(Host(L).hero(), Str(L, 1));
+    return 0;
+}
+int LeaveCompanion(lua_State* L) {
+    RemoveCompanion(Host(L).hero(), Str(L, 1));
+    return 0;
+}
+int GiveAward(lua_State* L) {
+    Host(L).AddAward(Str(L, 1));
+    return 0;
+}
+// [Letta] 0x001c6f78: scrive direttamente nell'abilità (+0x34).
+int AddSkill(lua_State* L) {
+    const int skill = Num(L, 1);
+    if (skill >= 0 && skill < 7) Host(L).hero().skills[skill] += Num(L, 2);
     return 0;
 }
 int Complete(lua_State* L) {
     Host(L).Complete(Str(L, 1));
     return 0;
 }
-int LoadInt(lua_State* L) {
-    lua_pushnumber(L, static_cast<lua_Number>(Host(L).loaded()));
+int Abandon(lua_State* L) {
+    Host(L).Abandon(Str(L, 1));
+    return 0;
+}
+// [Letta] 0x001c8bc0: registra missione, luogo e numero nell'eroe; OnCompleteAction arriva dopo (ResumePart).
+// Senza il terzo argomento (Q3I3, Q3W2) il gioco segnala l'errore e non fa nulla.
+int CompletePart(lua_State* L) {
+    if (!lua_isnumber(L, 3)) return 0;
+    SaveBytes<9>& part = Host(L).hero().last_part;
+    part = {};
+    const std::string quest = Str(L, 1), place = Str(L, 2);
+    std::copy_n(quest.begin(), std::min<std::size_t>(quest.size(), 4), part.begin());
+    std::copy_n(place.begin(), std::min<std::size_t>(place.size(), 4), part.begin() + 4);
+    part[8] = static_cast<std::uint8_t>(Num(L, 3));
+    return 0;
+}
+int CountDone(lua_State* L) { return Push(L, QuestDone(Host(L).hero(), Str(L, 1))); }
+int GetGold(lua_State* L) { return Push(L, Host(L).hero().gold); }
+int SpendGold(lua_State* L) {
+    SaveHero& hero = Host(L).hero();
+    hero.gold = std::max(hero.gold - Num(L, 1), 0);
+    return 0;
+}
+int GetDate(lua_State* L) { return Push(L, Host(L).hero().date); }
+int Visibility(lua_State* L) {
+    SetVisible(Host(L).hero(), Str(L, 1), Num(L, 2) != 0);
+    return 0;
+}
+int Visible(lua_State* L) { return Push(L, IsVisible(Host(L).hero(), Str(L, 1))); }
+int CityStatus(lua_State* L) {
+    SetCityStatus(Host(L).hero(), Str(L, 1), Num(L, 2));
+    return 0;
+}
+int OpenRuin(lua_State* L) {
+    AddRuin(Host(L).hero(), Str(L, 1));
+    return 0;
+}
+int CloseRuin(lua_State* L) {
+    FinishRuin(Host(L).hero(), Str(L, 1));
+    return 0;
+}
+int EncounterAdd(lua_State* L) {
+    AddEncounter(Host(L).hero(), Str(L, 1));
+    return 0;
+}
+int EncounterGet(lua_State* L) {
+    QuestHost& host = Host(L);
+    lua_pushstring(L, EncounterAt(host.hero(), host.context().encounters, Str(L, 1), Str(L, 2)).c_str());
     return 1;
 }
+int EncounterRemove(lua_State* L) {
+    QuestHost& host = Host(L);
+    RemoveEncounter(host.hero(), EncounterAt(host.hero(), host.context().encounters, Str(L, 1), Str(L, 2)));
+    return 0;
+}
+int LoadInt(lua_State* L) { return Push(L, Host(L).loaded()); }
 int SaveInt(lua_State* L) {
     Host(L).Store(Num(L, 1));
     return 0;
 }
-// La mappa non c'è ancora: l'aggiornamento (percentuali) lo chiede chi chiama.
-int UpdateMap(lua_State*) { return 0; }
+int RandomSync(lua_State* L) { return Push(L, Host(L).dice().Roll(Num(L, 1), Num(L, 2))); }
+// La mappa (aggiornamento, arresto del viaggio) e le lezioni a schermo non ci sono ancora.
+int Nothing(lua_State*) { return 0; }
+int Zero(lua_State* L) { return Push(L, 0); }
 
 }  // namespace
 
-QuestHost::QuestHost(SaveHero& hero, const TextLibrary* texts) : state_(lua_open()), hero_(hero), texts_(texts) {
+QuestHost::QuestHost(SaveHero& hero, const QuestContext& context)
+    : state_(lua_open()), hero_(hero), context_(context), dice_(context.seed) {
     luaopen_base(state_);
     luaopen_table(state_);
     luaopen_string(state_);
@@ -129,38 +244,116 @@ QuestHost::QuestHost(SaveHero& hero, const TextLibrary* texts) : state_(lua_open
     lua_rawset(state_, LUA_REGISTRYINDEX);
     const std::pair<const char*, lua_CFunction> functions[] = {
         {"GET_TEXT", GetText},
+        {"GET_RANDOM_SYNC", RandomSync},
+        {"GET_GAME_ID", Zero},
+        {"IS_DEMO", Zero},
+        {"IS_MENU_OPEN", Zero},
+        {"IS_SPELL_CASTABLE", Zero},
+        {"GET_NUM_SPELLS", Zero},
+        {"TUTORIAL_ACTIVE", Zero},
+        {"TUTORIAL_OPEN", Nothing},
+        {"TUTORIAL_GLOW_WIDGET", Nothing},
+        {"TUTORIAL_GAME_SET_GEMS", Nothing},
+        {"TUTORIAL_OPPTUTE_SWAP", Nothing},
+        {"TUTORIAL_OPPTUTE_SPELL", Nothing},
+        {"TUTORIAL_OPPTUTE_GEM", Nothing},
+        {"SET_ILLEGAL_MOVE_DAMAGE_ENABLED", Nothing},
+        {"SET_WILDCARD_CHANCE_ENABLED", Nothing},
+        {"SET_EXTRATURN_CHANCE_ENABLED", Nothing},
+        {"SET_DAMAGE_MULTIPLIER_ENABLED", Nothing},
+        {"SET_45_PATTERN_ENABLED", Nothing},
         {"QUEST_CONVERSATION", Conversation},
         {"QUEST_BATTLE", BattleCapture},
         {"QUEST_BATTLE_NOCAPTURE", BattleNoCapture},
+        {"QUEST_BATTLE_CUSTOM", BattleCustom},
         {"QUEST_MESSAGE", Message},
+        {"QUEST_MESSAGE_CALLBACK", MessageCallback},
         {"QUEST_REWARD_MENU", RewardMenu},
         {"QUEST_REWARD_MENU_CALLBACK", RewardMenu},
         {"QUEST_COMPANION_MESSAGE", CompanionMessage},
+        {"QUEST_MOVE", Screen<QuestRequestKind::Move>},
+        {"QUEST_CUTSCENE", Screen<QuestRequestKind::Cutscene>},
+        {"QUEST_ROLL_CREDITS", Screen<QuestRequestKind::Credits>},
+        {"QUEST_STOP_MOVEMENT", Nothing},
+        {"QUEST_UPDATE_MAP", Nothing},
         {"QUEST_REWARD_XP", wargstone::RewardXp},
         {"QUEST_REWARD_GOLD", wargstone::RewardGold},
-        {"QUEST_ADD_COMPANION", wargstone::AddCompanion},
+        {"QUEST_REWARD_ITEM", GiveItem},
+        {"QUEST_REWARD_ITEM_WITH_TEXT", GiveItem},
+        {"QUEST_ADD_ITEM", GiveItem},
+        {"QUEST_REMOVE_ITEM", TakeItem},
+        {"QUEST_HERO_HAS_ITEM", HeroHasItem},
+        {"QUEST_ADD_AWARD", GiveAward},
+        {"QUEST_ADD_SKILL", AddSkill},
+        {"QUEST_HERO_HAS_AWARD", HeroHasAward},
+        {"QUEST_ADD_COMPANION", JoinCompanion},
+        {"QUEST_REMOVE_COMPANION", LeaveCompanion},
+        {"QUEST_HERO_HAS_COMPANION", HeroHasCompanion},
+        {"QUEST_HERO_HAS_COMPANION_SELECTED", HeroCompanionSelected},
         {"QUEST_COMPLETE", wargstone::Complete},
+        {"QUEST_COMPLETE_PART", CompletePart},
+        {"QUEST_ABANDON", wargstone::Abandon},
+        {"QUEST_COUNT_DONE", CountDone},
+        {"QUEST_GET_GOLD", GetGold},
+        {"QUEST_SPEND_GOLD", SpendGold},
+        {"QUEST_GET_DATE", GetDate},
+        {"QUEST_SET_VISIBILITY", Visibility},
+        {"QUEST_IS_VISIBLE", Visible},
+        {"QUEST_SET_CITY_STATUS", CityStatus},
+        {"QUEST_ADD_RUIN", OpenRuin},
+        {"QUEST_SET_RUIN_DONE", CloseRuin},
+        {"QUEST_ENCOUNTER_ADD", EncounterAdd},
+        {"QUEST_ENCOUNTER_GET_AT", EncounterGet},
+        {"QUEST_ENCOUNTER_REMOVE_AT", EncounterRemove},
         {"QUEST_LOAD_INT", LoadInt},
         {"QUEST_SAVE_INT", SaveInt},
-        {"QUEST_UPDATE_MAP", UpdateMap},
     };
     for (const auto& [name, function] : functions) lua_register(state_, name, function);
+    // Il gioco ha la libreria "os" (con "io", liolib.c); agli script serve solo os.time (QS02), e non diamo altro.
+    lua_newtable(state_);
+    lua_pushstring(state_, "time");
+    lua_pushcfunction(state_, Zero);
+    lua_rawset(state_, -3);
+    lua_setglobal(state_, "os");
+    if (!context_.script_dir.empty()) {
+        RunFile(context_.script_dir + "/Scripts/StandardConstants.lua", "StandardConstants");
+        RunFile(context_.script_dir + "/Scripts/StandardUtilityScripts.lua", "StandardUtilityScripts");
+    }
 }
 
 QuestHost::~QuestHost() { lua_close(state_); }
 
-bool QuestHost::Load(const std::string& code, const std::string& source_path) {
-    std::ifstream in(source_path, std::ios::binary);
+bool QuestHost::RunFile(const std::string& path, const std::string& name) {
+    std::ifstream in(path, std::ios::binary);
     if (!in) return false;
     const std::string source(std::istreambuf_iterator<char>(in), {});
+    const int top = lua_gettop(state_);
+    const bool ok = luaL_loadbuffer(state_, source.data(), source.size(), name.c_str()) == 0 &&
+                    lua_pcall(state_, 0, 0, 0) == 0;
+    if (!ok) error_ = lua_tostring(state_, -1);
+    lua_settop(state_, top);
+    return ok;
+}
+
+bool QuestHost::Load(const std::string& code, const std::string& source_path) {
     code_ = code;
-    if (luaL_loadbuffer(state_, source.data(), source.size(), code.c_str()) != 0 || lua_pcall(state_, 0, 0, 0) != 0) {
-        error_ = lua_tostring(state_, -1);
-        lua_settop(state_, 0);
-        return false;
-    }
+    if (!RunFile(source_path, code)) return false;
     Call("OnInit", {}, std::nullopt, 0);  // uno script può non averla
     return error_.empty();
+}
+
+// Chiama oggetto.funzione() senza toccare la pila di chi è già dentro una chiamata.
+void QuestHost::CallObject(const std::string& object, const char* function) {
+    const int top = lua_gettop(state_);
+    lua_getglobal(state_, object.c_str());
+    if (lua_istable(state_, -1)) {
+        lua_pushstring(state_, function);
+        lua_gettable(state_, -2);
+        if (lua_isfunction(state_, -1) && lua_pcall(state_, 0, 0, 0) != 0 && error_.empty()) {
+            error_ = lua_tostring(state_, -1);
+        }
+    }
+    lua_settop(state_, top);
 }
 
 // Chiama code.function(stringhe..., numero); lascia `results` valori in pila, anche se la chiamata fallisce.
@@ -177,7 +370,7 @@ bool QuestHost::Call(const char* function, const std::vector<std::string>& strin
             if (number) lua_pushnumber(state_, static_cast<lua_Number>(*number));
             const int arguments = static_cast<int>(strings.size()) + (number ? 1 : 0);
             if (lua_pcall(state_, arguments, results, 0) == 0) return true;
-            error_ = lua_tostring(state_, -1);
+            if (error_.empty()) error_ = lua_tostring(state_, -1);
         }
     }
     lua_settop(state_, 0);
@@ -221,18 +414,46 @@ int QuestHost::Percentage() {
 
 void QuestHost::Callback(const std::string& function) { Call(function.c_str(), {}, std::nullopt, 0); }
 
+void QuestHost::EnterLocation(const std::string& location) { Call("OnEnterLocation", {location}, std::nullopt, 0); }
+
+// [Letta] cMapMenu 0x00133d48 e 0x0018dd80: quando non ci sono finestre aperte, la parte registrata viene letta,
+// azzerata e passata a OnCompleteAction.
+bool QuestHost::ResumePart() {
+    SaveBytes<9>& part = hero_.last_part;
+    const char* text = reinterpret_cast<const char*>(part.data());
+    if (std::string(text, strnlen(text, 4)) != code_) return false;
+    const std::string place(text + 4, strnlen(text + 4, 4));
+    const bool success = part[8] == 1;
+    part = {};
+    CompleteAction(place, success);
+    return true;
+}
+
 void QuestHost::Complete(const std::string& code) {
     // [Letta] 0x00193908: prima OnEnd, poi la missione passa fra le concluse.
     if (code == code_) {
-        const int top = lua_gettop(state_);
-        lua_getglobal(state_, code_.c_str());
-        lua_pushstring(state_, "OnEnd");
-        lua_gettable(state_, -2);
-        if (lua_isfunction(state_, -1)) lua_pcall(state_, 0, 0, 0);
-        lua_settop(state_, top);
+        CallObject(code_, "OnEnd");
         completed_ = true;
     }
     FinishQuest(hero_, code, true);
+}
+
+void QuestHost::Abandon(const std::string& code) {
+    // [Letta] 0x00193780: OnAbandon, poi conta come tentativo non riuscito.
+    if (code == code_) {
+        CallObject(code_, "OnAbandon");
+        abandoned_ = true;
+    }
+    FinishQuest(hero_, code, false);
+}
+
+// [Letta] 0x0015f3a8 e 0x0018ca20: il premio si aggiunge una volta ed esegue il suo OnAddAward.
+void QuestHost::AddAward(const std::string& code) {
+    if (HasAward(hero_, code)) return;
+    hero_.awards.push_back(code);
+    if (!context_.script_dir.empty() && RunFile(context_.script_dir + "/Awards/" + code + ".lua", code)) {
+        CallObject(code, "OnAddAward");
+    }
 }
 
 // [Letta] 0x001403f0: l'esperienza si aggiunge subito. [Pianificato] modificatori di oggetti e compagni e passaggio di
@@ -245,16 +466,6 @@ void QuestHost::RewardXp(int value) {
 void QuestHost::RewardGold(int value) {
     reward_gold_ += value;
     hero_.gold = std::min(hero_.gold + value, kCap);
-}
-
-// [Letta] 0x0018d1c0: entra attivo se ce ne sono meno di 8 attivi.
-void QuestHost::AddCompanion(const std::string& code) {
-    int active = 0;
-    for (const SaveEntry& companion : hero_.companions) {
-        if (companion.code == code) return;
-        active += ((companion.value >> 16) & 0xff) != 0;
-    }
-    hero_.companions.push_back({code, active < kPartySize ? 0x10001u : 0u});
 }
 
 }  // namespace wargstone
