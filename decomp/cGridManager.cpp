@@ -32,7 +32,7 @@ void Accumulate(Gem gem, int x, int y, LineMatch& match, bool& has_wildcard) {
         match.totals[4] += 5;
         ++match.totals[7];
         match.red_skulls.emplace_back(x, y);
-    } else if (gem == Gem::Unknown16) {
+    } else if (gem == Gem::Scroll) {
         ++match.totals[8];
     } else if (gem == Gem::Unknown17) {
         ++match.totals[9];

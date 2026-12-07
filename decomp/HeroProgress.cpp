@@ -10,7 +10,8 @@ HeroState HeroProgress::State() const {
     state.skills = skills;
     state.base_life = base_life;
     for (const ClassSpell& spell : spells) {
-        state.learned_spells.push_back(spell.code);
+        // Le voci con origine diversa da 0 (studiate dai prigionieri) costano la metà in più (0x001a0948).
+        if (spell.source == 0) state.learned_spells.push_back(spell.code);
         if (spell.equipped) state.spells.push_back(spell.code);
     }
     return state;

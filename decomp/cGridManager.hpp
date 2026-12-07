@@ -31,7 +31,7 @@ enum class Gem : std::int32_t {
     WildcardX7 = 13,  // valore dal codice (×7); negli script non visto
     WildcardX8 = 14,  // valore dal codice (×8); negli script non visto
     RedSkull = 15,
-    Unknown16 = 16,   // nome originale non trovato
+    Scroll = 16,      // pergamena dello studio degli incantesimi (nome nostro)
     Unknown17 = 17,   // sostituisce il jolly nella modalità 5
 };
 

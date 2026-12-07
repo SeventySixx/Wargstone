@@ -2,6 +2,7 @@
 #include <filesystem>
 
 #include "HeroSave.hpp"
+#include "SpellStudy.hpp"
 
 using namespace wargstone;
 
@@ -52,6 +53,21 @@ int main() {
     CHECK(hunter.CanCapture(wolf) && !hunter.CanCapture(rat));
     hunter.AddCaptured(wolf);
     CHECK(!hunter.CanCapture(wolf) && hunter.mounts.size() == 1 && hunter.captured.empty());
+
+    // Studio: obiettivi di SCHG (costi 6 6 6 6, score 600) e incantesimo appreso che costa la metà in più.
+    Spell charge;
+    charge.cost = {6, 6, 6, 6};
+    charge.score = 600;
+    CHECK((StudyTargetsFor(charge) == StudyTargets{133, 99, 66, 33, 10}));
+    charge.cost = {0, 2, 0, 8};
+    charge.score = 100;
+    CHECK((StudyTargetsFor(charge) == StudyTargets{28, 42, 14, 56, 3}));
+    MonsterData teacher;
+    teacher.teaches = {"SCTO"};
+    CHECK(hunter.Studiable({teacher}).size() == 1);
+    hunter.Learn("SCTO");
+    CHECK(hunter.Studiable({teacher}).empty() && hunter.class_spells.back().source == 2);
+    CHECK(hunter.Progress().State().learned_spells.empty() && hunter.Progress().State().spells.size() == 1);
 
     // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";
