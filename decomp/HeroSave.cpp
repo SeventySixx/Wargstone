@@ -227,6 +227,24 @@ void SaveHero::AddCaptured(const MonsterData& monster) {
     (monster.rideable ? mounts : captured).push_back({monster.code, 1});
 }
 
+std::vector<std::string> SaveHero::Studiable(const std::vector<MonsterData>& prisoners) const {
+    std::vector<std::string> codes;
+    for (const MonsterData& monster : prisoners) {
+        for (const std::string& code : monster.teaches) {
+            const bool known = std::any_of(class_spells.begin(), class_spells.end(),
+                                           [&](const ClassSpell& spell) { return spell.code == code; });
+            if (!known && std::find(codes.begin(), codes.end(), code) == codes.end()) codes.push_back(code);
+        }
+    }
+    return codes;
+}
+
+void SaveHero::Learn(const std::string& code) {
+    const auto equipped = std::count_if(class_spells.begin(), class_spells.end(),
+                                        [](const ClassSpell& spell) { return spell.equipped; });
+    class_spells.push_back({code, 0, equipped < kSpellSlots, true, 2});
+}
+
 HeroProgress SaveHero::Progress() const {
     HeroProgress progress;
     progress.profession = profession;

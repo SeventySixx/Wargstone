@@ -63,6 +63,8 @@ bool SpellTable::LoadXml(const std::string& bytes) {
     // Data/cooldown manca per la maggior parte degli incantesimi (valore 0).
     const auto data = std::find(tokens.begin(), tokens.end(), "Data");
     if (data != tokens.end()) spell.cooldown = std::atoi(ValueAfter(tokens, "cooldown", data - tokens.begin()).c_str());
+    const auto learn = std::find(tokens.begin(), tokens.end(), "Learn");
+    if (learn != tokens.end()) spell.score = std::atoi(ValueAfter(tokens, "score", learn - tokens.begin()).c_str());
     Add(std::move(spell));
     return true;
 }

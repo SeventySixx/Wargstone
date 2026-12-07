@@ -25,6 +25,7 @@ struct Spell {
     std::array<int, 4> cost{};  // terra, fuoco, aria, acqua (ordine di Combatant::mana)
     SpellInput input = SpellInput::None;
     int cooldown = 0;
+    int score = 0;  // Learn/score, +0x1c: difficoltà dello studio
 };
 
 class SpellTable {

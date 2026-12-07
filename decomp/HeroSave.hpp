@@ -67,6 +67,11 @@ struct SaveHero {
     bool CanCapture(const MonsterData& monster) const;
     // [Letta] 0x00102a68: dopo il tabellone svuotato diventa una cavalcatura (livello 1) o un prigioniero.
     void AddCaptured(const MonsterData& monster);
+    // Gli incantesimi che i prigionieri possono insegnare e che l'eroe non ha ancora (cSelectSpellMenu).
+    std::vector<std::string> Studiable(const std::vector<MonsterData>& prisoners) const;
+    // [Letta] 0x00153398 e 0x0018a498: dopo lo studio riuscito la voce è sbloccata, con origine 2, ed entra negli slot
+    // se ce ne sono meno di 6.
+    void Learn(const std::string& code);
     HeroProgress Progress() const;
 };
 

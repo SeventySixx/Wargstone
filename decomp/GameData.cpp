@@ -62,6 +62,7 @@ std::optional<MonsterData> LoadMonsterData(const std::string& path) {
             data.items.push_back(e.Attribute("tag"));
         } else if (e.name == "Spell") {
             data.spells.push_back(e.Attribute("tag"));
+            if (Int(e, "learn") != 0) data.teaches.push_back(e.Attribute("tag"));
         } else if (e.name == "Types") {
             for (const char* key : {"type1", "type2", "type3", "type4"}) {
                 if (!e.Attribute(key).empty()) data.types.push_back(e.Attribute(key));
