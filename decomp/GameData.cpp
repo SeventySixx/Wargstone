@@ -73,6 +73,22 @@ std::optional<ProfessionData> LoadProfessionData(const std::string& path) {
     ProfessionData data;
     data.code = root->Attribute("id");
     if (const XmlElement* e = root->Child("Level")) data.life_per_level = Int(*e, "life");
+    static constexpr const char* kSkills[7] = {"earth", "fire", "air", "water", "battle", "cunning", "morale"};
+    for (int k = 0; k < 7; ++k) {
+        if (const XmlElement* e = root->Child("Start")) data.start_skills[k] = Int(*e, kSkills[k]);
+        if (const XmlElement* e = root->Child("Skill")) data.skill_cost[k] = Int(*e, kSkills[k]);
+    }
+    if (const XmlElement* e = root->Child("Start")) data.start_gold = Int(*e, "gold");
+    if (const XmlElement* e = root->Child("XP")) {
+        data.xp_level_add = Int(*e, "leveladd");
+        for (int level = 1; level <= 50; ++level) data.xp[level] = Int(*e, ("level" + std::to_string(level)).c_str());
+    }
+    if (const XmlElement* e = root->Child("Spell")) {
+        for (int level = 1; level <= 50; ++level) {
+            const std::string code = e->Attribute(("level" + std::to_string(level)).c_str());
+            if (!code.empty()) data.spells.emplace_back(level, code);
+        }
+    }
     return data;
 }
 

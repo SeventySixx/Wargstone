@@ -5,6 +5,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "BoardRewards.hpp"
@@ -43,6 +44,12 @@ struct MonsterData {
 struct ProfessionData {
     std::string code;
     int life_per_level = 0;  // Level/life, record della professione +0x15c
+    std::array<int, 7> start_skills{};  // Start, +0x120
+    std::array<int, 7> skill_cost{};    // Skill, +0x13c: punti per alzare di 1 ogni abilità
+    int start_gold = 0;                 // +0x158
+    std::array<int, 51> xp{};           // XP/levelN, +0x50 + N*4
+    int xp_level_add = 0;               // XP/leveladd, +0x11c
+    std::vector<std::pair<int, std::string>> spells;  // Spell/levelN: (livello, codice), +0x164
 };
 
 // Stato dell'eroe che nel gioco arriva dal salvataggio (offset in cHero).
