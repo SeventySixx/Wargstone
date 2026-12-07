@@ -379,6 +379,17 @@ Fav = {OnReceiveXP = OnReceiveXP}
         Spell fire{"SFBA", {0, 9, 6, 0}, SpellInput::Grid, 1};
         Spell water{"STHR", {0, 6, 0, 6}, SpellInput::Grid, 0};
         CHECK(SurchargedCost(fire.cost) == (std::array<int, 4>{0, 13, 9, 0}));
+        // SpellCost (0x001a0948, 0x00113a28): maggiorato solo per chi ha il controllo e non ha appreso l'incantesimo.
+        {
+            Combatant hero, monster;
+            hero.is_character = true;
+            hero.learned_spells = {"STHR"};
+            CHECK(SpellCost(hero, fire) == (std::array<int, 4>{0, 13, 9, 0}));   // SFBA non appreso
+            CHECK(SpellCost(hero, water) == water.cost);                         // STHR appreso: costo del record
+            CHECK(SpellCost(monster, fire) == fire.cost);                        // senza controllo: mai maggiorato
+            hero.learned_spells.push_back("SFBA");
+            CHECK(SpellCost(hero, fire) == fire.cost);
+        }
         Combatant mage, foe;
         mage.index = 0, foe.index = 1;
         mage.mana = {0, 9, 6, 0};

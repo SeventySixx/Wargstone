@@ -70,6 +70,9 @@ struct Combatant {
     // `cooldown` dell'XML) e correnti (+0x48), resistenze agli incantesimi per elemento (+0x84, [Da chiarire] da dove
     // arrivino).
     std::vector<std::string> spells;
+    // Elenco +0xd0 (voci da 12 byte, codice a +0): [Verificato in gioco] gli incantesimi che l'eroe ha appreso; uno slot
+    // che non vi compare costa di più (SpellCost). Il campo +8 delle voci non è modellato (tutte 0 nell'eroe).
+    std::vector<std::string> learned_spells;
     std::vector<int> spell_cooldown_base, spell_cooldown;
     std::array<int, 4> spell_resistance{};
     // Record +0x10 ([Letta] 0x001ab6d8, 0x001be8f8): diverso da 0 per l'eroe, 0 per i mostri

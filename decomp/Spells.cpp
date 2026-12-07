@@ -83,6 +83,12 @@ std::array<int, 4> SurchargedCost(const std::array<int, 4>& cost) {
     return out;
 }
 
+std::array<int, 4> SpellCost(const Combatant& caster, const Spell& spell) {
+    const bool learned = std::find(caster.learned_spells.begin(), caster.learned_spells.end(), spell.code) !=
+                         caster.learned_spells.end();
+    return caster.is_character && !learned ? SurchargedCost(spell.cost) : spell.cost;
+}
+
 bool CanPay(const Combatant& caster, const std::array<int, 4>& cost) {
     if (!caster.spells_allowed) return false;
     for (int k = 0; k < 4; ++k) {
