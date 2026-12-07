@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
     std::vector<TurnRecord> turn_log;
     cDice unused(0);
     std::vector<Combatant> predicted_players;
-    int reward_checks = 0, reward_different = 0, steps_with_rolls = 0, starved_steps = 0, chance_steps = 0, chance_mismatch = 0;
+    int extra_checks = 0, extra_different = 0, reward_checks = 0, reward_different = 0, steps_with_rolls = 0, starved_steps = 0, chance_steps = 0, chance_mismatch = 0;
     for (; at < lines.size(); ++at) {
         line = lines[at];
         std::istringstream fields(line);
@@ -307,11 +307,30 @@ int main(int argc, char** argv) {
                     const bool have_rolls = !recorded.empty();
                     if (have_rolls) script_dice.Force(std::move(recorded));
                     const int starved_before = script_dice.Starved();
+                    bool predicted_extra = false, long_line = false;
                     for (const Match& match : matches) {
                         grid.ClearMatchCells(match);
                         const RewardResult reward = ApplyLineRewards(match.line, mine, other, unused);
+                        predicted_extra = predicted_extra || reward.extra_turn;
+                        long_line = long_line || match.line.length >= 4;
                         if (have_chance) {
                             for (int k = 0; k < reward.wildcards; ++k) grid.PlaceChanceWildcard(match, sync_grid);  // il valore usa il dado della griglia, non quello di probabilità
+                        }
+                    }
+                    // Turno extra: evento `extra` (0x00184708) fra questo passo e il successivo. Confrontabile solo se i tiri
+                    // di probabilità sono registrati o c'è una linea da 4 o più (turno extra certo).
+                    // Le registrazioni di pcsx2_trace_board.py non hanno righe EVENTO: il confronto non è possibile.
+                    const bool has_events = std::any_of(lines.begin(), lines.end(), [](const std::string& l) { return l.rfind("EVENTO", 0) == 0; });
+                    if (has_events && (have_chance || long_line)) {
+                        bool recorded_extra = false;
+                        for (std::size_t next = at + 1; next < lines.size() && lines[next][0] != 'S'; ++next) {
+                            recorded_extra = recorded_extra || lines[next].rfind("EVENTO extra", 0) == 0;
+                        }
+                        ++extra_checks;
+                        if (recorded_extra != predicted_extra) {
+                            ++extra_different;
+                            std::printf("passo %d: turno extra previsto %d, registrato %d (linee %zu, da 4 o più %d)%s", steps, predicted_extra,
+                                        recorded_extra, matches.size(), long_line, "\n");
                         }
                     }
                     for (const Gem gem : exploded) ApplyExplodedGem(gem, mine, other);
@@ -603,11 +622,12 @@ int main(int argc, char** argv) {
                     wait_different, "\n");
         std::printf("blocco incantesimi e durate degli effetti dopo l'inizio del turno %d (diversi %d)\n", lock_checks, lock_different);
     }
+    if (extra_checks) std::printf("turni extra controllati %d (diversi %d)\n", extra_checks, extra_different);
     std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
     if (chance_steps) std::printf("passi con tiri di probabilità %d (consumo diverso in %d)\n", chance_steps, chance_mismatch);
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
-    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different ? 1 : 0;
+    return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different || extra_different ? 1 : 0;
 }
