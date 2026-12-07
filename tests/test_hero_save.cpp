@@ -1,8 +1,10 @@
+#include <fstream>
 #include <cstdio>
 #include <filesystem>
 
 #include "ForgePuzzle.hpp"
 #include "HeroSave.hpp"
+#include "QuestHost.hpp"
 #include "Quests.hpp"
 #include "RuneTable.hpp"
 #include "SpellStudy.hpp"
@@ -114,6 +116,32 @@ int main() {
     CHECK(QuestTries(quester, "Q1D4") == 2 && !QuestAvailable(errand, quester, "CGLK"));
     CHECK(WriteQuestState(quester, {1, 300, 0}));
     CHECK((ReadQuestState(quester, 3) == std::vector<std::int32_t>{1, 300, 0}) && quester.quest_state[1] == 0xff);
+
+    // Script di una missione: eventi, richieste, stato e conclusione.
+    const std::string script = (std::filesystem::temp_directory_path() / "wargstone_quest.lua").string();
+    std::ofstream(script) << "local s = 0\n"
+                             "local function OnLoad() s = QUEST_LOAD_INT() end\n"
+                             "local function OnSave() QUEST_SAVE_INT(s) end\n"
+                             "local function OnQueryAction(at) if at == 'CBAR' then return 'go' end return '' end\n"
+                             "local function OnExecuteAction(at) QUEST_BATTLE_NOCAPTURE('QT00', 0, 1) end\n"
+                             "local function OnCompleteAction(at, won) if won == 1 then s = 2; QUEST_REWARD_XP(150);"
+                             " QUEST_ADD_COMPANION('NDRO'); QUEST_COMPLETE('QT00') end end\n"
+                             "QT00 = {OnLoad = OnLoad, OnSave = OnSave, OnQueryAction = OnQueryAction,"
+                             " OnExecuteAction = OnExecuteAction, OnCompleteAction = OnCompleteAction}\n";
+    SaveHero player;
+    CHECK(AcceptQuest(player, "QT00"));
+    QuestHost host(player, nullptr);
+    CHECK(host.Load("QT00", script));
+    host.Restore(1);
+    CHECK(host.State() == 1 && host.Action("CBAR") == "go" && host.Action("CDRA").empty());
+    host.Execute("CBAR");
+    CHECK(host.requests().size() == 1 && host.requests().front().scale && !host.requests().front().capture);
+    host.CompleteAction("CBAR", false);
+    CHECK(!host.completed() && host.State() == 1);
+    host.CompleteAction("CBAR", true);
+    CHECK(host.completed() && host.error().empty() && player.xp == 150 && player.active_quests.empty());
+    CHECK(QuestDone(player, "QT00") == 1 && player.companions.size() == 1 && player.companions[0].value == 0x10001);
+    std::filesystem::remove(script);
 
     // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";
