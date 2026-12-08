@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "CityMenu.hpp"
 #include "QuestWorld.hpp"
 #include "TextLibrary.hpp"
 #include "WorldMap.hpp"
@@ -14,11 +15,13 @@ using namespace wargstone;
 
 int main(int argc, char** argv) {
     std::vector<std::string> places;
+    std::string menu_at;
     bool lose = false;
     unsigned seed = 1;
     for (int a = 1; a < argc; ++a) {
         const std::string option = argv[a];
         if (option == "--lose") lose = true;
+        else if (option == "--at" && a + 1 < argc) menu_at = argv[++a];  // il menu di un luogo
         else if (option == "--seed" && a + 1 < argc) seed = static_cast<unsigned>(std::atoi(argv[++a]));
         else places.push_back(option);
     }
@@ -56,6 +59,22 @@ int main(int argc, char** argv) {
     }
     std::printf("eroe a %s, livello %d, giorno %d, velocità della cavalcatura %d\n", name(hero->location).c_str(),
                 hero->level, hero->date, speed);
+    if (!menu_at.empty()) {
+        for (const char* file : {"StandardRumorsText"}) texts.Load(std::string("analysis/pak/Italian/") + file + ".xml");
+        const auto rumors = LoadRumors("analysis/pak/Assets/Rumors");
+        const auto runes = LoadRuneSites("analysis/pak/Assets/Runes/Runes.xml");
+        const char* labels[] = {"La tua Cittadella", "Assedio!", "Ottieni missioni", "Taverna", "Bottega", "Inventario eroe",
+                                "Missione", "Cerca le Rune"};
+        std::printf("menu di %s (senza le azioni delle missioni in corso):\n", name(menu_at).c_str());
+        for (const PlaceAction action : PlaceActions(*hero, map, rumors, runes, menu_at, false)) {
+            std::printf("  %s\n", labels[static_cast<int>(action)]);
+        }
+        for (const Rumor* rumor : RumorsAt(*hero, rumors, map, menu_at)) {
+            std::printf("  voce %s: %s, %d oro\n", rumor->code.c_str(),
+                        texts.Get("[RUMOR_" + rumor->code + "_NAME]").c_str(), rumor->cost);
+        }
+        return 0;
+    }
     if (places.empty()) {
         for (const auto& [code, place] : map.places) {
             Journey journey(host, map, code, speed);
