@@ -311,6 +311,18 @@ int main() {
     besieger.places[0][6] = 3;
     CHECK(!CanSiege(besieger, atlas, "CA00"));
 
+    // Mostro di missione: la crescita si conta dal livello base, le modifiche restano.
+    MonsterData grunt;
+    grunt.base_level = 5;
+    grunt.level_to = 20;
+    grunt.life = 30;
+    grunt.life_add = 2.0f;
+    Combatant tuned = MakeMonster(grunt, 5);
+    tuned.level -= 2;
+    tuned.max_life -= 20;
+    GrowMonster(tuned, grunt, 10);
+    CHECK(tuned.level == 8 && tuned.max_life == 20);
+
     // Menu del luogo e Taverna.
     const std::vector<Rumor> gossip{{"U1", "CA00", false, 5, Rumor::Condition::None, ""},
                                     {"U2", "", true, 0, Rumor::Condition::Rumor, "U1"},

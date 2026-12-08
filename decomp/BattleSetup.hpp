@@ -2,6 +2,7 @@
 // Non è la ricostruzione del codice originale: riunisce quanto in GameData, ScriptHost e Spells.
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <set>
 #include <string>
@@ -42,7 +43,8 @@ public:
     // `extra` sono oggetti aggiunti ai suoi, che sostituiscono quelli nella stessa posizione.
     std::optional<Combatant> Monster(const std::string& code, int level, bool force = false,
                                      const std::vector<std::string>& extra = {},
-                                     const std::vector<std::string>& extra_spells = {});
+                                     const std::vector<std::string>& extra_spells = {},
+                                     const std::function<void(Combatant&, const MonsterData&)>& adjust = {});
     std::optional<Combatant> Hero(const HeroSetup& hero);
 
 private:

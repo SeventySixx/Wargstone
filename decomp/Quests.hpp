@@ -8,9 +8,18 @@
 #include <string>
 #include <vector>
 
+#include "BattleSetup.hpp"
 #include "HeroSave.hpp"
 
 namespace wargstone {
+
+// Un elemento Battle della missione: il mostro e le sue modifiche.
+struct QuestBattle {
+    std::string monster, name_tag;      // name_tag vuoto = nome del mostro
+    std::array<int, 7> skills{};        // Add: abilità in più, nell'ordine di +0x34
+    int level = 0, life = 0;            // Add
+    std::vector<std::string> items, spells;
+};
 
 // Un campo vuoto non pone condizioni.
 struct QuestData {
@@ -21,9 +30,14 @@ struct QuestData {
     std::array<std::string, 2> companions;
     std::string not_companion, item, not_item, award, not_award;
     bool can_abandon = false;
+    std::vector<QuestBattle> battles;  // nell'ordine dell'indice di QUEST_BATTLE
 };
 
 std::optional<QuestData> LoadQuestData(const std::string& path);
+
+// [Letta] 0x00166268 (battaglia di tipo 1): il mostro con le modifiche della missione; poi, se lo script lo chiede e
+// il mostro è sotto il livello dell'eroe, cresce fino a quello.
+std::optional<Combatant> QuestOpponent(BattleSetup& setup, const QuestBattle& battle, int hero_level, bool scale);
 
 constexpr std::size_t kActiveQuests = 4;
 

@@ -132,6 +132,15 @@ int StartingMana(int skill) {
     return (skill - 30) / 10 + 5;
 }
 
+void GrowMonster(Combatant& monster, const MonsterData& data, int level, bool force) {
+    const int target = force ? level : std::min(level, data.level_to);
+    if (target <= data.base_level) return;
+    const float steps = static_cast<float>(target - data.base_level);
+    for (int k = 0; k < 7; ++k) monster.skills[k] += static_cast<int>(steps * data.skill_add[k]);
+    monster.level += target - data.base_level;
+    monster.max_life = monster.life = monster.max_life + static_cast<int>(steps * data.life_add);
+}
+
 Combatant MakeMonster(const MonsterData& data, int level, bool force) {
     Combatant monster;
     monster.id = data.code;
@@ -145,13 +154,7 @@ Combatant MakeMonster(const MonsterData& data, int level, bool force) {
     monster.min_gold = data.min_gold;
     monster.max_gold = data.max_gold;
     monster.max_life = monster.life = data.life;
-    const int target = force ? level : std::min(level, data.level_to);
-    if (target > data.base_level) {
-        const float steps = static_cast<float>(target - data.base_level);
-        for (int k = 0; k < 7; ++k) monster.skills[k] += static_cast<int>(steps * data.skill_add[k]);
-        monster.level += target - data.base_level;
-        monster.max_life = monster.life = data.life + static_cast<int>(steps * data.life_add);
-    }
+    GrowMonster(monster, data, level, force);
     return monster;
 }
 

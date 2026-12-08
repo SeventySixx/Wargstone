@@ -91,6 +91,8 @@ int StartingMana(int skill);
 // [Letta] cMonster::vf03 (0x0019af28): il mostro al livello richiesto. Senza `force` il livello non supera level_to;
 // oltre il livello base ogni abilità e la vita crescono di (differenza x incremento), troncato.
 Combatant MakeMonster(const MonsterData& data, int level, bool force = false);
+// La sola crescita: le differenze si contano dal livello base, quindi le modifiche già fatte al mostro restano.
+void GrowMonster(Combatant& monster, const MonsterData& data, int level, bool force = false);
 
 // [Letta] cCharacter::vf05 (0x00186ca8): valori di inizio battaglia ricavati dalle abilità, dopo aver collegato gli
 // oggetti (le abilità passano dai loro gestori). `base_life` è il campo +0x84; `life_per_level` vale solo per l'eroe

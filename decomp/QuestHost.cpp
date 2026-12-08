@@ -104,8 +104,13 @@ int CompanionMessage(lua_State* L) {
 }
 
 // [Letta] 0x001c7320: come QUEST_BATTLE (missione, indice, livello), poi le funzioni dello script da richiamare
-// durante lo scontro (lezioni della missione iniziale), non ancora eseguite.
-int BattleCustom(lua_State* L) { return Battle(L, false); }
+// durante lo scontro (lezioni della missione iniziale).
+int BattleCustom(lua_State* L) {
+    Battle(L, false);
+    Host(L).requests().back().script = {Str(L, 4), Str(L, 5), Str(L, 6), Str(L, 7),
+                                        Str(L, 8), Str(L, 9), Str(L, 10), Str(L, 11)};
+    return 0;
+}
 
 template <QuestRequestKind kind>
 int Screen(lua_State* L) {

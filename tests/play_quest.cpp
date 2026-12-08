@@ -100,9 +100,13 @@ int main(int argc, char** argv) {
         std::printf("missione non in corso e non disponibile\n");
         return 2;
     }
-    std::vector<std::string> battles;
-    for (const XmlElement& e : document->Child("Quest")->children) {
-        if (e.name == "Battle") battles.push_back(e.Attribute("monster"));
+    cDice setup_dice(1);
+    ScriptHost battle_scripts(setup_dice);
+    SpellTable spells;
+    BattleSetup setup(battle_scripts, spells);
+    if (!setup.Load()) {
+        std::printf("dati di battaglia non letti\n");
+        return 2;
     }
     const auto place = [&](const std::string& at) {
         return texts.Get((at.rfind('C', 0) == 0 ? "[CITY_" : "[WAYPOINT_") + at + "_NAME]") + " (" + at + ")";
@@ -141,13 +145,17 @@ int main(int argc, char** argv) {
                 break;
             }
             case QuestRequestKind::Battle: {
-                const std::string monster = request.battle < static_cast<int>(battles.size()) ? battles[request.battle] : "?";
-                const auto data = LoadMonsterData("analysis/pak/Assets/Monsters/" + monster + ".xml");
-                const int level = data ? std::max(data->base_level, request.scale ? hero->level : 0) : 0;
                 const bool won = !lose;
                 lose = false;
-                std::printf("  battaglia contro %s di livello %d: %s\n", texts.Get("[MONSTER_" + monster + "_NAME]").c_str(),
-                            data ? std::min(level, data->level_to) : 0, won ? "vinta" : "persa");
+                std::optional<Combatant> opponent;
+                std::string monster = "?";
+                if (request.battle < static_cast<int>(quest->battles.size())) {
+                    const QuestBattle& battle = quest->battles[request.battle];
+                    opponent = QuestOpponent(setup, battle, hero->level, request.scale);
+                    monster = battle.name_tag.empty() ? "[MONSTER_" + battle.monster + "_NAME]" : battle.name_tag;
+                }
+                std::printf("  battaglia contro %s di livello %d, vita %d: %s\n", texts.Get(monster).c_str(),
+                            opponent ? opponent->level : 0, opponent ? opponent->life : 0, won ? "vinta" : "persa");
                 host.CompleteAction(location, won);
                 break;
             }
