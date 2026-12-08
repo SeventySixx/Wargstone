@@ -69,7 +69,7 @@ std::optional<MonsterData> LoadMonsterData(const std::string& path) {
             }
         } else if (e.name == "Mount") {
             data.mount = {Int(e, "addstat"), Int(e, "stat"), Int(e, "addperlevel"), Int(e, "addlevel"),
-                          e.Attribute("spell")};
+                          e.Attribute("spell"), Int(e, "speed")};
         }
     }
     return data;

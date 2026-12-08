@@ -20,6 +20,7 @@ struct MountData {
     int add_per_level = 0;
     int add_level = 0;
     std::string spell;
+    int speed = 0;  // giorni di viaggio risparmiati (meno uno)
 };
 
 // [Letta] 0x0019b3e8 (lettura di Assets/Monsters/*.xml); fra parentesi l'offset in cMonster.

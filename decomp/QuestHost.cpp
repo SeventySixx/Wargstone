@@ -227,6 +227,24 @@ int SaveInt(lua_State* L) {
 }
 int RandomSync(lua_State* L) { return Push(L, Host(L).dice().Roll(Num(L, 1), Num(L, 2))); }
 int Percentile(lua_State* L) { return Push(L, Host(L).dice().Roll(1, 100)); }
+// Incontri: 0x001c5698 (battaglia di tipo 2), 0x001c5a80 e 0x001c64f8.
+int RoadBattle(lua_State* L) {
+    Host(L).EncounterBattle(Str(L, 2), Num(L, 3) != 0);
+    return 0;
+}
+int RoadContinue(lua_State* L) {
+    Host(L).EncounterChoice(1);
+    return 0;
+}
+int RoadTurnBack(lua_State* L) {
+    Host(L).EncounterChoice(-1);
+    return 0;
+}
+int RoadRemove(lua_State* L) {
+    RemoveEncounter(Host(L).hero(), Str(L, 1));
+    return 0;
+}
+int HeroLevel(lua_State* L) { return Push(L, Host(L).hero().level); }
 // La mappa (aggiornamento, arresto del viaggio) e le lezioni a schermo non ci sono ancora.
 int Nothing(lua_State*) { return 0; }
 int Zero(lua_State* L) { return Push(L, 0); }
@@ -255,6 +273,12 @@ QuestHost::QuestHost(SaveHero& hero, const QuestContext& context)
         {"IS_DEMO", Zero},
         {"IS_GAME_OVER", GameOver},
         {"PERCENTILE_CHANCE_SYNC", Percentile},
+        {"PERCENTILE_CHANCE", Percentile},
+        {"QUEST_HERO_LEVEL", HeroLevel},
+        {"QUEST_ENCOUNTER_BATTLE", RoadBattle},
+        {"QUEST_ENCOUNTER_CONTINUE", RoadContinue},
+        {"QUEST_ENCOUNTER_TURNBACK", RoadTurnBack},
+        {"QUEST_ENCOUNTER_REMOVE", RoadRemove},
         {"NOTIFY_OF_ACTIVATED_ITEM", Nothing},
         {"EXTRA_TURN", Nothing},
         {"ADD_TEXT_MESSAGE2", Nothing},
@@ -465,6 +489,35 @@ void QuestHost::AddAward(const std::string& code) {
     if (!context_.script_dir.empty() && RunFile(context_.script_dir + "/Awards/" + code + ".lua", code)) {
         CallObject(code, "OnAddAward");
     }
+}
+
+int QuestHost::CallEncounter(const std::string& code, const char* function, std::optional<int> argument) {
+    const int top = lua_gettop(state_);
+    lua_getglobal(state_, code.c_str());
+    if (!lua_istable(state_, -1)) {
+        lua_settop(state_, top);
+        if (!RunFile(context_.script_dir + "/Encounters/" + code + ".lua", code)) {
+            if (error_.empty()) error_ = "incontro senza script: " + code;
+            return 0;
+        }
+        lua_getglobal(state_, code.c_str());
+    }
+    encounter_choice_ = 0;
+    int result = 0;
+    if (lua_istable(state_, -1)) {
+        lua_pushstring(state_, function);
+        lua_gettable(state_, -2);
+        if (lua_isfunction(state_, -1)) {
+            if (argument) lua_pushnumber(state_, static_cast<lua_Number>(*argument));
+            if (lua_pcall(state_, argument ? 1 : 0, 1, 0) == 0) {
+                result = static_cast<int>(lua_tonumber(state_, -1));
+            } else if (error_.empty()) {
+                error_ = lua_tostring(state_, -1);
+            }
+        }
+    }
+    lua_settop(state_, top);
+    return encounter_choice_ ? encounter_choice_ : result;
 }
 
 // [Letta] 0x00193a98 e 0x00186348: il valore passa per gli oggetti indossati (0x0f o 0x10). Compagni ed effetti di
