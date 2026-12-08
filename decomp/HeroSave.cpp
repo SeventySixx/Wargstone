@@ -251,6 +251,18 @@ void SaveHero::AddItem(const std::string& code) {
     if (!owned) inventory.push_back({code, 0});
 }
 
+int SaveHero::LevelUp(const ProfessionData& data) {
+    HeroProgress progress = Progress();
+    const int gained = wargstone::LevelUp(progress, data);
+    if (gained) {
+        level = progress.level;
+        skill_points = static_cast<std::int16_t>(progress.skill_points);
+        class_spells = progress.spells;
+        unknown_1a4 = 0;
+    }
+    return gained;
+}
+
 HeroProgress SaveHero::Progress() const {
     HeroProgress progress;
     progress.profession = profession;

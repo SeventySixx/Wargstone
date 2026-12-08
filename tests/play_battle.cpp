@@ -147,6 +147,7 @@ int main(int argc, char** argv) {
     knight.mount = "MWLF";
     knight.items = {"IMSH", "ILEA", "IEBW", "IIMH"};
     knight.companions = {"NDKH", "NSER", "NKHA"};
+    std::optional<SaveHero> loaded;
     if (!save_path.empty()) {  // il primo eroe del salvataggio al posto di quello di prova
         const auto records = ReadSaveRecords(save_path);
         const auto saved = records && !records->empty() ? ParseHero(records->front()) : std::nullopt;
@@ -155,8 +156,10 @@ int main(int argc, char** argv) {
             return 2;
         }
         knight = saved->Setup();
+        loaded = saved;
     }
     auto hero = setup.Hero(knight);
+    const int start_xp = hero ? hero->xp : 0;
     if (train) {
         const auto mount = LoadMonsterData("analysis/pak/Assets/Monsters/" + knight.mount + ".xml");
         if (!mount) {
@@ -235,6 +238,16 @@ int main(int argc, char** argv) {
         const Reward& reward = loop.reward();
         std::printf("raccolti in battaglia: %d oro, %d esperienza; premio: %d oro e %d esperienza, bonus astuzia %d e %d\n",
                     loop.battle_gold(), loop.battle_xp(), reward.gold, reward.xp, reward.bonus_gold, reward.bonus_xp);
+        if (loaded) {  // il salvataggio non viene riscritto
+            const auto profession = LoadProfessionData("analysis/pak/Assets/Professions/" + loaded->profession + ".xml");
+            loaded->xp = std::min(loaded->xp + hero->xp - start_xp, 99999);
+            if (profession && loaded->LevelUp(*profession)) {
+                std::printf("passaggio di livello: ora %d, %d punti abilità da spendere\n", loaded->level, loaded->skill_points);
+            } else if (profession) {
+                std::printf("esperienza %d, al prossimo livello ne servono %d\n", loaded->xp,
+                            XpForLevel(*profession, loaded->level + 1));
+            }
+        }
     }
     return scripts.errors().empty() && (loop.Over() || !automatic) ? 0 : 1;
 }
