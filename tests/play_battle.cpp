@@ -8,6 +8,7 @@
 #include <sstream>
 #include <string>
 
+#include "RuneKeeper.hpp"
 #include "HeroSave.hpp"
 #include "BattleLoop.hpp"
 #include "BattleSetup.hpp"
@@ -104,6 +105,7 @@ int main(int argc, char** argv) {
     int level = 30;
     std::string save_path;
     bool train = false;
+    std::string keeper_location;
     for (int a = 1; a < argc; ++a) {
         const std::string option = argv[a];
         if (option == "--auto") automatic = true;
@@ -112,6 +114,7 @@ int main(int argc, char** argv) {
         else if (option == "--monster" && a + 1 < argc) monster_code = argv[++a];
         else if (option == "--level" && a + 1 < argc) level = std::stoi(argv[++a]);
         else if (option == "--save" && a + 1 < argc) save_path = argv[++a];
+        else if (option == "--keeper" && a + 1 < argc) keeper_location = argv[++a];  // Custode delle rune del luogo
         else if (option == "--train") train = true;  // addestramento della cavalcatura (senza il limite di tempo)
         else {
             std::printf("opzione sconosciuta: %s\n", option.c_str());
@@ -165,7 +168,28 @@ int main(int argc, char** argv) {
         std::printf("addestramento: %s di livello %d, %d secondi a turno\n", monster_code.c_str(), level,
                     TrainingTurnSeconds(knight.state.mount_level));
     }
-    auto monster = setup.Monster(monster_code, level, train);
+    std::optional<Combatant> monster;
+    std::string prize;
+    if (!keeper_location.empty()) {
+        const auto sites = LoadRuneSites("analysis/pak/Assets/Runes/Runes.xml");
+        for (const RuneSite& site : sites) {
+            if (site.location != keeper_location) continue;
+            monster = RuneKeeper(setup, site);
+            prize = site.rune;
+            monster_code = site.guard;
+            std::printf("Custode della runa %s: %s di livello %d\n", site.rune.c_str(), site.guard.c_str(), site.level);
+        }
+        if (prize.empty()) {
+            std::printf("nessuna runa in %s. Rune custodite:\n", keeper_location.c_str());
+            for (const RuneSite& site : sites) {
+                std::printf("  %s  %s  %s livello %d\n", site.location.c_str(), site.rune.c_str(), site.guard.c_str(),
+                            site.level);
+            }
+            return 2;
+        }
+    } else {
+        monster = setup.Monster(monster_code, level, train);
+    }
     if (!hero || !monster) {
         std::printf("combattente non preparato\n");
         return 2;
@@ -203,6 +227,7 @@ int main(int argc, char** argv) {
         }
         ++moves;
     }
+    if (!prize.empty() && loop.Over() && hero->life > 0) std::printf("runa ottenuta: %s\n", prize.c_str());
     for (const std::string& error : scripts.errors()) std::printf("errore di script: %s\n", error.c_str());
     const char* result = !loop.Over() ? "interrotta" : hero->life > 0 ? "vince l'eroe" : "vince il mostro";
     std::printf("%s dopo %d mosse (vita eroe %d, mostro %d)\n", result, moves, hero->life, monster->life);

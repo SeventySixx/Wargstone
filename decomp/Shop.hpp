@@ -37,7 +37,7 @@ struct ShopRow {
 };
 
 // La merce in vendita (0x0014d230): dipende da iniziale del nome, battaglie e vittorie, non dalla città.
-// Le rune degli altri eroi (0x0014dc48) non sono ricostruite.
+// Le rune degli altri eroi (0x0014dc48, con la Forgia) non sono ricostruite.
 std::vector<ShopRow> ShopStock(const SaveHero& hero, const ItemTable& table);
 // Gli oggetti che l'eroe può vendere (0x0014e620): non indossati e con un costo; a un quarto del prezzo.
 std::vector<ShopRow> ShopSales(const SaveHero& hero, const ItemTable& table);
