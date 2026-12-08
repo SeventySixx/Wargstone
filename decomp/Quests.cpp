@@ -36,6 +36,22 @@ std::optional<QuestData> LoadQuestData(const std::string& path) {
     if (const XmlElement* data = root->Child("Data")) quest.can_abandon = data->Attribute("abandon") == "yes";
     const auto number = [&](const char* key) { return std::atoi(available->Attribute(key).c_str()); };
     quest.location = available->Attribute("location");
+    for (const XmlElement& element : root->children) {
+        if (element.name != "Battle") continue;
+        QuestBattle battle;
+        battle.monster = element.Attribute("monster");
+        for (const XmlElement& e : element.children) {
+            if (e.name == "Name" && !e.Attribute("tag").empty()) battle.name_tag = e.Attribute("tag");
+            if (e.name == "Item") battle.items.push_back(e.Attribute("id"));
+            if (e.name == "Spell") battle.spells.push_back(e.Attribute("id"));
+            if (e.name != "Add") continue;
+            constexpr const char* kSkills[7] = {"earth", "fire", "air", "water", "battle", "cunning", "morale"};
+            for (int k = 0; k < 7; ++k) battle.skills[k] += std::atoi(e.Attribute(kSkills[k]).c_str());
+            battle.level += std::atoi(e.Attribute("level").c_str());
+            battle.life += std::atoi(e.Attribute("life").c_str());
+        }
+        quest.battles.push_back(battle);
+    }
     quest.min_level = number("minlevel");
     quest.max_level = number("maxlevel");
     quest.repeat = number("repeat");
@@ -54,6 +70,18 @@ std::optional<QuestData> LoadQuestData(const std::string& path) {
 int QuestTries(const SaveHero& hero, const std::string& code) {
     const SaveEntry* entry = Record(hero, code);
     return entry ? entry->value & 0xffff : 0;
+}
+
+std::optional<Combatant> QuestOpponent(BattleSetup& setup, const QuestBattle& battle, int hero_level, bool scale) {
+    const auto data = LoadMonsterData(setup.data_dir() + "/Monsters/" + battle.monster + ".xml");
+    if (!data) return std::nullopt;
+    return setup.Monster(battle.monster, data->base_level, false, battle.items, battle.spells,
+                         [&](Combatant& monster, const MonsterData& loaded) {
+                             for (int k = 0; k < 7; ++k) monster.skills[k] += battle.skills[k];
+                             monster.level += battle.level;
+                             monster.max_life = monster.life = monster.max_life + battle.life;
+                             if (scale && monster.level < hero_level) GrowMonster(monster, loaded, hero_level);
+                         });
 }
 
 int QuestDone(const SaveHero& hero, const std::string& code) {

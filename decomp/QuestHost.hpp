@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "BattleScript.hpp"
 #include "HeroSave.hpp"
 #include "QuestWorld.hpp"
 #include "Shop.hpp"
@@ -28,6 +29,7 @@ struct QuestRequest {
     int battle = 0;        // indice dell'elemento Battle della missione
     bool scale = false;    // il mostro sale al livello dell'eroe, se è più basso
     bool capture = false;
+    BattleScript script;   // QUEST_BATTLE_CUSTOM; tabella vuota = nessuno
     std::string companion;
 };
 

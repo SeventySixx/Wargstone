@@ -112,6 +112,9 @@ void BattleLoop::Start() {
     NewBoard();
 
     turns_.Begin(players_);
+    // [Letta] 0x00184070: il primo turno è il numero 0.
+    turns_.round = 0;
+    turns_.position = 0;
     ToScripts();
     const int first = turns_.Current();
     StartTurn(*combatants_[first], *combatants_[1 - first], 0);

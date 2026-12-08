@@ -8,6 +8,8 @@
 #include <sstream>
 #include <string>
 
+#include "QuestHost.hpp"
+#include "Quests.hpp"
 #include "RuneKeeper.hpp"
 #include "WorldMap.hpp"
 #include "HeroSave.hpp"
@@ -97,6 +99,20 @@ bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spe
     return action.x2 != action.x1 || action.y2 != action.y1;
 }
 
+// I suggerimenti delle lezioni, raccolti dalle funzioni TUTORIAL_* dello script.
+void ShowAdvice(ScriptHost& scripts) {
+    for (const std::string& call : scripts.tutorial_calls()) {
+        int x1 = 0, y1 = 0, x2 = 0, y2 = 0, used = 0;
+        if (std::sscanf(call.c_str(), "TUTORIAL_OPPTUTE_SWAP %d,%d,%d,%d,%n", &x1, &y1, &x2, &y2, &used) == 4) {
+            const std::string text = call.substr(used, call.rfind(',', call.rfind(',') - 1) - used);
+            std::printf("lezione: scambia (%d,%d) con (%d,%d). %s\n", y1, x1, y2, x2, text.c_str());
+        } else {
+            std::printf("lezione: %s\n", call.c_str());
+        }
+    }
+    scripts.ClearTutorialCalls();
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -106,7 +122,9 @@ int main(int argc, char** argv) {
     int level = 30;
     std::string save_path;
     bool train = false;
-    std::string keeper_location, siege_city;
+    std::string keeper_location, siege_city, quest_code;
+    int quest_battle = 0;
+    bool scale = false;
     for (int a = 1; a < argc; ++a) {
         const std::string option = argv[a];
         if (option == "--auto") automatic = true;
@@ -117,6 +135,9 @@ int main(int argc, char** argv) {
         else if (option == "--save" && a + 1 < argc) save_path = argv[++a];
         else if (option == "--keeper" && a + 1 < argc) keeper_location = argv[++a];  // Custode delle rune del luogo
         else if (option == "--siege" && a + 1 < argc) siege_city = argv[++a];  // assedio della città
+        else if (option == "--quest" && a + 1 < argc) quest_code = argv[++a];  // battaglia di una missione
+        else if (option == "--battle" && a + 1 < argc) quest_battle = std::stoi(argv[++a]);
+        else if (option == "--scale") scale = true;  // il mostro sale al livello dell'eroe
         else if (option == "--train") train = true;  // addestramento della cavalcatura (senza il limite di tempo)
         else {
             std::printf("opzione sconosciuta: %s\n", option.c_str());
@@ -133,7 +154,7 @@ int main(int argc, char** argv) {
     }
     TextLibrary texts;
     std::error_code ignored;
-    for (const auto& entry : std::filesystem::directory_iterator("analysis/pak/Italian", ignored)) {
+    for (const auto& entry : std::filesystem::recursive_directory_iterator("analysis/pak/Italian", ignored)) {
         if (entry.path().extension() == ".xml") texts.Load(entry.path().string());
     }
     scripts.SetTexts(&texts);
@@ -175,7 +196,36 @@ int main(int argc, char** argv) {
     }
     std::optional<Combatant> monster;
     std::string prize;
-    if (!keeper_location.empty()) {
+    bool lesson = false;
+    if (!quest_code.empty()) {
+        const auto quest = LoadQuestData("analysis/pak/Assets/Quests/" + quest_code + ".xml");
+        if (!quest || quest_battle < 0 || quest_battle >= static_cast<int>(quest->battles.size()) || !hero) {
+            std::printf("nessuna battaglia %d nella missione %s\n", quest_battle, quest_code.c_str());
+            return 2;
+        }
+        const QuestBattle& battle = quest->battles[quest_battle];
+        monster = QuestOpponent(setup, battle, hero->level, scale);
+        monster_code = battle.monster;
+        if (monster) {
+            std::printf("Missione %s: %s (%s) di livello %d, vita %d\n", quest_code.c_str(),
+                        texts.Get(battle.name_tag.empty() ? "[MONSTER_" + battle.monster + "_NAME]" : battle.name_tag).c_str(),
+                        battle.monster.c_str(), monster->level, monster->life);
+        }
+        // Le lezioni iniziali: lo script della missione stesso indica le funzioni da richiamare.
+        if (quest_code == "Q0T1" || quest_code == "Q0T2") {
+            const std::string source = "analysis/lua_src/Assets/Quests/" + quest_code + ".lua";
+            SaveHero student = loaded.value_or(SaveHero{});
+            QuestContext context;
+            context.script_dir = "analysis/lua_src/Assets";
+            QuestHost host(student, context);
+            if (host.Load(quest_code, source)) host.Callback("CallbackConvA");
+            if (!host.requests().empty() && scripts.LoadFile(quest_code, source)) {
+                scripts.SetTutorialActive(true);
+                scripts.SetBattleScript(host.requests().back().script);
+                lesson = true;
+            }
+        }
+    } else if (!keeper_location.empty()) {
         const auto sites = LoadRuneSites("analysis/pak/Assets/Runes/Runes.xml");
         for (const RuneSite& site : sites) {
             if (site.location != keeper_location) continue;
@@ -217,6 +267,7 @@ int main(int argc, char** argv) {
         if (automatic || loop.Current() == 1) {
             action = loop.Suggest();
         } else {
+            if (lesson) ShowAdvice(scripts);
             Show(loop, *hero, *monster, spells, texts);
             std::printf("mossa (riga colonna s|d|a|g, m N [riga] [colonna], ? suggerimento, q esce): ");
             std::fflush(stdout);
