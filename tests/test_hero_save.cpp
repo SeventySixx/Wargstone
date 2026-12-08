@@ -5,6 +5,7 @@
 #include "ForgePuzzle.hpp"
 #include "HeroSave.hpp"
 #include "QuestHost.hpp"
+#include "RuneKeeper.hpp"
 #include "Shop.hpp"
 #include "Quests.hpp"
 #include "RuneTable.hpp"
@@ -211,6 +212,15 @@ int main() {
     const int gold = buyer.gold;
     CHECK(sales.size() == 2 && sales[1].price == stock[2].price / 4 && Sell(buyer, sales[1]));
     CHECK(buyer.gold == gold + stock[2].price / 4 && buyer.inventory.size() == 1);
+
+    // Custodi delle rune: serve la Forgia, e la runa non si cerca due volte.
+    const std::vector<RuneSite> sites{{"UEAR", "MZOM", "WSKE", 14}};
+    SaveHero seeker;
+    CHECK(!RuneToSeek(seeker, sites, "WSKE"));
+    seeker.buildings[3] = 1;
+    CHECK(RuneToSeek(seeker, sites, "WSKE") == &sites[0] && !RuneToSeek(seeker, sites, "WAPS"));
+    CHECK(WinRune(seeker, "UEAR") && !WinRune(seeker, "UEAR") && seeker.runes.size() == 1);
+    CHECK(!RuneToSeek(seeker, sites, "WSKE"));
 
     // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";

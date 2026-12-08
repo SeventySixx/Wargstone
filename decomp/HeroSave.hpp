@@ -52,7 +52,7 @@ struct SaveHero {
     std::int32_t mount = -1;              // +0x1a0: indice in mounts
     std::vector<std::string> awards;      // +0x140
     std::vector<SaveEntry> rumors;        // +0x150
-    SaveBytes<9> buildings{};             // +0x190: edifici della cittadella; [0] la Segreta
+    SaveBytes<9> buildings{};             // +0x190: edifici della cittadella; [0] la Segreta, [3] la Forgia
     std::int32_t date = 0;  // +0x19c: letto da QUEST_GET_DATE
     std::vector<SaveEntry> companions;     // +0x160
     std::vector<std::string> runes;  // +0x170: rune per la forgia
