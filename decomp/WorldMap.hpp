@@ -3,9 +3,11 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "BattleSetup.hpp"
 #include "HeroSave.hpp"
 #include "QuestHost.hpp"
 
@@ -19,6 +21,7 @@ struct MapPlace {
     bool visible = false;  // senza una voce nel salvataggio
     int level = 0;         // città: livello minimo dell'eroe per andarci
     int income = 0;        // città: rendita mensile se conquistata
+    std::vector<std::string> items, spells;  // città: quelli dei suoi difensori
 };
 
 struct WorldMap {
@@ -41,6 +44,15 @@ int TravelDays(int road_days, bool mounted, int mount_speed);
 // [Letta] 0x0018de18: avanza la data; al cambio di mese le città conquistate accumulano la rendita (+50% con l'edificio
 // 7) e ognuna può ribellarsi (0,5%, la metà con l'edificio 6). Torna la città ribellata, se c'è.
 std::string AdvanceDays(SaveHero& hero, const WorldMap& map, int days, cDice& dice);
+
+// L'assedio: una battaglia (tipo 6) contro i difensori della città.
+// [Letta] 0x00172e28: una città in rivolta si può sempre riconquistare; una mai presa richiede l'edificio 4 della
+// cittadella. Le città chiuse (stato 3 e 4) non si assediano.
+bool CanSiege(const SaveHero& hero, const WorldMap& map, const std::string& city);
+// [Letta] 0x00166268: il mostro MCIT al suo livello di base, con oggetti e incantesimi della città. [Verificata] in gioco.
+std::optional<Combatant> CityDefenders(BattleSetup& setup, const WorldMap& map, const std::string& city);
+// [Letta] 0x00165bc8 e 0x0018c1c0: la voce della città registra l'esito; lo stato torna 0 e la rendita si azzera.
+void ResolveSiege(SaveHero& hero, const std::string& city, bool won);
 
 // Un viaggio verso un luogo, una tratta alla volta. `host` fornisce eroe, script degli incontri e dadi.
 class Journey {
