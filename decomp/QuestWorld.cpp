@@ -1,6 +1,7 @@
 #include "QuestWorld.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 
@@ -159,19 +160,66 @@ bool CompanionSelected(const SaveHero& hero, const std::string& code) {
     });
 }
 
+namespace {
+
+int PartySize(const SaveHero& hero) {
+    return static_cast<int>(std::count_if(hero.companions.begin(), hero.companions.end(), [](const SaveEntry& entry) {
+        return ((entry.value >> 16) & 0xff) != 0;
+    }));
+}
+
+}  // namespace
+
 void AddCompanion(SaveHero& hero, const std::string& code) {
-    int active = 0;
-    for (const SaveEntry& companion : hero.companions) {
-        if (companion.code == code) return;
-        active += ((companion.value >> 16) & 0xff) != 0;
-    }
-    hero.companions.push_back({code, active < kPartySize ? 0x10001u : 0u});
+    if (HasCompanion(hero, code)) return;
+    hero.companions.push_back({code, PartySize(hero) < kPartySize ? 0x10001u : 0u});
 }
 
 void RemoveCompanion(SaveHero& hero, const std::string& code) {
     const auto found = std::find_if(hero.companions.begin(), hero.companions.end(),
                                     [&](const SaveEntry& entry) { return entry.code == code; });
     if (found != hero.companions.end()) hero.companions.erase(found);
+}
+
+std::vector<CompanionData> LoadCompanions(const std::string& directory) {
+    std::vector<CompanionData> companions;
+    std::error_code error;
+    for (const auto& file : std::filesystem::directory_iterator(directory, error)) {
+        if (file.path().extension() != ".xml") continue;
+        const auto document = LoadBinaryXml(file.path().string());
+        const XmlElement* root = document ? document->Child("Companion") : nullptr;
+        const XmlElement* data = root ? root->Child("Data") : nullptr;
+        if (!data) continue;
+        companions.push_back({root->Attribute("id"), data->Attribute("home"), std::atoi(data->Attribute("uses").c_str())});
+    }
+    std::sort(companions.begin(), companions.end(),
+              [](const CompanionData& a, const CompanionData& b) { return a.code < b.code; });
+    return companions;
+}
+
+CompanionStatus StatusOf(const SaveHero& hero, const CompanionData& companion) {
+    if (CompanionSelected(hero, companion.code)) return CompanionStatus::InParty;
+    if (hero.location != companion.home) return CompanionStatus::Away;
+    return PartySize(hero) < kPartySize ? CompanionStatus::CanRejoin : CompanionStatus::PartyFull;
+}
+
+bool DismissCompanion(SaveHero& hero, const CompanionData& companion) {
+    for (SaveEntry& entry : hero.companions) {
+        if (entry.code != companion.code || !CompanionSelected(hero, companion.code)) continue;
+        const std::uint32_t count = (entry.value & 0xffff) + 1;
+        entry.value = (entry.value & 0xff000000u) | count;  // byte 6 a zero
+        if (companion.uses > 0 && static_cast<int>(count) >= companion.uses) RemoveCompanion(hero, companion.code);
+        return true;
+    }
+    return false;
+}
+
+bool RejoinCompanion(SaveHero& hero, const CompanionData& companion) {
+    if (!HasCompanion(hero, companion.code) || StatusOf(hero, companion) != CompanionStatus::CanRejoin) return false;
+    for (SaveEntry& entry : hero.companions) {
+        if (entry.code == companion.code) entry.value |= 0x10000u;
+    }
+    return true;
 }
 
 }  // namespace wargstone

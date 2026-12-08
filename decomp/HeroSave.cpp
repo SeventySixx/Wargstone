@@ -208,7 +208,9 @@ HeroSetup SaveHero::Setup() const {
     for (const SaveEntry& item : inventory) {
         if (item.value & 0xff) setup.items.push_back(item.code);
     }
-    for (const SaveEntry& companion : companions) setup.companions.push_back(companion.code);
+    for (const SaveEntry& companion : companions) {  // solo quelli nel gruppo (0x00193a98, byte 6)
+        if ((companion.value >> 16) & 0xff) setup.companions.push_back(companion.code);
+    }
     return setup;
 }
 
