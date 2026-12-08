@@ -1,26 +1,29 @@
-"""Compone la schermata di battaglia in analysis/ui/battle.html con il tabellone letto da PCSX2.
+"""Compone la schermata di battaglia in analysis/ui/battle.html con tabellone e pannelli letti da PCSX2.
 
 Serve a confrontare a occhio la ricostruzione con il gioco (docs/analysis/ui.md). Richiede le immagini convertite in
 analysis/png (tools/ps2_texture.py) e una battaglia in corso nell'emulatore. Va eseguito dalla radice del progetto.
 """
+import re
+import struct
 from pathlib import Path
 
 from pcsx2_watch_gold import DebugServer
+from xml_binary import load, to_text
 
 GP = 0x2FD2F0
 GRID_X, GRID_Y = 312, 196  # Screens/ps2/GameMenu.xml, icon_grid
 CELL = 50                  # 0x001ad920
 
 
-def grid_pointer(server):
-    """Il singleton della griglia: il primo `lw rt, offset($gp)` di 0x001a87d0."""
-    code = server.read(0x1A87D0, 0x20)
+def gp_global(server, accessor):
+    """L'indirizzo del singleton: il primo `lw rt, offset($gp)` dell'accessore."""
+    code = server.read(accessor, 0x20)
     for i in range(0, len(code), 4):
         word = int.from_bytes(code[i:i + 4], "little")
         if word >> 26 == 0x23 and (word >> 21) & 31 == 28:
             offset = word & 0xFFFF
-            return server.word(GP + offset - (0x10000 if offset & 0x8000 else 0))
-    raise RuntimeError("griglia non trovata")
+            return GP + offset - (0x10000 if offset & 0x8000 else 0)
+    raise RuntimeError(f"singleton non trovato in {accessor:#x}")
 
 
 def source_rect(gem):
@@ -36,9 +39,216 @@ def source_rect(gem):
     return None
 
 
+def short(value):
+    return value - 0x10000 if value & 0x8000 else value
+
+
+def wide_string(server, address):
+    """Stringa a 16 bit del gioco."""
+    if not address:
+        return ""
+    data = server.read(address, 128)
+    codes = struct.unpack("<64H", data)
+    return "".join(map(chr, codes[:codes.index(0) if 0 in codes else 64]))
+
+
+def table(server, singleton):
+    """Primo campo del vettore tenuto da un singleton (`lw v0, offset($gp)` dell'accessore)."""
+    return server.word(server.word(singleton))
+
+
+def words(server, address, count):
+    return list(struct.unpack(f"<{count}i", server.read(address, count * 4)))
+
+
+def vector(server, address, stride):
+    begin, end = words(server, address, 2)
+    return [server.read(begin + i * stride, stride) for i in range((end - begin) // stride)]
+
+
+def image(name):
+    """Le immagini nelle cartelle ps2 sostituiscono le omonime ([Ipotesi])."""
+    for folder in ("Assets/Skin/ps2", "Assets/Skin", "Assets/Graphics/ps2", "Assets/Graphics", "Assets/Portraits"):
+        if Path(f"analysis/png/{folder}/{name}.png").exists():
+            return f"../png/{folder}/{name}.png"
+    raise FileNotFoundError(name)
+
+
+def sprite(html, name, sx, sy, sw, sh, dx, dy, dw, dh, mirror=False, alpha=1.0):
+    if sw <= 0 or sh <= 0 or dw <= 0 or dh <= 0:
+        return
+    scale_x = dw / sw
+    if mirror:
+        dx, scale_x = dx + dw, -scale_x
+    html.append(f"<div style='position:absolute;left:{dx}px;top:{dy}px;width:{sw}px;height:{sh}px;opacity:{alpha};"
+                f"background:url({image(name)}) -{sx}px -{sy}px;transform-origin:0 0;"
+                f"transform:scale({scale_x},{dh / sh})'></div>")
+
+
+def text(html, value, x, y, align="left", size=20, colour="#ece4cc"):
+    """Caratteri approssimati: quelli del gioco (Assets/Fonts) non sono ancora decodificati."""
+    shift = {"left": "0", "center": "-50%", "right": "-100%"}[align]
+    html.append(f"<div style='position:absolute;left:{x}px;top:{y}px;transform:translateX({shift});"
+                f"white-space:nowrap;color:{colour};font:bold {size}px Arial,sans-serif;"
+                f"text-shadow:1px 1px 2px #000'>{value}</div>")
+
+
+def italian(tag, name="GameText"):
+    """Il testo italiano di una chiave, da un file estratto."""
+    source = to_text(load(f"analysis/pak/Italian/{name}.xml")[0])
+    match = re.search(rf'<Text tag="{re.escape(tag)}">([^<]*)</Text>', source)
+    return match.group(1) if match else tag
+
+
+def panel(server, html, side, record):
+    """[Letta] 0x001a2a28. `record` è il combattente (0xa8 byte), il personaggio è il suo primo campo."""
+    x, y = (50, 724)[side], 50  # Screens/ps2/GameMenu.xml, icon_gamechar0/1
+    fields = struct.unpack("<42I", record)
+    character, human = fields[0], record[0x10] != 0
+    values = words(server, character, 0x1AE // 4 + 1)
+    life, mana, xp, gold = values[0x14 // 4], values[0x18 // 4:0x28 // 4], values[0x10 // 4], values[0x28 // 4]
+    max_life, level, max_mana = values[0x50 // 4], values[0x54 // 4], values[0x70 // 4:0x80 // 4]
+
+    # nome, classe e livello verso il centro dello schermo
+    tx, align = (x + 255, "left") if side == 0 else (x - 8, "right")
+    text(html, wide_string(server, values[1]), tx, y - 3, align, 21)
+    if human:  # nome della classe: tabella delle professioni, indice a +0x1ac
+        index = short(values[0x1AC // 4] & 0xFFFF)
+        entry = table(server, GP - 0x7740) + index * 0x174
+        text(html, italian(wide_string(server, server.word(entry)), "StandardProfessionsText"), tx, y + 30, align)
+    text(html, f"Livello: {level}", tx, y + (55 if human else 35), align)
+
+    portrait = wide_string(server, values[2]).split(chr(92))[-1]  # percorso del file, nel personaggio a +0x08
+    if portrait:
+        sprite(html, portrait, 0, 0, 256, 256, x + 6, y + 21, 120, 120, mirror=side == 1)
+
+    # effetti di stato: quattro per riga, le righe salgono; l'icona pulsa da 17 a 31 pixel, 2 ogni 50 ms ([Ipotesi]
+    # l'unità di tempo), allargandosi intorno al centro
+    html.append("<style>@keyframes pulse{from{transform:translate(-1px,-1px) scale(1.133)}"
+                "to{transform:translate(-8px,-8px) scale(2.067)}}</style>")
+    effects = table(server, GP - 0x75A0)
+    for i, entry in enumerate(vector(server, record_address(server, side) + 0x58, 8)[:16]):
+        icon = server.word(effects + struct.unpack("<I", entry[:4])[0] * 0x24 + 0x14)
+        html.append(f"<div style='position:absolute;left:{x + 9 + i % 4 * 26}px;top:{y + 115 - i // 4 * 26}px;"
+                    f"width:15px;height:15px;background:url({image('StatusEffects.png')}) -{icon % 16 * 16}px "
+                    f"-{icon // 16 * 16}px;transform-origin:0 0;"
+                    f"animation:pulse 350ms steps(7) infinite alternate'></div>")
+
+    sprite(html, "Skin_Battle_Misc.png", 0, 59, life * 172 // max_life, 15, x + 5, y, life * 242 // max_life, 19)
+    text(html, f"{life} di {max_life}", x + 127, y - 4, "center")
+
+    # quattro colonne di mana: capienza e contenuto, in scala sulla capienza più alta
+    top = max(max_mana)
+    for i in range(4):
+        for source, amount in ((i * 21, max_mana[i]), (84 + i * 21, mana[i])):
+            height = amount * 76 // top
+            sprite(html, "Skin_Battle_Misc.png", source, 0, 14, 58, x + 133 + 30 * i, y + 97 - height, 22, height)
+        text(html, mana[i], x + 144 + 30 * i, y + 120, "center")
+
+    nx, align = (x + 285, "left") if side == 0 else (x - 38, "right")
+    text(html, gold, nx, y + 79, align, colour="#e8941c")
+    text(html, xp, nx, y + 108, align, colour="#b028d0")
+
+    items = table(server, GP - 0x77F8)
+    for slot, index in enumerate(values[0x88 // 4:0x98 // 4]):
+        if index >= 0:
+            icon = short(server.word(items + index * 0x28 + 0xC) & 0xFFFF)
+            sprite(html, "Items.png", icon % 10 * 50, icon // 10 * 50, 50, 50,
+                   x + 70 + slot % 2 * 62, y + 153 + slot // 2 * 62, 48, 48)
+
+    for i, resistance in enumerate(struct.unpack("<4i", record[0x84:0x94])):
+        if resistance >= 0:
+            sprite(html, "Skin_Dialogs_Character.png", 276 + 35 * i, 193, 34, 36, x + 11 + 60 * i, y + 279, 50, 40)
+            text(html, f"{min(resistance, 100)}%", x + 36 + 60 * i, y + 284, "center")
+
+    # incantesimi
+    own = set()  # incantesimi propri: lista a +0xd0 (12 byte: codice, dati, e 0 al terzo campo)
+    if human:
+        own = {entry[:4] for entry in vector(server, character + 0xD0, 12) if entry[8:12] == bytes(4)}
+    spells = table(server, GP - 0x75E8)
+    recharge = words(server, record_address(server, side) + 0x38, 1)[0]
+    waiting = words(server, record_address(server, side) + 0x48, 1)[0]
+    turn_side = current_side(server)
+    pool = values[0x60 // 4:0x70 // 4]
+    for i, entry in enumerate(vector(server, record_address(server, side) + 0x28, 4)):
+        spell = spells + struct.unpack("<I", entry)[0] * 0x30
+        costs = struct.unpack("<4h", server.read(spell + 0x10, 8))
+        if human and server.read(spell, 4) not in own:  # [Letta] 0x001a0948: la metà in più
+            costs = tuple(cost + cost // 2 for cost in costs)
+        row_x, row_y = x + 12, y + 322 + 50 * i
+        left = server.word(waiting + 4 * i) if waiting else 0
+        # il confronto segue l'ordine di 0x001a3bfc: +0x60, +0x64, +0x68, +0x6c
+        ready = turn_side == side and human and record[0x11] and record[0x14] and left <= 0 and all(
+            have >= cost for have, cost in zip(pool, costs))
+        sprite(html, "Skin_Dialogs_Character.png", 95, 302 if ready else 378, 178, 37, row_x, row_y, 228, 42,
+               alpha=0.25 if left > 0 else 1.0)
+        if left > 0:  # barra della ricarica, che nel pannello di destra cresce da destra
+            total = server.word(recharge + 4 * i)
+            done = total - (left - 1)
+            width, drawn = done * 178 // (total + 1), done * 228 // (total + 1)
+            sprite(html, "Skin_Dialogs_Character.png", 273 - width if side else 95, 378, width, 37,
+                   row_x + 228 - drawn if side else row_x, row_y, drawn, 42)
+        text(html, wide_string(server, server.word(spell + 4)), x + 126, row_y - 4, "center")
+        for element, cost in enumerate(costs):
+            if cost > 0:
+                sprite(html, "Skin_Dialogs_Character.png", 494, 193 + 19 * element, 18, 18,
+                       x + 21 + 55 * element, row_y + 25, 16, 14)
+                text(html, cost, x + 41 + 55 * element, row_y + 18)
+        if left > 0:
+            sprite(html, "Hourglass.png", 0, 0, 30, 38, row_x - 28 if side else row_x + 219, row_y + 4, 38, 30)
+
+
+# titolo dello scontro per tipo ([Letta] 0x00110918); le missioni e gli altri tipi usano un nome proprio, non gestito
+BATTLE_TITLES = {2: "[ENCOUNTER]", 4: "[MPBATTLE]", 6: "[SIEGE]", 7: "[TRAINMOUNTS]", 8: "[CAPTURERUNE]",
+                 9: "[TUTORIAL]"}
+
+
+def animation(html, number, name, frames, size, drawn, x, y, millis):
+    """Un'animazione di `UserGraphic`: `frames` sono gli angoli in alto a sinistra dei fotogrammi."""
+    steps = " ".join(f"{100 * i / len(frames):.2f}%{{background-position:-{fx}px -{fy}px}}"
+                     for i, (fx, fy) in enumerate(frames))
+    html.append(f"<style>@keyframes a{number}{{{steps}}}</style>"
+                f"<div style='position:absolute;left:{x}px;top:{y}px;width:{size}px;height:{size}px;"
+                f"background-image:url({image(name)});transform-origin:0 0;transform:scale({drawn / size});"
+                f"animation:a{number} {len(frames) * millis}ms step-end infinite'></div>")
+
+
+def surroundings(server, html):
+    """Segnalino del turno ([Letta] 0x00114000), turni da saltare, titolo, numero del turno e tasti L1/R1."""
+    side = current_side(server)
+    left = (393, 506)[side]
+    glow = [(216 + 65 * i, 216) for i in (0, 1, 2, 3, 2, 1)]  # anim_shieldglow
+    animation(html, 0, "Skin_Gems_Grid.png", glow, 64, 128, left, 72, 150)
+    shield = [(173 + 33 * i, 33 * side) for i in range(9)]  # anim_shieldgreen o anim_shieldred
+    animation(html, 1, "Skin_Battle_Misc.png", shield, 32, 32, left + 48, 120, 90)
+
+    turns = server.word(gp_global(server, 0x183E18))
+    for player, x in enumerate((56, 728)):
+        missed = server.word(turns + 0x10 + 4 * player)
+        if 0 < missed <= 5:
+            sprite(html, "Skin_Battle_Misc.png", 0, 74 + 25 * (missed - 1), 90, 24, x, 71, 90, 24)
+
+    kind = server.word(server.word(gp_global(server, 0x165AB8)))
+    if kind in BATTLE_TITLES:
+        text(html, italian(BATTLE_TITLES[kind]), 512, 618, "center", 26)
+    text(html, italian("[TURNN]").replace("%d", str(server.word(turns + 0x28))), 512, 654, "center", 20)
+    for x, source in ((310, 166), (682, 205)):
+        sprite(html, "Skin_Gamepad.png", source, 56, 37, 29, x, 686, 37, 29)
+
+
+def record_address(server, side):
+    return table(server, GP - 0x7888) + side * 0xA8
+
+
+def current_side(server):
+    """Il turno: +0 ordine dei giocatori, +0x24 posizione (singleton di 0x00183e18)."""
+    turns = server.word(gp_global(server, 0x183E18))
+    return server.word(turns + 4 * server.word(turns + 0x24))
+
+
 def main():
     server = DebugServer()
-    grid = grid_pointer(server)
+    grid = server.word(gp_global(server, 0x1A87D0))  # il singleton della griglia
     cells = server.read(grid, 8 * 9 * 8)  # 8 colonne di 9 righe da 8 byte; la riga 0 è fuori schermo
     html = ["<!DOCTYPE html><meta charset='utf-8'><title>Battaglia</title>",
             "<body style='margin:0;background:#000'><div style='position:relative;width:1024px;height:768px;"
@@ -58,6 +268,9 @@ def main():
                         f"background:url(../png/Assets/Skin/Skin_Gems_Grid.png.png) -{x}px -{y}px;"
                         f"transform-origin:0 0;transform:scale({drawn / size})'></div>")
         print(" ".join(f"{g:>2}" for g in letters))
+    for side in range(2):
+        panel(server, html, side, server.read(record_address(server, side), 0xA8))
+    surroundings(server, html)
     out = Path("analysis/ui/battle.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(html) + "</div>", encoding="utf-8")
