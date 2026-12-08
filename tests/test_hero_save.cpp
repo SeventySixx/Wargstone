@@ -5,6 +5,7 @@
 #include "ForgePuzzle.hpp"
 #include "HeroSave.hpp"
 #include "QuestHost.hpp"
+#include "CityMenu.hpp"
 #include "RuneKeeper.hpp"
 #include "Shop.hpp"
 #include "WorldMap.hpp"
@@ -309,6 +310,27 @@ int main() {
     CHECK(besieger.places[0][4] == 0 && besieger.places[0][5] == 1);
     besieger.places[0][6] = 3;
     CHECK(!CanSiege(besieger, atlas, "CA00"));
+
+    // Menu del luogo e Taverna.
+    const std::vector<Rumor> gossip{{"U1", "CA00", false, 5, Rumor::Condition::None, ""},
+                                    {"U2", "", true, 0, Rumor::Condition::Rumor, "U1"},
+                                    {"U3", "CA00", false, 0, Rumor::Condition::Level, "99"}};
+    SaveHero patron;
+    patron.level = 5;
+    patron.gold = 4;
+    using enum PlaceAction;
+    CHECK((PlaceActions(patron, atlas, gossip, {}, "CA00", true) ==
+           std::vector<PlaceAction>{GetQuests, Tavern, Shop, Inventory, QuestStep}));
+    CHECK(RumorsAt(patron, gossip, atlas, "CA00").size() == 1 && !HearRumor(patron, gossip[0]));
+    patron.gold = 5;
+    CHECK(HearRumor(patron, gossip[0]) && patron.gold == 0 && HearRumor(patron, gossip[1]));
+    CHECK(patron.rumors[0].code == "U2" && patron.rumors[1].code == "U1" && RumorsAt(patron, gossip, atlas, "CA00").empty());
+    ResolveSiege(patron, "CA00", true);
+    patron.places[0][5] = 1;  // in rivolta: solo l'assedio e l'inventario
+    CHECK((PlaceActions(patron, atlas, gossip, {}, "CA00", true) == std::vector<PlaceAction>{Siege, Inventory}));
+    patron.places[0][5] = 0;
+    patron.places[0][6] = 4;
+    CHECK((PlaceActions(patron, atlas, gossip, {}, "CA00", false) == std::vector<PlaceAction>{Citadel, GetQuests, Inventory}));
 
     // Custodi delle rune: serve la Forgia, e la runa non si cerca due volte.
     const std::vector<RuneSite> sites{{"UEAR", "MZOM", "WSKE", 14}};
