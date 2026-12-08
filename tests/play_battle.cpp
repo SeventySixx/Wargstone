@@ -9,6 +9,7 @@
 #include <string>
 
 #include "RuneKeeper.hpp"
+#include "WorldMap.hpp"
 #include "HeroSave.hpp"
 #include "BattleLoop.hpp"
 #include "BattleSetup.hpp"
@@ -105,7 +106,7 @@ int main(int argc, char** argv) {
     int level = 30;
     std::string save_path;
     bool train = false;
-    std::string keeper_location;
+    std::string keeper_location, siege_city;
     for (int a = 1; a < argc; ++a) {
         const std::string option = argv[a];
         if (option == "--auto") automatic = true;
@@ -115,6 +116,7 @@ int main(int argc, char** argv) {
         else if (option == "--level" && a + 1 < argc) level = std::stoi(argv[++a]);
         else if (option == "--save" && a + 1 < argc) save_path = argv[++a];
         else if (option == "--keeper" && a + 1 < argc) keeper_location = argv[++a];  // Custode delle rune del luogo
+        else if (option == "--siege" && a + 1 < argc) siege_city = argv[++a];  // assedio della città
         else if (option == "--train") train = true;  // addestramento della cavalcatura (senza il limite di tempo)
         else {
             std::printf("opzione sconosciuta: %s\n", option.c_str());
@@ -190,6 +192,14 @@ int main(int argc, char** argv) {
             }
             return 2;
         }
+    } else if (!siege_city.empty()) {
+        monster = CityDefenders(setup, LoadWorldMap("analysis/pak/Assets"), siege_city);
+        monster_code = "MCIT";
+        if (!monster) {
+            std::printf("nessuna città %s\n", siege_city.c_str());
+            return 2;
+        }
+        std::printf("Assedio di %s: livello %d, vita %d\n", siege_city.c_str(), monster->level, monster->life);
     } else {
         monster = setup.Monster(monster_code, level, train);
     }

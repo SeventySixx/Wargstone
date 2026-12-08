@@ -38,9 +38,11 @@ public:
     bool AddSpell(Combatant& combatant, const std::string& code);  // nel prossimo slot, senza attesa
 
     // Combattente completo, con i valori di inizio battaglia. L'eroe ha indice 0, il mostro 1.
+    const std::string& data_dir() const { return data_; }
     // `extra` sono oggetti aggiunti ai suoi, che sostituiscono quelli nella stessa posizione.
     std::optional<Combatant> Monster(const std::string& code, int level, bool force = false,
-                                     const std::vector<std::string>& extra = {});
+                                     const std::vector<std::string>& extra = {},
+                                     const std::vector<std::string>& extra_spells = {});
     std::optional<Combatant> Hero(const HeroSetup& hero);
 
 private:

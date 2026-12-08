@@ -13,7 +13,7 @@ namespace wargstone {
 
 namespace {
 
-constexpr int kRevoltBuilding = 6, kIncomeBuilding = 7;
+constexpr int kSiegeBuilding = 4, kRevoltBuilding = 6, kIncomeBuilding = 7;
 constexpr int kMonth = 30, kYear = 360;
 
 int Int(const XmlElement& element, const char* name) { return std::atoi(element.Attribute(name).c_str()); }
@@ -39,16 +39,21 @@ WorldMap LoadWorldMap(const std::string& assets) {
             const XmlElement* root = document->Child(city ? "City" : "Ruin");
             const XmlElement* data = root ? root->Child("Data") : nullptr;
             if (!data) continue;  // Roads.xml e Waypoints.xml hanno un'altra radice
-            map.places[root->Attribute("id")] = {city ? PlaceKind::City : PlaceKind::Ruin, Int(*data, "x"),
-                                                 Int(*data, "y"), data->Attribute("visible") == "yes",
-                                                 city ? Int(*data, "level") : 0, city ? Int(*data, "income") : 0};
+            MapPlace place{city ? PlaceKind::City : PlaceKind::Ruin, Int(*data, "x"), Int(*data, "y"),
+                           data->Attribute("visible") == "yes", city ? Int(*data, "level") : 0,
+                           city ? Int(*data, "income") : 0, {}, {}};
+            for (const XmlElement& e : root->children) {
+                if (e.name == "Item") place.items.push_back(e.Attribute("tag"));
+                if (e.name == "Spell") place.spells.push_back(e.Attribute("tag"));
+            }
+            map.places[root->Attribute("id")] = place;
         }
     }
     const auto waypoints = LoadBinaryXml(assets + "/Cities/Waypoints.xml");
     if (const XmlElement* root = waypoints ? waypoints->Child("Waypoints") : nullptr) {
         for (const XmlElement& w : root->children) {
             map.places[w.Attribute("id")] = {PlaceKind::Waypoint, Int(w, "x"), Int(w, "y"),
-                                             w.Attribute("visible") == "yes", 0, 0};
+                                             w.Attribute("visible") == "yes", 0, 0, {}, {}};
         }
     }
     const auto roads = LoadBinaryXml(assets + "/Cities/Roads.xml");
@@ -144,6 +149,37 @@ std::string AdvanceDays(SaveHero& hero, const WorldMap& map, int days, cDice& di
         return Code(entry.data());
     }
     return "";
+}
+
+bool CanSiege(const SaveHero& hero, const WorldMap& map, const std::string& city) {
+    const auto place = map.places.find(city);
+    if (place == map.places.end() || place->second.kind != PlaceKind::City) return false;
+    SaveBytes<12> entry{};
+    for (const SaveBytes<12>& e : hero.places) {
+        if (Code(e.data()) == city) entry = e;
+    }
+    if (entry[6] == 3 || entry[6] == 4) return false;
+    if (entry[5]) return true;
+    return !entry[4] && hero.buildings[kSiegeBuilding];
+}
+
+std::optional<Combatant> CityDefenders(BattleSetup& setup, const WorldMap& map, const std::string& city) {
+    const auto place = map.places.find(city);
+    if (place == map.places.end() || place->second.kind != PlaceKind::City) return std::nullopt;
+    const auto data = LoadMonsterData(setup.data_dir() + "/Monsters/MCIT.xml");
+    if (!data) return std::nullopt;
+    return setup.Monster("MCIT", data->base_level, false, place->second.items, place->second.spells);
+}
+
+void ResolveSiege(SaveHero& hero, const std::string& city, bool won) {
+    SetVisible(hero, city, true);  // crea la voce, se manca
+    for (SaveBytes<12>& entry : hero.places) {
+        if (Code(entry.data()) != city) continue;
+        entry[4] = won;
+        if (won) entry[5] = 0;
+        entry[6] = 0;
+        entry[8] = entry[9] = 0;
+    }
 }
 
 Journey::Journey(QuestHost& host, const WorldMap& map, const std::string& destination, int mount_speed)

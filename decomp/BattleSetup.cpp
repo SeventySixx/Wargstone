@@ -75,7 +75,8 @@ bool BattleSetup::AddSpell(Combatant& combatant, const std::string& code) {
 }
 
 std::optional<Combatant> BattleSetup::Monster(const std::string& code, int level, bool force,
-                                             const std::vector<std::string>& extra) {
+                                             const std::vector<std::string>& extra,
+                                             const std::vector<std::string>& extra_spells) {
     const auto data = LoadMonsterData(data_ + "/Monsters/" + code + ".xml");
     if (!data) return std::nullopt;
     Combatant monster = MakeMonster(*data, level, force);
@@ -88,6 +89,9 @@ std::optional<Combatant> BattleSetup::Monster(const std::string& code, int level
         if (!Equip(monster, item)) return std::nullopt;
     }
     for (const std::string& spell : data->spells) {
+        if (!AddSpell(monster, spell)) return std::nullopt;
+    }
+    for (const std::string& spell : extra_spells) {
         if (!AddSpell(monster, spell)) return std::nullopt;
     }
     StartBattleStats(monster, monster.max_life);

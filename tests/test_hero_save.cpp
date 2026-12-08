@@ -295,6 +295,21 @@ int main() {
     CHECK(won.Next().days == 2 && traveller.location == "W001" && traveller.encounters.empty() && road.error().empty());
     std::filesystem::remove_all(lanes);
 
+    // Assedio: edificio 4 per una città nuova, sempre per una in rivolta, mai se chiusa.
+    SaveHero besieger;
+    CHECK(!CanSiege(besieger, atlas, "CA00") && !CanSiege(besieger, atlas, "W001"));
+    besieger.buildings[4] = 1;
+    CHECK(CanSiege(besieger, atlas, "CA00"));
+    ResolveSiege(besieger, "CA00", true);
+    CHECK(!CanSiege(besieger, atlas, "CA00") && besieger.places[0][4] == 1 && besieger.places[0][7] == 1);
+    besieger.places[0][5] = 1;
+    besieger.buildings[4] = 0;
+    CHECK(CanSiege(besieger, atlas, "CA00"));
+    ResolveSiege(besieger, "CA00", false);
+    CHECK(besieger.places[0][4] == 0 && besieger.places[0][5] == 1);
+    besieger.places[0][6] = 3;
+    CHECK(!CanSiege(besieger, atlas, "CA00"));
+
     // Custodi delle rune: serve la Forgia, e la runa non si cerca due volte.
     const std::vector<RuneSite> sites{{"UEAR", "MZOM", "WSKE", 14}};
     SaveHero seeker;
