@@ -472,7 +472,7 @@ void QuestHost::AddAward(const std::string& code) {
 int QuestHost::ModifyReward(const char* function, int value) {
     if (context_.script_dir.empty()) return value;
     for (const SaveEntry& item : hero_.inventory) {
-        if (item.value != 1 || !RunFile(context_.script_dir + "/Items/" + item.code + ".lua", item.code)) continue;
+        if (!(item.value & 0xff) || !RunFile(context_.script_dir + "/Items/" + item.code + ".lua", item.code)) continue;
         const int top = lua_gettop(state_);
         lua_getglobal(state_, item.code.c_str());
         if (lua_istable(state_, -1)) {

@@ -227,6 +227,23 @@ int main() {
     CHECK(sales.size() == 2 && sales[1].price == stock[2].price / 4 && Sell(buyer, sales[1]));
     CHECK(buyer.gold == gold + stock[2].price / 4 && buyer.inventory.size() == 1);
 
+    // Compagni: congedo, ritorno solo a casa sua, limite di usi e gruppo di 8.
+    const CompanionData drong{"NDRO", "WDRT", 0}, brief{"NSER", "CBAR", 2};
+    SaveHero band;
+    AddCompanion(band, "NDRO");
+    CHECK(StatusOf(band, drong) == CompanionStatus::InParty && band.Setup().companions.size() == 1);
+    CHECK(DismissCompanion(band, drong) && !DismissCompanion(band, drong));
+    CHECK(band.companions[0].value == 2 && band.Setup().companions.empty() && HasCompanion(band, "NDRO"));
+    CHECK(StatusOf(band, drong) == CompanionStatus::Away && !RejoinCompanion(band, drong));
+    band.location = "WDRT";
+    CHECK(StatusOf(band, drong) == CompanionStatus::CanRejoin && RejoinCompanion(band, drong));
+    CHECK(band.companions[0].value == 0x10002 && CompanionSelected(band, "NDRO"));
+    AddCompanion(band, "NSER");
+    CHECK(DismissCompanion(band, brief) && !HasCompanion(band, "NSER"));  // due usi: se ne va per sempre
+    CHECK(DismissCompanion(band, drong));
+    for (int i = 0; i < 8; ++i) AddCompanion(band, "N00" + std::to_string(i));
+    CHECK(StatusOf(band, drong) == CompanionStatus::PartyFull && !RejoinCompanion(band, drong));
+
     // Custodi delle rune: serve la Forgia, e la runa non si cerca due volte.
     const std::vector<RuneSite> sites{{"UEAR", "MZOM", "WSKE", 14}};
     SaveHero seeker;
