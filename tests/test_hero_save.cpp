@@ -7,6 +7,7 @@
 #include "QuestHost.hpp"
 #include "RuneKeeper.hpp"
 #include "Shop.hpp"
+#include "WorldMap.hpp"
 #include "Quests.hpp"
 #include "RuneTable.hpp"
 #include "SpellStudy.hpp"
@@ -243,6 +244,56 @@ int main() {
     CHECK(DismissCompanion(band, drong));
     for (int i = 0; i < 8; ++i) AddCompanion(band, "N00" + std::to_string(i));
     CHECK(StatusOf(band, drong) == CompanionStatus::PartyFull && !RejoinCompanion(band, drong));
+
+    // Mappa: percorso più corto fra luoghi visibili, giorni, rendite e un viaggio con incontro perso.
+    WorldMap atlas;
+    atlas.places["CA00"] = {PlaceKind::City, 0, 0, true, 0, 100};
+    atlas.places["W001"] = {PlaceKind::Waypoint, 100, 0, true, 0, 0};
+    atlas.places["W002"] = {PlaceKind::Waypoint, 100, 90, true, 0, 0};
+    atlas.places["CB00"] = {PlaceKind::City, 200, 0, true, 10, 0};
+    atlas.roads = {{"CA00", "W002"}, {"W002", "CB00"}, {"CA00", "W001"}, {"CB00", "W001"}};
+    SaveHero walker;
+    walker.location = "CA00";
+    walker.level = 10;
+    CHECK((FindPath(walker, atlas, "CA00", "CB00") == std::vector<std::string>{"W001", "CB00"}));
+    SetVisible(walker, "W001", false);
+    CHECK((FindPath(walker, atlas, "CA00", "CB00") == std::vector<std::string>{"W002", "CB00"}));
+    walker.places.clear();
+    CHECK(RoadDays(atlas, "CA00", "W001") == 2 && TravelDays(2, false, 0) == 2 && TravelDays(2, true, 0) == 3 &&
+          TravelDays(2, true, 2) == 1 && TravelDays(1, true, 2) == 1);
+    cDice calendar(7);
+    walker.places.push_back({'C', 'A', '0', '0', 1, 0, 0, 1, 0, 0, 0, 0});
+    walker.buildings[7] = 1;
+    walker.date = 29;
+    AdvanceDays(walker, atlas, 1, calendar);
+    CHECK(walker.date == 30 && (walker.places[0][8] == 150 || walker.places[0][5] == 1));
+
+    const std::filesystem::path lanes = std::filesystem::temp_directory_path() / "wargstone_roads";
+    std::filesystem::create_directories(lanes / "Encounters");
+    std::ofstream(lanes / "Encounters" / "ET00.lua")
+        << "ET00 = {OnExecute = function() QUEST_ENCOUNTER_BATTLE('ET00', 'MGOB', 1) end,"
+           " OnComplete = function(won) if won == 1 then QUEST_ENCOUNTER_REMOVE('ET00') QUEST_ENCOUNTER_CONTINUE()"
+           " else QUEST_ENCOUNTER_TURNBACK() end end}\n";
+    QuestContext travel;
+    travel.script_dir = lanes.string();
+    travel.encounters = {{"ET00", {"CA00", "W001"}}};
+    SaveHero traveller;
+    traveller.location = "CA00";
+    traveller.level = 5;
+    AddEncounter(traveller, "ET00");
+    QuestHost road(traveller, travel);
+    CHECK(!Journey(road, atlas, "CB00", 0).valid());  // la città chiede il livello 10
+    Journey lost(road, atlas, "W001", 0);
+    CHECK(lost.Next().event == Journey::Event::Encounter && road.encounter_monster() == "MGOB");
+    lost.Resolve(false);
+    const Journey::Step back = lost.Next();
+    CHECK(back.event == Journey::Event::Reached && back.place == "CA00" && back.days == 0 && traveller.date == 0);
+    CHECK(lost.Next().event == Journey::Event::Done && traveller.encounters.size() == 1);
+    Journey won(road, atlas, "W001", 0);
+    CHECK(won.Next().event == Journey::Event::Encounter);
+    won.Resolve(true);
+    CHECK(won.Next().days == 2 && traveller.location == "W001" && traveller.encounters.empty() && road.error().empty());
+    std::filesystem::remove_all(lanes);
 
     // Custodi delle rune: serve la Forgia, e la runa non si cerca due volte.
     const std::vector<RuneSite> sites{{"UEAR", "MZOM", "WSKE", 14}};

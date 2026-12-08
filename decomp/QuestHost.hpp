@@ -68,6 +68,17 @@ public:
     int reward_xp() const { return reward_xp_; }
     int reward_gold() const { return reward_gold_; }
     int levels_gained() const { return levels_gained_; }
+
+    // Gli incontri sulle strade usano le stesse funzioni QUEST_*. Chiama una funzione dello script dell'incontro e
+    // torna: il numero restituito, oppure per OnComplete 1 = proseguire, -1 = tornare indietro.
+    int CallEncounter(const std::string& code, const char* function, std::optional<int> argument);
+    const std::string& encounter_monster() const { return encounter_monster_; }
+    bool encounter_scale() const { return encounter_scale_; }  // il mostro sale al livello dell'eroe
+    void EncounterBattle(const std::string& monster, bool scale) {
+        encounter_monster_ = monster;
+        encounter_scale_ = scale;
+    }
+    void EncounterChoice(int choice) { encounter_choice_ = choice; }
     std::deque<QuestRequest>& requests() { return requests_; }
     const std::string& error() const { return error_; }
 
@@ -98,6 +109,9 @@ private:
     int loaded_value_ = 0, reward_xp_ = 0, reward_gold_ = 0, levels_gained_ = 0;
     std::optional<int> stored_;
     bool completed_ = false, abandoned_ = false;
+    std::string encounter_monster_;
+    bool encounter_scale_ = false;
+    int encounter_choice_ = 0;
 };
 
 }  // namespace wargstone
