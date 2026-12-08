@@ -75,6 +75,9 @@ struct SaveHero {
     // [Letta] 0x0018b518: l'oggetto creato entra nell'inventario, se non c'è già. [Ipotesi] non indossato.
     void AddItem(const std::string& code);
     HeroProgress Progress() const;
+    // [Letta] 0x00189d98: sale di livello finché l'esperienza basta (+4 punti abilità e incantesimi di classe) e
+    // azzera il campo +0x1a4. Restituisce i livelli guadagnati.
+    int LevelUp(const ProfessionData& profession);
 };
 
 // nullopt se il record è troncato o non finisce dove dovrebbe.

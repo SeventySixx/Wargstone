@@ -130,9 +130,21 @@ int main() {
                              " QUEST_ADD_COMPANION('NDRO'); QUEST_COMPLETE('QT00') end end\n"
                              "QT00 = {OnLoad = OnLoad, OnSave = OnSave, OnQueryAction = OnQueryAction,"
                              " OnExecuteAction = OnExecuteAction, OnCompleteAction = OnCompleteAction}\n";
+    // Un oggetto indossato che raddoppia l'esperienza, e le soglie di livello.
+    const std::filesystem::path scripts = std::filesystem::temp_directory_path() / "wargstone_scripts";
+    std::filesystem::create_directories(scripts / "Items");
+    std::ofstream(scripts / "Items" / "IT00.lua")
+        << "IT00 = {OnReceiveXP = function(value) if IS_GAME_OVER() then return value * 2 end return value end}\n";
+    QuestContext rewards;
+    rewards.script_dir = scripts.string();
+    rewards.profession = ProfessionData{};
+    rewards.profession->xp[2] = 100;
+    rewards.profession->xp[3] = 200;
+    rewards.profession->xp[4] = 400;
     SaveHero player;
+    player.inventory = {{"IT00", 1}};
     CHECK(AcceptQuest(player, "QT00"));
-    QuestHost host(player, QuestContext{});
+    QuestHost host(player, rewards);
     CHECK(host.Load("QT00", script));
     host.Restore(1);
     CHECK(host.State() == 1 && host.Action("CBAR") == "go" && host.Action("CDRA").empty());
@@ -141,9 +153,11 @@ int main() {
     host.CompleteAction("CBAR", false);
     CHECK(!host.completed() && host.State() == 1);
     host.CompleteAction("CBAR", true);
-    CHECK(host.completed() && host.error().empty() && player.xp == 150 && player.active_quests.empty());
+    CHECK(host.completed() && host.error().empty() && player.xp == 300 && player.active_quests.empty());
+    CHECK(host.reward_xp() == 150 && host.levels_gained() == 2 && player.level == 3 && player.skill_points == 8);
     CHECK(QuestDone(player, "QT00") == 1 && player.companions.size() == 1 && player.companions[0].value == 0x10001);
     std::filesystem::remove(script);
+    std::filesystem::remove_all(scripts);
 
     // Rovine: l'indice registrato è quello del gestore; le concluse sono al massimo tre.
     SaveHero world;

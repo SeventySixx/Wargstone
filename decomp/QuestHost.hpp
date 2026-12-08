@@ -38,6 +38,7 @@ struct QuestContext {
     EncounterTable encounters;
     ItemTable items;  // per indossare subito gli oggetti ricevuti
     unsigned seed = 1;
+    std::optional<ProfessionData> profession;  // quella dell'eroe: per salire di livello
 };
 
 class QuestHost {
@@ -66,6 +67,7 @@ public:
     bool abandoned() const { return abandoned_; }
     int reward_xp() const { return reward_xp_; }
     int reward_gold() const { return reward_gold_; }
+    int levels_gained() const { return levels_gained_; }
     std::deque<QuestRequest>& requests() { return requests_; }
     const std::string& error() const { return error_; }
 
@@ -85,6 +87,7 @@ private:
     bool Call(const char* function, const std::vector<std::string>& strings, std::optional<int> number, int results);
     bool RunFile(const std::string& path, const std::string& name);
     void CallObject(const std::string& object, const char* function);
+    int ModifyReward(const char* function, int value);  // gli oggetti indossati
 
     lua_State* state_;
     SaveHero& hero_;
@@ -92,7 +95,7 @@ private:
     cDice dice_;
     std::string code_, error_;
     std::deque<QuestRequest> requests_;
-    int loaded_value_ = 0, reward_xp_ = 0, reward_gold_ = 0;
+    int loaded_value_ = 0, reward_xp_ = 0, reward_gold_ = 0, levels_gained_ = 0;
     std::optional<int> stored_;
     bool completed_ = false, abandoned_ = false;
 };

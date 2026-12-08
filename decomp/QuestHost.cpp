@@ -226,9 +226,15 @@ int SaveInt(lua_State* L) {
     return 0;
 }
 int RandomSync(lua_State* L) { return Push(L, Host(L).dice().Roll(Num(L, 1), Num(L, 2))); }
+int Percentile(lua_State* L) { return Push(L, Host(L).dice().Roll(1, 100)); }
 // La mappa (aggiornamento, arresto del viaggio) e le lezioni a schermo non ci sono ancora.
 int Nothing(lua_State*) { return 0; }
 int Zero(lua_State* L) { return Push(L, 0); }
+// Per gli oggetti sulle ricompense: dopo una battaglia il gioco lascia la partita segnata come finita.
+int GameOver(lua_State* L) {
+    lua_pushboolean(L, 1);
+    return 1;
+}
 
 }  // namespace
 
@@ -247,6 +253,11 @@ QuestHost::QuestHost(SaveHero& hero, const QuestContext& context)
         {"GET_RANDOM_SYNC", RandomSync},
         {"GET_GAME_ID", Zero},
         {"IS_DEMO", Zero},
+        {"IS_GAME_OVER", GameOver},
+        {"PERCENTILE_CHANCE_SYNC", Percentile},
+        {"NOTIFY_OF_ACTIVATED_ITEM", Nothing},
+        {"EXTRA_TURN", Nothing},
+        {"ADD_TEXT_MESSAGE2", Nothing},
         {"IS_MENU_OPEN", Zero},
         {"IS_SPELL_CASTABLE", Zero},
         {"GET_NUM_SPELLS", Zero},
@@ -456,16 +467,44 @@ void QuestHost::AddAward(const std::string& code) {
     }
 }
 
-// [Letta] 0x001403f0: l'esperienza si aggiunge subito. [Pianificato] modificatori di oggetti e compagni e passaggio di
+// [Letta] 0x00193a98 e 0x00186348: il valore passa per gli oggetti indossati (0x0f o 0x10). Compagni ed effetti di
+// stato agiscono solo in battaglia.
+int QuestHost::ModifyReward(const char* function, int value) {
+    if (context_.script_dir.empty()) return value;
+    for (const SaveEntry& item : hero_.inventory) {
+        if (item.value != 1 || !RunFile(context_.script_dir + "/Items/" + item.code + ".lua", item.code)) continue;
+        const int top = lua_gettop(state_);
+        lua_getglobal(state_, item.code.c_str());
+        if (lua_istable(state_, -1)) {
+            lua_pushstring(state_, function);
+            lua_gettable(state_, -2);
+            if (lua_isfunction(state_, -1)) {
+                lua_pushnumber(state_, static_cast<lua_Number>(value));
+                lua_pushnumber(state_, 0);
+                if (lua_pcall(state_, 2, 1, 0) == 0) {
+                    value = static_cast<int>(lua_tonumber(state_, -1));
+                } else if (error_.empty()) {
+                    error_ = lua_tostring(state_, -1);
+                }
+            }
+        }
+        lua_settop(state_, top);
+    }
+    return value;
+}
+
+// [Letta] 0x001403f0: la schermata mostra il valore dello script, l'eroe riceve quello modificato e sale subito di
 // livello.
 void QuestHost::RewardXp(int value) {
     reward_xp_ += value;
-    hero_.xp = std::min(hero_.xp + value, kCap);
+    hero_.xp = std::min(hero_.xp + ModifyReward("OnReceiveXP", value), kCap);
+    if (context_.profession) levels_gained_ += hero_.LevelUp(*context_.profession);
 }
 
+// [Letta] 0x0013fec8
 void QuestHost::RewardGold(int value) {
     reward_gold_ += value;
-    hero_.gold = std::min(hero_.gold + value, kCap);
+    hero_.gold = std::min(hero_.gold + ModifyReward("OnReceiveGold", value), kCap);
 }
 
 }  // namespace wargstone

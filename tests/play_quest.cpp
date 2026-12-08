@@ -81,6 +81,7 @@ int main(int argc, char** argv) {
     context.script_dir = "analysis/lua_src/Assets";
     context.encounters = LoadEncounters("analysis/pak/Assets/Encounters");
     context.items = LoadItemTable("analysis/pak/Assets/Items");
+    context.profession = LoadProfessionData("analysis/pak/Assets/Professions/" + hero->profession + ".xml");
     QuestHost host(*hero, context);
     if (!host.Load(code, "analysis/lua_src/Assets/Quests/" + code + ".lua")) {
         std::printf("script: %s\n", host.error().c_str());
@@ -174,6 +175,10 @@ int main(int argc, char** argv) {
         }
     }
     if (!host.error().empty()) std::printf("errore dello script: %s\n", host.error().c_str());
+    if (host.levels_gained()) {
+        std::printf("saliti %d livelli: ora %d, %d punti abilità da spendere\n", host.levels_gained(), hero->level,
+                    hero->skill_points);
+    }
     std::printf("%s; esperienza %d, riuscite %d, compagni %zu\n", host.completed() ? "missione conclusa" : "missione non conclusa",
                 hero->xp, QuestDone(*hero, code), hero->companions.size());
     return 0;
