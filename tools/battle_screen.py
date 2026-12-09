@@ -3,7 +3,9 @@
 Serve a confrontare a occhio la ricostruzione con il gioco (docs/analysis/ui.md). Richiede le immagini convertite in
 analysis/png (tools/ps2_texture.py) e una battaglia in corso nell'emulatore. Va eseguito dalla radice del progetto.
 """
+import base64
 import functools
+import json
 import re
 import math
 import struct
@@ -544,6 +546,95 @@ def messages(server, html):
             text(html, wide_string(server, string), x, y, "left", MESSAGE_FONTS[colour], alpha / 255)
 
 
+PARTICLES = 0x318E50  # sistema di particelle ([Letto] 0x0020d660, 0x0020c9a0, 0x001e6dc8)
+PARTICLE_SCRIPT = """
+const Q = __QUADS__, TEX = __TEX__;
+function draw(canvas, additive) {
+  const gl = canvas.getContext('webgl', { premultipliedAlpha: false, antialias: false });
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, 'attribute vec2 a;attribute vec2 u;attribute vec4 c;varying vec2 vu;varying vec4 vc;void main(){vu=u;vc=c;gl_Position=vec4(a.x/512.0-1.0,1.0-a.y/384.0,0.0,1.0);}'],
+      [gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D t;varying vec2 vu;varying vec4 vc;void main(){vec4 x=texture2D(t,vu)*vc*2.0;gl_FragColor=clamp(x,0.0,1.0);}']]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(prog, sh); }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  for (const [name, size, offset] of [['a', 2, 0], ['u', 2, 8], ['c', 4, 16]]) {
+    const loc = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 32, offset); }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+  gl.viewport(0, 0, 1024, 768); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const names = Object.keys(TEX); let pending = names.length; const textures = {};
+  for (const name of names) {
+    const img = new Image(); img.onload = () => {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      textures[name] = t;
+      if (--pending === 0) for (const group of Q) {  // un gruppo per emettitore, nell'ordine del gioco
+        if (!!group.add !== additive) continue;
+        const data = [];
+        for (const [x, y, h, r, g, b, al] of group.quads)
+          for (const [dx, dy, u, v] of [[-h, -h, 0, 0], [h, -h, 1, 0], [-h, h, 0, 1], [h, -h, 1, 0], [-h, h, 0, 1], [h, h, 1, 1]])
+            data.push(x + dx, y + dy, u, v, r, g, b, al);
+        if (!data.length) continue;
+        gl.bindTexture(gl.TEXTURE_2D, textures[group.tex]);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, data.length / 8);
+      }
+    };
+    img.src = TEX[name];
+  }
+}
+draw(document.getElementById('pn'), false); draw(document.getElementById('pa'), true);
+"""
+
+
+def particles(server, html):
+    """[Letto] Particelle vive: sistema `0x00318e50` (+4 elenco di nodi, nodo +8 emettitore, +0xc successivo). Emettitore:
+    +0 texture, +4 prima particella, +0x1c attivo, +0x38 dimensione e +0x3c r,g,b,a di riserva, +0x50 posizione,
+    +0x94 nome della texture, +0xa1/+0xa2 colore e dimensione presi dalla particella, +0xc4 fermo, +0xc5 fusione
+    (0 normale, altrimenti additiva), +0xc6 passi di scia. Particella (elenco concatenato a +0x54): +4 posizione,
+    +0x2c velocità, +0x40 dimensione, +0x44 r,g,b,a. Mondo: 100 punti per unità, y verso l'alto. Il colore del vertice
+    moltiplica la texture e, come nel GS, 0x80 vale 1: il prodotto è raddoppiato ([Ipotesi]). Si disegna su due tele
+    (normale e additiva); la posizione rispetto a saette e messaggi non è verificata."""
+    quads, textures = [], {}
+    node = server.word(PARTICLES + 4)
+    while node:
+        emitter = server.word(node + 8)
+        node = server.word(node + 0xC)
+        head = server.word(emitter + 4)
+        if not head or not server.read(emitter + 0x1C, 1)[0] or server.read(emitter + 0xC4, 1)[0]:
+            continue
+        name = wide_string(server, server.word(emitter + 0x94))
+        if not name:
+            continue
+        size0, *colour0 = struct.unpack("<5f", server.read(emitter + 0x38, 20))
+        own_colour, own_size = server.read(emitter + 0xA1, 2)
+        steps = struct.unpack("<h", server.read(emitter + 0xC6, 2))[0]
+        group = []
+        while head and len(group) < 600:
+            raw = server.read(head, 0x58)
+            x, y = struct.unpack_from("<2f", raw, 4)
+            velocity = struct.unpack_from("<3f", raw, 0x2C)
+            size = struct.unpack_from("<f", raw, 0x40)[0] if own_size else size0
+            colour = struct.unpack_from("<4f", raw, 0x44) if own_colour else colour0
+            for step in range(max(steps, 1)):  # 0x001e6dc8: con più passi, copie in scia più piccole
+                back = step * 0.04 if steps > 1 else 0
+                half = (size - (step * 0.05 if steps > 1 else 0)) * 0.5
+                group.append([round((x - back * velocity[0]) * 100, 2), round(768 - (y - back * velocity[1]) * 100, 2),
+                              round(half * 100, 2), *[round(c, 3) for c in colour]])
+            head = struct.unpack_from("<I", raw, 0x54)[0]
+        if group:
+            quads.append({"tex": name, "add": server.read(emitter + 0xC5, 1)[0] != 0, "quads": group})
+            textures[name] = "data:image/png;base64," + base64.b64encode(
+                Path(f"analysis/png/Assets/Particles/{name}.png").read_bytes()).decode()
+    if not quads:
+        return
+    for ident, mode in (("pn", ""), ("pa", "mix-blend-mode:plus-lighter;")):
+        html.append(f"<canvas id='{ident}' width='1024' height='768' style='position:absolute;left:0;top:0;{mode}"
+                    "pointer-events:none'></canvas>")
+    html.append("<script>" + PARTICLE_SCRIPT.replace("__QUADS__", json.dumps(quads)).replace(
+        "__TEX__", json.dumps(textures)) + "</script>")
+    print("particelle:", sum(len(g["quads"]) for g in quads), "quadrati in", len(quads), "emettitori")
+
+
 def record_address(server, side):
     return table(server, GP - 0x7888) + side * 0xA8
 
@@ -608,6 +699,8 @@ def main():
     cursor(server, html, cells)
     surroundings(server, html)
     lightning(server, html)
+    if not WIDE:
+        particles(server, html)
     messages(server, html)
     out = Path("analysis/ui/battle_wide.html" if WIDE else "analysis/ui/battle.html")
     if "--pillarbox" in sys.argv:  # anteprima 1366x768: [Pianificato] battaglia 4:3 al centro, bordi con i pilastri
