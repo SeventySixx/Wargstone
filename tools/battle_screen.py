@@ -439,6 +439,18 @@ def cursor(server, html, cells):
     html.append(f"<div style='position:absolute;left:{x - 19 * SCALE}px;top:{y - 19 * SCALE}px;width:128px;height:128px;"
                 f"transform-origin:0 0;transform:scale({.6875 * SCALE})'><div style='width:128px;height:128px;"
                 f"background:url({image('Skin_Battle_Misc.png')}) -220px -74px;{look}animation:{spin}'></div></div>")
+    if state == 1:  # [Letta] 0x00112970, caso 0: alla scelta parte l'effetto `SpellSelectGem0` sul centro della cella
+        # (0x001ad8a8: colonna*50+25, riga*50-25). Dai dati (Assets/Effects): anello di Skin_Battle_Misc (220,74) 128x128,
+        # 0,7 s, da 128 a 256 punti attorno al centro, trasparenza da 0,8 a 0, rotazione fino a 1,05 radianti.
+        # Nel gioco è un colpo solo: qui si ripete ogni 1,5 s per vederlo. Annullando parte `SpellDeselectGem` (inverso).
+        cx, cy = x - SCALE + 25 * SCALE, y - SCALE + 25 * SCALE
+        html.append("<style>@keyframes zoom{from{opacity:.8;transform:translate(-50%,-50%) scale(1) rotate(0)}"
+                    "47%{opacity:0;transform:translate(-50%,-50%) scale(2) rotate(-60.16deg)}"
+                    "to{opacity:0;transform:translate(-50%,-50%) scale(2) rotate(-60.16deg)}}</style>")
+        html.append(f"<div style='position:absolute;left:{cx}px;top:{cy}px;width:{128 * SCALE}px;height:{128 * SCALE}px;"
+                    f"transform:translate(-50%,-50%);animation:zoom 1.5s linear infinite'><div style='width:128px;"
+                    f"height:128px;transform-origin:0 0;transform:scale({SCALE});"
+                    f"background:url({image('Skin_Battle_Misc.png')}) -220px -74px'></div></div>")
     if chosen and 0 <= direction <= 3:  # freccia verso la gemma da scambiare: su, sinistra, giù, destra
         dx, dy = ((20, -32), (-32, 20), (20, 72), (72, 20))[direction]
         html.append(f"<div style='position:absolute;left:{x + dx}px;top:{y + dy}px;width:32px;height:32px;"
