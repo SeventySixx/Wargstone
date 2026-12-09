@@ -126,12 +126,29 @@ def glyphs(file):
     raise FileNotFoundError(file)
 
 
-def text(html, value, x, y, align="left", font="font_small"):
+@functools.cache
+def png_size(path):
+    """Larghezza e altezza di un PNG (intestazione IHDR)."""
+    return struct.unpack(">II", Path(path).read_bytes()[16:24])
+
+
+def sheet_scale(table_, picture):
+    """Dimensione logica dell'immagine di un carattere: se i glifi escono dall'immagine ([Verificato] `WC_Message`: glifi fino a
+    x 1015, immagine 512x128) è memorizzata a metà risoluzione e va mostrata ingrandita della stessa scala."""
+    width, height = png_size("analysis/" + picture.removeprefix("../"))
+    scale = 1
+    while max(g["x"] + g["width"] for g in table_.values()) > width * scale:
+        scale *= 2
+    return width * scale, height * scale
+
+
+def text(html, value, x, y, align="left", font="font_small", alpha=1.0):
     """[Letta] 0x0022ce78 (disegno) e 0x0022cb10 (larghezza): le lettere non vengono scalate. Il primo segno non
     arretra di `leading`, ma avanza di `leading + trailing`; gli altri arretrano di `leading` e avanzano di
     `trailing`; l'ultimo conta `width - leading`."""
     entry = fonts()[font]
     table_, picture = glyphs(entry["file"].split(chr(92))[-1])
+    sheet = sheet_scale(table_, picture)
     chosen = [table_.get(32 if c == chr(0xA0) else ord(c), table_[ord("?")]) for c in str(value)]
     width = sum(g["leading"] + g["trailing"] if i == 0 else
                 g["width"] - g["leading"] if i == len(chosen) - 1 else g["trailing"] for i, g in enumerate(chosen))
@@ -141,8 +158,8 @@ def text(html, value, x, y, align="left", font="font_small"):
     for i, g in enumerate(chosen):
         left = pen - (g["leading"] if i else 0)
         html.append(f"<div style='position:absolute;left:{left}px;top:{top}px;width:{g['width']}px;"
-                    f"height:{g['height']}px;background:url({picture}) -{g['x']}px -{g['y']}px;"
-                    f"filter:url(#c{colour})'></div>")
+                    f"height:{g['height']}px;background:url({picture}) -{g['x']}px -{g['y']}px/{sheet[0]}px {sheet[1]}px;"
+                    f"filter:url(#c{colour});opacity:{alpha:.3f}'></div>")
         pen += g["trailing"] + (g["leading"] if i == 0 else 0)
 
 
@@ -458,6 +475,23 @@ def cursor(server, html, cells):
                     f"</div>")
 
 
+MESSAGE_FONTS = ("font_msg_red", "font_msg_yellow", "font_msg_green", "font_msg_cyan", "font_msg_purple",
+                 "font_msg_orange", "font_msg_white")  # [Letta] 0x00116ea8: indice del colore -> carattere
+
+
+def messages(server, html):
+    """[Letto] Messaggi di testo («+4», «Turno extra»...): lista di GameMenu (`0x002f9098`) a `+0x54..+0x58`, voci da 0x34
+    byte, riempite da 0x00115d10 e mosse da 0x00116be8; disegnate da 0x00116fc0 (tipo 0) con 0x002296e8(carattere, x, y,
+    testo, trasparenza). Voce: +0 tipo, +4 testo, +8 colore, +0x1c/+0x20 posizione attuale (angolo in alto a sinistra,
+    già centrata), +0x2c trasparenza 0..255. Durano 2,6 s: scendono di 80 punti («+N») o salgono, e dalla metà si
+    dissolvono. Gli altri tipi (1..10: fasce e icone) non sono ricostruiti."""
+    for entry in vector(server, 0x2F9098 + 0x54, 0x34):
+        kind, string, colour = struct.unpack_from("<iIi", entry, 0)
+        x, y, alpha = struct.unpack_from("<2i", entry, 0x1C) + struct.unpack_from("<i", entry, 0x2C)
+        if kind == 0 and 0 <= colour < len(MESSAGE_FONTS):
+            text(html, wide_string(server, string), x, y, "left", MESSAGE_FONTS[colour], alpha / 255)
+
+
 def record_address(server, side):
     return table(server, GP - 0x7888) + side * 0xA8
 
@@ -521,6 +555,7 @@ def main():
         panel(server, html, side, server.read(record_address(server, side), 0xA8))
     cursor(server, html, cells)
     surroundings(server, html)
+    messages(server, html)
     out = Path("analysis/ui/battle_wide.html" if WIDE else "analysis/ui/battle.html")
     if "--pillarbox" in sys.argv:  # anteprima 1366x768: [Pianificato] battaglia 4:3 al centro, bordi con i pilastri
         out = Path("analysis/ui/battle_1366.html")
