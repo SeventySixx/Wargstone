@@ -551,12 +551,53 @@ def messages(server, html):
     byte, riempite da 0x00115d10 e mosse da 0x00116be8; disegnate da 0x00116fc0 (tipo 0) con 0x002296e8(carattere, x, y,
     testo, trasparenza). Voce: +0 tipo, +4 testo, +8 colore, +0x1c/+0x20 posizione attuale (x = CENTRO del testo, y = alto; [Verificato] su
     «Ululato» a x = 512), +0x2c trasparenza 0..255, resa come min(valore/128, 1) (0x80 = 1 nel GS: [Verificato a occhio]). Durano 2,6 s: scendono di 80 punti («+N») o salgono, e dalla metà si
-    dissolvono. Gli altri tipi (1..10: fasce e icone) non sono ricostruiti."""
+    dissolvono. Tipi 1..10 (fasce e cerchi): `banner` e `resisted` (0x00116498 li crea nella stessa lista)."""
     for entry in vector(server, 0x2F9098 + 0x54, 0x34):
         kind, string, colour = struct.unpack_from("<iIi", entry, 0)
         x, y, alpha = struct.unpack_from("<2i", entry, 0x1C) + struct.unpack_from("<i", entry, 0x2C)
+        opacity = min(alpha / 128, 1)
         if kind == 0 and 0 <= colour < len(MESSAGE_FONTS):
-            text(html, wide_string(server, string), x, y, "center", MESSAGE_FONTS[colour], min(alpha / 128, 1))
+            text(html, wide_string(server, string), x, y, "center", MESSAGE_FONTS[colour], opacity)
+        elif kind in BANNERS:
+            banner(html, kind, x, y, opacity)
+        elif kind in RESIST_RINGS:
+            resisted(html, kind, x, y, alpha, opacity)
+
+
+# [Letto] 0x00116fc0: tipo -> ritaglio (x, y, larghezza, altezza) di `bmp_messages` (English\Messages.png, qui Italian\Messages.png);
+# la fascia è disegnata larga quanto il ritaglio (0x00117488) e centrata sulla posizione della voce.
+BANNERS = {1: (0, 0, 512, 100), 2: (0, 100, 512, 100), 3: (0, 200, 512, 100), 4: (0, 300, 244, 100),
+           5: (244, 300, 268, 100), 6: (0, 400, 512, 100)}
+BANNER_TEXTS = {1: "Prosciuga-Mana / Mosse esaurite", 2: "4 di un tipo", 3: "5 di un tipo", 4: "Comincia tu",
+                5: "Comincia il nemico", 6: "Sforzo eroico"}  # [Verificato] guardando l'immagine italiana
+# tipi 7..10: cerchio magico di `bmp_resistspell` (Assets\Graphics\ResistMessage.png, 256x256 ciascuno) e testo
+# `[SPELLRESISTED]` con il carattere del colore: verde, rosso, giallo, ciano
+RESIST_RINGS = {7: (0, 0, "font_msg_green"), 8: (256, 0, "font_msg_red"), 9: (0, 256, "font_msg_yellow"),
+                10: (256, 256, "font_msg_cyan")}
+
+
+def banner(html, kind, x, y, opacity):
+    """Fascia di testo (tipi 1..6): ritaglio di Messages.png, larghezza e altezza del ritaglio, centrata su (x, y)."""
+    sx, sy, width, height = BANNERS[kind]
+    html.append(f"<div style='position:absolute;left:{x - width // 2}px;top:{y - height // 2}px;width:{width}px;"
+                f"height:{height}px;opacity:{opacity:.3f};background:url(../png/Italian/Messages.png.png) -{sx}px -{sy}px'>"
+                "</div>")
+
+
+def resisted(html, kind, x, y, alpha, opacity):
+    """[Letto] 0x00116fc0 e 0x00117488 (tipi 7..10): il cerchio ha lato `512 - trasparenza` (cresce mentre si dissolve:
+    la dissolvenza parte subito, `+0x30` = nascita) e ruota di `trasparenza/255` radianti (antiorari); sotto il cerchio,
+    centrato, `[SPELLRESISTED]` con la stessa trasparenza. Non verificato in gioco."""
+    sx, sy, font = RESIST_RINGS[kind]
+    side = 512 - alpha
+    html.append(f"<div style='position:absolute;left:{x - side / 2}px;top:{y - side / 2}px;width:{side}px;height:{side}px;"
+                f"opacity:{opacity:.3f};transform:rotate({-alpha / 255:.4f}rad);background:url(../png/Assets/Graphics/"
+                f"ResistMessage.png.png) -{sx * side / 256}px -{sy * side / 256}px/{512 * side / 256}px "
+                f"{512 * side / 256}px'></div>")
+    label = italian("[SPELLRESISTED]")
+    table_, _ = glyphs(fonts()[font]["file"].split(chr(92))[-1])
+    height = max(table_.get(ord(c), table_[ord("?")])["height"] for c in label)
+    text(html, label, x, y - height // 2, "center", font, opacity)
 
 
 PARTICLES = 0x318E50  # sistema di particelle ([Letto] 0x0020d660, 0x0020c9a0, 0x001e6dc8)
