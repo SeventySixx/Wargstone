@@ -478,6 +478,31 @@ def cursor(server, html, cells):
                     f"</div>")
 
 
+def enemy_cursor(server, html, grid):
+    """[Letto] 0x001aa1d8: mossa scelta dal nemico. Con lo stato della griglia `+0x350` = 2 e il flag `+0x35d` il gioco lancia
+    per 1000 ms `MoveGemAI_0` sulla prima cella e `MoveGemAI_1` sulla seconda (0x001ad8a8: centro = colonna*50+25,
+    riga*50-25); la mossa è nell'oggetto `0x002f5948`: `+0x2c` colonna, `+0x30` riga, `+0x34` 0 = scambio con la cella sotto,
+    altrimenti con quella a destra. Effetti (Assets/Effects): anello rosso di Skin_Battle_Misc (91,74) 128x128 attorno al
+    centro, ruota di 1,05 rad in 1 s; il primo sale in trasparenza da 0 a 1 in 0,5 s, il secondo resta invisibile 0,3 s e
+    poi sale fino a 1 a 0,8 s. `+0x360` = istante di fine (inizio + 1000 ms)."""
+    if server.word(grid + 0x350) != 2 or not server.read(grid + 0x35D, 1)[0]:
+        return
+    elapsed = (server.word(0x318E48) - (server.word(grid + 0x360) - 1000)) / 1000
+    if not 0 <= elapsed <= 1:
+        return
+    ai = server.word(0x2F5948)
+    column, row, horizontal = server.word(ai + 0x2C), server.word(ai + 0x30), server.read(ai + 0x34, 1)[0]
+    cells = [(column, row), (column + 1, row) if horizontal else (column, row + 1)]
+    alphas = [min(elapsed / 0.5, 1), 0 if elapsed < 0.3 else min((elapsed - 0.3) / 0.5, 1)]
+    for (c, r), alpha in zip(cells, alphas):
+        cx, cy = GRID_X + c * CELL + 25 * SCALE, GRID_Y + (r - 1) * CELL + 25 * SCALE
+        html.append(f"<div style='position:absolute;left:{cx}px;top:{cy}px;width:{128 * SCALE}px;height:{128 * SCALE}px;"
+                    f"transform:translate(-50%,-50%) rotate({-1.05 * elapsed:.4f}rad);opacity:{alpha:.3f}'><div style='"
+                    f"width:128px;height:128px;transform-origin:0 0;transform:scale({SCALE});"
+                    f"background:url({image('Skin_Battle_Misc.png')}) -91px -74px'></div></div>")
+    print(f"cursore nemico: celle {cells}, {elapsed:.2f} s")
+
+
 BOLT_GROUPS = (2, 1, 1, 0, 0)  # [Letto] 0x002c03b8: tipo di striscia di ognuna delle 5 spezzate di una saetta
 BOLT_STRIPS = {0: lambda v: (438 + 11 * v, 312, 10), 1: lambda v: (350 + 21 * v, 312, 20),
                2: lambda v: (350 + 33 * v, 231, 32)}  # [Letto] 0x00115800: x, y, larghezza (altezza 80) in Skin_Buttons_Misc (`bmp_skin_buttmisc`)
@@ -697,6 +722,7 @@ def main():
     for side in range(2):
         panel(server, html, side, server.read(record_address(server, side), 0xA8))
     cursor(server, html, cells)
+    enemy_cursor(server, html, grid)
     surroundings(server, html)
     lightning(server, html)
     if not WIDE:
