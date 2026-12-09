@@ -3,6 +3,7 @@
 Serve a confrontare a occhio la ricostruzione con il gioco (docs/analysis/ui.md). Richiede le immagini convertite in
 analysis/png (tools/ps2_texture.py) e una battaglia in corso nell'emulatore. Va eseguito dalla radice del progetto.
 """
+import functools
 import re
 import struct
 from pathlib import Path
@@ -85,12 +86,63 @@ def sprite(html, name, sx, sy, sw, sh, dx, dy, dw, dh, mirror=False, alpha=1.0):
                 f"transform:scale({scale_x},{dh / sh})'></div>")
 
 
-def text(html, value, x, y, align="left", size=20, colour="#ece4cc"):
-    """Caratteri approssimati: quelli del gioco (Assets/Fonts) non sono ancora decodificati."""
-    shift = {"left": "0", "center": "-50%", "right": "-100%"}[align]
-    html.append(f"<div style='position:absolute;left:{x}px;top:{y}px;transform:translateX({shift});"
-                f"white-space:nowrap;color:{colour};font:bold {size}px Arial,sans-serif;"
-                f"text-shadow:1px 1px 2px #000'>{value}</div>")
+def elements(node, name):
+    """Gli elementi con quel nome, a qualunque profondità, come dizionari di attributi."""
+    if node["name"] == name:
+        yield dict(node["attributes"])
+    for child in node["children"]:
+        if isinstance(child, dict):
+            yield from elements(child, name)
+
+
+@functools.cache
+def fonts():
+    """I caratteri della lingua: nome -> file, colore e spostamento verticale (Italian/ps2/Font.xml). Quelli già in
+    StartupFont.xml restano com'erano ([Verificata] in memoria: `font_button`, senza spostamento)."""
+    return {entry["tag"]: entry for source in ("ps2/Font", "StartupFont")
+            for entry in elements(load(f"analysis/pak/Italian/{source}.xml")[0], "Font")}
+
+
+@functools.cache
+def glyphs(file):
+    """Descrizione e immagine di un carattere; la versione in `ps2/` sostituisce l'omonima."""
+    for folder in ("Assets/Fonts/ps2", "Assets/Fonts"):
+        source = Path(f"analysis/pak/{folder}/{file}.xml")
+        if source.exists() and source.stat().st_size:
+            table_ = {int(g["code"]): {k: int(v) for k, v in g.items()}
+                      for g in elements(load(source)[0], "Glyph")}
+            return table_, f"../png/{folder}/{file}.png.png"
+    raise FileNotFoundError(file)
+
+
+def text(html, value, x, y, align="left", font="font_small"):
+    """[Letta] 0x0022ce78 (disegno) e 0x0022cb10 (larghezza): le lettere non vengono scalate. Il primo segno non
+    arretra di `leading`, ma avanza di `leading + trailing`; gli altri arretrano di `leading` e avanzano di
+    `trailing`; l'ultimo conta `width - leading`."""
+    entry = fonts()[font]
+    table_, picture = glyphs(entry["file"].split(chr(92))[-1])
+    chosen = [table_.get(32 if c == chr(0xA0) else ord(c), table_[ord("?")]) for c in str(value)]
+    width = sum(g["leading"] + g["trailing"] if i == 0 else
+                g["width"] - g["leading"] if i == len(chosen) - 1 else g["trailing"] for i, g in enumerate(chosen))
+    pen = x - {"left": 0, "center": width >> 1, "right": width}[align]
+    top = y + int(entry.get("yoffset", 0))
+    colour = "".join(f"{int(entry[k]):02x}" for k in "rgb")
+    for i, g in enumerate(chosen):
+        left = pen - (g["leading"] if i else 0)
+        html.append(f"<div style='position:absolute;left:{left}px;top:{top}px;width:{g['width']}px;"
+                    f"height:{g['height']}px;background:url({picture}) -{g['x']}px -{g['y']}px;"
+                    f"filter:url(#c{colour})'></div>")
+        pen += g["trailing"] + (g["leading"] if i == 0 else 0)
+
+
+def colour_filters():
+    """Un filtro per colore: il colore del carattere moltiplica l'immagine."""
+    colours = {"".join(f"{int(f[k]):02x}" for k in "rgb"): tuple(int(f[k]) / 255 for k in "rgb")
+               for f in fonts().values()}
+    return "<svg width='0' height='0' style='position:absolute'>" + "".join(
+        f"<filter id='c{name}' color-interpolation-filters='sRGB'><feColorMatrix type='matrix' "
+        f"values='{r:.3f} 0 0 0 0 0 {g:.3f} 0 0 0 0 0 {b:.3f} 0 0 0 0 0 1 0'/></filter>"
+        for name, (r, g, b) in colours.items()) + "</svg>"
 
 
 def italian(tag, name="GameText"):
@@ -111,7 +163,7 @@ def panel(server, html, side, record):
 
     # nome, classe e livello verso il centro dello schermo
     tx, align = (x + 255, "left") if side == 0 else (x - 8, "right")
-    text(html, wide_string(server, values[1]), tx, y - 3, align, 21)
+    text(html, wide_string(server, values[1]), tx, y - 3, align, "font_system")
     if human:  # nome della classe: tabella delle professioni, indice a +0x1ac
         index = short(values[0x1AC // 4] & 0xFFFF)
         entry = table(server, GP - 0x7740) + index * 0x174
@@ -146,8 +198,8 @@ def panel(server, html, side, record):
         text(html, mana[i], x + 144 + 30 * i, y + 120, "center")
 
     nx, align = (x + 285, "left") if side == 0 else (x - 38, "right")
-    text(html, gold, nx, y + 79, align, colour="#e8941c")
-    text(html, xp, nx, y + 108, align, colour="#b028d0")
+    text(html, gold, nx, y + 79, align, font="font_gold")
+    text(html, xp, nx, y + 108, align, font="font_xp")
 
     items = table(server, GP - 0x77F8)
     for slot, index in enumerate(values[0x88 // 4:0x98 // 4]):
@@ -188,7 +240,7 @@ def panel(server, html, side, record):
             width, drawn = done * 178 // (total + 1), done * 228 // (total + 1)
             sprite(html, "Skin_Dialogs_Character.png", 273 - width if side else 95, 378, width, 37,
                    row_x + 228 - drawn if side else row_x, row_y, drawn, 42)
-        text(html, wide_string(server, server.word(spell + 4)), x + 126, row_y - 4, "center")
+        text(html, wide_string(server, server.word(spell + 4)), x + 126, row_y - 4, "center", "font_system")
         for element, cost in enumerate(costs):
             if cost > 0:
                 sprite(html, "Skin_Dialogs_Character.png", 494, 193 + 19 * element, 18, 18,
@@ -230,8 +282,8 @@ def surroundings(server, html):
 
     kind = server.word(server.word(gp_global(server, 0x165AB8)))
     if kind in BATTLE_TITLES:
-        text(html, italian(BATTLE_TITLES[kind]), 512, 618, "center", 26)
-    text(html, italian("[TURNN]").replace("%d", str(server.word(turns + 0x28))), 512, 654, "center", 20)
+        text(html, italian(BATTLE_TITLES[kind]), 512, 618, "center", "font_button")
+    text(html, italian("[TURNN]").replace("%d", str(server.word(turns + 0x28))), 512, 654, "center")
     for x, source in ((310, 166), (682, 205)):
         sprite(html, "Skin_Gamepad.png", source, 56, 37, 29, x, 686, 37, 29)
 
@@ -304,7 +356,7 @@ def main():
     cells = server.read(grid, 8 * 9 * 8)  # 8 colonne di 9 righe da 8 byte; la riga 0 è fuori schermo
     html = ["<!DOCTYPE html><meta charset='utf-8'><title>Battaglia</title>",
             "<body style='margin:0;background:#000'><div style='position:relative;width:1024px;height:768px;"
-            "overflow:hidden'>",
+            "overflow:hidden'>", colour_filters(),
             "<img src='../png/Assets/Skin/ps2/Skin_Backdrop_Battle.png.png' style='position:absolute;width:1024px'>"]
     for row in range(1, 9):
         letters = []
