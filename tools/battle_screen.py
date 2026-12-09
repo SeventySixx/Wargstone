@@ -5,6 +5,7 @@ analysis/png (tools/ps2_texture.py) e una battaglia in corso nell'emulatore. Va 
 """
 import functools
 import re
+import math
 import struct
 import sys
 from pathlib import Path
@@ -475,6 +476,57 @@ def cursor(server, html, cells):
                     f"</div>")
 
 
+BOLT_GROUPS = (2, 1, 1, 0, 0)  # [Letto] 0x002c03b8: tipo di striscia di ognuna delle 5 spezzate di una saetta
+BOLT_STRIPS = {0: lambda v: (438 + 11 * v, 312, 10), 1: lambda v: (350 + 21 * v, 312, 20),
+               2: lambda v: (350 + 33 * v, 231, 32)}  # [Letto] 0x00115800: x, y, larghezza (altezza 80) in Skin_Buttons_Misc (`bmp_skin_buttmisc`)
+
+
+def toward_zero(value, divisor):
+    """Divisione intera del C (verso zero)."""
+    return int(value / divisor)
+
+
+def bolt_segment(html, kind, a, b, colour, variant):
+    """[Letto + Verificato in gioco] 0x00115800: striscia verticale `kind` (variante 0..3) lunga 1,4 volte il segmento,
+    con l'angolo di pi/2 - atan2(ay - by, ax - bx) (rotazione antioraria, come nel motore) attorno al centro, a
+    `a + 0,3 (b - a)` (angolo in alto a sinistra a + dx/2 - larghezza/2 - dx/5, verificato su A = (437, 221),
+    B = (372, 205): posizione (402, 176), lunghezza 93, angolo 1,329). Il colore (R, G, B, A) moltiplica la striscia
+    (0x80 = neutro): qui resa come luminosità."""
+    (ax, ay), (bx, by) = a, b
+    sx, sy, width = BOLT_STRIPS[kind](variant)
+    length = int(1.4 * math.hypot(ax - bx, ay - by))
+    if length <= 0:
+        return
+    left = ax + toward_zero(bx - ax, 2) - (width >> 1) - toward_zero(bx - ax, 5)
+    top = ay + toward_zero(by - ay, 2) - 40 - toward_zero(by - ay, 5)
+    angle = math.pi / 2 - math.atan2(ay - by, ax - bx)
+    scale = length / 80
+    bright = min(colour & 0xFF, (colour >> 8) & 0xFF, (colour >> 16) & 0xFF) / 128
+    html.append(f"<div style='position:absolute;left:{left}px;top:{top}px;width:{width}px;height:{length}px;"
+                f"background:url({image('Skin_Buttons_Misc.png')}) -{sx}px -{sy * scale:.2f}px/512px {512 * scale:.2f}px;"
+                f"transform:rotate({-angle:.4f}rad);filter:brightness({bright:.2f})'></div>")
+
+
+def lightning(server, html):
+    """[Letto] Saette (`Lightning`, tipo 6) a `GameMenu+0x44..+0x48`, voci da 0x228 byte: +4 tipo, +8..+0x14 partenza e
+    arrivo, +0x20/+0x24 nascita e fine (500 ms), +0x28 cinque spezzate da 24 punti (x, y a 16 bit, 0x60 byte l'una),
+    +0x208 numero di punti, +0x20c cinque colori. Ogni 60 ms il gioco sposta di nuovo i punti intermedi (0x00115440) e
+    ogni frame disegna ogni segmento con una variante a caso. Gli altri tipi (0..5, `Message<Colore>`) sono emettitori
+    di particelle che seguono il percorso: non sono disegnati qui."""
+    variant = 0
+    for entry in vector(server, 0x2F9098 + 0x44, 0x228):
+        if struct.unpack_from("<i", entry, 4)[0] != 6:
+            continue
+        count = struct.unpack_from("<i", entry, 0x208)[0]
+        colours = struct.unpack_from("<5I", entry, 0x20C)
+        for group, kind in enumerate(BOLT_GROUPS):
+            values = struct.unpack_from("<48h", entry, 0x28 + 0x60 * group)
+            points = list(zip(values[0::2], values[1::2]))[:count]
+            for i in range(len(points) - 1):
+                bolt_segment(html, kind, points[i], points[i + 1], colours[group], variant & 3)
+                variant += 1
+
+
 MESSAGE_FONTS = ("font_msg_red", "font_msg_yellow", "font_msg_green", "font_msg_cyan", "font_msg_purple",
                  "font_msg_orange", "font_msg_white")  # [Letta] 0x00116ea8: indice del colore -> carattere
 
@@ -555,6 +607,7 @@ def main():
         panel(server, html, side, server.read(record_address(server, side), 0xA8))
     cursor(server, html, cells)
     surroundings(server, html)
+    lightning(server, html)
     messages(server, html)
     out = Path("analysis/ui/battle_wide.html" if WIDE else "analysis/ui/battle.html")
     if "--pillarbox" in sys.argv:  # anteprima 1366x768: [Pianificato] battaglia 4:3 al centro, bordi con i pilastri
