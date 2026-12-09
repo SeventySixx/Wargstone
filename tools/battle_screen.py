@@ -236,6 +236,58 @@ def surroundings(server, html):
         sprite(html, "Skin_Gamepad.png", source, 56, 37, 29, x, 686, 37, 29)
 
 
+def selection(server):
+    """Stato, gemma scelta (0 o 1) e direzione ([Letta] 0x0010f8c0 e 0x0010f930). Gestito solo il caso della battaglia,
+    con il byte +0xa del blocco a 0x002f9098."""
+    base = 0x2F9098
+    if not server.read(base + 0xA, 1)[0]:
+        return 0, 0, -1
+    chosen = server.read(base + 0x121, 1)[0]
+    return server.word(base + 0x10C), chosen, words(server, base + 0x134, 1)[0] if chosen else -1
+
+
+def tint_filter():
+    """[Letta] 0x001add88: rosso, verde e blu che moltiplicano l'anello, mossi a ogni fotogramma (50 al secondo,
+    [Ipotesi]) e invertiti fuori da 50..240. Valori iniziali e passi sono quelli del programma (0x002f60d8)."""
+    values, steps, frames = [145, 60, 230], [-2, 5, -5], []
+    for _ in range(380):  # il ciclo comune dei tre canali
+        for channel in range(3):
+            values[channel] += steps[channel]
+            if not 50 <= values[channel] <= 240:
+                steps[channel] = -steps[channel]
+        red, green, blue = (value / 255 for value in values)
+        frames.append(f"{red:.2f} 0 0 0 0 0 {green:.2f} 0 0 0 0 0 {blue:.2f} 0 0 0 0 0 1 0")
+    return ("<svg width='0' height='0' style='position:absolute'><filter id='tint' color-interpolation-filters='sRGB'>"
+            f"<feColorMatrix type='matrix' values='{frames[0]}'><animate attributeName='values' dur='7.6s' "
+            f"repeatCount='indefinite' calcMode='discrete' values='{';'.join(frames)}'/></feColorMatrix></filter></svg>")
+
+
+def cursor(server, html, cells):
+    """[Letta] 0x001ad920: anello sulla cella segnata (byte +4), che gira di 1,05 radianti al secondo."""
+    marked = [(c, r) for c in range(8) for r in range(9) if cells[c * 72 + r * 8 + 4]]
+    if not marked:
+        return
+    column, row = marked[-1]  # il gioco disegna l'ultima nell'ordine di scansione
+    x, y = GRID_X + column * CELL + 1, GRID_Y + (row - 1) * CELL + 1
+    state, chosen, direction = selection(server)
+    picking = state in (1, 6)  # gemma scelta: gira al doppio e va dal verde al blu
+    turns = server.word(gp_global(server, 0x183E18))
+    active = server.read(record_address(server, server.word(turns + 4 * server.word(turns + 0x24))) + 0x11, 1)[0]
+    html.append("<style>@keyframes spin{to{transform:rotate(-360deg)}}</style>" + (tint_filter() if picking else ""))
+    spin = f"spin {2.99 if picking else 5.98}s linear infinite"
+    look = "filter:url(#tint);" if picking else ""
+    if not active:
+        look = "opacity:.4;filter:grayscale(1);"
+    html.append(f"<div style='position:absolute;left:{x - 19}px;top:{y - 19}px;width:128px;height:128px;"
+                f"transform-origin:0 0;transform:scale(.6875)'><div style='width:128px;height:128px;"
+                f"background:url({image('Skin_Battle_Misc.png')}) -220px -74px;{look}animation:{spin}'></div></div>")
+    if chosen and 0 <= direction <= 3:  # freccia verso la gemma da scambiare: su, sinistra, giù, destra
+        dx, dy = ((20, -32), (-32, 20), (20, 72), (72, 20))[direction]
+        html.append(f"<div style='position:absolute;left:{x + dx}px;top:{y + dy}px;width:32px;height:32px;"
+                    f"background:url({image('Skin_Battle_Misc.png')}) -480px 0;transform:rotate({-90 * direction}deg)'>"
+                    f"</div>")
+
+
 def record_address(server, side):
     return table(server, GP - 0x7888) + side * 0xA8
 
@@ -270,6 +322,7 @@ def main():
         print(" ".join(f"{g:>2}" for g in letters))
     for side in range(2):
         panel(server, html, side, server.read(record_address(server, side), 0xA8))
+    cursor(server, html, cells)
     surroundings(server, html)
     out = Path("analysis/ui/battle.html")
     out.parent.mkdir(parents=True, exist_ok=True)
