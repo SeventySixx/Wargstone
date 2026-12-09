@@ -549,14 +549,14 @@ MESSAGE_FONTS = ("font_msg_red", "font_msg_yellow", "font_msg_green", "font_msg_
 def messages(server, html):
     """[Letto] Messaggi di testo («+4», «Turno extra»...): lista di GameMenu (`0x002f9098`) a `+0x54..+0x58`, voci da 0x34
     byte, riempite da 0x00115d10 e mosse da 0x00116be8; disegnate da 0x00116fc0 (tipo 0) con 0x002296e8(carattere, x, y,
-    testo, trasparenza). Voce: +0 tipo, +4 testo, +8 colore, +0x1c/+0x20 posizione attuale (angolo in alto a sinistra,
-    già centrata), +0x2c trasparenza 0..255. Durano 2,6 s: scendono di 80 punti («+N») o salgono, e dalla metà si
+    testo, trasparenza). Voce: +0 tipo, +4 testo, +8 colore, +0x1c/+0x20 posizione attuale (x = CENTRO del testo, y = alto; [Verificato] su
+    «Ululato» a x = 512), +0x2c trasparenza 0..255, resa come min(valore/128, 1) (0x80 = 1 nel GS: [Verificato a occhio]). Durano 2,6 s: scendono di 80 punti («+N») o salgono, e dalla metà si
     dissolvono. Gli altri tipi (1..10: fasce e icone) non sono ricostruiti."""
     for entry in vector(server, 0x2F9098 + 0x54, 0x34):
         kind, string, colour = struct.unpack_from("<iIi", entry, 0)
         x, y, alpha = struct.unpack_from("<2i", entry, 0x1C) + struct.unpack_from("<i", entry, 0x2C)
         if kind == 0 and 0 <= colour < len(MESSAGE_FONTS):
-            text(html, wide_string(server, string), x, y, "left", MESSAGE_FONTS[colour], alpha / 255)
+            text(html, wide_string(server, string), x, y, "center", MESSAGE_FONTS[colour], min(alpha / 128, 1))
 
 
 PARTICLES = 0x318E50  # sistema di particelle ([Letto] 0x0020d660, 0x0020c9a0, 0x001e6dc8)
