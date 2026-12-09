@@ -99,6 +99,33 @@ def layers(name, start, ox, oy, cycle, out, counter, skipped, depth=0):
             skipped.append(child.get("name"))
 
 
+def snapshot(name, elapsed, ox, oy, start=0.0, depth=0):
+    """Gli strati (div) dell'effetto `name` nato `elapsed` secondi fa, con origine in (ox, oy): lo stato fermo a quell'istante,
+    figli compresi (ritardo `time`, posizione `x`/`y`). Quelli fuori dalla loro vita non compaiono."""
+    effect = read_effect(name)
+    length = float(effect.get("duration"))
+    source = bitmap_file(effect.get("bitmap")) if effect.get("bitmap") else None
+    line = timeline(effect)
+    divs = []
+    local = elapsed - start
+    if source and all(line[p][0][1] is not None for p in PARAMETERS) and 0 <= local <= length:
+        v = {p: value_at(line[p], local) for p in PARAMETERS}
+        dx, dy, dw, dh = v["dest_x"], v["dest_y"], v["dest_w"], v["dest_h"]
+        sw, sh = v["source_w"], v["source_h"]
+        if dw > 0 and dh > 0 and sw > 0 and sh > 0 and v["alpha"] > 0:
+            divs.append(f"<div style='position:absolute;left:{ox}px;top:{oy}px;width:{line['source_w'][0][1]:.0f}px;"
+                        f"height:{line['source_h'][0][1]:.0f}px;background:url({source}) "
+                        f"-{line['source_x'][0][1]:.0f}px -{line['source_y'][0][1]:.0f}px;transform-origin:0 0;"
+                        f"opacity:{min(v['alpha'], 1):.3f};transform:translate({dx + dw / 2:.2f}px,{dy + dh / 2:.2f}px) "
+                        f"rotate({-v['rotation']:.4f}rad) translate({-dw / 2:.2f}px,{-dh / 2:.2f}px) "
+                        f"scale({dw / sw:.4f},{dh / sh:.4f})'></div>")
+    for child in effect.findall("Child"):
+        if child.get("type") == "effect" and depth < 4:
+            divs += snapshot(child.get("name"), elapsed, ox + float(child.get("x")), oy + float(child.get("y")),
+                             start + float(child.get("time")), depth + 1)
+    return divs
+
+
 def page(names):
     cells, rules, counter = [], [], [0]
     for name in names:

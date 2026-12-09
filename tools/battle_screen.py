@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from pcsx2_watch_gold import DebugServer
+from effects import snapshot as effect_snapshot
 from xml_binary import load, to_text
 
 GP = 0x2FD2F0
@@ -459,18 +460,6 @@ def cursor(server, html, cells):
     html.append(f"<div style='position:absolute;left:{x - 19 * SCALE}px;top:{y - 19 * SCALE}px;width:128px;height:128px;"
                 f"transform-origin:0 0;transform:scale({.6875 * SCALE})'><div style='width:128px;height:128px;"
                 f"background:url({image('Skin_Battle_Misc.png')}) -220px -74px;{look}animation:{spin}'></div></div>")
-    if state == 1:  # [Letta] 0x00112970, caso 0: alla scelta parte l'effetto `SpellSelectGem0` sul centro della cella
-        # (0x001ad8a8: colonna*50+25, riga*50-25). Dai dati (Assets/Effects): anello di Skin_Battle_Misc (220,74) 128x128,
-        # 0,7 s, da 128 a 256 punti attorno al centro, trasparenza da 0,8 a 0, rotazione fino a 1,05 radianti.
-        # Nel gioco è un colpo solo: qui si ripete ogni 1,5 s per vederlo. Annullando parte `SpellDeselectGem` (inverso).
-        cx, cy = x - SCALE + 25 * SCALE, y - SCALE + 25 * SCALE
-        html.append("<style>@keyframes zoom{from{opacity:.8;transform:translate(-50%,-50%) scale(1) rotate(0)}"
-                    "47%{opacity:0;transform:translate(-50%,-50%) scale(2) rotate(-60.16deg)}"
-                    "to{opacity:0;transform:translate(-50%,-50%) scale(2) rotate(-60.16deg)}}</style>")
-        html.append(f"<div style='position:absolute;left:{cx}px;top:{cy}px;width:{128 * SCALE}px;height:{128 * SCALE}px;"
-                    f"transform:translate(-50%,-50%);animation:zoom 1.5s linear infinite'><div style='width:128px;"
-                    f"height:128px;transform-origin:0 0;transform:scale({SCALE});"
-                    f"background:url({image('Skin_Battle_Misc.png')}) -220px -74px'></div></div>")
     if chosen and 0 <= direction <= 3:  # freccia verso la gemma da scambiare: su, sinistra, giù, destra
         dx, dy = ((20, -32), (-32, 20), (20, 72), (72, 20))[direction]
         html.append(f"<div style='position:absolute;left:{x + dx}px;top:{y + dy}px;width:32px;height:32px;"
@@ -478,29 +467,28 @@ def cursor(server, html, cells):
                     f"</div>")
 
 
-def enemy_cursor(server, html, grid):
-    """[Letto] 0x001aa1d8: mossa scelta dal nemico. Con lo stato della griglia `+0x350` = 2 e il flag `+0x35d` il gioco lancia
-    per 1000 ms `MoveGemAI_0` sulla prima cella e `MoveGemAI_1` sulla seconda (0x001ad8a8: centro = colonna*50+25,
-    riga*50-25); la mossa è nell'oggetto `0x002f5948`: `+0x2c` colonna, `+0x30` riga, `+0x34` 0 = scambio con la cella sotto,
-    altrimenti con quella a destra. Effetti (Assets/Effects): anello rosso di Skin_Battle_Misc (91,74) 128x128 attorno al
-    centro, ruota di 1,05 rad in 1 s; il primo sale in trasparenza da 0 a 1 in 0,5 s, il secondo resta invisibile 0,3 s e
-    poi sale fino a 1 a 0,8 s. `+0x360` = istante di fine (inizio + 1000 ms)."""
-    if server.word(grid + 0x350) != 2 or not server.read(grid + 0x35D, 1)[0]:
-        return
-    elapsed = (server.word(0x318E48) - (server.word(grid + 0x360) - 1000)) / 1000
-    if not 0 <= elapsed <= 1:
-        return
-    ai = server.word(0x2F5948)
-    column, row, horizontal = server.word(ai + 0x2C), server.word(ai + 0x30), server.read(ai + 0x34, 1)[0]
-    cells = [(column, row), (column + 1, row) if horizontal else (column, row + 1)]
-    alphas = [min(elapsed / 0.5, 1), 0 if elapsed < 0.3 else min((elapsed - 0.3) / 0.5, 1)]
-    for (c, r), alpha in zip(cells, alphas):
-        cx, cy = GRID_X + c * CELL + 25 * SCALE, GRID_Y + (r - 1) * CELL + 25 * SCALE
-        html.append(f"<div style='position:absolute;left:{cx}px;top:{cy}px;width:{128 * SCALE}px;height:{128 * SCALE}px;"
-                    f"transform:translate(-50%,-50%) rotate({-1.05 * elapsed:.4f}rad);opacity:{alpha:.3f}'><div style='"
-                    f"width:128px;height:128px;transform-origin:0 0;transform:scale({SCALE});"
-                    f"background:url({image('Skin_Battle_Misc.png')}) -91px -74px'></div></div>")
-    print(f"cursore nemico: celle {cells}, {elapsed:.2f} s")
+def live_effects(server, html):
+    """[Letto + Verificato in gioco] Effetti vivi (`Assets/Effects`): sistema `0x002f6148` (`0x001b1500`), istanze da 0x24 byte a
+    `+0x10..+0x14` ([Verificato] 5 voci con definizioni `SwapGemAI`, `SwapGem`, `MoveGemAI_1`): `+0` attiva, `+4` definizione (nome
+    UTF-16 a `+0`; 48 definizioni da 0x158 byte a `+0`), `+8` nascita (ms), `+0xc/+0x10` posizione, relativa alla griglia
+    (`0x001ad8a8`: x = colonna*50+25, y = riga*50-25). Lanciati da `0x001b1c78`: `SpellSelectGem0` alla scelta (0x00112970),
+    `SpellSelectGem0` e `SpellSelectGem1` allo scambio (0x001138a8), `SpellDeselectGem` all'annullamento, `MoveGemAI_0/1` per
+    la mossa del nemico (0x001aa1d8). Si mostra lo stato a `ora - nascita`. [Da chiarire] se tutti gli effetti usano la
+    griglia come origine."""
+    now = server.word(0x318E48)
+    system = server.word(0x2F6148)
+    for entry in vector(server, system + 0x10, 0x24):
+        if not entry[0]:
+            continue
+        definition, born, x, y = struct.unpack_from("<Iiii", entry, 4)
+        name = wide_string(server, server.word(definition))
+        if not name or not (Path("analysis/pak/Assets/Effects") / f"{name}.xml").exists():
+            continue
+        elapsed = (now - born) / 1000
+        layers = effect_snapshot(name, elapsed, GRID_X + x, GRID_Y + y)
+        html.extend(layers)
+        if layers:
+            print(f"effetto {name} a {elapsed:.2f} s in ({x}, {y})")
 
 
 BOLT_GROUPS = (2, 1, 1, 0, 0)  # [Letto] 0x002c03b8: tipo di striscia di ognuna delle 5 spezzate di una saetta
@@ -722,7 +710,7 @@ def main():
     for side in range(2):
         panel(server, html, side, server.read(record_address(server, side), 0xA8))
     cursor(server, html, cells)
-    enemy_cursor(server, html, grid)
+    live_effects(server, html)
     surroundings(server, html)
     lightning(server, html)
     if not WIDE:
