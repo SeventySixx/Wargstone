@@ -63,9 +63,14 @@ def wide_string(server, address):
     """Stringa a 16 bit del gioco."""
     if not address:
         return ""
-    data = server.read(address, 128)
-    codes = struct.unpack("<64H", data)
-    return "".join(map(chr, codes[:codes.index(0) if 0 in codes else 64]))
+    text_ = []
+    while len(text_) < 2048:
+        codes = struct.unpack("<64H", server.read(address + 2 * len(text_), 128))
+        if 0 in codes:
+            text_ += codes[:codes.index(0)]
+            break
+        text_ += codes
+    return "".join(map(chr, text_))
 
 
 def table(server, singleton):
