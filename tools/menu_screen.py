@@ -12,7 +12,8 @@ Uso: py -3.11 tools/menu_screen.py            (scrive analysis/ui/menu.html)
 0x00234d08 e 0x00234cc0), +0x24 testo, +0x28 nome, +0x60 vtable. Le grafiche e i caratteri hanno il proprio nome a
 +0, lo stesso di `Assets.xml`. I disegni per classe sono la voce 31 delle vtable (nomi originali dall'RTTI).
 Delle grafiche disegnate dal programma (`UserGraphic`) sono ricostruiti il fondo in dissolvenza, la nebbia, la
-scheda dell'eroe e la sua lista; le altre sono elencate (quelle della battaglia le disegna battle_screen.py).
+scheda dell'eroe e la sua lista, la mappa e il riquadro delle missioni (map_draw.py) e le particelle; le altre sono
+elencate (quelle della battaglia le disegna battle_screen.py).
 """
 import functools
 import re
@@ -22,6 +23,7 @@ import time
 from pathlib import Path
 
 import battle_screen as battle
+from map_draw import campaign_map, current_hero, quest_box
 from pcsx2_watch_gold import DebugServer
 from xml_binary import load, to_text
 
@@ -102,19 +104,6 @@ def mist(server, html, x, y, width, height):
         for left in (cx - 1566, cx):
             for top in (cy - 968, cy):
                 stretched(html, url, (1, 1, 254, 254), (total_w, total_h), x + left, y + top, 1566, 968, alpha / 255)
-
-
-def current_hero(server):
-    """[Letto] 0x001a1920 e 0x0016e5a0: la chiave in *0x002fa648 nella mappa del singleton 0x002f5ad0 (+4 testa; nodi:
-    +8 sinistra, +0xc destra, +0x10 chiave, +0x14 personaggio)."""
-    key = server.word(0x2FA648)
-    node = server.word(server.word(server.word(0x2F5AD0) + 4) + 4)
-    while node:
-        other = server.word(node + 0x10)
-        if other == key:
-            return server.word(node + 0x14)
-        node = server.word(node + (8 if key < other else 0xC))
-    return 0
 
 
 def blit(html, bitmap, source, x, y, width, height=None, opacity=1.0):
@@ -212,7 +201,9 @@ def hero_details(server, html, x, y, width, height):
 
 
 USER_GRAPHICS = {"img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
-                 "img_small_hero": hero_header, "img_herodetails": hero_details}
+                 "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
+                 "img_questpic": quest_box,
+                 "img_psys": lambda server, html, *_: battle.particles(server, html)}
 
 
 def graphic(server, html, missing, address, x, y, width, height):
