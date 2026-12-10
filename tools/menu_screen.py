@@ -2,6 +2,10 @@
 """Ridisegna in HTML i menu aperti, leggendo dal gioco in esecuzione su PCSX2 l'albero delle finestre.
 
 Uso: py -3.11 tools/menu_screen.py            (scrive analysis/ui/menu.html)
+     py -3.11 tools/menu_screen.py --list     (elenca anche i widget nominati)
+     py -3.11 tools/menu_screen.py --watch    (a ogni pagina dell'eroe aperta salva la RAM in analysis/ui/ram/;
+                                               restare su ciascuna una ventina di secondi; Ctrl+C per finire)
+     py -3.11 tools/menu_screen.py --ram FILE (ridisegna da una RAM salvata in analysis/ui/FILE.html)
 
 [Letto] La finestra comune sta in *0x002f7264; i figli si disegnano da +0x1c seguendo il fratello +0x10. Finestra:
 +0 visibile (byte), +6 stato (16 bit), +8..+0xe x, y, larghezza, altezza (x e y relative al genitore +0x20,
@@ -14,6 +18,7 @@ import functools
 import re
 import struct
 import sys
+import time
 from pathlib import Path
 
 import battle_screen as battle
@@ -192,6 +197,8 @@ def hero_details(server, html, x, y, width, height):
             battle.text(html, string(text1), x + 225, top, "center", "font_system_yellow")
             continue
         font = ("font_system_green" if green else "font_system" if grey or kind < 0 else "font_system_red")
+        if first + row == chosen and server.word(0x34145C) == 1:
+            font = "font_system"  # [Letto] con il gamepad la riga scelta è sempre chiara
         battle.text(html, string(text1), x + name_x, top, "left", font)
         value = string(text2)
         battle.text(html, value, x + second_x, top, "left", font)
@@ -292,11 +299,16 @@ def window(server, html, missing, address, ox, oy, names):
         indent = half(0x90) + 4
         label(server, html, word(0x84), value, x + indent, y + half(0x8C), width - indent, word(0x88))
     elif kind == VERTICAL_SCROLLBAR:  # [Letto] 0x002323c8: binario, frecce e cursore quadrato (+0x98 di lato)
-        side = half(0x98)
+        side, pressed, enabled = half(0x98), half(0x9A), raw[1]
+        value_, low, high = (struct.unpack_from("<i", raw, offset)[0] for offset in (0x88, 0x8C, 0x90))
+        up = 0x70 if pressed == 0 else 0x6C if low < value_ and enabled else 0x74
+        down = 0x7C if pressed == 4 else 0x78 if value_ < high and enabled else 0x80
         graphic(server, html, missing, word(0x64), x, y + side, width, height - 2 * side)
-        graphic(server, html, missing, word(0x70), x, y, side, side)
-        graphic(server, html, missing, word(0x7C), x, y + height - side, side, side)
-        graphic(server, html, missing, word(0x68), x, y + half(0xB8) - struct.unpack_from("<h", raw, 10)[0], side, side)
+        graphic(server, html, missing, word(up), x, y, side, side)
+        graphic(server, html, missing, word(down), x, y + height - side, side, side)
+        if state != 3 and enabled:
+            thumb = y + half(0xB8) - struct.unpack_from("<h", raw, 10)[0]
+            graphic(server, html, missing, word(0x68), x, thumb, side, side)
     elif kind == GAMEPAD_BUTTON and state == 0:
         graphic(server, html, missing, word(0x68), x, y, half(0x7C), height)
         label(server, html, word(0x74), value, x + half(0x80), y + half(0x7E), width - half(0x80), word(0x78))
@@ -306,14 +318,61 @@ def window(server, html, missing, address, ox, oy, names):
         child = server.word(child + 0x10)
 
 
-def main():
+class Ram:
+    """Una copia dei 32 MB della memoria EE, con le stesse letture di `DebugServer`."""
+
+    def __init__(self, path):
+        self.data = Path(path).read_bytes()
+
+    def read(self, address, length):
+        return self.data[address:address + length]
+
+    def word(self, address):
+        return struct.unpack_from("<I", self.data, address)[0]
+
+
+def watch():
+    """Salva la memoria ogni volta che la lista dell'eroe mostra una pagina non ancora vista."""
     server = DebugServer()
+    folder = Path("analysis/ui/ram")
+    folder.mkdir(parents=True, exist_ok=True)
+    seen = []
+
+    def page():
+        items = server.word(HERO_DETAILS + 0x68)
+        first = server.word(items) if items else 0
+        return battle.wide_string(server, first) if first else ""
+
+    shown = None
+    while len(seen) < 9:
+        name = page()
+        if name != shown:
+            shown = name
+            print(f"pagina aperta: {ascii(name)}", flush=True)
+        time.sleep(1)
+        if name and name not in seen and page() == name:
+            data = b"".join(server.read(address, 0x10000) for address in range(0, 0x2000000, 0x10000))
+            if page() != name:
+                continue  # pagina cambiata durante la copia
+            seen.append(name)
+            (folder / f"hero{len(seen)}.bin").write_bytes(data)
+            print(f"salvata hero{len(seen)}.bin: {ascii(name)}", flush=True)
+
+
+def main():
+    if "--watch" in sys.argv:
+        watch()
+        return
+    if "--ram" in sys.argv:
+        file = Path(sys.argv[sys.argv.index("--ram") + 1])
+        server, out = Ram(file), Path(f"analysis/ui/{file.stem}.html")
+    else:
+        server, out = DebugServer(), Path("analysis/ui/menu.html")
     html = ["<!DOCTYPE html><meta charset='utf-8'><title>Menu</title>",
             "<body style='margin:0;background:#000'><div style='position:relative;width:1024px;height:768px;"
             "overflow:hidden'>", battle.colour_filters()]
     missing, names = [], []
     window(server, html, missing, server.word(ROOT_WINDOW), 0, 0, names)
-    out = Path("analysis/ui/menu.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(html) + "</div>", encoding="utf-8")
     if "--list" in sys.argv:
