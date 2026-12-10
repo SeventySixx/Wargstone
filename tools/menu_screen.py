@@ -7,8 +7,8 @@ Uso: py -3.11 tools/menu_screen.py            (scrive analysis/ui/menu.html)
 +0 visibile (byte), +6 stato (16 bit), +8..+0xe x, y, larghezza, altezza (x e y relative al genitore +0x20,
 0x00234d08 e 0x00234cc0), +0x24 testo, +0x28 nome, +0x60 vtable. Le grafiche e i caratteri hanno il proprio nome a
 +0, lo stesso di `Assets.xml`. I disegni per classe sono la voce 31 delle vtable (nomi originali dall'RTTI).
-Delle grafiche disegnate dal programma (`UserGraphic`) sono ricostruiti solo il fondo in dissolvenza e la nebbia;
-le altre sono elencate a schermo (quelle della battaglia le disegna battle_screen.py).
+Delle grafiche disegnate dal programma (`UserGraphic`) sono ricostruiti il fondo in dissolvenza, la nebbia, la
+scheda dell'eroe e la sua lista; le altre sono elencate (quelle della battaglia le disegna battle_screen.py).
 """
 import functools
 import re
@@ -23,6 +23,8 @@ from xml_binary import load, to_text
 ROOT_WINDOW = 0x2F7264
 STATIC_ICON, STATIC_STRING, GAMEPAD_BUTTON = 0x2CC6D0, 0x2CC808, 0x2CB638
 BUTTON, TEXT_BUTTON = 0x2CB8C0, 0x2CCA80
+CHECK_BOX, VERTICAL_SCROLLBAR = 0x2CBA00, 0x2CC440
+HERO_DETAILS = 0x2F9318  # dati della lista di `img_herodetails`
 
 
 @functools.cache
@@ -97,7 +99,113 @@ def mist(server, html, x, y, width, height):
                 stretched(html, url, (1, 1, 254, 254), (total_w, total_h), x + left, y + top, 1566, 968, alpha / 255)
 
 
-USER_GRAPHICS = {"img_backdrop_fading": backdrop_fading, "img_mist": mist}
+def current_hero(server):
+    """[Letto] 0x001a1920 e 0x0016e5a0: la chiave in *0x002fa648 nella mappa del singleton 0x002f5ad0 (+4 testa; nodi:
+    +8 sinistra, +0xc destra, +0x10 chiave, +0x14 personaggio)."""
+    key = server.word(0x2FA648)
+    node = server.word(server.word(server.word(0x2F5AD0) + 4) + 4)
+    while node:
+        other = server.word(node + 0x10)
+        if other == key:
+            return server.word(node + 0x14)
+        node = server.word(node + (8 if key < other else 0xC))
+    return 0
+
+
+def blit(html, bitmap, source, x, y, width, height=None, opacity=1.0):
+    """Un ritaglio di una bitmap nominata, steso su un quadrato (o sulla misura data)."""
+    url, total_w, total_h = picture(bitmap)
+    stretched(html, url, source, (total_w, total_h), x, y, width, height or width, opacity)
+
+
+def hero_header(server, html, x, y, width=None, height=None):
+    """[Letto] 0x001a19e0 (`img_small_hero`): nome, ritratto, classe, livello, oro, esperienza e soglia seguente."""
+    hero = current_hero(server)
+    if not hero:
+        return
+    word = lambda offset: server.word(hero + offset)
+    string = lambda address: battle.wide_string(server, address)
+    battle.text(html, string(word(4)), x + 10, y + 9, "left", "font_button")
+    blit(html, "bmp_characterbg", (0, 0, 128, 128), x + 20, y + 57, 85)
+    portrait = string(word(8)).split(chr(92))[-1]
+    if portrait:
+        battle.sprite(html, portrait, 0, 0, 256, 256, x + 20, y + 57, 85, 85)
+    profession = struct.unpack("<h", server.read(hero + 0x1AC, 2))[0]
+    entry = battle.table(server, battle.GP - 0x7740) + profession * 0x174
+    name = battle.italian(string(server.word(entry)), "StandardProfessionsText")
+    level = word(0x54)
+    battle.text(html, name, x + 130, y + 56, "left", "font_system")
+    battle.text(html, f"Livello: {level}", x + 130, y + 79, "left", "font_system")
+    blit(html, "bmp_skin_dlgchar", (494, 269, 18, 18), x + 130, y + 107, 20)
+    blit(html, "bmp_skin_dlgchar", (494, 288, 18, 18), x + 260, y + 107, 20)
+    battle.text(html, word(0x80), x + 152, y + 102, "left", "font_system")
+    battle.text(html, word(0x58), x + 282, y + 104, "left", "font_system")
+    # [Letto] cHero::vf21 (0x00189d00): soglia del livello seguente nella professione, +0x50 + 4 * livello (fino al 50)
+    if level < 50:
+        threshold = server.word(entry + 0x50 + 4 * (level + 1))
+        battle.text(html, battle.italian("[NEXTLEVEL_N]").replace("%d", str(threshold)), x + 380, y + 124,
+                    "right", "font_small_dark")
+
+
+def hero_sheet(server, html, x, y, width, height):
+    """[Letto] 0x001a20d0 (`img_large_hero`): l'intestazione, le sette abilità e battaglie e vittorie. [Ipotesi] i
+    valori sono quelli base (+0x34): il gioco li passa da un metodo che può aggiungere bonus (0x001868e0)."""
+    hero = current_hero(server)
+    if not hero:
+        return
+    hero_header(server, html, x, y)
+    skills = struct.unpack("<7i", server.read(hero + 0x34, 28))
+    keys = ("EARTHMASTERY", "FIREMASTERY", "AIRMASTERY", "WATERMASTERY", "BATTLE", "CUNNING", "MORALE")
+    rows = (157, 177, 197, 217, 242, 262, 282)
+    icons = (161, 181, 201, 221, 246, 266, 286)
+    for i, key in enumerate(keys):
+        blit(html, "bmp_charicons", (32 * i, 0, 32, 32), x + 15, y + icons[i], 20)
+        battle.text(html, battle.italian(f"[{key}]"), x + 36, y + rows[i], "left", "font_system")
+        battle.text(html, skills[i], x + 280, y + rows[i], "left", "font_system")
+    for key, offset, top in (("BATTLES_N", 0x1AE, 322), ("VICTORIES_N", 0x1B0, 342)):
+        value = struct.unpack("<h", server.read(hero + offset, 2))[0]
+        battle.text(html, battle.italian(f"[{key}]").replace("%d", str(value)), x + 14, y + top, "left",
+                    "font_small_dark")
+
+
+def hero_details(server, html, x, y, width, height):
+    """[Letto] 0x0012ba10 (`img_herodetails`), dati a 0x002f9318: +0x50 prima voce, +0x54 voci visibili, +0x58 scelta,
+    +0x5c/+0x60/+0x64 colonne, +0x68 voci da 0x30 byte (+0/+4/+8 testi, +0xc -1 = titolo, +0x10/+0x11 colore,
+    +0x14 bitmap e +0x18 ritaglio dell'icona, +0x20..+0x2c quattro grafiche). Il riquadro di aiuto non è disegnato."""
+    first, count, chosen, icon_x = struct.unpack("<4i", server.read(HERO_DETAILS + 0x50, 16))
+    name_x, _, second_x = struct.unpack("<3H", server.read(HERO_DETAILS + 0x60, 6))
+    items = server.word(HERO_DETAILS + 0x68)
+    for row in range(count):
+        raw = server.read(items + (first + row) * 0x30, 0x30)
+        text1, text2, text3, kind = struct.unpack_from("<3Ii", raw, 0)
+        grey, green, bitmap = raw[0x10], raw[0x11], struct.unpack_from("<I", raw, 0x14)[0]
+        top = y + row * 26 + 8
+        string = lambda address: battle.wide_string(server, address) if address else ""
+        if first + row == chosen:  # [Ipotesi] altezza e opacità della barra di selezione
+            blit(html, "bmp_skin_battlemisc", (0, 206, 200, 50), x - 12, top - 2, 400, 26, 0.5)
+        if bitmap:
+            source = struct.unpack_from("<4h", raw, 0x18)
+            tag = string(server.word(bitmap))
+            if tag in assets()[0]:
+                blit(html, tag, source, x + icon_x + 2, top - 3, 24)
+        if kind == -1:
+            battle.text(html, string(text1), x + 225, top, "center", "font_system_yellow")
+            continue
+        font = ("font_system_green" if green else "font_system" if grey or kind < 0 else "font_system_red")
+        battle.text(html, string(text1), x + name_x, top, "left", font)
+        value = string(text2)
+        battle.text(html, value, x + second_x, top, "left", font)
+        table_, _ = battle.glyphs(battle.fonts()[font]["file"].split(chr(92))[-1])
+        pen = x + second_x + sum(table_.get(ord(c), table_[ord("?")])["trailing"] for c in value) + 4
+        for address in struct.unpack_from("<4I", raw, 0x20):
+            if address:
+                graphic(server, html, [], address, pen, top + 1, 24, 24)
+                pen += 26
+        battle.text(html, string(text3), pen, top, "left", font)
+
+
+USER_GRAPHICS = {"img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
+                 "img_small_hero": hero_header, "img_herodetails": hero_details}
 
 
 def graphic(server, html, missing, address, x, y, width, height):
@@ -136,7 +244,7 @@ def wrap(value, font, width):
                 longer = word
             line = longer
         lines.append(line)
-    return lines, max(g["height"] for g in table_.values())
+    return lines
 
 
 def label(server, html, font_address, value, x, y, width, flags):
@@ -149,14 +257,15 @@ def label(server, html, font_address, value, x, y, width, flags):
         return
     align = "center" if flags & 4 else "right" if flags & 2 else "left"
     anchor = x + {"left": 0, "center": width // 2, "right": width}[align]
-    lines, height = wrap(value, font, width)
+    lines = wrap(value, font, width)
+    height = struct.unpack("<h", server.read(server.word(font_address + 0x10) + 6, 2))[0]  # altezza di riga
     for i, line in enumerate(lines):
         if line:
             battle.text(html, line, anchor, y + i * height, align, font)
 
 
 def window(server, html, missing, address, ox, oy, names):
-    raw = server.read(address, 0x90)
+    raw = server.read(address, 0xC0)
     if not raw[0]:
         return
     state, x, y, width, height = struct.unpack_from("<5h", raw, 6)
@@ -176,6 +285,18 @@ def window(server, html, missing, address, ox, oy, names):
             graphic(server, html, missing, word(0x6C + 4 * state), x, y, width, height)
         if kind == TEXT_BUTTON:
             label(server, html, word(0x84), value, x, y + half(0x8C) + 1 + (state == 2), width, word(0x88))
+    elif kind == CHECK_BOX:  # [Letto] 0x00225708: grafiche per stato (spenta o accesa), testo dopo la casella
+        base = 0x94 if word(0x34) else 0x6C
+        if 0 <= state <= 3:
+            graphic(server, html, missing, word(base + 4 * state), x, y, half(0x90), height)
+        indent = half(0x90) + 4
+        label(server, html, word(0x84), value, x + indent, y + half(0x8C), width - indent, word(0x88))
+    elif kind == VERTICAL_SCROLLBAR:  # [Letto] 0x002323c8: binario, frecce e cursore quadrato (+0x98 di lato)
+        side = half(0x98)
+        graphic(server, html, missing, word(0x64), x, y + side, width, height - 2 * side)
+        graphic(server, html, missing, word(0x70), x, y, side, side)
+        graphic(server, html, missing, word(0x7C), x, y + height - side, side, side)
+        graphic(server, html, missing, word(0x68), x, y + half(0xB8) - struct.unpack_from("<h", raw, 10)[0], side, side)
     elif kind == GAMEPAD_BUTTON and state == 0:
         graphic(server, html, missing, word(0x68), x, y, half(0x7C), height)
         label(server, html, word(0x74), value, x + half(0x80), y + half(0x7E), width - half(0x80), word(0x78))
