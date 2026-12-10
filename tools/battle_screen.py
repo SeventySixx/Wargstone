@@ -389,8 +389,9 @@ def animation(html, number, name, frames, size, drawn, x, y, millis):
                 f"animation:a{number} {len(frames) * millis}ms step-end infinite'></div>")
 
 
-def surroundings(server, html):
-    """Segnalino del turno ([Letta] 0x00114000), turni da saltare, titolo, numero del turno e tasti L1/R1."""
+def turn_marker(server, html):
+    """Segnalino del turno ([Letta] 0x00114000). Va sopra particelle e messaggi: il gioco disegna i widget di
+    `Screens/ps2/GameMenu.xml` dall'ultimo al primo ([Ipotesi], confermata dallo screenshot di inizio battaglia)."""
     side = current_side(server)
     left = (393, 506)[side]
     glow = [(216 + 65 * i, 216) for i in (0, 1, 2, 3, 2, 1)]  # anim_shieldglow
@@ -399,6 +400,9 @@ def surroundings(server, html):
         shield = [(173 + 33 * i, 33 * side) for i in range(9)]  # anim_shieldgreen o anim_shieldred
         animation(html, 1, "Skin_Battle_Misc.png", shield, 32, 32, left + 48, 120, 90)
 
+
+def surroundings(server, html):
+    """Turni da saltare, titolo, numero del turno (o testo di avvio) e tasti L1/R1."""
     turns = server.word(gp_global(server, 0x183E18))
     for player, x in enumerate((110, 996) if WIDE else (56, 728)):
         missed = server.word(turns + 0x10 + 4 * player)
@@ -408,7 +412,16 @@ def surroundings(server, html):
     kind = server.word(server.word(gp_global(server, 0x165AB8)))
     if kind in BATTLE_TITLES:
         text(html, italian(BATTLE_TITLES[kind]), 614 if WIDE else 512, 38 if WIDE else 618, "center", "font_button")
-    text(html, italian("[TURNN]").replace("%d", str(server.word(turns + 0x28))),
+    # [Letto] 0x0011128c..0x001113dc: al turno 0 `[STARTINGGAME]`; con `+0x84` del menu (scelta del bersaglio di un
+    # incantesimo, [Ipotesi]) il suggerimento per annullare; altrimenti `[TURNN]`
+    turn = server.word(turns + 0x28)
+    if turn == 0:
+        line = italian("[STARTINGGAME]")
+    elif server.word(0x2F9098 + 0x84):
+        line = italian("[RCLICKCANCELSPELL_GP]")
+    else:
+        line = italian("[TURNN]").replace("%d", str(turn))
+    text(html, line,
          614 if WIDE else 512, 692 if WIDE else 654, "center")
     buttons = ((285, 166), (880, 205)) if WIDE else ((310, 166), (682, 205))
     for x, source in buttons:  # in 16:9 le icone sono 62x28
@@ -550,12 +563,12 @@ def messages(server, html):
     """[Letto] Messaggi di testo («+4», «Turno extra»...): lista di GameMenu (`0x002f9098`) a `+0x54..+0x58`, voci da 0x34
     byte, riempite da 0x00115d10 e mosse da 0x00116be8; disegnate da 0x00116fc0 (tipo 0) con 0x002296e8(carattere, x, y,
     testo, trasparenza). Voce: +0 tipo, +4 testo, +8 colore, +0x1c/+0x20 posizione attuale (x = CENTRO del testo, y = alto; [Verificato] su
-    «Ululato» a x = 512), +0x2c trasparenza 0..255, resa come min(valore/128, 1) (0x80 = 1 nel GS: [Verificato a occhio]). Durano 2,6 s: scendono di 80 punti («+N») o salgono, e dalla metà si
+    «Ululato» a x = 512), +0x2c trasparenza 0..255, resa come valore/255. Durano 2,6 s: scendono di 80 punti («+N») o salgono, e dalla metà si
     dissolvono. Tipi 1..10 (fasce e cerchi): `banner` e `resisted` (0x00116498 li crea nella stessa lista)."""
     for entry in vector(server, 0x2F9098 + 0x54, 0x34):
         kind, string, colour = struct.unpack_from("<iIi", entry, 0)
         x, y, alpha = struct.unpack_from("<2i", entry, 0x1C) + struct.unpack_from("<i", entry, 0x2C)
-        opacity = min(alpha / 128, 1)
+        opacity = alpha / 255  # [Verificato] misurato sui pixel (testi «+N», fasce e cerchi): non il doppio del GS
         if kind == 0 and 0 <= colour < len(MESSAGE_FONTS):
             text(html, wide_string(server, string), x, y, "center", MESSAGE_FONTS[colour], opacity)
         elif kind in BANNERS:
@@ -587,7 +600,7 @@ def banner(html, kind, x, y, opacity):
 def resisted(html, kind, x, y, alpha, opacity):
     """[Letto] 0x00116fc0 e 0x00117488 (tipi 7..10): il cerchio ha lato `512 - trasparenza` (cresce mentre si dissolve:
     la dissolvenza parte subito, `+0x30` = nascita) e ruota di `trasparenza/255` radianti (antiorari); sotto il cerchio,
-    centrato, `[SPELLRESISTED]` con la stessa trasparenza. Non verificato in gioco."""
+    centrato, `[SPELLRESISTED]` con la stessa trasparenza. [Verificato] il tipo 8 contro uno screenshot."""
     sx, sy, font = RESIST_RINGS[kind]
     side = 512 - alpha
     html.append(f"<div style='position:absolute;left:{x - side / 2}px;top:{y - side / 2}px;width:{side}px;height:{side}px;"
@@ -716,6 +729,33 @@ def pillarbox(inner):
             + inner[2:] + ["</div>"])
 
 
+GRAVITY_VTABLE = 0x2CA0E8  # cGemMovementGravity
+XY_VTABLES = (0x2CA0B0, 0x2CA078, 0x2CA040)  # cGemMovementSwap, cGemMovementIllegal, cGemMovementManaDrain
+
+
+def gem_offsets(server):
+    """[Letto] 0x001ad920, 0x001a8148: le gemme in movimento hanno un oggetto nel gestore `*(gp-0x7258)` (vettore di
+    puntatori; `+0` colonna, `+4` riga, `+0xc` vtable) che sposta il disegno dalla cella di arrivo: la caduta solo in
+    verticale (float `+0x10`), scambio, mossa illecita e prosciugamana in x e y (`+0x10`, `+0x14`).
+    La caduta è [Verificata] a occhio (inizio battaglia); gli altri movimenti no."""
+    manager = server.word(gp_global(server, 0x1A7C08))
+    offsets = {}
+    if not manager:
+        return offsets
+    for entry in vector(server, manager, 4):
+        address = struct.unpack("<I", entry)[0]
+        if not address:
+            continue
+        data = server.read(address, 0x18)
+        column, row, _, vtable = struct.unpack_from("<2i2I", data, 0)
+        x, y = struct.unpack_from("<2f", data, 0x10)
+        if vtable == GRAVITY_VTABLE:
+            offsets[column, row] = (0, int(x))
+        elif vtable in XY_VTABLES:
+            offsets[column, row] = (int(x), int(y))
+    return offsets
+
+
 def main():
     if "--wide" in sys.argv:
         use_wide()
@@ -734,17 +774,19 @@ def main():
     else:
         html.append("<img src='../png/Assets/Skin/ps2/Skin_Backdrop_Battle.png.png' "
                     "style='position:absolute;width:1024px'>")
-    for row in range(1, 9):
+    offsets = gem_offsets(server)
+    for row in range(9):  # la riga 0 è fuori dalla griglia: si vede solo mentre le gemme entrano
         letters = []
         for column in range(8):
             gem = cells[column * 72 + row * 8]
             letters.append(str(gem))
             rect = source_rect(gem)
-            if rect is None:
+            if rect is None or (row == 0 and (column, row) not in offsets):
                 continue
             x, y, size, drawn, inset = rect
-            html.append(f"<div style='position:absolute;left:{GRID_X + column * CELL + inset * SCALE}px;"
-                        f"top:{GRID_Y + (row - 1) * CELL + inset * SCALE}px;width:{size}px;height:{size}px;"
+            dx, dy = offsets.get((column, row), (0, 0))
+            html.append(f"<div style='position:absolute;left:{GRID_X + column * CELL + (inset + dx) * SCALE}px;"
+                        f"top:{GRID_Y + (row - 1) * CELL + (inset + dy) * SCALE}px;width:{size}px;height:{size}px;"
                         f"background:url(../png/Assets/Skin/Skin_Gems_Grid.png.png) -{x}px -{y}px;"
                         f"transform-origin:0 0;transform:scale({drawn * SCALE / size})'></div>")
         print(" ".join(f"{g:>2}" for g in letters))
@@ -757,6 +799,7 @@ def main():
     if not WIDE:
         particles(server, html)
     messages(server, html)
+    turn_marker(server, html)
     out = Path("analysis/ui/battle_wide.html" if WIDE else "analysis/ui/battle.html")
     if "--pillarbox" in sys.argv:  # anteprima 1366x768: [Pianificato] battaglia 4:3 al centro, bordi con i pilastri
         out = Path("analysis/ui/battle_1366.html")
