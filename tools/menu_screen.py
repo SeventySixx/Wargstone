@@ -200,7 +200,32 @@ def hero_details(server, html, x, y, width, height):
         battle.text(html, string(text3), pen, top, "left", font)
 
 
-USER_GRAPHICS = {"img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
+def location_popup(server, html, *_):
+    """[Letto] 0x00101fc8 (`img_campaignpopup`): pezzi già posizionati a 0x002f81a8 (+0x50 quanti, 0x90 byte l'uno da
+    +0x54: tipo, x, y, larghezza, altezza, +0xf scelto, +0x10 testo). Tipi 9..11 cornice; 0..8 voci con icona."""
+    count = struct.unpack("<h", server.read(0x2F81F8, 2))[0]
+    for i in range(count):
+        entry = 0x2F81FC + i * 0x90
+        kind, x, y, width, height = struct.unpack("<i4h", server.read(entry, 12))
+        item = kind < 9
+        top, tall = (461 if server.read(entry + 0xF, 1)[0] else 434, 26) if item else (396 + 16 * (kind - 9), height)
+        # la barra delle voci, alta 26, è stirata sull'altezza della voce (nono argomento di 0x001f6ba0, [Verificato])
+        if width == 256:
+            blit(html, "bmp_skin_buttmisc", (256, top, 256, tall), x, y, 256, height)
+        else:  # sinistra, centro ripetuto, destra
+            middle = (width >> 6) - 3
+            blit(html, "bmp_skin_buttmisc", (256, top, 128, tall), x, y, 128, height)
+            for n in range(middle):
+                blit(html, "bmp_skin_buttmisc", (384, top, 64, tall), x + 128 + 64 * n, y, 64, height)
+            blit(html, "bmp_skin_buttmisc", (448, top, 64, tall), x + 128 + 64 * max(middle, 0), y, 64, height)
+        if item:
+            icon = (256, 281, 306, 331, 356, 381, 406, 431, 456)[kind]
+            blit(html, "bmp_skin_buttmisc", (icon, 488, 24, 24), x + 12, y + 2, 24, 24)
+            battle.text(html, battle.wide_string(server, entry + 0x10), x + 40, y - 1, "left", "font_button")
+
+
+USER_GRAPHICS = {"img_campaignpopup": location_popup,
+                 "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
                  "img_questpic": quest_box,
                  "img_psys": lambda server, html, *_: battle.particles(server, html)}

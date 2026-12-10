@@ -148,6 +148,7 @@ def roads(server, html, objects, cx, cy):
         width = struct.unpack("<f", server.read(0x2F645C + 4 * state, 4))[0]
         colour = server.word(0x2F6450 + 4 * state)
         alpha, rgb = min((colour >> 24) / 128, 1), colour & 0xFFFFFF  # per le linee 128 è pieno ([Verificato])
+        width = max(width, 1.6)  # [Ipotesi] il minimo è un pixel del GS (640 di larghezza), non un punto del gioco
         html.append(f"<line x1='{x1 - cx}' y1='{y1 - cy}' x2='{x2 - cx}' y2='{y2 - cy}' stroke='#{rgb:06x}' "
                     f"stroke-opacity='{alpha:.3f}' stroke-width='{width}'/>")
     html.append("</svg>")
