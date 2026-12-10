@@ -518,8 +518,8 @@ def bolt_segment(html, kind, a, b, colour, variant):
     """[Letto + Verificato in gioco] 0x00115800: striscia verticale `kind` (variante 0..3) lunga 1,4 volte il segmento,
     con l'angolo di pi/2 - atan2(ay - by, ax - bx) (rotazione antioraria, come nel motore) attorno al centro, a
     `a + 0,3 (b - a)` (angolo in alto a sinistra a + dx/2 - larghezza/2 - dx/5, verificato su A = (437, 221),
-    B = (372, 205): posizione (402, 176), lunghezza 93, angolo 1,329). Il colore (R, G, B, A) moltiplica la striscia
-    (0x80 = neutro): qui resa come luminosità."""
+    B = (372, 205): posizione (402, 176), lunghezza 93, angolo 1,329). Il colore ARGB dello strato moltiplica la striscia
+    e la sua opacità, con 255 = neutro ([Verificato] misurato sui pixel; filtro `bolt<colore>` di `lightning`)."""
     (ax, ay), (bx, by) = a, b
     sx, sy, width = BOLT_STRIPS[kind](variant)
     length = int(1.4 * math.hypot(ax - bx, ay - by))
@@ -529,10 +529,9 @@ def bolt_segment(html, kind, a, b, colour, variant):
     top = ay + toward_zero(by - ay, 2) - 40 - toward_zero(by - ay, 5)
     angle = math.pi / 2 - math.atan2(ay - by, ax - bx)
     scale = length / 80
-    bright = min(colour & 0xFF, (colour >> 8) & 0xFF, (colour >> 16) & 0xFF) / 128
     html.append(f"<div style='position:absolute;left:{left}px;top:{top}px;width:{width}px;height:{length}px;"
                 f"background:url({image('Skin_Buttons_Misc.png')}) -{sx}px -{sy * scale:.2f}px/512px {512 * scale:.2f}px;"
-                f"transform:rotate({-angle:.4f}rad);filter:brightness({bright:.2f})'></div>")
+                f"transform:rotate({-angle:.4f}rad);filter:url(#bolt{colour:08x})'></div>")
 
 
 def lightning(server, html):
@@ -547,6 +546,11 @@ def lightning(server, html):
             continue
         count = struct.unpack_from("<i", entry, 0x208)[0]
         colours = struct.unpack_from("<5I", entry, 0x20C)
+        for colour in set(colours):
+            alpha, red, green, blue = (((colour >> shift) & 0xFF) / 255 for shift in (24, 16, 8, 0))
+            html.append(f"<svg width='0' height='0' style='position:absolute'><filter id='bolt{colour:08x}' "
+                        "color-interpolation-filters='sRGB'><feColorMatrix type='matrix' values='"
+                        f"{red:.3f} 0 0 0 0 0 {green:.3f} 0 0 0 0 0 {blue:.3f} 0 0 0 0 0 {alpha:.3f} 0'/></filter></svg>")
         for group, kind in enumerate(BOLT_GROUPS):
             values = struct.unpack_from("<48h", entry, 0x28 + 0x60 * group)
             points = list(zip(values[0::2], values[1::2]))[:count]
@@ -620,7 +624,7 @@ function draw(canvas, additive) {
   const gl = canvas.getContext('webgl', { premultipliedAlpha: false, antialias: false });
   const prog = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, 'attribute vec2 a;attribute vec2 u;attribute vec4 c;varying vec2 vu;varying vec4 vc;void main(){vu=u;vc=c;gl_Position=vec4(a.x/512.0-1.0,1.0-a.y/384.0,0.0,1.0);}'],
-      [gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D t;varying vec2 vu;varying vec4 vc;void main(){vec4 x=texture2D(t,vu)*vc*2.0;gl_FragColor=clamp(x,0.0,1.0);}']]) {
+      [gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D t;varying vec2 vu;varying vec4 vc;void main(){vec4 x=texture2D(t,vu)*vc;gl_FragColor=clamp(x,0.0,1.0);}']]) {
     const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(prog, sh); }
   gl.linkProgram(prog); gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -659,8 +663,8 @@ def particles(server, html):
     +0x94 nome della texture, +0xa1/+0xa2 colore e dimensione presi dalla particella, +0xc4 fermo, +0xc5 fusione
     (0 normale, altrimenti additiva), +0xc6 passi di scia. Particella (elenco concatenato a +0x54): +4 posizione,
     +0x2c velocità, +0x40 dimensione, +0x44 r,g,b,a. Mondo: 100 punti per unità, y verso l'alto. Il colore del vertice
-    moltiplica la texture e, come nel GS, 0x80 vale 1: il prodotto è raddoppiato ([Ipotesi]). Si disegna su due tele
-    (normale e additiva); la posizione rispetto a saette e messaggi non è verificata."""
+    (0..1) moltiplica la texture senza raddoppio ([Verificato] sulla cattura delle saette; le particelle restano un
+    poco più vive che in gioco, [Da chiarire]). Si disegna su due tele (normale e additiva)."""
     quads, textures = [], {}
     node = server.word(PARTICLES + 4)
     while node:
