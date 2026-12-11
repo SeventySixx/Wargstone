@@ -616,33 +616,40 @@ def help_box(server, html, rect, texts, fonts_=("font_system_dark", "font_small"
                         fonts_[1 if row else 0])
 
 
-def level_help(server, html, *_):
-    """[Letto] 0x0012f938 → 0x00131318 (`img_help_lu`, dati 0x002f9478): riquadro di aiuto delle abilità, visibile se +0x4c
-    (e, col pad, +0xcc); rettangolo a +0x54 (x, y, larghezza, altezza). Fondo e bordo come `help_box`. Centrati: titolo +0x88
-    (`font_button`) a y+6, sottotitolo +0x8c (`font_system_dark`) a y+0x2e, +0xa4 righe da +0x90 (`font_small`, ogni 24 da y+0x4c),
-    poi il sottotitolo +0xac 12 pixel sotto e +0xc4 righe da +0xb0 (ogni 24, da 0x2a sotto l'ultima riga)."""
-    data = 0x2F9478
-    if not server.word(data + 0x4C) or (server.word(0x34145C) == 1 and not server.read(data + 0xCC, 1)[0]):
-        return
-    x, y, width, height = struct.unpack("<4h", server.read(data + 0x54, 8))
-    blit(html, "bmp_skin_buttmisc", (462, 0, 50, 50), x, y, width, height, 0.8)
-    for left, top, wide, tall in ((1, 1, width - 3, 1.6), (1, height - 2, width - 3, 1.6),
-                                  (1, 1, 1.6, height - 3), (width - 2, 1, 1.6, height - 3)):
-        html.append(f"<div style='position:absolute;left:{x + left}px;top:{y + top}px;width:{wide}px;"
-                    f"height:{tall}px;background:rgb(100,180,240)'></div>")
-    string = lambda offset: battle.wide_string(server, server.word(data + offset)) if server.word(data + offset) else ""
-    centre = x + width // 2
-    battle.text(html, string(0x88), centre, y + 6, "center", "font_button")
-    battle.text(html, string(0x8C), centre, y + 0x2E, "center", "font_system_dark")
-    top = y + 0x4C
-    for index in range(server.word(data + 0xA4)):
-        battle.text(html, string(0x90 + 4 * index), centre, top, "center", "font_small")
-        top += 0x18
-    battle.text(html, string(0xAC), centre, top + 0xC, "center", "font_system_dark")
-    top += 0x2A
-    for index in range(server.word(data + 0xC4)):
-        battle.text(html, string(0xB0 + 4 * index), centre, top, "center", "font_small")
-        top += 0x18
+def ability_help(data, visible, pad_flag, rect, title, subtitle, first_count, first_lines, second_title, second_count,
+                 second_lines):
+    """Riquadro di aiuto delle abilità, [Letto] 0x00131318 (`img_help_lu`, dati 0x002f9478) e 0x00101320 (`img_help_bs`,
+    dati 0x002f8100, la schermata dei punti abilità): stesso disegno, campi a scarti diversi. Visibile se `visible` (e,
+    col pad, `pad_flag`); rettangolo (x, y, larghezza, altezza) a `rect`; fondo e bordo come `help_box`. Centrati: titolo
+    (`font_button`) a y+6, sottotitolo (`font_system_dark`) a y+0x2e, righe (`font_small`, ogni 24 da y+0x4c), poi il secondo
+    sottotitolo 12 pixel sotto e le sue righe (da 0x2a sotto l'ultima riga)."""
+    def draw(server, html, *_):
+        if not server.word(data + visible) or (server.word(0x34145C) == 1 and not server.read(data + pad_flag, 1)[0]):
+            return
+        x, y, width, height = struct.unpack("<4h", server.read(data + rect, 8))
+        blit(html, "bmp_skin_buttmisc", (462, 0, 50, 50), x, y, width, height, 0.8)
+        for left, top, wide, tall in ((1, 1, width - 3, 1.6), (1, height - 2, width - 3, 1.6),
+                                      (1, 1, 1.6, height - 3), (width - 2, 1, 1.6, height - 3)):
+            html.append(f"<div style='position:absolute;left:{x + left}px;top:{y + top}px;width:{wide}px;"
+                        f"height:{tall}px;background:rgb(100,180,240)'></div>")
+        string = lambda offset: battle.wide_string(server, server.word(data + offset)) if server.word(data + offset) else ""
+        centre = x + width // 2
+        battle.text(html, string(title), centre, y + 6, "center", "font_button")
+        battle.text(html, string(subtitle), centre, y + 0x2E, "center", "font_system_dark")
+        top = y + 0x4C
+        for index in range(server.word(data + first_count)):
+            battle.text(html, string(first_lines + 4 * index), centre, top, "center", "font_small")
+            top += 0x18
+        battle.text(html, string(second_title), centre, top + 0xC, "center", "font_system_dark")
+        top += 0x2A
+        for index in range(server.word(data + second_count)):
+            battle.text(html, string(second_lines + 4 * index), centre, top, "center", "font_small")
+            top += 0x18
+    return draw
+
+
+level_help = ability_help(0x2F9478, 0x4C, 0xCC, 0x54, 0x88, 0x8C, 0xA4, 0x90, 0xAC, 0xC4, 0xB0)
+stats_help = ability_help(0x2F8100, 0x48, 0xA4, 0x50, 0x58, 0x5C, 0x74, 0x60, 0x7C, 0x94, 0x80)
 
 
 def help_shown(server, data, flag, pad_flag):
@@ -736,7 +743,7 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_spelllist": choice_list(0x2F9C60, 0x88, 2),
                  "img_runelist": rune_list, "img_grid": grid_board, "img_tutorial": tutorial,
                  "img_conversationbg": conversation, "img_openingscroll": opening_scroll,
-                 "img_questreward": quest_reward, "img_help_lu": level_help, "img_mimpics": monster_pictures,
+                 "img_questreward": quest_reward, "img_help_lu": level_help, "img_help_bs": stats_help, "img_mimpics": monster_pictures,
                  "img_companions": companion_banner, "img_rumorlist": rumor_list,
                  "img_pmsg": lambda server, html, *_: battle.messages(server, html),
                  "img_gamechar0": lambda server, html, *_: battle.panel(server, html, 0, server.read(battle.record_address(server, 0), 0xA8)),
