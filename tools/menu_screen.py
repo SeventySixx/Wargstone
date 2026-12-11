@@ -166,7 +166,9 @@ def hero_sheet(server, html, x, y, width, height):
 def hero_details(server, html, x, y, width, height):
     """[Letto] 0x0012ba10 (`img_herodetails`), dati a 0x002f9318: +0x50 prima voce, +0x54 voci visibili, +0x58 scelta,
     +0x5c/+0x60/+0x64 colonne, +0x68 voci da 0x30 byte (+0/+4/+8 testi, +0xc -1 = titolo, +0x10/+0x11 colore,
-    +0x14 bitmap e +0x18 ritaglio dell'icona, +0x20..+0x2c quattro grafiche). Il riquadro di aiuto non è disegnato."""
+    +0x14 bitmap e +0x18 ritaglio dell'icona, +0x20..+0x2c quattro grafiche). Riquadro di aiuto (+0x78 e, col pad,
+    +0xb4): misure a +0x80, titolo e righe da +0x88; con +0x4c uguale a 1 (pagina degli incantesimi) c'è anche
+    la riga dei costi in mana (`spell_help`)."""
     first, count, chosen, icon_x = struct.unpack("<4i", server.read(HERO_DETAILS + 0x50, 16))
     name_x, _, second_x = struct.unpack("<3H", server.read(HERO_DETAILS + 0x60, 6))
     items = server.word(HERO_DETAILS + 0x68)
@@ -199,13 +201,80 @@ def hero_details(server, html, x, y, width, height):
                 graphic(server, html, [], address, pen, top + 1, 24, 24)
                 pen += 26
         battle.text(html, string(text3), pen, top, "left", font)
+    if help_shown(server, HERO_DETAILS, 0x78, 0xB4):
+        if server.word(HERO_DETAILS + 0x4C) != 1:
+            help_box(server, html, HERO_DETAILS + 0x80, [HERO_DETAILS + 0x88 + 4 * i for i in range(6)],
+                     ("font_system_dark", "font_system"), 20)
+        else:
+            spell_help(server, html)
+
+
+def spell_help(server, html):
+    """[Letto] 0x0012ba10, ramo di +0x4c uguale a 1 (incantesimi): titolo, una riga di quattro costi in mana (icona di
+    bmp_skin_dlgchar da 20 pixel e cifra, a passi di 65 da -120 dal centro) e poi le righe di descrizione."""
+    x, y, width, height = struct.unpack("<4h", server.read(HERO_DETAILS + 0x80, 8))
+    help_box(server, html, HERO_DETAILS + 0x80, [HERO_DETAILS + 0x88], ("font_system_dark", "font_system"))
+    centre, top = x + width // 2, y + 25
+    for index, source_y in enumerate((0xC1, 0xD4, 0xE7, 0xFA)):
+        value = server.word(HERO_DETAILS + 0xA4 + 4 * index)
+        if value and battle.wide_string(server, value):
+            left = centre - 0x78 + 0x41 * index
+            blit(html, "bmp_skin_dlgchar", (0x1EE, source_y, 18, 18), left, top + 5, 20)
+            battle.text(html, battle.wide_string(server, value), left + 0x18, top, "left", "font_system")
+    top += 20
+    for offset in (0xA0, 0x8C, 0x90, 0x94, 0x98, 0x9C):
+        value = server.word(HERO_DETAILS + offset)
+        if value and battle.wide_string(server, value):
+            battle.text(html, battle.wide_string(server, value), centre, top, "center", "font_system")
+            top += 20
+
+
+def item_card(server, html, data, layout):
+    """Un riquadro «Altre info» della Bottega ([Letto] 0x0014f208): testa, una fascia per riga di descrizione e piede,
+    ciascuna in tre pezzi di bmp_skin_dlgmain; poi icona, titolo, nome, prezzo e descrizione."""
+    x, y, width = struct.unpack("<3h", server.read(data + layout["place"], 6))
+    middle = struct.unpack("<h", server.read(data + layout["middle"], 2))[0]
+    count = server.word(data + layout["count"])
+    (head, row, foot), (left, centre, right) = layout["source_rows"], layout["source_columns"]
+    top = y
+    for (sy, sh), tall in [(head, layout["head"])] + [(row, layout["step"])] * count + [(foot, layout["step"])]:
+        for (sx, sw), dx, dw in ((left, 0, layout["edges"][0]), (centre, layout["edges"][0], middle),
+                                 (right, layout["edges"][0] + middle, layout["edges"][1])):
+            blit(html, "bmp_skin_dlgmain", (sx, sy, sw, sh), x + dx, top, dw, tall)
+        top += tall
+    icon = server.word(data + layout["icon"])
+    ix, iy, side = layout["icon_at"]
+    blit(html, "bmp_items", ((icon % 10) * 50, (icon // 10) * 50, 50, 50), x + ix, y + iy, side)
+    text_ = lambda offset: battle.wide_string(server, server.word(data + offset)) if server.word(data + offset) else ""
+    title, name, price, lines = layout["texts"]
+    fonts_ = layout["fonts"]
+    battle.text(html, text_(title), x + width // 2, y + 0x14, "center", fonts_[0])
+    for offset, (tx, ty), font in ((name, layout["name_at"], fonts_[1]), (price, layout["price_at"], fonts_[2])):
+        battle.text(html, text_(offset), x + tx, y + ty, "left", font)
+    for index in range(count):
+        tx, ty = layout["lines_at"]
+        battle.text(html, text_(lines + 4 * index), x + tx, y + ty + index * 0x18, "left", fonts_[3])
+
+
+# L'oggetto indicato (dati +0x68..+0x9c) e, accanto, quello già in uso nello stesso posto (+0xa4..+0xc8).
+ITEM_CARD = {"place": 0x70, "middle": 0x9C, "count": 0x78, "icon": 0x6C, "icon_at": (0x21, 0x44, 0x2C),
+             "source_rows": ((0, 0x55), (0x55, 0x12), (0x67, 0x11)),
+             "source_columns": ((0, 0x50), (0x50, 200), (0x118, 0x24)), "edges": (0x72, 0x33), "head": 140, "step": 30,
+             "texts": (0x7C, 0x80, 0x84, 0x88), "name_at": (99, 0x39), "price_at": (0x61, 0x66),
+             "lines_at": (0x19, 0x89), "fonts": ("font_small", "font_button_yellow", "font_system_gray", "font_system")}
+USED_CARD = {"place": 0xA6, "middle": 0xA0, "count": 0xB4, "icon": 0xB0, "icon_at": (0x23, 0x46, 0x20),
+             "source_rows": ((0x79, 0x46), (0xBF, 0xF), (0xCE, 0x11)),
+             "source_columns": ((0, 0x3C), (0x3C, 0x80), (0xBC, 0x1C)), "edges": (0x62, 0x2D), "head": 130, "step": 25,
+             "texts": (0xBC, 0xC0, 0xC4, 0xC8), "name_at": (0x52, 0x3D), "price_at": (0x52, 0x5F),
+             "lines_at": (0x1C, 0x7F),
+             "fonts": ("font_small", "font_system_yellow", "font_small_gray", "font_small")}
 
 
 def shop_list(server, html, x, y, width, height):
     """[Letto] 0x0014f208 (`img_shoplist`), dati a 0x002f9cf0: +0x48..+0x4c voci da 0x1c byte, +0x58 prima, +0x5c
     visibili, +0x60 scelta, +0xdc controlla l'oro. Voce: +0 tipo (0 intestazione, 1 oggetto, 2 altro), +4 nome, +8
     categoria o indice dell'oggetto, +0x10 requisito (0 nessuno, 1 livello, 2 abilità +0x14), +0x16 valore, +0x18
-    prezzo. Il riquadro «Altre info» (+0x64) non è disegnato."""
+    prezzo. Con +0x64 acceso si aprono i riquadri «Altre info» (col pad solo se anche +0xe4)."""
     hero = current_hero(server)
     data = 0x2F9CF0
     begin, end = struct.unpack("<2I", server.read(data + 0x48, 8))
@@ -252,6 +321,11 @@ def shop_list(server, html, x, y, width, height):
                 named_graphic(html, f"img_ci_{stats[stat]}", x + 352 + after, top - 5, 24)
             battle.text(html, value, x + 378 + after, top - 6, "left", font)
         battle.text(html, battle.italian("[NGOLD]").replace("%d", str(price)), x + 720, top - 6, "right", font)
+    shown = server.read(data + 0x64, 1)[0] and (server.word(0x34145C) != 1 or server.read(data + 0xE4, 1)[0])
+    if shown:
+        item_card(server, html, data, ITEM_CARD)
+        if server.read(data + 0xA4, 1)[0]:
+            item_card(server, html, data, USED_CARD)
 
 
 def usable(server, hero, need, stat, value):
@@ -293,10 +367,32 @@ def quest_list(server, html, x, y, width, height):
         battle.text(html, string(entry + 0x10), x + 36, top + 5, "left", font)
 
 
-def choice_list(data, header_names=None):
+def help_box(server, html, rect, texts, fonts_=("font_system_dark", "font_small"), step=None):
+    """Il riquadro di aiuto accanto a una lista ([Letto] 0x00143ab0, 0x001498f8, 0x00147ac0): fondo scuro all'80%,
+    bordo del colore di 0x0023cec0, titolo a +5 e righe da +35 ogni 20 (o, con `step`, ogni `step` dal titolo), centrati.
+    `texts`: indirizzi dei puntatori."""
+    x, y, width, height = struct.unpack("<4h", server.read(rect, 8))
+    blit(html, "bmp_skin_buttmisc", (462, 0, 50, 50), x, y, width, height, 0.8)
+    for left, top, wide, tall in ((1, 1, width - 3, 1.6), (1, height - 2, width - 3, 1.6),
+                                  (1, 1, 1.6, height - 3), (width - 2, 1, 1.6, height - 3)):
+        html.append(f"<div style='position:absolute;left:{x + left}px;top:{y + top}px;width:{wide}px;"
+                    f"height:{tall}px;background:rgb(100,180,240)'></div>")
+    for row, address in enumerate(texts):
+        value = server.word(address)
+        if value:
+            top = 5 + step * row if step else 35 + (row - 1) * 20 if row else 5
+            battle.text(html, battle.wide_string(server, value), x + width // 2, y + top, "center",
+                        fonts_[1 if row else 0])
+
+
+def help_shown(server, data, flag, pad_flag):
+    return server.read(data + flag, 1)[0] and (server.word(0x34145C) != 1 or server.read(data + pad_flag, 1)[0])
+
+
+def choice_list(data, pad_flag, rows):
     """[Letto] 0x00143ab0 (cavalcature, 0x002f9b18) e 0x001498f8 (incantesimi, 0x002f9c60): +0x48/+0x4c le due colonne,
-    +0x50 voci da 0x30 byte (due testi), +0x60 prima, +0x64 quante, +0x68 scelta. I riquadri di aiuto non sono
-    disegnati."""
+    +0x50 voci da 0x30 byte (due testi), +0x60 prima, +0x64 quante, +0x68 scelta. Riquadro di aiuto: +0x6c e
+    `pad_flag`, misure a +0x74, titolo e `rows` righe da +0x7c."""
     def draw(server, html, x, y, width, height):
         column1, column2 = (struct.unpack("<H", server.read(data + o, 2))[0] for o in (0x48, 0x4C))
         entries = server.word(data + 0x50)
@@ -309,6 +405,8 @@ def choice_list(data, header_names=None):
                 text_ = server.word(entries + (first + row) * 0x30 + offset)
                 if text_:
                     battle.text(html, battle.wide_string(server, text_), x + column, top, "left", "font_system")
+        if help_shown(server, data, 0x6C, pad_flag):
+            help_box(server, html, data + 0x74, [data + 0x7C + 4 * i for i in range(rows + 1)])
     return draw
 
 
@@ -343,6 +441,8 @@ def rune_list(server, html, x, y, width, height):
             battle.text(html, value, x + 175, top, "center", heading)
         else:
             battle.text(html, value, x + column, top, "left", marked if index in used else plain)
+    if help_shown(server, data, 0x90, 0xAC):
+        help_box(server, html, data + 0x98, [data + 0xA0 + 4 * i for i in range(3)])
 
 
 def location_popup(server, html, *_):
@@ -370,7 +470,8 @@ def location_popup(server, html, *_):
 
 
 USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
-                 "img_mountlist": choice_list(0x2F9B18), "img_spelllist": choice_list(0x2F9C60),
+                 "img_mountlist": choice_list(0x2F9B18, 0x94, 5),
+                 "img_spelllist": choice_list(0x2F9C60, 0x88, 2),
                  "img_runelist": rune_list, "img_grid": grid_board,
                  "img_getquestlist": quest_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
