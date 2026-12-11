@@ -273,6 +273,26 @@ def text_width(value, font):
     return sum(table_.get(ord(c), table_[ord("?")])["trailing"] for c in value)
 
 
+def quest_list(server, html, x, y, width, height):
+    """[Letto] 0x0011cc08 (`img_getquestlist`), dati a 0x002f9228: +0x44 prima voce, +0x48 quante, +0x4c scelta, +0x50
+    voci da 0x70 byte (+4 icona, +0xc/+0xd/+0xe carattere, +0x10 nome). La scelta è un riquadro bianco."""
+    first, count, chosen, entries = struct.unpack("<4i", server.read(0x2F9228 + 0x44, 16))
+    string = lambda address: battle.wide_string(server, address)
+    plain, second, third, fourth = (string(a) for a in (0x2D5E88, 0x2D5EA0, 0x2D5EC8, 0x2D5EE8))
+    for i in range(count):
+        entry = entries + (first + i) * 0x70
+        icon = server.word(entry + 4)
+        a, b, c = server.read(entry + 0xC, 3)
+        font = second if b else fourth if c else third if a else plain
+        top = y + i * 21
+        if first + i == chosen:
+            html.append(f"<div style='position:absolute;left:{x + 4}px;top:{top + 7}px;width:331px;height:21px;"
+                        "border:1.6px solid #fff;box-sizing:border-box'></div>")  # un pixel del GS, come le strade
+        if 0 <= icon <= 2:
+            named_graphic(html, string((0x2D5F10, 0x2D5F30, 0x2D5F50)[icon]), x + 12, top + 8, 20)
+        battle.text(html, string(entry + 0x10), x + 36, top + 5, "left", font)
+
+
 def location_popup(server, html, *_):
     """[Letto] 0x00101fc8 (`img_campaignpopup`): pezzi già posizionati a 0x002f81a8 (+0x50 quanti, 0x90 byte l'uno da
     +0x54: tipo, x, y, larghezza, altezza, +0xf scelto, +0x10 testo). Tipi 9..11 cornice; 0..8 voci con icona."""
@@ -298,6 +318,7 @@ def location_popup(server, html, *_):
 
 
 USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
+                 "img_getquestlist": quest_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
                  "img_questpic": quest_box,
