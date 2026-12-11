@@ -151,6 +151,14 @@ def sheet_scale(table_, picture):
     return width * scale, height * scale
 
 
+def measure(value, font):
+    """[Letto] 0x0022cb10: larghezza di una riga, con il primo e l'ultimo segno contati a parte."""
+    table_, _ = glyphs(fonts()[font]["file"].split(chr(92))[-1])
+    chosen = [table_.get(32 if c == chr(0xA0) else ord(c), table_[ord("?")]) for c in str(value)]
+    return sum(g["leading"] + g["trailing"] if i == 0 else
+               g["width"] - g["leading"] if i == len(chosen) - 1 else g["trailing"] for i, g in enumerate(chosen))
+
+
 def text(html, value, x, y, align="left", font="font_small", alpha=1.0):
     """[Letta] 0x0022ce78 (disegno) e 0x0022cb10 (larghezza): le lettere non vengono scalate. Il primo segno non
     arretra di `leading`, ma avanza di `leading + trailing`; gli altri arretrano di `leading` e avanzano di
@@ -159,8 +167,7 @@ def text(html, value, x, y, align="left", font="font_small", alpha=1.0):
     table_, picture = glyphs(entry["file"].split(chr(92))[-1])
     sheet = sheet_scale(table_, picture)
     chosen = [table_.get(32 if c == chr(0xA0) else ord(c), table_[ord("?")]) for c in str(value)]
-    width = sum(g["leading"] + g["trailing"] if i == 0 else
-                g["width"] - g["leading"] if i == len(chosen) - 1 else g["trailing"] for i, g in enumerate(chosen))
+    width = measure(value, font)
     pen = x - {"left": 0, "center": width >> 1, "right": width}[align]
     top = y + int(entry.get("yoffset", 0))
     colour = "".join(f"{int(entry[k]):02x}" for k in "rgb")
@@ -765,6 +772,49 @@ def gem_offsets(server):
     return offsets
 
 
+def timers(server, html):
+    """Conto alla rovescia delle partite a tempo: i widget str_ltime/icon_ltimebg (e quelli di destra) di
+    GameMenu.xml, presi dall'albero delle finestre e disegnati come gli altri menu."""
+    import menu_screen  # importa questo modulo: va caricato qui per evitare il ciclo
+
+    wanted = {"icon_ltimebg", "icon_rtimebg", "str_ltime", "str_rtime"}
+
+    def walk(address, ox, oy):
+        if not server.read(address, 1)[0]:
+            return
+        name = server.word(address + 0x28)
+        if name and wide_string(server, name) in wanted:
+            menu_screen.window(server, html, [], address, ox, oy, [])
+            return
+        x, y = struct.unpack("<2h", server.read(address + 8, 4))
+        child = server.word(address + 0x1C)
+        while child:
+            walk(child, ox + x, oy + y)
+            child = server.word(child + 0x10)
+
+    walk(server.word(menu_screen.ROOT_WINDOW), 0, 0)
+
+
+def board(server, html, cells):
+    """Le gemme della griglia (e i loro numeri sul terminale)."""
+    offsets = gem_offsets(server)
+    for row in range(9):  # la riga 0 è fuori dalla griglia: si vede solo mentre le gemme entrano
+        letters = []
+        for column in range(8):
+            gem = cells[column * 72 + row * 8]
+            letters.append(str(gem))
+            rect = source_rect(gem)
+            if rect is None or (row == 0 and (column, row) not in offsets):
+                continue
+            x, y, size, drawn, inset = rect
+            dx, dy = offsets.get((column, row), (0, 0))
+            html.append(f"<div style='position:absolute;left:{GRID_X + column * CELL + (inset + dx) * SCALE}px;"
+                        f"top:{GRID_Y + (row - 1) * CELL + (inset + dy) * SCALE}px;width:{size}px;height:{size}px;"
+                        f"background:url(../png/Assets/Skin/Skin_Gems_Grid.png.png) -{x}px -{y}px;"
+                        f"transform-origin:0 0;transform:scale({drawn * SCALE / size})'></div>")
+        print(" ".join(f"{g:>2}" for g in letters))
+
+
 def main():
     if "--wide" in sys.argv:
         use_wide()
@@ -783,28 +833,15 @@ def main():
     else:
         html.append("<img src='../png/Assets/Skin/ps2/Skin_Backdrop_Battle.png.png' "
                     "style='position:absolute;width:1024px'>")
-    offsets = gem_offsets(server)
-    for row in range(9):  # la riga 0 è fuori dalla griglia: si vede solo mentre le gemme entrano
-        letters = []
-        for column in range(8):
-            gem = cells[column * 72 + row * 8]
-            letters.append(str(gem))
-            rect = source_rect(gem)
-            if rect is None or (row == 0 and (column, row) not in offsets):
-                continue
-            x, y, size, drawn, inset = rect
-            dx, dy = offsets.get((column, row), (0, 0))
-            html.append(f"<div style='position:absolute;left:{GRID_X + column * CELL + (inset + dx) * SCALE}px;"
-                        f"top:{GRID_Y + (row - 1) * CELL + (inset + dy) * SCALE}px;width:{size}px;height:{size}px;"
-                        f"background:url(../png/Assets/Skin/Skin_Gems_Grid.png.png) -{x}px -{y}px;"
-                        f"transform-origin:0 0;transform:scale({drawn * SCALE / size})'></div>")
-        print(" ".join(f"{g:>2}" for g in letters))
+    board(server, html, cells)
     for side in range(2):
         panel(server, html, side, server.read(record_address(server, side), 0xA8))
     cursor(server, html, cells)
     live_effects(server, html)
     surroundings(server, html)
     lightning(server, html)
+    if not WIDE:
+        timers(server, html)
     if not WIDE:
         particles(server, html)
     messages(server, html)

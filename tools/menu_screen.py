@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 import battle_screen as battle
-from map_draw import campaign_map, current_hero, quest_box
+from map_draw import asset_picture, campaign_map, current_hero, quest_box
 from pcsx2_watch_gold import DebugServer
 from xml_binary import load, to_text
 
@@ -31,6 +31,7 @@ ROOT_WINDOW = 0x2F7264
 STATIC_ICON, STATIC_STRING, GAMEPAD_BUTTON = 0x2CC6D0, 0x2CC808, 0x2CB638
 BUTTON, TEXT_BUTTON = 0x2CB8C0, 0x2CCA80
 CHECK_BOX, VERTICAL_SCROLLBAR = 0x2CBA00, 0x2CC440
+DROP_LIST = 0x2CBC78
 HERO_DETAILS = 0x2F9318  # dati della lista di `img_herodetails`
 
 
@@ -269,8 +270,7 @@ def named_graphic(html, tag, x, y, side):
 
 
 def text_width(value, font):
-    table_, _ = battle.glyphs(battle.fonts()[font]["file"].split(chr(92))[-1])
-    return sum(table_.get(ord(c), table_[ord("?")])["trailing"] for c in value)
+    return battle.measure(value, font)
 
 
 def quest_list(server, html, x, y, width, height):
@@ -291,6 +291,58 @@ def quest_list(server, html, x, y, width, height):
         if 0 <= icon <= 2:
             named_graphic(html, string((0x2D5F10, 0x2D5F30, 0x2D5F50)[icon]), x + 12, top + 8, 20)
         battle.text(html, string(entry + 0x10), x + 36, top + 5, "left", font)
+
+
+def choice_list(data, header_names=None):
+    """[Letto] 0x00143ab0 (cavalcature, 0x002f9b18) e 0x001498f8 (incantesimi, 0x002f9c60): +0x48/+0x4c le due colonne,
+    +0x50 voci da 0x30 byte (due testi), +0x60 prima, +0x64 quante, +0x68 scelta. I riquadri di aiuto non sono
+    disegnati."""
+    def draw(server, html, x, y, width, height):
+        column1, column2 = (struct.unpack("<H", server.read(data + o, 2))[0] for o in (0x48, 0x4C))
+        entries = server.word(data + 0x50)
+        first, count, chosen = struct.unpack("<3i", server.read(data + 0x60, 12))
+        for row in range(count):
+            top = y + row * 26 + 8
+            if first + row == chosen and server.word(0x34145C) == 1:
+                blit(html, "bmp_skin_battlemisc", (0, 206, 200, 50), x - 12, top - 2, 400, 26, 0.5)
+            for column, offset in ((column1, 0), (column2, 4)):
+                text_ = server.word(entries + (first + row) * 0x30 + offset)
+                if text_:
+                    battle.text(html, battle.wide_string(server, text_), x + column, top, "left", "font_system")
+    return draw
+
+
+def grid_board(server, html, x, y, width, height):
+    """La griglia dentro le schermate dei minigiochi: gemme e cursore come in battle_screen."""
+    grid = server.word(battle.gp_global(server, 0x1A87D0))
+    cells = server.read(grid, 8 * 9 * 8)
+    battle.board(server, html, cells)
+    battle.cursor(server, html, cells)
+
+
+def rune_list(server, html, x, y, width, height):
+    """[Letto] 0x00147ac0 (`img_runelist`, 0x002f9bb0): +0x48 colonna, +0x4c voci da 0x30 byte (+0 testo, +0xc -1 per le
+    intestazioni), +0x60 prima, +0x64 quante, +0x68 indicata, +0x6c/+0x70/+0x74 rune messe."""
+    data = 0x2F9BB0
+    column = struct.unpack("<H", server.read(data + 0x48, 2))[0]
+    entries = server.word(data + 0x4C)
+    first, count, chosen, *used = struct.unpack("<6i", server.read(data + 0x60, 24))
+    font_of = lambda address: battle.wide_string(server, address)
+    plain, heading, marked = font_of(0x2DADA8), font_of(0x2DAE10), font_of(0x2DAE38)
+    for row in range(count):
+        index = first + row
+        top = y + row * 26 + 8
+        if index == chosen and server.word(0x34145C) == 1:
+            blit(html, "bmp_skin_battlemisc", (0, 206, 200, 50), x - 12, top - 2, 400, 26, 0.5)
+        entry = entries + index * 0x30
+        text_ = server.word(entry)
+        if not text_:
+            continue
+        value = battle.wide_string(server, text_)
+        if struct.unpack("<i", server.read(entry + 0xC, 4))[0] < 0:
+            battle.text(html, value, x + 175, top, "center", heading)
+        else:
+            battle.text(html, value, x + column, top, "left", marked if index in used else plain)
 
 
 def location_popup(server, html, *_):
@@ -318,6 +370,8 @@ def location_popup(server, html, *_):
 
 
 USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
+                 "img_mountlist": choice_list(0x2F9B18), "img_spelllist": choice_list(0x2F9C60),
+                 "img_runelist": rune_list, "img_grid": grid_board,
                  "img_getquestlist": quest_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
@@ -342,15 +396,27 @@ def graphic(server, html, missing, address, x, y, width, height):
             missing.append(f"{tag} a ({x}, {y})")
         return
     entry = images[tag]
-    url, total_w, total_h = picture(entry["bitmap"])
     source = tuple(int(entry[k]) for k in ("x", "y", "width", "height"))
+    # fondo e regole dei minigiochi tengono lo stesso nome di bitmap, ma il programma vi carica file diversi
+    chosen_by_program = entry["bitmap"] in ("bmp_skin_backdrop", "bmp_rules")
+    try:
+        if chosen_by_program:
+            raise FileNotFoundError
+        url, total_w, total_h = picture(entry["bitmap"])
+    except FileNotFoundError:
+        # bitmap il cui file è scelto dal programma: grafica +0x14, bitmap +0x14, texture con il percorso a +8
+        texture = server.word(server.word(server.word(address + 0x14) + 0x14))
+        path = battle.wide_string(server, texture + 8)
+        url, (total_w, total_h) = asset_picture(path if path.lower().endswith(".png") else path + ".png")
+        scale = 2 if source[0] + source[2] > total_w or source[1] + source[3] > total_h else 1  # salvata a metà
+        stretched(html, url, source, (total_w * scale, total_h * scale), x, y, width, height)
+        return
     stretched(html, url, source, (total_w, total_h), x, y, width, height)
 
 
 def wrap(value, font, width):
     """Le righe di un testo in una casella: va a capo sugli spazi quando la riga supera la larghezza."""
-    table_, _ = battle.glyphs(battle.fonts()[font]["file"].split(chr(92))[-1])
-    measure = lambda t: sum(table_.get(ord(c), table_[ord("?")])["trailing"] for c in t)
+    measure = lambda t: battle.measure(t, font)
     lines = []
     for paragraph in value.replace("\\n", "\n").split("\n"):
         words, line = paragraph.split(" "), ""
@@ -385,6 +451,35 @@ def label(server, html, font_address, value, x, y, width, flags, tall):
             battle.text(html, line, anchor, y + i * height, align, font)
 
 
+def drop_list(server, html, missing, address, x, y, width, height):
+    """[Letto] 0x00227868 (cDropList): grafica per stato (+0x6c), voce scelta (+0x92) centrata in altezza; aperta
+    (stato 2): testa, voci alte +0xf8 (+0x90 quella indicata) e fondo. +0x98 i testi, +0xfc/+0xfe i margini."""
+    half = lambda offset: struct.unpack("<h", server.read(address + offset, 2))[0]
+    state, enabled = half(6), server.read(address + 1, 1)[0]
+    base = 0x78 if not enabled else 0x6C + 4 * state if 0 <= state <= 2 else None
+    if base:
+        graphic(server, html, missing, server.word(address + base), x, y, width, height)
+    left, margin = half(0xFC), half(0xFE)
+    item = lambda index: battle.wide_string(server, server.word(address + 0x98 + 4 * index))
+
+    def row(font, index, top, tall):
+        label(server, html, server.word(address + font), item(index), x + left, top, width - 2 * left, 0x810, tall)
+
+    if half(0x92) >= 0:
+        row(0x64, half(0x92), y + margin, height - 2 * margin)
+    if state == 2:
+        edge, line = half(0xFA), half(0xF8)
+        top = y + height
+        graphic(server, html, missing, server.word(address + 0x7C), x, top, width, edge)
+        top += edge
+        for index in range(half(0x8E)):
+            chosen = index == half(0x90)
+            graphic(server, html, missing, server.word(address + (0x88 if chosen else 0x84)), x, top, width, line)
+            row(0x68 if chosen else 0x64, index, top + 1, line)
+            top += line
+        graphic(server, html, missing, server.word(address + 0x80), x, top, width, edge)
+
+
 def window(server, html, missing, address, ox, oy, names):
     raw = server.read(address, 0xC0)
     if not raw[0]:
@@ -401,6 +496,8 @@ def window(server, html, missing, address, ox, oy, names):
         graphic(server, html, missing, word(0x64), x, y, width, height)
     elif kind == STATIC_STRING:
         label(server, html, word(0x64), value, x, y, width, word(0x68), height)
+    elif kind == DROP_LIST:
+        drop_list(server, html, missing, address, x, y, width, height)
     elif kind in (BUTTON, TEXT_BUTTON):
         if 0 <= state <= 3:
             graphic(server, html, missing, word(0x6C + 4 * state), x, y, width, height)
