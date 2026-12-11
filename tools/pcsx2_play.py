@@ -4,7 +4,8 @@
 Uso: py -3.11 tools/pcsx2_play.py PASSO...
      passo = nome di un pulsante (cross circle square triangle up down left right l1 r1 l2 r2 start select),
              `wait:SECONDI`, `shot:NOME` (salva analysis/ui/shots/NOME.png, solo l'immagine di gioco) o `ram:NOME`
-             (i 32 MB in analysis/ui/ram/NOME.bin, da ridisegnare con `menu_screen.py --ram`).
+             (i 32 MB in analysis/ui/ram/NOME.bin, da ridisegnare con `menu_screen.py --ram`), `freeze` e `unfreeze`
+             (ferma e riprende l'emulatore: cattura e copia della RAM dello stesso istante).
 Esempio: py -3.11 tools/pcsx2_play.py triangle wait:1 down cross shot:cittadella
 
 [Letto] 0x001e9f18 legge il pad con 0x00239e90, che compone in 0x00360760 (porta 0) un byte di pressione per pulsante
@@ -73,6 +74,11 @@ def main():
             time.sleep(float(step[5:]))
         elif step.startswith("shot:"):
             print(screenshot(step[5:]))
+        elif step == "freeze":
+            server.call("pause")
+            time.sleep(0.5)
+        elif step == "unfreeze":
+            server.call("resume")
         elif step.startswith("ram:"):
             dump(server, step[4:])
         else:
