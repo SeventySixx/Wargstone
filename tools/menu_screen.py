@@ -738,6 +738,61 @@ def location_popup(server, html, *_):
             battle.text(html, battle.wide_string(server, entry + 0x10), x + 40, y - 1, "left", "font_button")
 
 
+def find_window(server, name, address=None, ox=0, oy=0):
+    """La finestra di un dato nome nell'albero (da ROOT_WINDOW): (indirizzo, x, y, larghezza, altezza) assoluti."""
+    address = server.word(ROOT_WINDOW) if address is None else address
+    while address:
+        raw = server.read(address, 0x30)
+        state, x, y, width, height = struct.unpack_from("<5h", raw, 6)
+        found = struct.unpack_from("<I", raw, 0x28)[0]
+        if found and battle.wide_string(server, found) == name:
+            return address, ox + x, oy + y, width, height
+        child = struct.unpack_from("<I", raw, 0x1C)[0]
+        if child:
+            result = find_window(server, name, child, ox + x, oy + y)
+            if result:
+                return result
+        address = struct.unpack_from("<I", raw, 0x10)[0]
+    return None
+
+
+def bezier(server, tween, now):
+    """[Letto] cBezierController1D::vf02 0x00209ad0: curva quadratica fra tre valori (+0xc, +0x10, +0x14) fra i tempi +0 e +4."""
+    start, end, p0, p1, p2 = struct.unpack("<2f3f", server.read(tween, 8) + server.read(tween + 0xC, 12))
+    if now < start:
+        return p0
+    if now > end:
+        return p2
+    t = (now - start) / (end - start)
+    return (1 - t) ** 2 * p0 + 2 * (1 - t) * t * p1 + t * t * p2
+
+
+def city_build_effect(server, html, x, y, width, height):
+    """[Letto] 0x00107230 (`img_citybuildeffect`, dati 0x002F8BD8): dopo una costruzione (avviata da 0x00107118: +0x78 attivo,
+    +0x7c edificio, +0x80 curva della scala 1 -> 2 -> 2.5 e +0x84 curva 255 -> 80 -> 0, entrambe di 0.8 s) ridisegna le grafiche
+    `icon_bld*` dell'edificio (tabella 0x002C01C0, 0x20 byte per edificio: +4 quante, +8 nomi) ingrandite attorno al centro.
+    [Verificato dal codice] la scala; [Ipotesi] la fusione additiva e che la curva 255 -> 0 sia la trasparenza (il codice la calcola
+    ma non ne usa il valore in quella funzione)."""
+    base = 0x2F8BD8
+    if not server.read(base + 0x78, 1)[0]:
+        return
+    now = server.word(0x318E48) / 1000.0
+    building = server.word(base + 0x7C)
+    scale = bezier(server, server.word(base + 0x80), now)
+    alpha = bezier(server, server.word(base + 0x84), now) / 255.0
+    table = 0x2C01C0 + building * 0x20
+    for index in range(server.word(table + 4)):
+        found = find_window(server, battle.wide_string(server, server.word(table + 8 + 4 * index)))
+        if not found:
+            continue
+        address, wx, wy, ww, wh = found
+        scaled_w, scaled_h = int(ww * scale), int(wh * scale)
+        html.append(f"<div style='position:absolute;left:0;top:0;mix-blend-mode:plus-lighter;opacity:{alpha:.3f}'>")
+        graphic(server, html, [], server.word(address + 0x64), wx - (scaled_w - ww) // 2, wy - (scaled_h - wh) // 2,
+                scaled_w, scaled_h)
+        html.append("</div>")
+
+
 USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_mountlist": choice_list(0x2F9B18, 0x94, 5),
                  "img_spelllist": choice_list(0x2F9C60, 0x88, 2),
@@ -748,7 +803,7 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_pmsg": lambda server, html, *_: battle.messages(server, html),
                  "img_gamechar0": lambda server, html, *_: battle.panel(server, html, 0, server.read(battle.record_address(server, 0), 0xA8)),
                  "img_gamechar1": lambda server, html, *_: battle.panel(server, html, 1, server.read(battle.record_address(server, 1), 0xA8)),
-                 "img_getquestlist": quest_list,
+                 "img_getquestlist": quest_list, "img_citybuildeffect": city_build_effect,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
                  "img_questpic": quest_box,
