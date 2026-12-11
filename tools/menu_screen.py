@@ -385,6 +385,55 @@ def runtime_piece(server, html, texture, source, x, y, width):
     stretched(html, url, source, total, x, y, width, round(source[3] * width / source[2]))
 
 
+def companion_banner(server, html, *_):
+    """[Letto] 0x00107b80 → 0x001082a8 (`img_companions`, dati 0x002f8c68): per ogni compagno attivato (conteggio a +0x64,
+    voci da 0x2c byte a +0x68: record +0, x +4, y +8, alpha +0x10, visibile +0x14, finito +0x15, texture del ritratto
+    +0x28), nell'ordine: pannello 192×192 di `bmp_skin_dlgmain` (0x140,0xc1) a (x, y); quattro strisce (0,0xe0,50,20) larghe
+    200 a (x-4, y+0xc0), 252 a (x-30, y-30), 232 a (x-20, y-20), 212 a (x-10, y-10); nome (record+4, `font_button`) a
+    (x+0x60, y-0x18); ritratto (texture della voce) 128 px a (x+0x11, y+0x30); fumetto (0,0,480,128) di `bmp_speechbubble`
+    a (x+0x80, y+10) col discorso (record+0x14, `font_speech`, riquadro 0x1b8×0x6c da (x+0x94, y+0x14), flag 9); descrizione
+    (record+8, `font_system`, riquadro 200×200 da (x-4, y+0xc0), flag 0xc). [Verificato] contro `cmp2` (un compagno)."""
+    menu = 0x2F8C68
+    for index in range(server.word(menu + 0x64)):
+        entry = menu + 0x68 + 0x2C * index
+        record, x, y = server.word(entry), *struct.unpack("<2I", server.read(entry + 4, 8))
+        if not record or server.read(entry + 0x15, 1)[0] or not server.read(entry + 0x14, 1)[0]:
+            continue
+        text = lambda offset: battle.wide_string(server, server.word(record + offset)) if server.word(record + offset) else ""
+        blit(html, "bmp_skin_dlgmain", (0x140, 0xC1, 0xC0, 0xC0), x, y, 0xC0)
+        for dx, dy, width in ((-4, 0xC0, 200), (-0x1E, -0x1E, 252), (-0x14, -0x14, 232), (-10, -10, 212)):
+            blit(html, "bmp_skin_dlgmain", (0, 0xE0, 0x32, 0x14), x + dx, y + dy, width, 0x14 * width // 0x32)
+        battle.text(html, text(4), x + 0x60, y - 0x18, "center", "font_button")
+        runtime_piece(server, html, server.word(entry + 0x28), (0, 0, 256, 256), x + 0x11, y + 0x30, 0x80)
+        blit(html, "bmp_speechbubble", (0, 0, 0x1E0, 0x80), x + 0x80, y + 10, 0x1E0, 0x80)
+        for line, row in enumerate(wrap(text(0x14), "font_speech", 0x1B8)):  # [Verificato] riga ogni 20 px
+            battle.text(html, row, x + 0x94, y + 0x14 + line * 20, "left", "font_speech")
+        for line, row in enumerate(wrap(text(8), "font_system", 200)):
+            battle.text(html, row, x - 4 + 100, y + 0xC0 + line * 20, "center", "font_system")
+
+
+def monster_pictures(server, html, *_):
+    """[Letto] 0x00139100 → 0x00139e90 (`img_mimpics`, dati 0x002f9810; schermata «informazioni sul mostro»): la
+    texture del ritratto (+0x64, 256×256) è disegnata due volte a 350×350 sul bordo inferiore: la prima (0x00223cc8)
+    a sinistra, rispecchiata, la seconda (0x00223de8) a destra, a destra del bordo. Scorrono dentro per `+0x6c` ms dopo
+    l'istante `+0x68` (scarto 350 → 0). [Verificato] contro `mon1` (scorrimento concluso)."""
+    data = 0x2F9810
+    texture = server.word(data + 0x64)
+    if not texture:
+        return
+    start, duration, now = server.word(data + 0x68), server.word(data + 0x6C), server.word(0x318E48)
+    offset = 0
+    if now < start + duration and duration:
+        offset = 350 - (now - start) * 350 // duration
+    screen_width, screen_height, size = 1024, 768, 350  # [Letto] DAT_0032e018/1a (4:3)
+    top = screen_height - size
+    html.append(f"<div style='position:absolute;left:{-offset}px;top:{top}px;width:{size}px;height:{size}px;"
+                "transform:scaleX(-1)'>")
+    runtime_piece(server, html, texture, (0, 0, 256, 256), 0, 0, size)
+    html.append("</div>")
+    runtime_piece(server, html, texture, (0, 0, 256, 256), screen_width + offset - size, top, size)
+
+
 def opening_scroll(server, html, *_):
     """[Letto] 0x0013ed08 → 0x0013f940 (`img_openingscroll`, dati 0x002f99c8): +0xe0 pezzi di `Scroll.png` (texture
     +0xec), ognuno con ritaglio a +0xc8 + 8*i e posizione assoluta (x, y, larghezza) a +0x80 + 8*i. L'apertura del
@@ -687,7 +736,8 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_spelllist": choice_list(0x2F9C60, 0x88, 2),
                  "img_runelist": rune_list, "img_grid": grid_board, "img_tutorial": tutorial,
                  "img_conversationbg": conversation, "img_openingscroll": opening_scroll,
-                 "img_questreward": quest_reward, "img_help_lu": level_help, "img_rumorlist": rumor_list,
+                 "img_questreward": quest_reward, "img_help_lu": level_help, "img_mimpics": monster_pictures,
+                 "img_companions": companion_banner, "img_rumorlist": rumor_list,
                  "img_pmsg": lambda server, html, *_: battle.messages(server, html),
                  "img_gamechar0": lambda server, html, *_: battle.panel(server, html, 0, server.read(battle.record_address(server, 0), 0xA8)),
                  "img_gamechar1": lambda server, html, *_: battle.panel(server, html, 1, server.read(battle.record_address(server, 1), 0xA8)),
