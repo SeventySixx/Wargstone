@@ -3,7 +3,7 @@
 
 Uso: py -3.11 tools/pcsx2_play.py PASSO...
      passo = nome di un pulsante (cross circle square triangle up down left right l1 r1 l2 r2 start select),
-             `wait:SECONDI`, `shot:NOME` (salva analysis/ui/shots/NOME.png, solo l'immagine di gioco) o `ram:NOME`
+             `NOME*N` (lo tiene premuto N fotogrammi, per i cursori che si muovono a scatti), `wait:SECONDI`, `shot:NOME` (salva analysis/ui/shots/NOME.png, solo l'immagine di gioco) o `ram:NOME`
              (i 32 MB in analysis/ui/ram/NOME.bin, da ridisegnare con `menu_screen.py --ram`), `freeze` e `unfreeze`
              (ferma e riprende l'emulatore: cattura e copia della RAM dello stesso istante).
 Esempio: py -3.11 tools/pcsx2_play.py triangle wait:1 down cross shot:cittadella
@@ -82,7 +82,8 @@ def main():
         elif step.startswith("ram:"):
             dump(server, step[4:])
         else:
-            press(server, step.lower())
+            button, _, frames = step.lower().partition("*")  # `right*40` tiene premuto 40 fotogrammi
+            press(server, button, int(frames) if frames else HELD_FRAMES)
             time.sleep(0.6)  # lascia finire l'animazione del menu
 
 

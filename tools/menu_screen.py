@@ -367,6 +367,95 @@ def quest_list(server, html, x, y, width, height):
         battle.text(html, string(entry + 0x10), x + 36, top + 5, "left", font)
 
 
+def runtime_texture(server, texture):
+    """Percorso e misure di una texture caricata dal programma ([Letto] il puntatore va a un oggetto il cui primo campo
+    punta a [larghezza, altezza, ..., percorso a +8])."""
+    record = server.word(texture)
+    return battle.wide_string(server, record + 8), struct.unpack("<2H", server.read(record, 4))
+
+
+def runtime_piece(server, html, texture, source, x, y, width):
+    """Ritaglio `source` di una texture scelta dal programma, steso a `width` pixel (stessa scala in altezza).
+    Il file estratto può essere a metà risoluzione: si usano le misure dichiarate nella texture."""
+    path, total = runtime_texture(server, texture)
+    try:
+        url, _ = asset_picture(path if path.lower().endswith(".png") else path + ".png")
+    except FileNotFoundError:
+        return
+    stretched(html, url, source, total, x, y, width, round(source[3] * width / source[2]))
+
+
+def opening_scroll(server, html, *_):
+    """[Letto] 0x0013ed08 → 0x0013f940 (`img_openingscroll`, dati 0x002f99c8): +0xe0 pezzi di `Scroll.png` (texture
+    +0xec), ognuno con ritaglio a +0xc8 + 8*i e posizione assoluta (x, y, larghezza) a +0x80 + 8*i. L'apertura del
+    rotolo è un'animazione (i pezzi cambiano di fotogramma in fotogramma): qui si disegna lo stato catturato."""
+    data = 0x2F99C8
+    for index in range(server.word(data + 0xE0)):
+        source = struct.unpack("<4h", server.read(data + 0xC8 + 8 * index, 8))
+        x, y, width, _ = struct.unpack("<4h", server.read(data + 0x80 + 8 * index, 8))
+        runtime_piece(server, html, server.word(data + 0xEC), source, x, y, width)
+
+
+def conversation(server, html, x, y, width, height):
+    """[Letto] 0x00109a10 → 0x0010b0c8 (`img_conversationbg`, dati a 0x002f8e88): sfondo (+0xbe..+0xc4) dalla texture
+    scelta dal programma (`Assets\\Conversations\\Conv_*.jpg`), ritratti a sinistra (+0x94) e a destra (+0x98) di 256 o 512
+    pixel (+0x9c/+0x9d; il destro è speculare [Ipotesi]), poi il fumetto di `SpeechBubble.png` (0, 0, 480x128) in
+    (+0xc6, +0xc8), con la coda a destra se +0x64 vale 1. Testo: righe `+0x6c` (pagina +0x84 per 4), la riga corrente
+    (+0x88) mostra solo i primi +0x60+1 caratteri; in `font_speech`, a (+0x14, +10), altezza riga del carattere.
+    Il ritorno a capo è già nelle righe. Non disegnati: sfumature sopra e sotto, freccia del modo 4."""
+    data = 0x2F8E88
+    half = lambda offset: struct.unpack("<h", server.read(data + offset, 2))[0]
+    mode = server.word(data + 0x4C)
+    background = server.word(0x2F5428)
+    if background:
+        path, total = runtime_texture(server, background)  # il file estratto è a metà risoluzione: si usano le misure della texture
+        for suffix in (".jpg", ".png"):
+            try:
+                url, _ = asset_picture(path + suffix)
+            except FileNotFoundError:
+                continue
+            stretched(html, url, (half(0xBE), half(0xC0), half(0xC2), half(0xC4)), total, x + half(0xA6),
+                      y + half(0xA8), half(0xAA), round(half(0xC4) * half(0xAA) / half(0xC2)))
+            break
+    if not mode:
+        return
+    for texture_pointer, right in ((0x94, False), (0x98, True)):
+        texture = server.word(data + texture_pointer)
+        if not texture:
+            continue
+        path, _ = runtime_texture(server, texture)
+        big = server.read(data + 0x9C + right, 1)[0]
+        side = 512 if big else 256
+        left = x + (512 if big else 768) if right else x
+        top = y if big else y + 0x100
+        if right:
+            html.append(f"<div style='position:absolute;left:{left}px;top:{top}px;width:{side}px;height:{side}px;"
+                        "transform:scaleX(-1)'>")
+            piece(html, path, (0, 0, 256, 256), 0, 0, side, side)
+            html.append("</div>")
+        else:
+            piece(html, path, (0, 0, 256, 256), left, top, side, side)
+    bubble_x, bubble_y = x + half(0xC6), y + half(0xC8)
+    flip = server.word(data + 0x64) == 1
+    if flip:
+        html.append(f"<div style='position:absolute;left:{bubble_x}px;top:{bubble_y}px;width:480px;height:128px;"
+                    "transform:scaleX(-1)'>")
+        piece(html, "Assets/Graphics/SpeechBubble.png", (0, 0, 480, 128), 0, 0)
+        html.append("</div>")
+    else:
+        piece(html, "Assets/Graphics/SpeechBubble.png", (0, 0, 480, 128), bubble_x, bubble_y)
+    base, page, current, typed = server.word(data + 0x6C), server.word(data + 0x84), server.word(data + 0x88), \
+        server.word(data + 0x60)
+    top = bubble_y + 10
+    for line in range(current + 1):
+        pointer = server.word(base + 4 * (page * 4 + line))
+        value = battle.wide_string(server, pointer) if pointer else ""
+        if line == current:
+            value = value[:typed + 1]
+        battle.text(html, value, bubble_x + 0x14, top, "left", "font_speech")
+        top += struct.unpack("<h", server.read(server.word(0x2F5430) + 6, 2))[0]  # altezza riga del carattere
+
+
 def tutorial(server, html, x, y, width, height):
     """[Letto] 0x001df9a8 (`img_tutorial`, dati a 0x002ff9b0): +0x10dc fase (0 entra, 1 il testo appare, 2 fermo), +0x48
     titolo, +0x4c righe (+0xcc quante). Da `InteractiveTutorial.png`: riquadro (0, 246, 512x186) steso a 768 in
@@ -386,7 +475,7 @@ def tutorial(server, html, x, y, width, height):
     if server.read(server.word(data + 0x44) + 0x1D, 1)[0]:
         pad = server.word(0x34145C) == 1
         text_ = translate("[PRESSCONT]" if pad else "[CLICKCONT]")
-        battle.text(html, text_, x + 1000, y + 0x2AB, "right", "font_small")
+        battle.text(html, text_, x + 1000, y + 0x2AB, "right", "font_small", server.word(0x2F658C) / 255)  # alfa che pulsa
         if pad:
             named_graphic(html, "img_gamepad_a", x + 0x3CC - battle.measure(text_, "font_small"), y + 0x2A9, 24)
 
@@ -497,6 +586,7 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_mountlist": choice_list(0x2F9B18, 0x94, 5),
                  "img_spelllist": choice_list(0x2F9C60, 0x88, 2),
                  "img_runelist": rune_list, "img_grid": grid_board, "img_tutorial": tutorial,
+                 "img_conversationbg": conversation, "img_openingscroll": opening_scroll,
                  "img_getquestlist": quest_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
