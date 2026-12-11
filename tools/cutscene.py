@@ -33,6 +33,7 @@ def render(name, time_ms):
     images = {i: (b, int(x), int(y), int(w), int(h)) for i, b, x, y, w, h in re.findall(
         r'<Image id="(\d+)" bitmap="(\d+)" x="(-?\d+)" y="(-?\d+)" width="(\d+)" height="(\d+)"', source)}
     left, top, width, height = area
+    html.append(battle.colour_filters())  # il colore del carattere (font_system = 220,200,180) è un filtro
     html.append(f"<div style='position:absolute;left:{left}px;top:{top}px;width:{width}px;height:{height}px;overflow:hidden'>")
     for block in re.finditer(r'<Display image="(\d+)" start="(\d+)" duration="(\d+)"([^>]*?)(/>|>(.*?)</Display>)', source, re.S):
         image, start, duration, attributes, _, keys = block.groups()
