@@ -29,7 +29,7 @@ from xml_binary import load, to_text
 
 ROOT_WINDOW = 0x2F7264
 STATIC_ICON, STATIC_STRING, GAMEPAD_BUTTON = 0x2CC6D0, 0x2CC808, 0x2CB638
-BUTTON, TEXT_BUTTON = 0x2CB8C0, 0x2CCA80
+BUTTON, TEXT_BUTTON, DOUBLE_TEXT_BUTTON = 0x2CB8C0, 0x2CCA80, 0x2CC940
 CHECK_BOX, VERTICAL_SCROLLBAR = 0x2CBA00, 0x2CC440
 DROP_LIST, GAMEPAD_DROP_LIST, EDIT_BOX = 0x2CBC78, 0x2CB770, 0x2CBDB0
 HERO_DETAILS = 0x2F9318  # dati della lista di `img_herodetails`
@@ -421,6 +421,28 @@ def font_wrapper(server, inner):
     return _FONT_NAMES[inner]
 
 
+def rumor_list(server, html, x, y, width, height):
+    """[Letto] 0x00158518 → 0x00159150 (`img_rumorlist`, dati 0x002fa060): voci (puntatori) a +0x50, prima +0x60, quante +0x64,
+    scelta +0x68; ogni voce ha il nome (chiave, +8) e il prezzo (+0x20). Riga alta 26 da y-1; nome a x+0x1c, prezzo («Gratis»
+    o «N Oro», `[FREE]`/`[NGOLD]`) a x+0x140; `font_system`, o `font_system_gray` se l'eroe ha meno oro (+0x80);
+    sulla scelta (col pad) la barra di `bmp_skin_battlemisc` (0,206,200,50) a metà opacità."""
+    data = 0x2FA060
+    first, count, chosen = struct.unpack("<3i", server.read(data + 0x60, 12))
+    entries = server.word(data + 0x50)
+    hero = current_hero(server)
+    gold = struct.unpack("<i", server.read(hero + 0x80, 4))[0] if hero else 0
+    for index in range(first, first + count):
+        entry = server.word(entries + 4 * index)
+        top = y + (index - first) * 26 - 1
+        price = struct.unpack("<i", server.read(entry + 0x20, 4))[0]
+        font = "font_system" if price <= gold else "font_system_gray"
+        if server.word(0x34145C) == 1 and index == chosen:
+            blit(html, "bmp_skin_battlemisc", (0, 206, 200, 50), x - 12, top - 2, 400, 26, 0.5)
+        battle.text(html, translate(battle.wide_string(server, server.word(entry + 8))), x + 0x1C, top, "left", font)
+        cost = translate("[FREE]") if price < 1 else translate("[NGOLD]").replace("%d", str(price))
+        battle.text(html, cost, x + 0x140, top, "left", font)
+
+
 def quest_reward(server, html, x, y, width, height):
     """[Letto] 0x0013fb40 → 0x00142028 (`img_questreward`, dati 0x002f9ac0): voci da 0x44 byte tra +0x48 e +0x4c; per ognuna
     il fondo 24×24 `bmp_skin_dlgchar` (ritaglio 0x1d5,0xc1) e l'icona (texture +0x14, ritaglio +0x28/+0x2c/+0x30/+0x34,
@@ -519,7 +541,7 @@ def tutorial(server, html, x, y, width, height):
         rx, ry, rw, rh = struct.unpack("<4h", server.read(data + 0x10F2, 8))
         grow = min(int(rw * scale) - rw, int(rh * scale) - rh)
         piece(html, path, (0, 0x1B5, 300, 0x4B), x + rx - grow, y + ry - grow, rw + 2 * grow)
-    if server.read(server.word(data + 0x44) + 0x1D, 1)[0]:
+    if server.word(data + 0x10DC) == 2 and server.read(server.word(data + 0x44) + 0x1D, 1)[0]:  # «Continua» solo a fase 2
         pad = server.word(0x34145C) == 1
         text_ = translate("[PRESSCONT]" if pad else "[CLICKCONT]")
         battle.text(html, text_, x + 1000, y + 0x2AB, "right", "font_small", server.word(0x2F658C) / 255)  # alfa che pulsa
@@ -543,6 +565,35 @@ def help_box(server, html, rect, texts, fonts_=("font_system_dark", "font_small"
             top = 5 + step * row if step else 35 + (row - 1) * 20 if row else 5
             battle.text(html, battle.wide_string(server, value), x + width // 2, y + top, "center",
                         fonts_[1 if row else 0])
+
+
+def level_help(server, html, *_):
+    """[Letto] 0x0012f938 → 0x00131318 (`img_help_lu`, dati 0x002f9478): riquadro di aiuto delle abilità, visibile se +0x4c
+    (e, col pad, +0xcc); rettangolo a +0x54 (x, y, larghezza, altezza). Fondo e bordo come `help_box`. Centrati: titolo +0x88
+    (`font_button`) a y+6, sottotitolo +0x8c (`font_system_dark`) a y+0x2e, +0xa4 righe da +0x90 (`font_small`, ogni 24 da y+0x4c),
+    poi il sottotitolo +0xac 12 pixel sotto e +0xc4 righe da +0xb0 (ogni 24, da 0x2a sotto l'ultima riga)."""
+    data = 0x2F9478
+    if not server.word(data + 0x4C) or (server.word(0x34145C) == 1 and not server.read(data + 0xCC, 1)[0]):
+        return
+    x, y, width, height = struct.unpack("<4h", server.read(data + 0x54, 8))
+    blit(html, "bmp_skin_buttmisc", (462, 0, 50, 50), x, y, width, height, 0.8)
+    for left, top, wide, tall in ((1, 1, width - 3, 1.6), (1, height - 2, width - 3, 1.6),
+                                  (1, 1, 1.6, height - 3), (width - 2, 1, 1.6, height - 3)):
+        html.append(f"<div style='position:absolute;left:{x + left}px;top:{y + top}px;width:{wide}px;"
+                    f"height:{tall}px;background:rgb(100,180,240)'></div>")
+    string = lambda offset: battle.wide_string(server, server.word(data + offset)) if server.word(data + offset) else ""
+    centre = x + width // 2
+    battle.text(html, string(0x88), centre, y + 6, "center", "font_button")
+    battle.text(html, string(0x8C), centre, y + 0x2E, "center", "font_system_dark")
+    top = y + 0x4C
+    for index in range(server.word(data + 0xA4)):
+        battle.text(html, string(0x90 + 4 * index), centre, top, "center", "font_small")
+        top += 0x18
+    battle.text(html, string(0xAC), centre, top + 0xC, "center", "font_system_dark")
+    top += 0x2A
+    for index in range(server.word(data + 0xC4)):
+        battle.text(html, string(0xB0 + 4 * index), centre, top, "center", "font_small")
+        top += 0x18
 
 
 def help_shown(server, data, flag, pad_flag):
@@ -636,7 +687,7 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_spelllist": choice_list(0x2F9C60, 0x88, 2),
                  "img_runelist": rune_list, "img_grid": grid_board, "img_tutorial": tutorial,
                  "img_conversationbg": conversation, "img_openingscroll": opening_scroll,
-                 "img_questreward": quest_reward,
+                 "img_questreward": quest_reward, "img_help_lu": level_help, "img_rumorlist": rumor_list,
                  "img_pmsg": lambda server, html, *_: battle.messages(server, html),
                  "img_gamechar0": lambda server, html, *_: battle.panel(server, html, 0, server.read(battle.record_address(server, 0), 0xA8)),
                  "img_gamechar1": lambda server, html, *_: battle.panel(server, html, 1, server.read(battle.record_address(server, 1), 0xA8)),
@@ -808,6 +859,13 @@ def window(server, html, missing, address, ox, oy, names):
             graphic(server, html, missing, word(0x6C + 4 * state), x, y, width, height)
         if kind == TEXT_BUTTON:
             label(server, html, word(0x84), value, x, y + half(0x8C) + 1 + (state == 2), width, word(0x88), height)
+    elif kind == DOUBLE_TEXT_BUTTON:  # [Letto] cDoubleTextButton 0x00234738: come un pulsante, più due testi (+0x24 e +0x94)
+        if 0 <= state <= 3:
+            graphic(server, html, missing, word(0x6C + 4 * state), x, y, width, height)
+        for text_pointer, font, dx, dy in ((0x24, 0x84, 0x98, 0x9A), (0x94, 0x90, 0x9C, 0x9E)):
+            if word(text_pointer):
+                label(server, html, word(font), battle.wide_string(server, word(text_pointer)), x + half(dx),
+                      y + half(dy) + 1 + (state == 2), width, 9, height)
     elif kind == CHECK_BOX:  # [Letto] 0x00225708: grafiche per stato (spenta o accesa), testo dopo la casella
         base = 0x94 if word(0x34) else 0x6C
         if 0 <= state <= 3:

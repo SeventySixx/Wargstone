@@ -25,8 +25,8 @@ HELD_FRAMES = 4  # fotogrammi in cui il pulsante resta premuto
 SHOTS = Path("analysis/ui/shots")
 
 
-def press(server, button, frames=HELD_FRAMES):
-    address = PAD + BUTTONS[button]
+def press(server, button, frames=HELD_FRAMES, port=0):
+    address = PAD + 0x14 * port + BUTTONS[button]
     server.call("set_breakpoint", address=AFTER_READ)
     try:
         done, deadline = 0, time.time() + 5
@@ -82,8 +82,9 @@ def main():
         elif step.startswith("ram:"):
             dump(server, step[4:])
         else:
-            button, _, frames = step.lower().partition("*")  # `right*40` tiene premuto 40 fotogrammi
-            press(server, button, int(frames) if frames else HELD_FRAMES)
+            port = 1 if step.startswith("p2:") else 0  # `p2:cross` preme sul secondo pad
+            button, _, frames = step.lower().removeprefix("p2:").partition("*")  # `right*40` tiene premuto 40 fotogrammi
+            press(server, button, int(frames) if frames else HELD_FRAMES, port)
             time.sleep(0.6)  # lascia finire l'animazione del menu
 
 
