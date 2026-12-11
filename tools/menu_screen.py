@@ -200,6 +200,79 @@ def hero_details(server, html, x, y, width, height):
         battle.text(html, string(text3), pen, top, "left", font)
 
 
+def shop_list(server, html, x, y, width, height):
+    """[Letto] 0x0014f208 (`img_shoplist`), dati a 0x002f9cf0: +0x48..+0x4c voci da 0x1c byte, +0x58 prima, +0x5c
+    visibili, +0x60 scelta, +0xdc controlla l'oro. Voce: +0 tipo (0 intestazione, 1 oggetto, 2 altro), +4 nome, +8
+    categoria o indice dell'oggetto, +0x10 requisito (0 nessuno, 1 livello, 2 abilità +0x14), +0x16 valore, +0x18
+    prezzo. Il riquadro «Altre info» (+0x64) non è disegnato."""
+    hero = current_hero(server)
+    data = 0x2F9CF0
+    begin, end = struct.unpack("<2I", server.read(data + 0x48, 8))
+    first, count, chosen = struct.unpack("<3i", server.read(data + 0x58, 12))
+    check_gold = server.read(data + 0xDC, 1)[0]
+    items = server.word(server.word(0x2F5AF8))
+    string = lambda address: battle.wide_string(server, address) if address else ""
+    stats = ("earth", "fire", "air", "water", "battle", "cunning", "morale")
+    for index in range(first, min(first + count, (end - begin) // 0x1C)):
+        raw = server.read(begin + index * 0x1C, 0x1C)
+        kind, name, which = struct.unpack_from("<3i", raw, 0)
+        need, (stat, value), price = struct.unpack_from("<i", raw, 0x10)[0], struct.unpack_from("<2h", raw, 0x14), \
+            struct.unpack_from("<i", raw, 0x18)[0]
+        top = y + (index - first) * 26 + 13
+        if index == chosen and server.word(0x34145C) == 1:
+            blit(html, "bmp_skin_battlemisc", (0, 206, 200, 50), x - 12, top - 2, 400, 26, 0.5)
+        if kind == 0:
+            battle.text(html, battle.italian(f"[ITMLOC{which}_HEADING]"), x + 362, top, "center", "font_system_yellow")
+            continue
+        font = "font_system"
+        if check_gold and server.word(hero + 0x80) < price:
+            font = "font_system_gray"
+        icon = None
+        if kind == 1:  # l'icona viene dalla tabella degli oggetti (0x28 byte, indice dell'immagine a +0xc)
+            icon = struct.unpack("<h", server.read(items + which * 0x28 + 0xC, 2))[0]
+            if not usable(server, hero, need, stat, value):
+                font = "font_system_red"
+            blit(html, "bmp_items", ((icon % 10) * 50, (icon // 10) * 50, 50, 50), x + 42, top - 4, 24)
+        else:
+            if need == 1 and server.word(hero + 0x54) < value:
+                font = "font_system_red"
+            blit(html, "bmp_items", (50, 400, 50, 50), x + 42, top - 4, 24)
+        battle.text(html, string(name), x + 68, top - 6, "left", font)
+        if need == 0:
+            battle.text(html, battle.italian("[RESTRICTION_NONE]"), x + 350, top - 6, "left", font)
+        elif need == 1:
+            battle.text(html, battle.italian("[RESTRICTION_LEVEL]").replace("%d", str(value)), x + 350, top - 6,
+                        "left", font)
+        elif need == 2:
+            words_ = battle.italian("[REQUIRES_]")
+            battle.text(html, words_, x + 350, top - 6, "left", font)
+            after = text_width(words_, font)
+            if 0 <= stat <= 6:
+                named_graphic(html, f"img_ci_{stats[stat]}", x + 352 + after, top - 5, 24)
+            battle.text(html, value, x + 378 + after, top - 6, "left", font)
+        battle.text(html, battle.italian("[NGOLD]").replace("%d", str(price)), x + 720, top - 6, "right", font)
+
+
+def usable(server, hero, need, stat, value):
+    """[Ipotesi] il gioco chiede a 0x0018bed0 se l'eroe può usare l'oggetto: qui si guarda il requisito della voce."""
+    if need == 1:
+        return server.word(hero + 0x54) >= value
+    if need == 2 and 0 <= stat <= 6:
+        return server.word(hero + 0x34 + 4 * stat) >= value
+    return True
+
+
+def named_graphic(html, tag, x, y, side):
+    entry = assets()[1].get(tag)
+    if entry:
+        blit(html, entry["bitmap"], tuple(int(entry[k]) for k in ("x", "y", "width", "height")), x, y, side)
+
+
+def text_width(value, font):
+    table_, _ = battle.glyphs(battle.fonts()[font]["file"].split(chr(92))[-1])
+    return sum(table_.get(ord(c), table_[ord("?")])["trailing"] for c in value)
+
+
 def location_popup(server, html, *_):
     """[Letto] 0x00101fc8 (`img_campaignpopup`): pezzi già posizionati a 0x002f81a8 (+0x50 quanti, 0x90 byte l'uno da
     +0x54: tipo, x, y, larghezza, altezza, +0xf scelto, +0x10 testo). Tipi 9..11 cornice; 0..8 voci con icona."""
@@ -224,7 +297,7 @@ def location_popup(server, html, *_):
             battle.text(html, battle.wide_string(server, entry + 0x10), x + 40, y - 1, "left", "font_button")
 
 
-USER_GRAPHICS = {"img_campaignpopup": location_popup,
+USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
                  "img_questpic": quest_box,
@@ -270,9 +343,9 @@ def wrap(value, font, width):
     return lines
 
 
-def label(server, html, font_address, value, x, y, width, flags):
-    """[Ipotesi] allineamento: nei flag il valore 4 è centrato (visto su `str_turn`), 2 a destra, altrimenti a
-    sinistra; il testo parte dall'alto della casella e va a capo se non ci sta."""
+def label(server, html, font_address, value, x, y, width, flags, tall):
+    """[Letto] 0x0022a068: flag 4 centrato, 2 a destra; 0x10 centrato in verticale, 0x20 in basso; senza il flag 0x800
+    va a capo nella larghezza e tiene al più le righe che stanno nell'altezza (almeno una, al più 32)."""
     if not font_address or not value:
         return
     font = battle.wide_string(server, server.word(font_address))
@@ -280,8 +353,12 @@ def label(server, html, font_address, value, x, y, width, flags):
         return
     align = "center" if flags & 4 else "right" if flags & 2 else "left"
     anchor = x + {"left": 0, "center": width // 2, "right": width}[align]
-    lines = wrap(value, font, width)
-    height = struct.unpack("<h", server.read(server.word(font_address + 0x10) + 6, 2))[0]  # altezza di riga
+    height = max(struct.unpack("<h", server.read(server.word(font_address + 0x10) + 6, 2))[0], 1)  # altezza di riga
+    lines = [value] if flags & 0x800 else wrap(value, font, width)[:max(min(tall // height, 32), 1)]
+    if flags & 0x10:
+        y += tall // 2 - (height * len(lines) >> 1)
+    elif flags & 0x20:
+        y += tall - ((height * len(lines) >> 1) + 1)
     for i, line in enumerate(lines):
         if line:
             battle.text(html, line, anchor, y + i * height, align, font)
@@ -302,18 +379,18 @@ def window(server, html, missing, address, ox, oy, names):
     if kind == STATIC_ICON:
         graphic(server, html, missing, word(0x64), x, y, width, height)
     elif kind == STATIC_STRING:
-        label(server, html, word(0x64), value, x, y, width, word(0x68))
+        label(server, html, word(0x64), value, x, y, width, word(0x68), height)
     elif kind in (BUTTON, TEXT_BUTTON):
         if 0 <= state <= 3:
             graphic(server, html, missing, word(0x6C + 4 * state), x, y, width, height)
         if kind == TEXT_BUTTON:
-            label(server, html, word(0x84), value, x, y + half(0x8C) + 1 + (state == 2), width, word(0x88))
+            label(server, html, word(0x84), value, x, y + half(0x8C) + 1 + (state == 2), width, word(0x88), height)
     elif kind == CHECK_BOX:  # [Letto] 0x00225708: grafiche per stato (spenta o accesa), testo dopo la casella
         base = 0x94 if word(0x34) else 0x6C
         if 0 <= state <= 3:
             graphic(server, html, missing, word(base + 4 * state), x, y, half(0x90), height)
         indent = half(0x90) + 4
-        label(server, html, word(0x84), value, x + indent, y + half(0x8C), width - indent, word(0x88))
+        label(server, html, word(0x84), value, x + indent, y + half(0x8C), width - indent, word(0x88), height)
     elif kind == VERTICAL_SCROLLBAR:  # [Letto] 0x002323c8: binario, frecce e cursore quadrato (+0x98 di lato)
         side, pressed, enabled = half(0x98), half(0x9A), raw[1]
         value_, low, high = (struct.unpack_from("<i", raw, offset)[0] for offset in (0x88, 0x8C, 0x90))
@@ -327,7 +404,7 @@ def window(server, html, missing, address, ox, oy, names):
             graphic(server, html, missing, word(0x68), x, thumb, side, side)
     elif kind == GAMEPAD_BUTTON and state == 0:
         graphic(server, html, missing, word(0x68), x, y, half(0x7C), height)
-        label(server, html, word(0x74), value, x + half(0x80), y + half(0x7E), width - half(0x80), word(0x78))
+        label(server, html, word(0x74), value, x + half(0x80), y + half(0x7E), width - half(0x80), word(0x78), height)
     child = word(0x1C)
     while child:
         window(server, html, missing, child, x, y, names)
