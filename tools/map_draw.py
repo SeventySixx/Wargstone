@@ -41,11 +41,12 @@ def piece(html, path, source, x, y, width=None, height=None):
 def all_texts():
     """Tutte le chiavi di testo italiane, di tutti i file."""
     texts = {}
-    for file in sorted(Path("analysis/pak/Italian").glob("*.xml")):
+    root = Path("analysis/pak/Italian")
+    for file in sorted(root.rglob("*.xml")):  # comprese le sottocartelle (ps2/PlatformText.xml)
         tree = load(str(file))
         for node in battle.elements(tree[0], "Text") if tree else ():
             if "tag" in node:
-                texts.setdefault(node["tag"], file.stem)
+                texts.setdefault(node["tag"], file.relative_to(root).with_suffix("").as_posix())
     return texts
 
 

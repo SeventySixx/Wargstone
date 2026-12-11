@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 import battle_screen as battle
-from map_draw import asset_picture, campaign_map, current_hero, quest_box
+from map_draw import asset_picture, campaign_map, current_hero, piece, quest_box, translate
 from pcsx2_watch_gold import DebugServer
 from xml_binary import load, to_text
 
@@ -31,7 +31,7 @@ ROOT_WINDOW = 0x2F7264
 STATIC_ICON, STATIC_STRING, GAMEPAD_BUTTON = 0x2CC6D0, 0x2CC808, 0x2CB638
 BUTTON, TEXT_BUTTON = 0x2CB8C0, 0x2CCA80
 CHECK_BOX, VERTICAL_SCROLLBAR = 0x2CBA00, 0x2CC440
-DROP_LIST = 0x2CBC78
+DROP_LIST, GAMEPAD_DROP_LIST, EDIT_BOX = 0x2CBC78, 0x2CB770, 0x2CBDB0
 HERO_DETAILS = 0x2F9318  # dati della lista di `img_herodetails`
 
 
@@ -367,6 +367,30 @@ def quest_list(server, html, x, y, width, height):
         battle.text(html, string(entry + 0x10), x + 36, top + 5, "left", font)
 
 
+def tutorial(server, html, x, y, width, height):
+    """[Letto] 0x001df9a8 (`img_tutorial`, dati a 0x002ff9b0): +0x10dc fase (0 entra, 1 il testo appare, 2 fermo), +0x48
+    titolo, +0x4c righe (+0xcc quante). Da `InteractiveTutorial.png`: riquadro (0, 246, 512x186) steso a 768 in
+    (x+240, y+492) e consigliera (0, 0, 332x245) a 412 in (x-20, y+463); titolo (font_button) a (x+350, y+492), righe
+    (font_system) a (x+366, y+530), poi «Continua» a destra in (x+1000, y+683) preceduto dal pulsante. Le altezze sono
+    in proporzione ([Ipotesi]); la fase 0 e il riquadro evidenziato (+0x10f0) non sono disegnati."""
+    data = 0x2FF9B0
+    if server.word(data + 0x10DC) not in (1, 2):
+        return
+    path = "Assets/Graphics/InteractiveTutorial.png"
+    piece(html, path, (0, 0xF6, 0x200, 0xBA), x + 0xF0, y + 0x1EC, 0x300, round(0xBA * 1.5))
+    piece(html, path, (0, 0, 0x14C, 0xF5), x - 0x14, y + 0x1CF, 0x19C, round(0xF5 * 0x19C / 0x14C))
+    string = lambda offset: battle.wide_string(server, server.word(data + offset)) if server.word(data + offset) else ""
+    battle.text(html, string(0x48), x + 0x15E, y + 0x1EC, "left", "font_button")
+    for index in range(server.word(data + 0xCC)):
+        battle.text(html, string(0x4C + 4 * index), x + 0x16E, y + 0x212 + index * 20, "left", "font_system")
+    if server.read(server.word(data + 0x44) + 0x1D, 1)[0]:
+        pad = server.word(0x34145C) == 1
+        text_ = translate("[PRESSCONT]" if pad else "[CLICKCONT]")
+        battle.text(html, text_, x + 1000, y + 0x2AB, "right", "font_small")
+        if pad:
+            named_graphic(html, "img_gamepad_a", x + 0x3CC - battle.measure(text_, "font_small"), y + 0x2A9, 24)
+
+
 def help_box(server, html, rect, texts, fonts_=("font_system_dark", "font_small"), step=None):
     """Il riquadro di aiuto accanto a una lista ([Letto] 0x00143ab0, 0x001498f8, 0x00147ac0): fondo scuro all'80%,
     bordo del colore di 0x0023cec0, titolo a +5 e righe da +35 ogni 20 (o, con `step`, ogni `step` dal titolo), centrati.
@@ -472,7 +496,7 @@ def location_popup(server, html, *_):
 USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_mountlist": choice_list(0x2F9B18, 0x94, 5),
                  "img_spelllist": choice_list(0x2F9C60, 0x88, 2),
-                 "img_runelist": rune_list, "img_grid": grid_board,
+                 "img_runelist": rune_list, "img_grid": grid_board, "img_tutorial": tutorial,
                  "img_getquestlist": quest_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
@@ -552,7 +576,31 @@ def label(server, html, font_address, value, x, y, width, flags, tall):
             battle.text(html, line, anchor, y + i * height, align, font)
 
 
-def drop_list(server, html, missing, address, x, y, width, height):
+def edit_box(server, html, missing, address, x, y, width, height):
+    """[Letto] 0x002285a8 (cEditor): sfondo +0x64; col pad, se +0x5c non è vuoto, l'icona del pulsante +0x294 (misure
+    +0x298..+0x29e) sposta il testo di +0x29c. Il testo è nel buffer a +0x88, nel carattere di +0x80, con margini
+    +0x78/+0x7a e opzioni +0x84. Il cursore lampeggiante (+0x2a0) non è disegnato."""
+    half = lambda offset: struct.unpack("<h", server.read(address + offset, 2))[0]
+    graphic(server, html, missing, server.word(address + 0x64), x, y, width, height)
+    if server.word(0x34145C) == 1 and server.word(address + 0x5C) and server.word(address + 0x294):
+        if battle.wide_string(server, server.word(address + 0x5C)):
+            graphic(server, html, missing, server.word(address + 0x294), x + half(0x298), y + half(0x29A),
+                    half(0x29C), half(0x29E))
+            x += half(0x29C)
+    margin_x, margin_y = half(0x78), half(0x7A)
+    text_ = battle.wide_string(server, address + 0x88)
+    font = battle.wide_string(server, server.word(server.word(address + 0x80)))
+    if server.word(0x34145C) == 1 and half(6) == 2 and text_ and font in battle.fonts():
+        # cursore: copre l'ultimo carattere (almeno 8 pixel); lampeggia, qui lo si mostra sempre
+        kept = text_[:max(half(0x7C), 0) or len(text_)]
+        before = battle.measure(kept[:-1], font) if kept[:-1] else 0
+        graphic(server, html, missing, server.word(address + 0x2A0), x + margin_x + before, y,
+                max(battle.measure(kept, font) - before, 8), height)
+    label(server, html, server.word(address + 0x80), text_, x + margin_x,
+          y + margin_y, width - 2 * margin_x, server.word(address + 0x84), height - 2 * margin_y)
+
+
+def drop_list(server, html, missing, address, x, y, width, height, gamepad=False):
     """[Letto] 0x00227868 (cDropList): grafica per stato (+0x6c), voce scelta (+0x92) centrata in altezza; aperta
     (stato 2): testa, voci alte +0xf8 (+0x90 quella indicata) e fondo. +0x98 i testi, +0xfc/+0xfe i margini."""
     half = lambda offset: struct.unpack("<h", server.read(address + offset, 2))[0]
@@ -562,15 +610,26 @@ def drop_list(server, html, missing, address, x, y, width, height):
         graphic(server, html, missing, server.word(address + base), x, y, width, height)
     left, margin = half(0xFC), half(0xFE)
     item = lambda index: battle.wide_string(server, server.word(address + 0x98 + 4 * index))
+    shift = 0
+    if gamepad:  # cGamepadDropList ([Letto] 0x0021ee30): icona del pulsante a +0x114, il resto si sposta di +0x11c
+        if enabled:
+            graphic(server, html, missing, server.word(address + 0x114), x + half(0x118), y + half(0x11A),
+                    half(0x11C), half(0x11E))
+        shift = half(0x118) + half(0x11C)
 
-    def row(font, index, top, tall):
-        label(server, html, server.word(address + font), item(index), x + left, top, width - 2 * left, 0x810, tall)
+    def row(font, index, top, tall, flags=0x810):
+        label(server, html, server.word(address + font), item(index), x + shift + left, top,
+              width - 2 * left, flags, tall)
 
     if half(0x92) >= 0:
-        row(0x64, half(0x92), y + margin, height - 2 * margin)
+        if gamepad:  # [Letto] flag 0x801: allineato in alto, a +0xfe dal bordo
+            row(0x64, half(0x92), y + margin, height, 0x801)
+        else:
+            row(0x64, half(0x92), y + margin, height - 2 * margin)
     if state == 2:
         edge, line = half(0xFA), half(0xF8)
         top = y + height
+        x += shift
         graphic(server, html, missing, server.word(address + 0x7C), x, top, width, edge)
         top += edge
         for index in range(half(0x8E)):
@@ -597,8 +656,10 @@ def window(server, html, missing, address, ox, oy, names):
         graphic(server, html, missing, word(0x64), x, y, width, height)
     elif kind == STATIC_STRING:
         label(server, html, word(0x64), value, x, y, width, word(0x68), height)
-    elif kind == DROP_LIST:
-        drop_list(server, html, missing, address, x, y, width, height)
+    elif kind in (DROP_LIST, GAMEPAD_DROP_LIST):
+        drop_list(server, html, missing, address, x, y, width, height, kind == GAMEPAD_DROP_LIST)
+    elif kind == EDIT_BOX:
+        edit_box(server, html, missing, address, x, y, width, height)
     elif kind in (BUTTON, TEXT_BUTTON):
         if 0 <= state <= 3:
             graphic(server, html, missing, word(0x6C + 4 * state), x, y, width, height)
