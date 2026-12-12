@@ -29,6 +29,28 @@ void cSageMenu::SetItems(const std::string& widget, const std::vector<std::strin
 
 void cSageMenu::Close() { stack_->Close(name_); }
 
+std::string cSageMenu::Format(const std::string& key, int value) {
+    return Game().texts ? Game().texts->FormatInt(key, value) : key;
+}
+
+std::string Utf8(const std::u16string& text) {
+    std::string out;
+    for (const char16_t unit : text) {
+        const unsigned value = unit;
+        if (value < 0x80) {
+            out += static_cast<char>(value);
+        } else if (value < 0x800) {
+            out += static_cast<char>(0xC0 | (value >> 6));
+            out += static_cast<char>(0x80 | (value & 0x3F));
+        } else {
+            out += static_cast<char>(0xE0 | (value >> 12));
+            out += static_cast<char>(0x80 | ((value >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (value & 0x3F));
+        }
+    }
+    return out;
+}
+
 cSageMenu* cMenuStack::Find(const std::string& name) {
     for (auto& menu : menus_) {
         if (menu->name_ == name) return menu.get();

@@ -3,8 +3,11 @@
 #include <cstdlib>
 #include <filesystem>
 
+#include "menus/cLevelUpMenu.hpp"
 #include "menus/cMainMenu.hpp"
 #include "menus/cMessageMenu.hpp"
+#include "menus/cOptionsMenu.hpp"
+#include "menus/cPauseMenu.hpp"
 #include "menus/cSinglePlayerMenu.hpp"
 
 using namespace wargstone;
@@ -80,6 +83,53 @@ void MainAndSinglePlayer(const std::string& folder) {
     CHECK(stack.size() == 0 && Has(stack.TakeRequests(), MenuRequest::Kind::InstantBattle));
 }
 
+void OptionsAndPause(const std::string& folder) {
+    MenuGame game;
+    cMenuStack stack(game, LoadFrom(folder));
+    stack.Open(std::make_unique<cPauseMenu>());
+    CHECK(stack.Top()->Layout().Find("butt_quit")->text == "[EXITGAME]");
+    stack.Press("butt_settings");
+    cMenu& layout = stack.Top()->Layout();
+    CHECK(stack.Top()->Name() == "OptionsMenu" && !layout.Find("butt_rescan")->visible);
+    CHECK(layout.Find("drop_sfx")->selection == 4 && layout.Find("drop_sfx")->items.size() == 6);
+    stack.Top()->OnSelect(10, 1);
+    stack.Top()->OnSelect(21, 0);
+    CHECK(game.options.sfx_volume == 1 && !game.options.rumble);
+    stack.Top()->OnCommand(0);
+    CHECK(game.options.sfx_volume == 4 && !game.options.rumble && stack.Top()->Name() == "PauseMenu");
+    stack.Press("butt_quit");
+    stack.Press("butt_yes");
+    CHECK(stack.size() == 0 && Has(stack.TakeRequests(), MenuRequest::Kind::LeaveGame));
+}
+
+void SkillScreens(const std::string& folder) {
+    MenuGame game;
+    ProfessionData profession;
+    profession.code = "PDRU";
+    profession.skill_cost = {1, 2, 3, 1, 2, 3, 1};
+    game.professions["PDRU"] = profession;
+    SaveHero hero;
+    hero.profession = "PDRU";
+    hero.level = 3;
+    hero.gold = 2000;
+    hero.skill_points = 3;
+    game.heroes = {hero};
+    cMenuStack stack(game, LoadFrom(folder));
+    stack.Open(std::make_unique<cLevelUpMenu>(0));
+    cMenu& layout = stack.Top()->Layout();
+    CHECK(!layout.Find("butt_minus0")->enabled && layout.Find("butt_skill1")->enabled);
+    stack.Press("butt_skill1");
+    CHECK(game.heroes[0].skills[1] == 1 && game.heroes[0].skill_points == 1);
+    CHECK(!layout.Find("butt_skill1")->enabled && !stack.Press("butt_skill2"));
+    stack.Press("butt_minus1");
+    CHECK(game.heroes[0].skills[1] == 0 && game.heroes[0].skill_points == 3 && !stack.Press("butt_minus1"));
+
+    stack.Open(std::make_unique<cBuyStatsMenu>(0));
+    stack.Press("butt_skill0");
+    CHECK(game.heroes[0].skills[0] == 1 && game.heroes[0].gold == 2000 - TemplePrice(0));
+    CHECK(game.heroes[0].skill_purchases == 1 && game.heroes[0].skill_points == 3);
+}
+
 }  // namespace
 
 int main() {
@@ -89,6 +139,8 @@ int main() {
         return 0;
     }
     MainAndSinglePlayer(folder);
+    OptionsAndPause(folder);
+    SkillScreens(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }
