@@ -49,13 +49,6 @@ private:
     const QuestData* quest_;
 };
 
-// Quello che lo script della missione sa dire di sé.
-struct QuestStatus {
-    std::string progress;  // OnQueryProgress
-    int percentage = 0;    // OnQueryPercentage
-    int difficulty = 0;    // 0..4
-};
-
 class cQuestInfoMenu : public cSageMenu {
 public:
     cQuestInfoMenu(int hero, const QuestData& quest, QuestStatus status)

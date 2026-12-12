@@ -14,6 +14,7 @@
 #include "../HeroSave.hpp"
 #include "../QuestWorld.hpp"
 #include "../Quests.hpp"
+#include "../RuneKeeper.hpp"
 #include "../RuneTable.hpp"
 #include "../Shop.hpp"
 #include "../Spells.hpp"
@@ -30,7 +31,8 @@ struct MenuRequest {
     // OpenScreen: una schermata non ancora ricostruita, con il nome del suo file.
     enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned,
                       ChosenBattle, CaptureBattle,
-                      StudySpell, TrainMount, ForgeItem };
+                      StudySpell, TrainMount, ForgeItem,
+                      Travel, Siege, QuestStep, SeekRune };
     Kind kind;
     int hero = -1;
     std::string screen{};  // schermata, missione o mostro
@@ -54,6 +56,10 @@ struct MenuGame {
     // [Pianificato] il generatore di nomi (0x001a4428, file `.nam`) non è ricostruito.
     std::function<std::u16string(bool female)> random_name;
     cDice dice{1};
+    const std::vector<RuneSite>* rune_sites = nullptr;
+    // Chiesti agli script: lo stato di una missione in corso e l'azione che ha in un luogo (vuota: nessuna).
+    std::function<QuestStatus(int hero, const std::string& quest)> quest_status;
+    std::function<std::string(int hero, const std::string& place)> quest_action;
     std::vector<bool> damaged;  // cHero+0x1f1: file rovinato; vuoto = nessuno
     cOptionsManager options;
     bool tutorials = true;  // cTutorialMgr +0x10
@@ -65,6 +71,13 @@ struct MenuGame {
 };
 
 class cMenuStack;
+
+// Quello che lo script di una missione sa dire di sé.
+struct QuestStatus {
+    std::string progress;  // OnQueryProgress
+    int percentage = 0;    // OnQueryPercentage
+    int difficulty = 0;    // 0..4
+};
 
 std::string Utf8(const std::u16string& text);
 
@@ -82,6 +95,7 @@ public:
     virtual void OnCommand(int /*id*/) {}          // vf11: pulsante premuto
     virtual void OnSelect(int /*id*/, int /*index*/) {}  // vf18: voce di una tendina
     virtual void OnFocusBack() {}                  // torna in cima alla pila
+    virtual bool HasLayout() const { return true; }  // falso: la schermata non ha un file
 
 protected:
     cMenuStack& Stack() { return *stack_; }

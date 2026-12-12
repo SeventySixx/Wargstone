@@ -10,6 +10,7 @@
 #include "menus/cGetQuestMenu.hpp"
 #include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cLevelUpMenu.hpp"
+#include "menus/cMapMenu.hpp"
 #include "menus/cMainMenu.hpp"
 #include "menus/cMessageMenu.hpp"
 #include "menus/cNoticeMenus.hpp"
@@ -406,6 +407,35 @@ void Notices(const std::string& folder) {
     CHECK(stack.Top() && stack.Top()->Name() == "MessageMenu");
 }
 
+void Map(const std::string& folder) {
+    WorldMap map;
+    map.places["CBAR"].kind = PlaceKind::City;
+    map.places["CBAR"].visible = true;
+    map.places["WDRT"].visible = true;
+    MenuGame game;
+    game.map = &map;
+    SaveHero hero;
+    hero.location = "CBAR";
+    game.heroes = {hero};
+    cMenuStack stack(game, LoadFrom(folder));
+    stack.Open(std::make_unique<cMapMenu>(0));
+    auto* screen = dynamic_cast<cMapMenu*>(stack.Top());
+    CHECK(screen && screen->Layout().Find("str_name")->text == "[CITY_CBAR_NAME]");
+    CHECK(!screen->Layout().Find("butt_quest0")->visible && !screen->Layout().Find("gp_levelup")->visible);
+    screen->Choose("WDRT");
+    auto requests = stack.TakeRequests();
+    CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::Travel && requests[0].screen == "WDRT");
+    screen->Choose("CBAR");
+    auto* popup = dynamic_cast<cCampaignPopupMenu*>(stack.Top());
+    CHECK(popup && popup->Entries().back().cancel && popup->Entries().size() >= 2);
+    popup->OnCommand(static_cast<int>(popup->Entries().size()) - 1);
+    CHECK(stack.Top() == screen);
+    stack.Press("gp_menu");
+    CHECK(stack.Top()->Name() == "PauseMenu");
+    stack.Press("butt_quit");
+    CHECK(stack.Top()->Layout().Find("str_message")->text == "[EXITGAMECONFIRM1]");
+}
+
 }  // namespace
 
 int main() {
@@ -423,6 +453,7 @@ int main() {
     EndOfBattle(folder);
     Inventory(folder);
     Notices(folder);
+    Map(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }
