@@ -202,6 +202,16 @@ Action BattleLoop::Suggest() {
     return action;
 }
 
+void BattleLoop::Pass() {
+    if (Over()) return;
+    ToScripts();
+    consecutive_ = 0;
+    Log(std::string(Name(turns_.Current())) + ": tempo scaduto");
+    Resolve();
+    Finish();
+    Step(BattleStep::Settled);
+}
+
 bool BattleLoop::Play(const Action& action) {
     if (Over()) return false;
     const int player = turns_.Current();

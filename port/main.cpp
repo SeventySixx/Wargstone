@@ -8,6 +8,7 @@
 #include <SDL3/SDL_main.h>
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -463,10 +464,14 @@ int main(int argc, char** argv) {
                     if (found.code == monster) session.battle->SetBoss(found.boss);
                 }
                 stack.Open(std::make_unique<cGameMenu>(*session.battle, [&session] { session.menu_done = true; }));
+                // [Ipotesi] il limite scelto nel menu (16, 12, 8 o 4 secondi) vale per tutte le battaglie.
+                static constexpr int kTurnSeconds[5] = {0, 16, 12, 8, 4};
+                session.battle->SetTurnSeconds(kTurnSeconds[std::clamp(data->game.time_limit, 0, 4)]);
                 if (cSageMenu* menu = stack.Top()) {
                     // [Pianificato] tempo, suggerimento e segnalino del turno.
                     for (const char* widget : {"icon_hint", "icon_ltimebg", "icon_rtimebg", "icon_turnmarker1",
-                                               "icon_turnmarker2", "icon_help_ly", "icon_help_ry", "str_help_ly",
+                                               "str_ltime", "str_rtime", "icon_turnmarker2", "icon_help_ly",
+                                               "icon_help_ry", "str_help_ly",
                                                "str_help_ry", "butt_close", "butt_mini"}) {
                         if (Widget* found = menu->Layout().Find(widget)) found->visible = false;
                     }
@@ -641,6 +646,7 @@ int main(int argc, char** argv) {
                                         }
                                         data->Save();
                                     });
+                        if (session.battle) session.battle->SetTurnSeconds(TrainingTurnSeconds(level));
                     } else if (campaign.Handle(request)) {
                         Track(stack, open);
                     } else if (request.kind == Kind::Quit) {
@@ -735,6 +741,18 @@ int main(int argc, char** argv) {
                 auto* game = dynamic_cast<cGameMenu*>(stack.Top());
                 if (!game && !session.menu_done) return;  // pausa
                 session.battle->Update(seconds);
+                if (game && session.battle->CountDown(seconds)) {
+                    stack.Run([game](cSageMenu&) { game->Button(cGameMenu::Pad::Cancel); });
+                }
+                if (game && session.battle->turn_seconds() > 0) {
+                    const bool counting = !session.battle->Over();
+                    const int left = static_cast<int>(std::ceil(session.battle->time_left()));
+                    if (Widget* text = game->Layout().Find("str_ltime")) {
+                        text->visible = counting;
+                        text->text = std::to_string(left);
+                    }
+                    if (Widget* back = game->Layout().Find("icon_ltimebg")) back->visible = counting;
+                }
                 if (session.battle->Busy()) {
                     session.pause = 0.6;
                     return;
@@ -808,6 +826,19 @@ int main(int argc, char** argv) {
                         const int times = key.size() > 5 ? std::atoi(key.c_str() + 5) : 1;
                         for (int i = 0; i < times; ++i) {
                             if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) game->PlayHero();
+                            // Nei minigiochi si porta il cursore sulla mossa e la si esegue.
+                            int x1, y1, x2, y2;
+                            auto* solo = dynamic_cast<cPuzzleMenu*>(stack.Top());
+                            if (solo && puzzle && puzzle->Suggest(x1, y1, x2, y2)) {
+                                stack.Run([&](cSageMenu&) {
+                                    if (solo->selected()) solo->Confirm();
+                                    solo->Move(x1 - solo->x(), y1 - solo->y());
+                                    solo->Confirm();
+                                    solo->Move(x2 - x1, y2 - y1);
+                                });
+                                Track(stack, open);
+                                serve();
+                            }
                             settle();
                         }
                         continue;

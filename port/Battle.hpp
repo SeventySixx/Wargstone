@@ -46,6 +46,12 @@ public:
     // Suona un tag del registro (`snd_...`).
     void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     bool Boss() const { return boss_; }
+    // Secondi per ogni turno dell'eroe; 0 = senza limite.
+    void SetTurnSeconds(int seconds) { turn_seconds_ = seconds, time_left_ = seconds; }
+    int turn_seconds() const { return turn_seconds_; }
+    double time_left() const { return time_left_; }
+    // Fa scorrere il conto quando tocca all'eroe; vero se è appena scaduto e il turno è passato.
+    bool CountDown(double seconds);
     void SetBoss(bool boss) { boss_ = boss; }
     float LifeFraction(int side) const {
         const Combatant& c = shown_.fighters[side];
@@ -104,6 +110,8 @@ private:
     int turn_owner_ = -1;
     double landing_ = 0;  // per non sovrapporre i tonfi delle gemme
     bool boss_ = false;
+    int turn_seconds_ = 0;
+    double time_left_ = 0;
     double wait_ = 0, banner_time_ = 0, clock_ = 0;
 };
 

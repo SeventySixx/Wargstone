@@ -48,6 +48,19 @@ const cGridManager& Puzzle::Grid() const {
     return capture_ ? capture_->grid() : study_ ? study_->grid() : forge_->grid();
 }
 
+bool Puzzle::Suggest(int& x1, int& y1, int& x2, int& y2) const {
+    const cGridManager& grid = Grid();
+    for (y1 = 1; y1 < cGridManager::kRows; ++y1) {
+        for (x1 = 0; x1 < cGridManager::kWidth; ++x1) {
+            for (const bool across : {true, false}) {
+                x2 = x1 + across, y2 = y1 + !across;
+                if (x2 < cGridManager::kWidth && y2 < cGridManager::kRows && grid.IsLegalMove(x1, y1, x2, y2)) return true;
+            }
+        }
+    }
+    return false;
+}
+
 void Puzzle::Draw(Graphics& graphics, const SDL_FRect& area, const cPuzzleMenu& menu) const {
     const cGridManager& grid = Grid();
     for (int x = 0; x < cGridManager::kWidth; ++x) {
