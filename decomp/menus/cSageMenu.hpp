@@ -39,6 +39,13 @@ struct MenuRequest {
     bool scale = false;    // avversario al livello dell'eroe
 };
 
+// Quello che lo script di una missione sa dire di sé.
+struct QuestStatus {
+    std::string progress;  // OnQueryProgress
+    int percentage = 0;    // OnQueryPercentage
+    int difficulty = 0;    // 0..4
+};
+
 // Stato comune a tutte le schermate.
 struct MenuGame {
     const TextLibrary* texts = nullptr;
@@ -71,13 +78,6 @@ struct MenuGame {
 };
 
 class cMenuStack;
-
-// Quello che lo script di una missione sa dire di sé.
-struct QuestStatus {
-    std::string progress;  // OnQueryProgress
-    int percentage = 0;    // OnQueryPercentage
-    int difficulty = 0;    // 0..4
-};
 
 std::string Utf8(const std::u16string& text);
 
