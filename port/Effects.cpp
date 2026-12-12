@@ -23,6 +23,11 @@ void Effects::Start(const std::string& name, int x, int y) {
 
 int Effects::Roll(int spread) { return std::uniform_int_distribution<int>(-spread, spread)(random_); }
 
+void Effects::Trail(const std::string& name, float x1, float y1, float x2, float y2, double seconds) {
+    const int handle = particles_.Create(name, static_cast<int>(x1), static_cast<int>(y1), static_cast<int>(time_ * 1000));
+    if (handle) trails_.push_back({handle, x1, y1, x2, y2, time_, seconds});
+}
+
 // [Letto] 0x00115440: punti = clamp(max(|dx|, |dy|) / 50, 3, 24); gli intermedi di ogni spezzata g spostati di
 // ±(4+g) in x e ±2 in y, poi ogni 60 ms di x ±1 e y ±(4 + g/2), cumulativo.
 void Effects::Lightning(int x1, int y1, int x2, int y2, float seconds) {
@@ -64,6 +69,16 @@ void Effects::Update(double seconds) {
     });
     // Fa partire i figli anche fra un disegno e l'altro (i rettangoli qui non si disegnano).
     effects_.Update(static_cast<int>(time_ * 1000), 0, 0, *this);
+    std::erase_if(trails_, [this](const Moving& trail) {
+        const float along = static_cast<float>((time_ - trail.start) / trail.seconds);
+        if (along >= 1) {
+            particles_.Stop(trail.handle);
+            return true;
+        }
+        particles_.Move(trail.handle, static_cast<int>(trail.x1 + (trail.x2 - trail.x1) * along),
+                        static_cast<int>(trail.y1 + (trail.y2 - trail.y1) * along));
+        return false;
+    });
     particles_.Update(static_cast<int>(time_ * 1000));
 }
 

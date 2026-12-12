@@ -96,6 +96,7 @@ private:
         if (sound_) sound_(tag);
     }
     void SoundsFor(const Frame& frame);
+    void SparkCleared(const Frame& frame);  // scintille e scie delle gemme tolte
     void Show(const Frame& frame);
     void DrawPanel(Graphics& graphics, int side);
     void DrawBoard(Graphics& graphics, const cGameMenu* menu);
