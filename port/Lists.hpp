@@ -28,6 +28,10 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
 // (`vf18` della barra, id 50). Falso se la schermata non è un elenco. [Ipotesi] il comportamento del cursore.
 bool MoveInList(cSageMenu& menu, int direction);
 
+// «Altre info»: la descrizione della voce col fuoco in Inventario, Bottega, Taverna o nelle scelte della Cittadella.
+// Falso se la schermata non ha voci da descrivere. [Ipotesi] il riquadro è nostro.
+bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game);
+
 // La tendina aperta sotto il widget: voci con quella indicata evidenziata. [Ipotesi] l'aspetto è nostro.
 void DrawDropList(Graphics& graphics, const cMenu& layout, const Widget& widget, int chosen);
 

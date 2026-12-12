@@ -27,7 +27,10 @@
 #include "Puzzle.hpp"
 #include "HeroPanel.hpp"
 #include "HeroProgress.hpp"
+#include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cMessageMenu.hpp"
+#include "menus/cSelectMenu.hpp"
+#include "menus/cTavernMenu.hpp"
 #include "menus/cNoticeMenus.hpp"
 #include "menus/cCreateHeroMenu.hpp"
 #include "menus/cChooseOpponentMenu.hpp"
@@ -418,6 +421,7 @@ int main(int argc, char** argv) {
             data->game.random_name = [&](bool female) { return names[female ? 1 : 0].Make(name_random); };
             // Il nome dell'eroe nuovo si digita sulla tastiera (nel gioco c'è una tastiera a video).
             std::optional<std::u16string> typing;
+            bool info = false;  // riquadro «Altre info» aperto
             struct {
                 std::string widget;
                 int chosen = 0;
@@ -690,6 +694,17 @@ int main(int argc, char** argv) {
             };
             const auto handle = [&](const std::string& key) {
                 if (key.empty() || typing) return;
+                // «Altre info» (cerchio) negli elenchi; qualsiasi altro tasto lo chiude.
+                if (info) {
+                    info = false;
+                    return;
+                }
+                if (key == "y" && stack.Top() &&
+                    (dynamic_cast<cShopMenu*>(stack.Top()) || dynamic_cast<cHeroDetailsMenu*>(stack.Top()) ||
+                     dynamic_cast<cSelectMenu*>(stack.Top()))) {
+                    info = true;
+                    return;
+                }
                 // La tendina aperta prende i tasti.
                 if (!drop.widget.empty()) {
                     const Widget* widget = stack.Top() ? stack.Top()->Layout().Find(drop.widget) : nullptr;
@@ -803,6 +818,7 @@ int main(int argc, char** argv) {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets");
+                if (info && stack.Top()) port::DrawInfo(graphics, *stack.Top(), data->game);
                 if (!session.battle && campaign.active()) campaign.DrawOverlay(graphics);
                 if (!drop.widget.empty() && stack.Top()) {
                     if (const Widget* widget = stack.Top()->Layout().Find(drop.widget)) {
