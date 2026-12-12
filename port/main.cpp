@@ -525,7 +525,8 @@ int main(int argc, char** argv) {
                              });
             };
             port::Campaign campaign({stack, data->game, data_folder, data->map, data->texts,
-                                     [&] { data->Save(); }, begin_fight, capture});
+                                     [&] { data->Save(); }, begin_fight, capture,
+                                     [&](const std::string& file) { audio.PlayFile(file); }});
             back_to_map = &campaign;
             campaign_shown = &campaign;
             data->game.quest_status = [&campaign](int hero, const std::string& quest) {
@@ -852,6 +853,10 @@ int main(int argc, char** argv) {
                     }
                     if (key.rfind("goto:", 0) == 0) {
                         campaign.Teleport(key.substr(5));
+                        continue;
+                    }
+                    if (key.rfind("scene:", 0) == 0) {
+                        campaign.PlayScene("Assets/CutScenes/" + key.substr(6) + ".xml");
                         continue;
                     }
                     handle(key);

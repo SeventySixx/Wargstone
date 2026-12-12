@@ -75,13 +75,16 @@ Audio::Sound* Audio::Load(const std::string& tag) {
     const auto found = sounds_.find(tag);
     if (found != sounds_.end()) return &found->second;
     Sound sound;
-    if (const SoundEntry* entry = registry_.Find(tag)) {
-        std::string path = entry->file;
+    const SoundEntry* entry = registry_.Find(tag);
+    // Senza voce nel registro, un percorso di file (le voci delle scene).
+    const bool file = !entry && tag.find('/') != std::string::npos;
+    if (entry || file) {
+        std::string path = entry ? entry->file : tag;
         std::replace(path.begin(), path.end(), '\\', '/');
         std::ifstream in(pak_ / path, std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
         // [Letto] 0x001f0128: gli effetti hanno frequenza, 16/28 e numero di blocchi; la musica solo i blocchi.
-        const bool headerless = entry->type == "music";
+        const bool headerless = entry && entry->type == "music";
         if (headerless) {
             sound.rate = kMusicRate;
             sound.samples = Decode(bytes.data(), bytes.size());
@@ -111,6 +114,8 @@ void Audio::Play(const std::string& tag) {
         return;
     }
 }
+
+void Audio::PlayFile(const std::string& path) { Play(path); }
 
 void Audio::Start(const std::string& tag) {
     if (tag.empty()) return;

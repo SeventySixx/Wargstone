@@ -14,6 +14,7 @@
 #include "Battle.hpp"
 #include "Graphics.hpp"
 #include "QuestHost.hpp"
+#include "Scene.hpp"
 #include "WorldMap.hpp"
 #include "cConversation.hpp"
 #include "menus/cSageMenu.hpp"
@@ -35,12 +36,16 @@ public:
             fight;
         // La prova di cattura; alla fine si torna alla mappa e arriva `done`.
         std::function<void(int hero, const std::string& monster, std::function<void(bool)> done)> capture;
+        std::function<void(const std::string& file)> voice;  // voce di una scena
     };
 
     explicit Campaign(Program program);
 
     bool active() const { return hero_ >= 0; }
     void Start(int hero);  // «Missione»: apre la mappa
+    // Scena illustrata in corso: la mappa e la missione aspettano.
+    bool playing_scene() const { return slides_ != nullptr; }
+    void PlayScene(const std::string& file);  // `Assets\CutScenes\X.xml`
     // Per le prove senza finestra: sposta l'eroe in un luogo della mappa.
     void Teleport(const std::string& place);
     void Stop();           // uscita verso i menu
@@ -113,6 +118,7 @@ private:
 
     // Menu del luogo e dialogo.
     int popup_choice_ = 0;
+    std::unique_ptr<Scene> slides_;
     std::unique_ptr<cConversation> scene_;  // copia per sfondo e ritratti
 };
 
