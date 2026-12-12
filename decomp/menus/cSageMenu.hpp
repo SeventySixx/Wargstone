@@ -1,0 +1,115 @@
+// Le schermate: cSageMenu (nome originale, RTTI), base di tutte le `c...Menu`, e la pila che le apre e le chiude.
+// Metodi e campi nostri. Qui c'è la logica (cosa mostrano e cosa fanno); il disegno è di `cMenu`.
+// Evidenze: docs/analysis/screens.md
+#pragma once
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../GameData.hpp"
+#include "../HeroSave.hpp"
+#include "../TextLibrary.hpp"
+#include "../cMenu.hpp"
+#include "../cOptionsManager.hpp"
+
+namespace wargstone {
+
+// Cose che una schermata chiede al resto del programma (battaglia, mappa, uscita...).
+struct MenuRequest {
+    // OpenScreen: una schermata non ancora ricostruita, con il nome del suo file.
+    enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen };
+    Kind kind;
+    int hero = -1;
+    std::string screen{};
+};
+
+// Stato comune a tutte le schermate.
+struct MenuGame {
+    const TextLibrary* texts = nullptr;
+    std::vector<SaveHero> heroes;
+    std::map<std::string, ProfessionData> professions;  // per codice
+    std::vector<bool> damaged;  // cHero+0x1f1: file rovinato; vuoto = nessuno
+    cOptionsManager options;
+    std::u16string last_hero;       // impostazione «Last Hero»
+    int time_limit = 0;             // «Time Limit», 0..4
+    int difficulty = 1;             // «Difficulty», 0..2
+
+    std::string Text(const std::string& key) const { return texts ? texts->Get(key) : key; }
+};
+
+class cMenuStack;
+
+class cSageMenu {
+public:
+    explicit cSageMenu(std::string name) : name_(std::move(name)) {}
+    virtual ~cSageMenu() = default;
+
+    const std::string& Name() const { return name_; }  // nome del file in Screens/
+    cMenu& Layout() { return layout_; }
+    const std::string& Focus() const { return focus_; }
+    void SetFocus(const std::string& widget) { focus_ = widget; }
+
+    virtual void OnOpen() {}                       // vf19
+    virtual void OnCommand(int /*id*/) {}          // vf11: pulsante premuto
+    virtual void OnSelect(int /*id*/, int /*index*/) {}  // vf18: voce di una tendina
+    virtual void OnFocusBack() {}                  // torna in cima alla pila
+
+protected:
+    cMenuStack& Stack() { return *stack_; }
+    MenuGame& Game();
+    // Aiuti sui widget; un nome assente non fa nulla, come nel gioco.
+    // [Verificato] un widget nascosto è anche spento (0x00218790 mostra, 0x002187c8 nasconde).
+    void Show(const std::string& widget, bool shown);
+    void Enable(const std::string& widget, bool enabled);
+    void SetText(const std::string& widget, const std::string& text);
+    void SetItems(const std::string& widget, const std::vector<std::string>& keys, int selection);
+    void Close();
+
+private:
+    friend class cMenuStack;
+    std::string name_, focus_;
+    cMenu layout_;
+    cMenuStack* stack_ = nullptr;
+};
+
+class cMenuStack {
+public:
+    // Carica il file di disposizione di una schermata (nome senza estensione).
+    using Loader = std::function<bool(const std::string& name, cMenu& menu)>;
+    cMenuStack(MenuGame& game, Loader loader) : game_(game), loader_(std::move(loader)) {}
+
+    // [Letta] 0x00213950: una schermata già aperta non si apre di nuovo; il fuoco va a `gp_entry`.
+    cSageMenu* Open(std::unique_ptr<cSageMenu> menu);
+    void Close(const std::string& name);  // [Letta] 0x00213c98
+    cSageMenu* Top() { return menus_.empty() ? nullptr : menus_.back().get(); }
+    cSageMenu* Find(const std::string& name);
+    std::size_t size() const { return menus_.size(); }
+
+    // Pad: sposta il fuoco (`up`, `down`, `left`, `right`), preme il widget col fuoco, o ne preme uno per nome.
+    void Move(const std::string& direction);
+    void Activate();
+    bool Press(const std::string& widget);  // falso se assente, nascosto o spento
+    // Preme il pulsante del pad di un widget `GamepadButton` (`gp_button`: `y`, `start`, `left_bumper`...).
+    bool Button(const std::string& button);
+
+    void Ask(const MenuRequest& request) { requests_.push_back(request); }
+    std::vector<MenuRequest> TakeRequests();
+    MenuGame& Game() { return game_; }
+
+private:
+    void Collect();  // distrugge le schermate chiuse, fuori dalle loro chiamate
+
+    MenuGame& game_;
+    Loader loader_;
+    std::vector<std::unique_ptr<cSageMenu>> menus_, closed_;
+    std::vector<MenuRequest> requests_;
+    int depth_ = 0;
+};
+
+// Loader che legge `<cartella>/<nome>.xml`.
+cMenuStack::Loader LoadFrom(const std::string& directory);
+
+}  // namespace wargstone

@@ -37,6 +37,8 @@ struct Widget {
     bool visible = true, enabled = true, checked = false;
     WidgetState state = WidgetState::Normal;
     std::map<std::string, std::string> attributes;  // tutti gli attributi del file
+    std::vector<std::string> items;  // voci di una tendina, riempite dal programma
+    int selection = -1;
 
     int Number(const std::string& key) const;
     std::string Attribute(const std::string& key) const;
