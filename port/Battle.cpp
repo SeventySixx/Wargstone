@@ -3,7 +3,6 @@
 #include "Battle.hpp"
 
 #include <algorithm>
-#include <sstream>
 #include <cstdlib>
 
 #include "Lists.hpp"
@@ -109,6 +108,8 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
 
 void Battle::SetDuel(const SaveHero& other, const std::string& class_name) {
     duel_ = true;
+    rival_gold_ = monster_->gold;
+    rival_xp_ = monster_->xp;
     names_[1] = Utf8(other.name);
     second_class_ = class_name;
     portraits_[1] = Utf8(other.portrait);
@@ -453,32 +454,22 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     if (selected_slot_ >= static_cast<int>(owner.spells.size())) return;
     const std::string& code = owner.spells[static_cast<std::size_t>(selected_slot_)];
     // [Letto] 0x00119858 (img_help_gm), rettangolo [Verificato] in gioco: largo 247, sopra la riga scelta.
-    std::vector<std::string> lines;
-    std::istringstream words(game_.Text("[SPELL_" + code + "_DESC]"));
-    for (std::string word, line;;) {
-        const bool more = static_cast<bool>(words >> word);
-        const std::string joined = line.empty() ? word : line + " " + word;
-        if (more && (line.empty() || graphics.Width("font_small", joined) <= 235)) {
-            line = joined;
-            continue;
-        }
-        if (!line.empty()) lines.push_back(line);
-        if (!more) break;
-        line = word;
-    }
-    const float width = 247, height = 36 + 26.0f * static_cast<float>(lines.size());
-    const float bx = right ? 1024 - 60 - width : 60;
-    const float by = std::max(0.0f, 364 + 50.0f * static_cast<float>(selected_slot_) - height);
-    graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {bx, by, width, height}, {255, 255, 255, 230}, 0);
-    for (const SDL_FRect& edge : {SDL_FRect{bx + 1, by + 1, width - 3, 2}, SDL_FRect{bx + 1, by + height - 2, width - 3, 2},
-                                  SDL_FRect{bx + 1, by + 1, 2, height - 3}, SDL_FRect{bx + width - 2, by + 1, 2, height - 3}}) {
-        graphics.Fill(edge, {100, 180, 240, 255});
-    }
-    const int middle = static_cast<int>(bx + width / 2);
-    graphics.Text("font_system_dark", SpellName(code), middle, static_cast<int>(by) + 2, kTextCenter);
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-        graphics.Text("font_small", lines[i], middle, static_cast<int>(by) + 32 + 26 * static_cast<int>(i), kTextCenter);
-    }
+    graphics.HelpBox(right ? 1024 - 60 - 247 : 60, 364 + 50.0f * static_cast<float>(selected_slot_), 247, SpellName(code),
+                     game_.Text("[SPELL_" + code + "_DESC]"), 2, 32, 26);
+}
+
+// «Vince il giocatore N» con i guadagni dei due ([Verificato] in gioco: la stessa finestra della vittoria).
+BattleSummary Battle::DuelSummary() const {
+    BattleSummary summary;
+    const bool first = hero_->life > 0;
+    summary.outcome = first ? BattleSummary::Outcome::Player1Wins : BattleSummary::Outcome::Player2Wins;
+    summary.multiplayer = true;
+    summary.gold = hero_->gold - start_gold_;
+    summary.xp = hero_->xp - start_xp_;
+    summary.other_gold = monster_->gold - rival_gold_;
+    summary.other_xp = monster_->xp - rival_xp_;
+    summary.cunning = (first ? *hero_ : *monster_).skills[5];
+    return summary;
 }
 
 BattleSummary Battle::Apply(SaveHero& hero, const ProfessionData* profession) const {

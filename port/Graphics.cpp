@@ -1,6 +1,7 @@
 // Il disegno segue `tools/menu_screen.py` e `tools/battle_screen.py`, confrontati col gioco.
 #include "Graphics.hpp"
 
+#include <sstream>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -164,6 +165,36 @@ void Graphics::Glow(const std::string& path, const SDL_FRect& target, const std:
     SDL_SetTextureBlendMode(texture->handle, SDL_BLENDMODE_BLEND);
     SDL_SetTextureColorMod(texture->handle, 255, 255, 255);
     SDL_SetTextureAlphaMod(texture->handle, 255);
+}
+
+// [Letto] 0x00119858 e 0x00143ab0: ritaglio (462,0,50,50) di bmp_skin_buttmisc all'80%, bordo di 0x0023cec0.
+void Graphics::HelpBox(float x, float bottom, float width, const std::string& title, const std::string& text,
+                       int title_y, int first, int step) {
+    std::vector<std::string> lines;
+    std::istringstream words(text);
+    for (std::string word, line;;) {
+        const bool more = static_cast<bool>(words >> word);
+        const std::string joined = line.empty() ? word : line + " " + word;
+        if (more && (line.empty() || Width("font_small", joined) <= static_cast<int>(width) - 12)) {
+            line = joined;
+            continue;
+        }
+        if (!line.empty()) lines.push_back(line);
+        if (!more) break;
+        line = word;
+    }
+    const float height = static_cast<float>(first + 30 + step * (static_cast<int>(lines.size()) - 1));
+    const float y = std::max(0.0f, bottom - height);
+    Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, 230}, 0);
+    for (const SDL_FRect& edge : {SDL_FRect{x + 1, y + 1, width - 3, 2}, SDL_FRect{x + 1, y + height - 2, width - 3, 2},
+                                  SDL_FRect{x + 1, y + 1, 2, height - 3}, SDL_FRect{x + width - 2, y + 1, 2, height - 3}}) {
+        Fill(edge, {100, 180, 240, 255});
+    }
+    const int middle = static_cast<int>(x + width / 2);
+    Text("font_system_dark", title, middle, static_cast<int>(y) + title_y, kTextCenter);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        Text("font_small", lines[i], middle, static_cast<int>(y) + first + step * static_cast<int>(i), kTextCenter);
+    }
 }
 
 void Graphics::Cover(const std::string& path, const SDL_FRect& target) {

@@ -192,15 +192,20 @@ void Tutorial::Click() {
     if (current_ == closing) current_.clear();  // nessun gestore l'ha chiuso
 }
 
+// [Letto] 0x001df9a8 (img_tutorial), fase 2 [Verificata] in gioco: da InteractiveTutorial.png il riquadro
+// (0,246,512x186) e la consigliera (0,0,332x245); titolo a (350,492), righe ogni 20 da (366,530), «Continua» in basso.
 void Tutorial::Draw(Graphics& graphics) const {
     const Definition* definition = Find(current_);
     if (!definition) return;
-    const SDL_FRect box{212, 500, 600, 250};
-    graphics.Fill(box, {20, 14, 10, 245});
-    graphics.Frame(box, {200, 170, 110, 255});
-    graphics.Text("font_button", game_.Text(definition->heading), 512, 510, kTextCenter);
-    graphics.Draw(DrawText{"font_system", game_.Text(definition->text), 232, 548, 560, 170, kTextCenter});
-    if (definition->modal) graphics.Text("font_system_yellow", "X", 512, 720, kTextCenter);
+    const std::string sheet = "Assets/Graphics/InteractiveTutorial.png";
+    graphics.Sheet(sheet, {0, 246, 512, 186}, {240, 492, 768, 279});
+    graphics.Sheet(sheet, {0, 0, 332, 245}, {-20, 463, 412, 304});
+    graphics.Text("font_button", game_.Text(definition->heading), 350, 492, kTextLeft);
+    graphics.Draw(DrawText{"font_system", game_.Text(definition->text), 366, 530, 630, 150, kTextLeft});
+    if (!definition->modal) return;
+    const std::string next = game_.Text("[PRESSCONT]");
+    graphics.Text("font_small", next, 1000, 683, kTextRight);
+    graphics.Draw(DrawImage{"img_gamepad_a", 972 - graphics.Width("font_small", next), 681, 24, 24});
 }
 
 }  // namespace wargstone::port
