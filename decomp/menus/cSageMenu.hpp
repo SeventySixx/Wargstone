@@ -32,7 +32,7 @@ struct MenuRequest {
     enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned,
                       ChosenBattle, CaptureBattle,
                       StudySpell, TrainMount, ForgeItem,
-                      Travel, Siege, QuestStep, SeekRune };
+                      Travel, Siege, QuestStep, SeekRune, AbandonBattle };
     Kind kind;
     int hero = -1;
     std::string screen{};  // schermata, missione o mostro
