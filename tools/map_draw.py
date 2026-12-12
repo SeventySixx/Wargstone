@@ -14,6 +14,7 @@ import battle_screen as battle
 from xml_binary import load
 
 MAP_MANAGER, MAP_VIEW = 0x2F5B20, 0x2F9620
+DEST_W, DEST_H = 102, 130  # [Ipotesi] misurati sulla cattura `nd1` (sorgente 85x106)
 CITY, ENCOUNTER, HERO, ROAD, RUIN, WAYPOINT = 0x2CAA90, 0x2CAAD0, 0x2CAB10, 0x2CAB50, 0x2CAB90, 0x2CABD0
 
 
@@ -149,7 +150,7 @@ def roads(server, html, objects, cx, cy):
         width = struct.unpack("<f", server.read(0x2F645C + 4 * state, 4))[0]
         colour = server.word(0x2F6450 + 4 * state)
         alpha, rgb = min((colour >> 24) / 128, 1), colour & 0xFFFFFF  # per le linee 128 è pieno ([Verificato])
-        width = max(width, 1.6)  # [Ipotesi] il minimo è un pixel del GS (640 di larghezza), non un punto del gioco
+        width = max(width * 0.5, 1.6)  # [Ipotesi] il minimo è un pixel del GS (640 di larghezza), non un punto del gioco
         html.append(f"<line x1='{x1 - cx}' y1='{y1 - cy}' x2='{x2 - cx}' y2='{y2 - cy}' stroke='#{rgb:06x}' "
                     f"stroke-opacity='{alpha:.3f}' stroke-width='{width}'/>")
     html.append("</svg>")
@@ -222,13 +223,37 @@ def current_hero(server, player=0):
     return 0
 
 
+def node_picture(server, html, x, y):
+    """[Letto] fine di 0x001366b0: con la vista +0x60 (nodo indicato) il ritaglio (indice%6·85, indice/6·106, 85x106) di
+    `bmp_cities` (Cities.jpg 512x512) in (x-8, y-8). Indice: tipo 1 (città) `*0x002f5998 + n·0x480 + 0x450`, n a +0x74;
+    tipo 2 `*0x002f5c60 + n·0x458 + 0x444`, n a +0x74; tipo 3 `*0x002f5d98 + n·0x458 + 0x450`, n a +0x78
+    (n e il tipo sono letti dall'oggetto indicato, il suo primo campo)."""
+    node = server.word(MAP_VIEW + 0x60)
+    kind = server.word(node)
+    if kind == 1:
+        index = server.word(server.word(server.word(0x2F5998)) + server.word(node + 0x74) * 0x480 + 0x450)
+    elif kind == 2:
+        index = server.word(server.word(server.word(0x2F5C60)) + server.word(node + 0x74) * 0x458 + 0x444)
+    elif kind == 3:
+        index = server.word(server.word(server.word(0x2F5D98)) + server.word(node + 0x78) * 0x458 + 0x450)
+    else:
+        return
+    if index >= 0x80000000:
+        return
+    piece(html, "Assets\\Graphics\\Cities.jpg", ((index % 6) * 85, (index // 6) * 106, 85, 106), x - 8, y - 8,
+          DEST_W, DEST_H)
+
+
 def quest_box(server, html, x, y, width, height):
     """[Letto] 0x001366b0: la data (già composta dal gioco in 0x002fa1b0) e le quattro righe delle missioni in corso
     (personaggio +0x1bc quante, +0x1c0 voci da 8 byte: missione, percentuale a +4). La figura mostrata al posto
     dell'elenco (vista +0x60) non è disegnata."""
     hero = current_hero(server)
     state = server.word(MAP_VIEW + 0xA0)
-    if not hero or (server.word(MAP_VIEW + 0x60) and state != 2):
+    if not hero:
+        return
+    if server.word(MAP_VIEW + 0x60) and state != 2:
+        node_picture(server, html, x, y)
         return
     date = battle.wide_string(server, 0x2FA1B0)
     if line_width(date, "font_system_blue") >= 480 and "," in date:
