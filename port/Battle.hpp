@@ -2,6 +2,7 @@
 // riproduzione dei passi di ogni mossa e il disegno.
 #pragma once
 
+#include <algorithm>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -36,6 +37,14 @@ public:
     bool Play(const Action& action) override;
 
     void Update(double seconds);
+    // Suona un tag del registro (`snd_...`).
+    void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
+    bool Boss() const { return boss_; }
+    void SetBoss(bool boss) { boss_ = boss; }
+    float LifeFraction(int side) const {
+        const Combatant& c = shown_.fighters[side];
+        return static_cast<float>(c.life) / static_cast<float>(std::max(c.max_life, 1));
+    }
     // Vero finché ci sono passi da mostrare.
     bool Busy() const { return !frames_.empty() || movements_.Busy() || wait_ > 0; }
     void Draw(Graphics& graphics, const cGameMenu* menu);
@@ -50,6 +59,7 @@ private:
         int current = 0;
         Action action;
         std::string banner;
+        std::vector<std::string> sounds;
     };
     struct Floating {
         std::string text, font;
@@ -59,6 +69,10 @@ private:
 
     Battle(const MenuGame& game, std::uint32_t seed);
     void Record(BattleStep step);
+    void Sound(const std::string& tag) const {
+        if (sound_) sound_(tag);
+    }
+    void SoundsFor(const Frame& frame);
     void Show(const Frame& frame);
     void DrawPanel(Graphics& graphics, int side);
     void DrawBoard(Graphics& graphics, const cGameMenu* menu);
@@ -79,6 +93,11 @@ private:
     cGemMovementManager movements_;
     std::vector<Floating> floating_;
     Action last_action_;
+    std::function<void(const std::string&)> sound_;
+    std::vector<std::string> pending_sounds_;
+    int turn_owner_ = -1;
+    double landing_ = 0;  // per non sovrapporre i tonfi delle gemme
+    bool boss_ = false;
     double wait_ = 0, banner_time_ = 0, clock_ = 0;
 };
 

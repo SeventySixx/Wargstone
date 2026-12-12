@@ -1,0 +1,159 @@
+#include "Audio.hpp"
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+
+#include "BinaryXml.hpp"
+#include "cOptionsManager.hpp"
+
+namespace wargstone::port {
+
+namespace {
+
+constexpr int kMusicRate = 44100;
+constexpr float kFadeSeconds = 2;  // [Letto] Assets.xml: fade="2" per la musica
+
+// ADPCM della PS2: blocchi da 16 byte, 28 campioni (come `decode` di tools/audio.py, verificato con ffmpeg).
+std::vector<std::int16_t> Decode(const std::uint8_t* blocks, std::size_t size) {
+    static constexpr int kFilters[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
+    std::vector<std::int16_t> samples;
+    samples.reserve(size / 16 * 28);
+    int previous = 0, before = 0;
+    for (std::size_t at = 0; at + 16 <= size; at += 16) {
+        if (blocks[at + 1] == 7) continue;
+        const int shift = blocks[at] & 0x0f, filter = std::min(blocks[at] >> 4, 4);
+        for (int i = 2; i < 16; ++i) {
+            for (const int nibble : {blocks[at + i] & 0x0f, blocks[at + i] >> 4}) {
+                int value = ((nibble << 12) - ((nibble & 8) << 13)) >> shift;
+                value += (previous * kFilters[filter][0] + before * kFilters[filter][1]) / 64;
+                value = std::clamp(value, -32768, 32767);
+                samples.push_back(static_cast<std::int16_t>(value));
+                before = previous;
+                previous = value;
+            }
+        }
+    }
+    return samples;
+}
+
+SDL_AudioStream* NewStream(SDL_AudioDeviceID device, int rate) {
+    const SDL_AudioSpec spec{SDL_AUDIO_S16, 1, rate};
+    SDL_AudioStream* stream = SDL_CreateAudioStream(&spec, nullptr);
+    if (stream && !SDL_BindAudioStream(device, stream)) {
+        SDL_DestroyAudioStream(stream);
+        return nullptr;
+    }
+    return stream;
+}
+
+bool Idle(SDL_AudioStream* stream) {
+    return SDL_GetAudioStreamQueued(stream) <= 0 && SDL_GetAudioStreamAvailable(stream) <= 0;
+}
+
+}  // namespace
+
+Audio::~Audio() {
+    for (SDL_AudioStream* voice : voices_) SDL_DestroyAudioStream(voice);
+    SDL_DestroyAudioStream(music_);
+    if (device_) SDL_CloseAudioDevice(device_);
+}
+
+bool Audio::Open(const std::filesystem::path& data) {
+    pak_ = data / "pak";
+    const auto assets = LoadBinaryXml((pak_ / "Assets/ps2/Assets.xml").string());
+    if (!assets || !registry_.Load(*assets)) return false;
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return false;
+    device_ = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    if (!device_) return false;
+    for (SDL_AudioStream*& voice : voices_) voice = NewStream(device_, 22050);
+    music_ = NewStream(device_, kMusicRate);
+    return true;
+}
+
+Audio::Sound* Audio::Load(const std::string& tag) {
+    const auto found = sounds_.find(tag);
+    if (found != sounds_.end()) return &found->second;
+    Sound sound;
+    if (const SoundEntry* entry = registry_.Find(tag)) {
+        std::string path = entry->file;
+        std::replace(path.begin(), path.end(), '\\', '/');
+        std::ifstream in(pak_ / path, std::ios::binary);
+        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        // [Letto] 0x001f0128: gli effetti hanno frequenza, 16/28 e numero di blocchi; la musica solo i blocchi.
+        const bool headerless = entry->type == "music";
+        if (headerless) {
+            sound.rate = kMusicRate;
+            sound.samples = Decode(bytes.data(), bytes.size());
+        } else if (bytes.size() > 12) {
+            sound.rate = static_cast<int>(bytes[0] | bytes[1] << 8 | bytes[2] << 16 | bytes[3] << 24);
+            sound.samples = Decode(bytes.data() + 12, bytes.size() - 12);
+        }
+        if (sound.samples.empty()) SDL_Log("suono non letto: %s", path.c_str());
+    }
+    return &sounds_.emplace(tag, std::move(sound)).first->second;
+}
+
+void Audio::Play(const std::string& tag) {
+    if (!device_ || effects_gain_ <= 0) return;
+    Sound* sound = Load(tag);
+    const Uint64 now = SDL_GetTicks();
+    if (sound->samples.empty() || (sound->last && now - sound->last < 5)) return;
+    for (SDL_AudioStream* voice : voices_) {
+        if (!voice || !Idle(voice)) continue;
+        const SDL_AudioSpec spec{SDL_AUDIO_S16, 1, sound->rate};
+        SDL_SetAudioStreamFormat(voice, &spec, nullptr);
+        SDL_SetAudioStreamGain(voice, effects_gain_);
+        SDL_PutAudioStreamData(voice, sound->samples.data(), static_cast<int>(sound->samples.size() * 2));
+        SDL_FlushAudioStream(voice);
+        sound->last = now;
+        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "suono %s", tag.c_str());
+        return;
+    }
+}
+
+void Audio::Start(const std::string& tag) {
+    if (tag.empty()) return;
+    next_ = tag;
+}
+
+void Audio::RequestMusic(MusicState state) {
+    if (state < manager_.Current()) Start(manager_.Request(state, dice_));
+}
+
+void Audio::Update(const MusicSituation& situation, double seconds) {
+    if (!device_ || !music_) return;
+    const MusicState wanted = cMusicManager::Choose(situation);
+    if (wanted < manager_.Current()) {
+        Start(manager_.Request(wanted, dice_));
+    } else if (playing_ && next_.empty() && Idle(music_)) {
+        playing_ = false;
+        Start(manager_.TrackFinished(situation, dice_));
+    }
+    if (next_.empty()) return;
+    // [Letto] 0x001f0b40: il brano nuovo aspetta la fine della dissolvenza del precedente.
+    if (playing_) {
+        fade_ = std::max(0.0f, fade_ - static_cast<float>(seconds) / kFadeSeconds);
+        SDL_SetAudioStreamGain(music_, music_gain_ * fade_);
+        if (fade_ > 0) return;
+    }
+    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "brano %s", next_.c_str());
+    const Sound* sound = Load(next_);
+    next_.clear();
+    SDL_ClearAudioStream(music_);
+    fade_ = 1;
+    SDL_SetAudioStreamGain(music_, music_gain_);
+    playing_ = !sound->samples.empty();
+    if (playing_) {
+        SDL_PutAudioStreamData(music_, sound->samples.data(), static_cast<int>(sound->samples.size() * 2));
+        SDL_FlushAudioStream(music_);
+    }
+}
+
+void Audio::SetVolumes(int music, int effects) {
+    music_gain_ = VolumeGain(music);
+    effects_gain_ = VolumeGain(effects);
+    if (music_) SDL_SetAudioStreamGain(music_, music_gain_ * (next_.empty() ? 1 : fade_));
+}
+
+}  // namespace wargstone::port

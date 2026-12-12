@@ -405,6 +405,10 @@ int IsMenuOpen(lua_State* L) { lua_pushboolean(L, 0); return 1; }
 
 int Ignore(lua_State*) { return 0; }
 int Zero(lua_State* L) { Push(L, 0); return 1; }
+int PlaySoundTag(lua_State* L) {
+    if (lua_isstring(L, 1)) Host(L).PlaySound(lua_tostring(L, 1));
+    return 0;
+}
 // Non è la tabella dei testi del gioco (non ricostruita): restituisce la chiave, per riconoscere i messaggi negli script.
 // [Letta] 0x001c07b8: testo della chiave (la chiave se manca); con un argomento non stringa nessun risultato.
 int GetText(lua_State* L) {
@@ -568,7 +572,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_ENEMY", GetEnemy}, {"ADD_TEMP_SKILL", TempSkill}, {"ADD_TEMP_RESISTANCE", TempResistance}, {"GET_CHARACTER_ID", CharacterId},
         {"GET_CURRENT_RUNE_CODE", RuneCode}, {"GET_CURRENT_RUNE_BASEDATA", RuneBaseData},
         {"GET_CURRENT_RUNE_POWERDATA", RunePowerData},
-        {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", Ignore}, {"ADD_EFFECT_TO_CHARACTER", Ignore},
+        {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", Ignore},
         {"ADD_EFFECT_TO_GRID", Ignore}, {"ADD_ANIMEFFECT_TO_CHARACTER", Ignore}, {"ADD_LIGHTNING", Ignore},
         {"ADD_TEXT_MESSAGE2", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", Ignore},
         {"GET_CHARACTER_X", Zero}, {"GET_CHARACTER_Y", Zero},
