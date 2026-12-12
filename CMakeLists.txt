@@ -13,12 +13,15 @@ target_include_directories(lua502 PUBLIC ${LUA_DIR}/include PRIVATE ${LUA_DIR}/s
 target_compile_definitions(lua502 PUBLIC LUA_NUMBER=float [=[LUA_NUMBER_SCAN="%f"]=])
 target_compile_options(lua502 PRIVATE -w)
 
-add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp decomp/TurnOrder.cpp decomp/RuneTable.cpp decomp/Spells.cpp decomp/MonsterAI.cpp decomp/BinaryXml.cpp decomp/TextLibrary.cpp decomp/GameData.cpp decomp/BattleSetup.cpp decomp/BattleLoop.cpp decomp/HeroProgress.cpp decomp/HeroSave.cpp decomp/CapturePuzzle.cpp decomp/SpellStudy.cpp decomp/ForgePuzzle.cpp decomp/Quests.cpp decomp/QuestHost.cpp decomp/QuestWorld.cpp decomp/Shop.cpp decomp/RuneKeeper.cpp decomp/WorldMap.cpp decomp/CityMenu.cpp decomp/cSprite.cpp decomp/cSpecialEffect.cpp decomp/cParticleSystem.cpp)
+add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp decomp/TurnOrder.cpp decomp/RuneTable.cpp decomp/Spells.cpp decomp/MonsterAI.cpp decomp/BinaryXml.cpp decomp/TextLibrary.cpp decomp/GameData.cpp decomp/BattleSetup.cpp decomp/BattleLoop.cpp decomp/HeroProgress.cpp decomp/HeroSave.cpp decomp/CapturePuzzle.cpp decomp/SpellStudy.cpp decomp/ForgePuzzle.cpp decomp/Quests.cpp decomp/QuestHost.cpp decomp/QuestWorld.cpp decomp/Shop.cpp decomp/RuneKeeper.cpp decomp/WorldMap.cpp decomp/CityMenu.cpp decomp/cSprite.cpp decomp/cSpecialEffect.cpp decomp/cParticleSystem.cpp decomp/cMusicManager.cpp)
 target_link_libraries(wargstone_decomp PUBLIC lua502)
 target_include_directories(wargstone_decomp PUBLIC decomp)
 target_compile_options(wargstone_decomp PRIVATE -Wall -Wextra)
 
 enable_testing()
+add_executable(test_music tests/test_music.cpp)
+target_link_libraries(test_music PRIVATE wargstone_decomp)
+add_test(NAME music COMMAND test_music WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_executable(test_particles tests/test_particles.cpp)
 target_link_libraries(test_particles PRIVATE wargstone_decomp)
 add_test(NAME particles COMMAND test_particles WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
