@@ -25,6 +25,13 @@ void cCreateHeroMenu::OnOpen() {
     Refresh();
 }
 
+std::string cCreateHeroMenu::PortraitFile() const {
+    if (codes_.empty()) return "";
+    const ProfessionData& profession = Profession();
+    if (portrait_ < 0 || portrait_ >= static_cast<int>(profession.portraits.size())) return "";
+    return profession.portraits[static_cast<std::size_t>(portrait_)].file;
+}
+
 // [Letta] il nome proposto cambia quando cambia il sesso del ritratto.
 void cCreateHeroMenu::Refresh() {
     const ProfessionData& profession = Profession();

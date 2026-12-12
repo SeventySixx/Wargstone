@@ -74,24 +74,52 @@ const Graphics::Texture* Graphics::LoadTexture(const std::filesystem::path& file
     return &textures_.emplace(file, texture).first->second;
 }
 
-const Graphics::Texture* Graphics::Bitmap(const std::string& name, int& scale) {
-    const auto found = bitmaps_.find(name);
-    if (found == bitmaps_.end()) return nullptr;
-    std::string path = found->second;
+const Graphics::Texture* Graphics::GameFile(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
     if (const auto at = path.find("English/"); at != std::string::npos) path.replace(at, 8, "Italian/");
     const std::filesystem::path relative = path;
     // La versione in `ps2/` sostituisce l'omonima.
     for (const auto& candidate : {relative.parent_path() / "ps2" / relative.filename(), relative}) {
         const auto file = data_ / "png" / (candidate.generic_string() + ".png");
-        if (!std::filesystem::exists(file)) continue;
-        const Texture* texture = LoadTexture(file);
-        if (!texture) return nullptr;
-        const auto [wide, tall] = extents_[name];
-        scale = wide > texture->width || tall > texture->height ? 2 : 1;
-        return texture;
+        if (std::filesystem::exists(file)) return LoadTexture(file);
     }
     return nullptr;
+}
+
+const Graphics::Texture* Graphics::Bitmap(const std::string& name, int& scale) {
+    const auto found = bitmaps_.find(name);
+    if (found == bitmaps_.end()) return nullptr;
+    const Texture* texture = GameFile(found->second);
+    if (!texture) return nullptr;
+    const auto [wide, tall] = extents_[name];
+    scale = wide > texture->width || tall > texture->height ? 2 : 1;
+    return texture;
+}
+
+void Graphics::Blit(const std::string& bitmap, SDL_FRect source, const SDL_FRect& target) {
+    int scale = 1;
+    const Texture* texture = Bitmap(bitmap, scale);
+    if (!texture) {
+        Missing(bitmap);
+        return;
+    }
+    source = {source.x / scale, source.y / scale, source.w / scale, source.h / scale};
+    SDL_RenderTexture(renderer_, texture->handle, &source, &target);
+}
+
+void Graphics::Picture(const std::string& path, SDL_FRect source, const SDL_FRect& target) {
+    const Texture* texture = path.empty() ? nullptr : GameFile(path);
+    if (!texture) {
+        Missing(path.empty() ? "immagine senza nome" : path);
+        return;
+    }
+    const float scale = texture->width < 256 ? 256 / texture->width : 1;
+    source = {source.x / scale, source.y / scale, source.w / scale, source.h / scale};
+    SDL_RenderTexture(renderer_, texture->handle, &source, &target);
+}
+
+void Graphics::Text(const std::string& font, const std::string& text, int x, int y, int flags) {
+    Draw(DrawText{font, text, x, y, 0, 0, flags | kTextSingleLine});
 }
 
 bool Graphics::Load() {
@@ -228,21 +256,10 @@ void Graphics::Draw(const DrawImage& command) {
     }
     const auto image = images_.find(tag);
     if (image == images_.end()) {
-        if (tag != "img_blank") Missing(tag);
+        if (tag != "img_blank" && !(user_draw_ && user_draw_(tag, target))) Missing(tag);
         return;
     }
-    int scale = 1;
-    const Texture* texture = Bitmap(image->second.bitmap, scale);
-    if (!texture) {
-        Missing(tag);
-        return;
-    }
-    SDL_FRect source = image->second.source;
-    source.x /= scale;
-    source.y /= scale;
-    source.w /= scale;
-    source.h /= scale;
-    SDL_RenderTexture(renderer_, texture->handle, &source, &target);
+    Blit(image->second.bitmap, image->second.source, target);
 }
 
 // [Letta] 0x0022ce78: le lettere non sono scalate; dopo la prima si arretra di `leading` e si avanza di `trailing`.

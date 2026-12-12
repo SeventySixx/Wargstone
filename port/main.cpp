@@ -1,6 +1,7 @@
 // Programma nativo, tappa 1 (docs/PORTING_PLAN.md): finestra 1024x768, pila dei menu, pad e tastiera.
 //
-// Uso: wargstone [--data CARTELLA] [--keys TASTI] [--shot FILE.png]
+// Uso: wargstone [--data CARTELLA] [--save FILE] [--keys TASTI] [--shot FILE.png]
+// FILE di --save: il file `BESLES-54995` estratto dalla memory card (tools/ps2_memcard.py); è solo letto.
 // TASTI: elenco separato da virgole di up, down, left, right, a, b, x, y, start, back, left_bumper...
 // Con --shot la finestra resta nascosta: si eseguono i tasti, si salva l'immagine e si esce.
 #include <SDL3/SDL.h>
@@ -13,6 +14,8 @@
 #include <string>
 
 #include "Graphics.hpp"
+#include "HeroPanel.hpp"
+#include "menus/cCreateHeroMenu.hpp"
 #include "menus/cMainMenu.hpp"
 
 using namespace wargstone;
@@ -49,6 +52,20 @@ struct Data {
                 game.professions[profession->code] = *profession;
             }
         }
+        const std::string assets = (pak / "Assets").generic_string();
+        map = LoadWorldMap(assets);
+        rumors = LoadRumors(assets + "/Rumors");
+        rune_sites = LoadRuneSites(assets + "/Runes/Runes.xml");
+        items = LoadItemTable(assets + "/Items");
+        companions = LoadCompanions(assets + "/Companions");
+        runes.Load(assets + "/Runes/Runes.xml");
+        for (const auto& file : Files(pak / "Assets/Monsters")) {
+            if (const auto monster = LoadMonsterData(file.string())) monsters.push_back(*monster);
+        }
+        for (const auto& file : Files(pak / "Assets/Quests")) {
+            if (const auto quest = LoadQuestData(file.string())) quests.push_back(*quest);
+        }
+        for (const auto& file : Files(pak / "Assets/Spells")) spells.LoadXmlFile(file.string());
         game.texts = &texts;
         game.map = &map;
         game.rumors = &rumors;
@@ -64,6 +81,33 @@ struct Data {
         // [Pianificato] il generatore di nomi del gioco (file `.nam`).
         game.random_name = [](bool) { return std::u16string(u"Eroe"); };
         return texts.size() > 0 && !game.professions.empty();
+    }
+
+    // [Ipotesi] il gioco tiene le tabelle in ordine di nome di file.
+    static std::vector<std::filesystem::path> Files(const std::filesystem::path& folder) {
+        std::error_code error;
+        std::vector<std::filesystem::path> files;
+        for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+            if (entry.path().extension() == ".xml") files.push_back(entry.path());
+        }
+        std::sort(files.begin(), files.end());
+        return files;
+    }
+
+    // Gli eroi del file di salvataggio; falso se il file non è leggibile.
+    bool LoadHeroes(const std::filesystem::path& file) {
+        const auto records = ReadSaveRecords(file.string());
+        if (!records) return false;
+        for (const auto& record : *records) {
+            if (auto hero = ParseHero(record)) {
+                game.heroes.push_back(std::move(*hero));
+            } else {
+                SDL_Log("un eroe del salvataggio non è leggibile");
+            }
+        }
+        // [Pianificato] «Last Hero» e le altre impostazioni del salvataggio.
+        if (!game.heroes.empty()) game.last_hero = game.heroes.front().name;
+        return true;
     }
 };
 
@@ -137,6 +181,9 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
     for (const std::string& name : open) {
         cSageMenu* menu = stack.Find(name);
         if (!menu) continue;
+        if (const auto* create = dynamic_cast<const cCreateHeroMenu*>(menu)) {
+            graphics.SetBitmap("bmp_portraits", create->PortraitFile());
+        }
         for (const Widget& widget : menu->Layout().Widgets()) {
             Widget* found = menu->Layout().Find(widget.name);
             if (found->state == WidgetState::Pressed) continue;
@@ -163,11 +210,12 @@ void Track(cMenuStack& stack, std::vector<std::string>& open) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::filesystem::path data_folder;
+    std::filesystem::path data_folder, save_file;
     std::string keys, shot;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i];
         if (option == "--data") data_folder = argv[i + 1];
+        if (option == "--save") save_file = argv[i + 1];
         if (option == "--keys") keys = argv[i + 1];
         if (option == "--shot") shot = argv[i + 1];
     }
@@ -198,6 +246,18 @@ int main(int argc, char** argv) {
                                      nullptr);
             result = 1;
         } else {
+            if (save_file.empty()) save_file = data_folder / "save/user/BESLES-54995/BESLES-54995";
+            if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
+            graphics.SetUserDraw([&data, &graphics](const std::string& tag, const SDL_FRect& target) {
+                const bool large = tag == "img_large_hero";
+                if (!large && tag != "img_small_hero") return false;
+                const SaveHero* hero = port::CurrentHero(data->game);
+                if (!hero) return true;
+                (large ? port::DrawHeroSheet : port::DrawHeroHeader)(graphics, data->game, *hero,
+                                                                     static_cast<int>(target.x),
+                                                                     static_cast<int>(target.y));
+                return true;
+            });
             cMenuStack stack(data->game, LoadFrom((data_folder / "pak/Assets/Screens/ps2").string()));
             std::vector<std::string> open;
             bool running = true;
