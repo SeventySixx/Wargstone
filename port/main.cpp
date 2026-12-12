@@ -1,0 +1,271 @@
+// Programma nativo, tappa 1 (docs/PORTING_PLAN.md): finestra 1024x768, pila dei menu, pad e tastiera.
+//
+// Uso: wargstone [--data CARTELLA] [--keys TASTI] [--shot FILE.png]
+// TASTI: elenco separato da virgole di up, down, left, right, a, b, x, y, start, back, left_bumper...
+// Con --shot la finestra resta nascosta: si eseguono i tasti, si salva l'immagine e si esce.
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <memory>
+#include <sstream>
+#include <string>
+
+#include "Graphics.hpp"
+#include "menus/cMainMenu.hpp"
+
+using namespace wargstone;
+
+namespace {
+
+constexpr int kWidth = 1024, kHeight = 768;
+
+// I dati di gioco che le schermate leggono; le tabelle non ancora caricate restano vuote.
+struct Data {
+    TextLibrary texts;
+    WorldMap map;
+    std::vector<Rumor> rumors;
+    std::vector<QuestData> quests;
+    ItemTable items;
+    std::vector<CompanionData> companions;
+    std::vector<MonsterData> monsters;
+    SpellTable spells;
+    RuneTable runes;
+    cHiScoreTable records[2];
+    std::vector<RuneSite> rune_sites;
+    MenuGame game;
+
+    bool Load(const std::filesystem::path& pak) {
+        std::error_code error;
+        // I testi propri della PS2 (PlatformText) stanno in `ps2/`.
+        for (const auto& folder : {pak / "Italian", pak / "Italian/ps2"}) {
+            for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+                if (entry.path().extension() == ".xml") texts.Load(entry.path().string());
+            }
+        }
+        for (const auto& entry : std::filesystem::directory_iterator(pak / "Assets/Professions", error)) {
+            if (const auto profession = LoadProfessionData(entry.path().string())) {
+                game.professions[profession->code] = *profession;
+            }
+        }
+        game.texts = &texts;
+        game.map = &map;
+        game.rumors = &rumors;
+        game.quests = &quests;
+        game.items = &items;
+        game.companions = &companions;
+        game.monsters = &monsters;
+        game.spells = &spells;
+        game.runes = &runes;
+        game.records[0] = &records[0];
+        game.records[1] = &records[1];
+        game.rune_sites = &rune_sites;
+        // [Pianificato] il generatore di nomi del gioco (file `.nam`).
+        game.random_name = [](bool) { return std::u16string(u"Eroe"); };
+        return texts.size() > 0 && !game.professions.empty();
+    }
+};
+
+// Il tasto del pad, com'è chiamato nei file dei menu (`gp_button`). [Verificato] dalle icone di Skin_Gamepad: su
+// PS2 `a` è la croce, `b` il triangolo, `x` il quadrato, `y` il cerchio.
+void Press(cMenuStack& stack, const std::string& key) {
+    if (key == "up" || key == "down" || key == "left" || key == "right") {
+        stack.Move(key);
+    } else if (!stack.Button(key) && key == "a") {
+        stack.Activate();
+    }
+}
+
+std::string KeyName(SDL_Keycode key) {
+    switch (key) {
+        case SDLK_UP: return "up";
+        case SDLK_DOWN: return "down";
+        case SDLK_LEFT: return "left";
+        case SDLK_RIGHT: return "right";
+        case SDLK_RETURN:
+        case SDLK_SPACE: return "a";
+        case SDLK_BACKSPACE:
+        case SDLK_ESCAPE: return "b";
+        case SDLK_X: return "x";
+        case SDLK_Y: return "y";
+        case SDLK_TAB: return "back";
+        case SDLK_P: return "start";
+        case SDLK_Q: return "left_bumper";
+        case SDLK_E: return "right_bumper";
+        case SDLK_1: return "left_trigger";
+        case SDLK_3: return "right_trigger";
+        default: return "";
+    }
+}
+
+std::string ButtonName(SDL_GamepadButton button) {
+    switch (button) {
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: return "up";
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return "down";
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return "left";
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return "right";
+        case SDL_GAMEPAD_BUTTON_SOUTH: return "a";
+        case SDL_GAMEPAD_BUTTON_EAST: return "y";
+        case SDL_GAMEPAD_BUTTON_WEST: return "x";
+        case SDL_GAMEPAD_BUTTON_NORTH: return "b";
+        case SDL_GAMEPAD_BUTTON_BACK: return "back";
+        case SDL_GAMEPAD_BUTTON_START: return "start";
+        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return "left_bumper";
+        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return "right_bumper";
+        default: return "";
+    }
+}
+
+// `analysis/` nella cartella corrente o, risalendo, sopra quella dell'eseguibile (avvio con doppio clic o dall'IDE).
+std::filesystem::path FindData() {
+    std::error_code error;
+    const char* base = SDL_GetBasePath();
+    for (std::filesystem::path folder : {std::filesystem::current_path(error),
+                                         std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : ""))}) {
+        while (!folder.empty()) {
+            if (std::filesystem::exists(folder / "analysis/pak", error)) return folder / "analysis";
+            if (folder == folder.parent_path()) break;
+            folder = folder.parent_path();
+        }
+    }
+    return "analysis";
+}
+
+// Disegna le schermate dalla prima aperta all'ultima; il widget col fuoco è evidenziato.
+void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graphics& graphics) {
+    for (const std::string& name : open) {
+        cSageMenu* menu = stack.Find(name);
+        if (!menu) continue;
+        for (const Widget& widget : menu->Layout().Widgets()) {
+            Widget* found = menu->Layout().Find(widget.name);
+            if (found->state == WidgetState::Pressed) continue;
+            found->state = menu == stack.Top() && widget.name == menu->Focus() ? WidgetState::Highlighted
+                                                                              : WidgetState::Normal;
+        }
+        for (const DrawCommand& command : menu->Layout().Draw()) {
+            if (command.is_text) {
+                graphics.Draw(command.text);
+            } else {
+                graphics.Draw(command.image);
+            }
+        }
+    }
+}
+
+// L'ordine di apertura: la pila non lo espone, lo si tiene qui.
+void Track(cMenuStack& stack, std::vector<std::string>& open) {
+    std::erase_if(open, [&stack](const std::string& name) { return !stack.Find(name); });
+    cSageMenu* top = stack.Top();
+    if (top && std::find(open.begin(), open.end(), top->Name()) == open.end()) open.push_back(top->Name());
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::filesystem::path data_folder;
+    std::string keys, shot;
+    for (int i = 1; i + 1 < argc; i += 2) {
+        const std::string option = argv[i];
+        if (option == "--data") data_folder = argv[i + 1];
+        if (option == "--keys") keys = argv[i + 1];
+        if (option == "--shot") shot = argv[i + 1];
+    }
+    if (data_folder.empty()) data_folder = FindData();
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
+        SDL_Log("SDL: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_Window* window = nullptr;
+    SDL_Renderer* renderer = nullptr;
+    const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | (shot.empty() ? 0 : SDL_WINDOW_HIDDEN);
+    if (!SDL_CreateWindowAndRenderer("Wargstone", kWidth, kHeight, flags, &window, &renderer)) {
+        SDL_Log("SDL: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_SetRenderVSync(renderer, 1);
+    SDL_SetRenderLogicalPresentation(renderer, kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    SDL_Texture* page =
+        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, kWidth, kHeight);
+
+    int result = 0;
+    {
+        port::Graphics graphics(renderer, data_folder);
+        auto data = std::make_unique<Data>();
+        if (!page || !graphics.Load() || !data->Load(data_folder / "pak")) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wargstone",
+                                     "Dati di gioco non trovati: indicare con --data la cartella con pak/ e png/.",
+                                     nullptr);
+            result = 1;
+        } else {
+            cMenuStack stack(data->game, LoadFrom((data_folder / "pak/Assets/Screens/ps2").string()));
+            std::vector<std::string> open;
+            bool running = true;
+            const auto handle = [&](const std::string& key) {
+                if (key.empty()) return;
+                Press(stack, key);
+                Track(stack, open);
+                for (const MenuRequest& request : stack.TakeRequests()) {
+                    if (request.kind == MenuRequest::Kind::Quit) {
+                        running = false;
+                    } else {
+                        SDL_Log("richiesta non ancora eseguita: %d %s", static_cast<int>(request.kind),
+                                request.screen.c_str());
+                    }
+                }
+                // Senza altre schermate si torna al menu principale.
+                if (!stack.Top()) {
+                    stack.Open(std::make_unique<cMainMenu>());
+                    Track(stack, open);
+                }
+            };
+            const auto draw = [&] {
+                graphics.BeginFrame(SDL_GetTicks());
+                SDL_SetRenderTarget(renderer, page);
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                SDL_RenderClear(renderer);
+                // [Ipotesi] sotto le schermate il fondo comune (cStartupBackdropMenu, senza file).
+                graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
+                Render(stack, open, graphics);
+            };
+            stack.Open(std::make_unique<cMainMenu>());
+            Track(stack, open);
+            if (!shot.empty()) {
+                std::istringstream list(keys);
+                for (std::string key; std::getline(list, key, ',');) handle(key);
+                // Due fotogrammi, per vedere le dissolvenze concluse.
+                draw();
+                SDL_Delay(1600);
+                draw();
+                SDL_Surface* pixels = SDL_RenderReadPixels(renderer, nullptr);
+                if (!pixels || !SDL_SavePNG(pixels, shot.c_str())) {
+                    SDL_Log("immagine non salvata: %s", SDL_GetError());
+                    result = 1;
+                }
+                SDL_DestroySurface(pixels);
+                running = false;
+            }
+            while (running) {
+                for (SDL_Event event; SDL_PollEvent(&event);) {
+                    if (event.type == SDL_EVENT_QUIT) running = false;
+                    if (event.type == SDL_EVENT_KEY_DOWN) handle(KeyName(event.key.key));
+                    if (event.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(event.gdevice.which);
+                    if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                        handle(ButtonName(static_cast<SDL_GamepadButton>(event.gbutton.button)));
+                    }
+                }
+                draw();
+                SDL_SetRenderTarget(renderer, nullptr);
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                SDL_RenderClear(renderer);
+                SDL_RenderTexture(renderer, page, nullptr, nullptr);
+                SDL_RenderPresent(renderer);
+            }
+        }
+    }
+    SDL_DestroyTexture(page);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return result;
+}

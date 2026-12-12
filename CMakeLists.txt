@@ -107,3 +107,5 @@ add_test(NAME hero_progress COMMAND test_hero_progress WORKING_DIRECTORY ${CMAKE
 add_executable(test_hero_save tests/test_hero_save.cpp)
 target_link_libraries(test_hero_save PRIVATE wargstone_decomp)
 add_test(NAME hero_save COMMAND test_hero_save WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+
+add_subdirectory(port)
