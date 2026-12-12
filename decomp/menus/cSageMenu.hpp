@@ -134,6 +134,8 @@ public:
     // Pad: sposta il fuoco (`up`, `down`, `left`, `right`), preme il widget col fuoco, o ne preme uno per nome.
     void Move(const std::string& direction);
     void Activate();
+    // La voce scelta in una tendina della schermata in cima: aggiorna il widget e chiama `vf18`.
+    void Select(const std::string& widget, int index);
     bool Press(const std::string& widget);  // falso se assente, nascosto o spento
     // Preme il pulsante del pad di un widget `GamepadButton` (`gp_button`: `y`, `start`, `left_bumper`...).
     bool Button(const std::string& button);

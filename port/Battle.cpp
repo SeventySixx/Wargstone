@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-#include "BinaryXml.hpp"
+#include "Lists.hpp"
 
 namespace wargstone::port {
 
@@ -15,29 +15,6 @@ constexpr float kGridX = 312, kGridY = 196, kCell = 50;
 const char* const kBattleMisc = "Assets/Skin/Skin_Battle_Misc.png";
 const char* const kDialogs = "Assets/Skin/Skin_Dialogs_Character.png";
 const char* const kGems = "Assets/Skin/Skin_Gems_Grid.png";
-
-// L'attributo di un elemento figlio della radice (`<Monster id><Portrait file>` e simili).
-std::string Value(const std::filesystem::path& file, const std::string& element, const std::string& key) {
-    const auto document = LoadBinaryXml(file.string());
-    if (!document || document->children.empty()) return "";
-    const XmlElement* child = document->children.front().Child(element);
-    return child ? child->Attribute(key) : "";
-}
-
-// Codice -> icona, per tutti i file di una cartella.
-std::map<std::string, int> Icons(const std::filesystem::path& folder) {
-    std::map<std::string, int> icons;
-    std::error_code error;
-    for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
-        const auto document = LoadBinaryXml(entry.path().string());
-        if (!document || document->children.empty()) continue;
-        const XmlElement& root = document->children.front();
-        if (const XmlElement* graphics = root.Child("Graphics")) {
-            icons[root.Attribute("id")] = std::atoi(graphics->Attribute("icon").c_str());
-        }
-    }
-    return icons;
-}
 
 // [Letta] 0x001a8960..0x001a8aa8: ritaglio in Skin_Gems_Grid, lato disegnato e rientro.
 bool GemRect(Gem gem, SDL_FRect& source, float& drawn, float& inset) {
@@ -74,9 +51,9 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     battle->names_[1] = game.Text("[MONSTER_" + monster + "_NAME]");
     battle->class_name_ = game.Text("[PROF_" + hero.profession + "_NAME]");
     battle->portraits_[0] = Utf8(hero.portrait);
-    battle->portraits_[1] = Value(assets / "Monsters" / (monster + ".xml"), "Portrait", "file");
-    battle->item_icons_ = Icons(assets / "Items");
-    battle->effect_icons_ = Icons(assets / "StatusEffects");
+    battle->portraits_[1] = MonsterPortrait(assets, monster);
+    battle->item_icons_ = LoadIcons(assets / "Items");
+    battle->effect_icons_ = LoadIcons(assets / "StatusEffects");
     battle->start_gold_ = battle->hero_->gold;
     battle->start_xp_ = battle->hero_->xp;
     battle->loop_ = std::make_unique<BattleLoop>(battle->scripts_, battle->spells_, *battle->hero_, *battle->monster_,

@@ -143,6 +143,12 @@ void Graphics::Cover(const std::string& path, const SDL_FRect& target) {
     SDL_RenderTexture(renderer_, texture->handle, &source, &target);
 }
 
+void Graphics::Fill(const SDL_FRect& area, SDL_Color colour) {
+    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, colour.a);
+    SDL_RenderFillRect(renderer_, &area);
+}
+
 void Graphics::Frame(const SDL_FRect& area, SDL_Color colour) {
     SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, colour.a);
     SDL_RenderRect(renderer_, &area);

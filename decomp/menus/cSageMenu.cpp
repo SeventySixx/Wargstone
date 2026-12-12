@@ -125,6 +125,20 @@ bool cMenuStack::Button(const std::string& button) {
     return false;
 }
 
+void cMenuStack::Select(const std::string& widget, int index) {
+    cSageMenu* menu = Top();
+    if (!menu) return;
+    Widget* found = menu->layout_.Find(widget);
+    if (!found || !found->enabled || index < 0 || index >= static_cast<int>(found->items.size())) return;
+    found->selection = index;
+    found->text = found->items[static_cast<std::size_t>(index)];
+    const int id = found->id;
+    ++depth_;
+    menu->OnSelect(id, index);
+    --depth_;
+    Collect();
+}
+
 void cMenuStack::Activate() {
     if (Top()) Press(Top()->focus_);
 }

@@ -18,8 +18,11 @@
 #include "Audio.hpp"
 #include "Battle.hpp"
 #include "Graphics.hpp"
+#include "Lists.hpp"
 #include "HeroPanel.hpp"
 #include "menus/cCreateHeroMenu.hpp"
+#include "menus/cChooseOpponentMenu.hpp"
+#include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cMainMenu.hpp"
 #include "menus/cSinglePlayerMenu.hpp"
 #include "menus/cVictoryMenu.hpp"
@@ -230,10 +233,17 @@ std::filesystem::path FindData() {
 }
 
 // Disegna le schermate dalla prima aperta all'ultima; il widget col fuoco è evidenziato.
-void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graphics& graphics) {
+void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graphics& graphics,
+            cSageMenu*& drawing, const std::filesystem::path& assets) {
     for (const std::string& name : open) {
         cSageMenu* menu = stack.Find(name);
         if (!menu) continue;
+        drawing = menu;  // per le grafiche che leggono i suoi dati
+        if (const auto* opponents = dynamic_cast<const cChooseOpponentMenu*>(menu)) {
+            if (const Opponent* chosen = opponents->Chosen()) {
+                graphics.SetBitmap("bmp_enemyportrait", port::MonsterPortrait(assets, chosen->monster->code));
+            }
+        }
         if (const auto* create = dynamic_cast<const cCreateHeroMenu*>(menu)) {
             graphics.SetBitmap("bmp_portraits", create->PortraitFile());
         }
@@ -242,6 +252,12 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
             if (found->state == WidgetState::Pressed) continue;
             found->state = menu == stack.Top() && widget.name == menu->Focus() ? WidgetState::Highlighted
                                                                               : WidgetState::Normal;
+        }
+        // Le righe dell'inventario le scrive l'elenco (port/Lists): alle caselle resta il quadratino.
+        if (dynamic_cast<const cHeroDetailsMenu*>(menu)) {
+            for (int i = 0; i < cHeroDetailsMenu::kRows; ++i) {
+                if (Widget* box = menu->Layout().Find("chk_" + std::to_string(i))) box->text.clear();
+            }
         }
         for (const DrawCommand& command : menu->Layout().Draw()) {
             if (command.is_text) {
@@ -307,7 +323,12 @@ int main(int argc, char** argv) {
                 save_file = std::filesystem::exists(own) ? own : data_folder / "save/user/BESLES-54995/BESLES-54995";
             }
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
-            graphics.SetUserDraw([&data, &graphics](const std::string& tag, const SDL_FRect& target) {
+            const port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
+            cSageMenu* drawing = nullptr;
+            graphics.SetUserDraw([&](const std::string& tag, const SDL_FRect& target) {
+                if (drawing && port::DrawList(graphics, tag, target, *drawing, data->game, item_icons)) {
+                    return true;
+                }
                 // Il disegno della battaglia sta sotto le schermate (port::Battle).
                 for (const char* name : {"img_grid", "img_gamechar0", "img_gamechar1", "img_tmsg", "img_pmsg",
                                          "img_psys", "img_help_gm", "img_help_sp"}) {
@@ -326,6 +347,10 @@ int main(int argc, char** argv) {
             std::vector<std::string> open;
             bool running = true;
             Session session;
+            struct {
+                std::string widget;
+                int chosen = 0;
+            } drop;
             std::uint32_t seed = shot.empty() ? static_cast<std::uint32_t>(SDL_GetPerformanceCounter()) : 1;
             const auto open_single = [&] {
                 session = {};
@@ -426,9 +451,35 @@ int main(int argc, char** argv) {
             };
             const auto handle = [&](const std::string& key) {
                 if (key.empty()) return;
+                // La tendina aperta prende i tasti.
+                if (!drop.widget.empty()) {
+                    const Widget* widget = stack.Top() ? stack.Top()->Layout().Find(drop.widget) : nullptr;
+                    const int count = widget ? static_cast<int>(widget->items.size()) : 0;
+                    if (key == "up" && count) drop.chosen = (drop.chosen + count - 1) % count;
+                    if (key == "down" && count) drop.chosen = (drop.chosen + 1) % count;
+                    if (key == "a") {
+                        audio.Play("snd_buttdown");
+                        stack.Select(drop.widget, drop.chosen);
+                    }
+                    if (key == "a" || key == "b") drop = {};
+                    Track(stack, open);
+                    serve();
+                    return;
+                }
+                if (key == "a" && stack.Top()) {
+                    const Widget* widget = stack.Top()->Layout().Find(stack.Top()->Focus());
+                    if (widget && widget->enabled && !widget->items.empty() &&
+                        (widget->kind == WidgetKind::Droplist || widget->kind == WidgetKind::GamepadDroplist)) {
+                        drop = {widget->name, std::max(widget->selection, 0)};
+                        audio.Play("snd_buttdown");
+                        return;
+                    }
+                }
                 if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) {
                     // Durante le animazioni si può solo mettere in pausa.
                     if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
+                } else if ((key == "up" || key == "down") && stack.Top() &&
+                           port::MoveInList(*stack.Top(), key == "up" ? -1 : 1)) {
                 } else {
                     if (key == "a") audio.Play("snd_buttdown");  // [Ipotesi] il suono dei pulsanti (asset_buttsound)
                     Press(stack, key);
@@ -481,7 +532,12 @@ int main(int argc, char** argv) {
                 } else {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
-                Render(stack, open, graphics);
+                Render(stack, open, graphics, drawing, data_folder / "pak/Assets");
+                if (!drop.widget.empty() && stack.Top()) {
+                    if (const Widget* widget = stack.Top()->Layout().Find(drop.widget)) {
+                        port::DrawDropList(graphics, stack.Top()->Layout(), *widget, drop.chosen);
+                    }
+                }
             };
             stack.Open(std::make_unique<cMainMenu>());
             Track(stack, open);
