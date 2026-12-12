@@ -313,7 +313,8 @@ void Campaign::Meet(const std::string& monster, bool scale) {
                                [monster, level](BattleSetup& setup) { return setup.Monster(monster, level); }, "",
                                [this](bool won) {
                                    if (journey_) journey_->Resolve(won);
-                               });
+                               },
+                               "[ENCOUNTER]");
             } else if (journey_) {
                 journey_->Resolve(false);
             }
@@ -327,7 +328,7 @@ void Campaign::Siege(const std::string& city) {
         program_.game.Text("[CITY_" + city + "_NAME]"), [this, city](bool won) {
             ResolveSiege(Hero(), city, won);
             program_.save();
-        });
+        }, "[SIEGE]");
 }
 
 void Campaign::PlayScene(const std::string& file) {
@@ -362,7 +363,8 @@ void Campaign::SeekRune(const std::string& place) {
                     if (!won || !WinRune(Hero(), found.rune)) return;
                     program_.save();
                     stack_.Open(std::make_unique<cMessageMenu>("[CAPTURERUNE]", "[RUNE_SUCCESS]"));
-                });
+                },
+                "[CAPTURERUNE]");
         }));
 }
 
@@ -405,7 +407,8 @@ void Campaign::Serve(const QuestRequest& request) {
                 [battle, level, scale](BattleSetup& setup) { return QuestOpponent(setup, battle, level, scale); },
                 battle.name_tag.empty() ? "" : program_.game.Text(battle.name_tag), [this](bool won) {
                     if (quest_) quest_->CompleteAction(location_, won);
-                });
+                },
+                "[BATTLE]");  // [Ipotesi] le missioni nel gioco usano un nome proprio, non ricostruito
             break;
         }
         case QuestRequestKind::Message:
