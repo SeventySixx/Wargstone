@@ -45,6 +45,17 @@ int main() {
     CHECK(!ParseHero(longer));
     CHECK(!ParseHero({bytes.begin(), bytes.end() - 1}));
 
+    // File intero: scritto, riletto, stesso record.
+    const auto file = BuildSaveFile({}, {hero});
+    CHECK(file && file->size() == 12 + 11 * (4 + 0x40 + 0x2000));
+    const std::string saved = (std::filesystem::temp_directory_path() / "wargstone_save.bin").string();
+    std::ofstream(saved, std::ios::binary)
+        .write(reinterpret_cast<const char*>(file->data()), static_cast<std::streamsize>(file->size()));
+    const auto reread = ReadSaveRecords(saved);
+    CHECK(reread && reread->size() == 1 && (*reread)[0] == bytes);
+    std::filesystem::remove(saved);
+    CHECK(!BuildSaveFile({}, std::vector<SaveHero>(11, hero)));
+
     const HeroSetup setup = again->Setup();
     CHECK(setup.mount == "MWLF" && setup.state.mount_level == 4);
     CHECK(setup.items.size() == 1 && setup.items[0] == "IMSH" && setup.companions.size() == 1);
