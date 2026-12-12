@@ -33,6 +33,12 @@ public:
     void Blit(const std::string& bitmap, SDL_FRect source, const SDL_FRect& target);
     // Un'immagine scelta dal programma, col percorso del gioco (`Assets\\...\\nome.png`), larga 256 punti logici.
     void Picture(const std::string& path, SDL_FRect source, const SDL_FRect& target);
+    // Ritaglio in pixel dell'immagine salvata; `mirror` la specchia, `angle` la ruota (gradi, senso orario).
+    void Sheet(const std::string& path, const SDL_FRect& source, const SDL_FRect& target, bool mirror = false,
+               float alpha = 1, double angle = 0);
+    // L'immagine intera stesa sul rettangolo (fondi).
+    void Cover(const std::string& path, const SDL_FRect& target);
+    void Frame(const SDL_FRect& area, SDL_Color colour);
     // Riga singola con il punto di allineamento in (x, y); `flags` sono quelli di TextFlag.
     void Text(const std::string& font, const std::string& text, int x, int y, int flags = kTextLeft);
     // Il file di una bitmap che il programma sostituisce (ritratti, fondi).

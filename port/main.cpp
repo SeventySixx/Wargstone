@@ -13,10 +13,13 @@
 #include <sstream>
 #include <string>
 
+#include "Battle.hpp"
 #include "Graphics.hpp"
 #include "HeroPanel.hpp"
 #include "menus/cCreateHeroMenu.hpp"
 #include "menus/cMainMenu.hpp"
+#include "menus/cSinglePlayerMenu.hpp"
+#include "menus/cVictoryMenu.hpp"
 
 using namespace wargstone;
 
@@ -110,6 +113,30 @@ struct Data {
         return true;
     }
 };
+
+// La battaglia in corso, se c'è.
+struct Session {
+    std::unique_ptr<port::Battle> battle;
+    int hero = 0;
+    bool menu_done = false;  // cGameMenu si è chiusa a battaglia finita
+    bool reported = false;   // la schermata di fine è stata aperta
+    double pause = 0;        // attesa prima della mossa del mostro
+};
+
+// In battaglia la croce direzionale e i tasti vanno a cGameMenu (0x00112970), non al fuoco dei widget.
+void PressInBattle(cGameMenu& menu, const std::string& key) {
+    using Pad = cGameMenu::Pad;
+    if (key == "up") menu.Move(0, -1);
+    else if (key == "down") menu.Move(0, 1);
+    else if (key == "left") menu.Move(-1, 0);
+    else if (key == "right") menu.Move(1, 0);
+    else if (key == "a") menu.Button(Pad::Confirm);
+    else if (key == "b") menu.Button(Pad::Cancel);
+    else if (key == "y") menu.Button(Pad::Help);
+    else if (key == "left_bumper") menu.Button(Pad::HeroSpells);
+    else if (key == "right_bumper") menu.Button(Pad::EnemySpells);
+    else if (key == "start") menu.Button(Pad::Pause);
+}
 
 // Il tasto del pad, com'è chiamato nei file dei menu (`gp_button`). [Verificato] dalle icone di Skin_Gamepad: su
 // PS2 `a` è la croce, `b` il triangolo, `x` il quadrato, `y` il cerchio.
@@ -249,6 +276,11 @@ int main(int argc, char** argv) {
             if (save_file.empty()) save_file = data_folder / "save/user/BESLES-54995/BESLES-54995";
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
             graphics.SetUserDraw([&data, &graphics](const std::string& tag, const SDL_FRect& target) {
+                // Il disegno della battaglia sta sotto le schermate (port::Battle).
+                for (const char* name : {"img_grid", "img_gamechar0", "img_gamechar1", "img_tmsg", "img_pmsg",
+                                         "img_psys", "img_help_gm", "img_help_sp"}) {
+                    if (tag == name) return true;
+                }
                 const bool large = tag == "img_large_hero";
                 if (!large && tag != "img_small_hero") return false;
                 const SaveHero* hero = port::CurrentHero(data->game);
@@ -261,23 +293,121 @@ int main(int argc, char** argv) {
             cMenuStack stack(data->game, LoadFrom((data_folder / "pak/Assets/Screens/ps2").string()));
             std::vector<std::string> open;
             bool running = true;
-            const auto handle = [&](const std::string& key) {
-                if (key.empty()) return;
-                Press(stack, key);
+            Session session;
+            std::uint32_t seed = shot.empty() ? static_cast<std::uint32_t>(SDL_GetPerformanceCounter()) : 1;
+            const auto open_single = [&] {
+                session = {};
+                open.clear();
+                cSinglePlayerMenu::OpenOn(stack);
                 Track(stack, open);
+            };
+            const auto close_all = [&] {
+                while (cSageMenu* top = stack.Top()) stack.Close(top->Name());
+                open.clear();
+            };
+            const auto start_battle = [&](int index, std::string monster, bool scale) {
+                if (index < 0 || index >= static_cast<int>(data->game.heroes.size())) return;
+                const SaveHero& hero = data->game.heroes[static_cast<std::size_t>(index)];
+                int level = hero.level;
+                // [Ipotesi] per l'Azione rapida un mostro a caso fra quelli del livello dell'eroe.
+                if (monster.empty()) {
+                    std::vector<std::string> fitting;
+                    for (const MonsterData& found : data->monsters) {
+                        if (found.code != "MTUT" && !found.boss && found.min_level <= hero.level &&
+                            hero.level <= found.max_level) {
+                            fitting.push_back(found.code);
+                        }
+                    }
+                    if (fitting.empty()) return;
+                    monster = fitting[seed % fitting.size()];
+                } else if (!scale) {
+                    for (const MonsterData& found : data->monsters) {
+                        if (found.code == monster) level = found.base_level;
+                    }
+                }
+                close_all();
+                session = {};
+                session.hero = index;
+                session.battle = port::Battle::Create(data_folder, data->game, hero, monster, level, seed++);
+                if (!session.battle) {
+                    SDL_Log("battaglia non preparata: %s", monster.c_str());
+                    open_single();
+                    return;
+                }
+                stack.Open(std::make_unique<cGameMenu>(*session.battle, [&session] { session.menu_done = true; }));
+                if (cSageMenu* menu = stack.Top()) {
+                    // [Pianificato] tempo, suggerimento e segnalino del turno.
+                    for (const char* widget : {"icon_hint", "icon_ltimebg", "icon_rtimebg", "icon_turnmarker1",
+                                               "icon_turnmarker2", "icon_help_ly", "icon_help_ry", "str_help_ly",
+                                               "str_help_ry", "butt_close", "butt_mini"}) {
+                        if (Widget* found = menu->Layout().Find(widget)) found->visible = false;
+                    }
+                }
+                Track(stack, open);
+            };
+            const auto serve = [&] {
                 for (const MenuRequest& request : stack.TakeRequests()) {
-                    if (request.kind == MenuRequest::Kind::Quit) {
+                    using Kind = MenuRequest::Kind;
+                    if (request.kind == Kind::Quit) {
                         running = false;
+                    } else if (request.kind == Kind::InstantBattle) {
+                        start_battle(request.hero, "", false);
+                    } else if (request.kind == Kind::ChosenBattle || request.kind == Kind::CaptureBattle) {
+                        start_battle(request.hero, request.screen, request.scale);
+                    } else if (request.kind == Kind::LeaveGame || request.kind == Kind::AbandonBattle) {
+                        close_all();
+                        open_single();
                     } else {
                         SDL_Log("richiesta non ancora eseguita: %d %s", static_cast<int>(request.kind),
                                 request.screen.c_str());
                     }
                 }
-                // Senza altre schermate si torna al menu principale.
-                if (!stack.Top()) {
+                // Senza altre schermate: dopo la battaglia al giocatore singolo, altrimenti al menu principale.
+                if (!stack.Top() && !session.battle) {
                     stack.Open(std::make_unique<cMainMenu>());
                     Track(stack, open);
+                } else if (!stack.Top() && session.reported) {
+                    open_single();
                 }
+            };
+            const auto handle = [&](const std::string& key) {
+                if (key.empty()) return;
+                if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) {
+                    // Durante le animazioni si può solo mettere in pausa.
+                    if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
+                } else {
+                    Press(stack, key);
+                }
+                Track(stack, open);
+                serve();
+            };
+            // Fa avanzare la battaglia: passi da mostrare, mossa del mostro, schermata di fine.
+            const auto update = [&](double seconds) {
+                if (!session.battle) return;
+                auto* game = dynamic_cast<cGameMenu*>(stack.Top());
+                if (!game && !session.menu_done) return;  // pausa
+                session.battle->Update(seconds);
+                if (session.battle->Busy()) {
+                    session.pause = 0.6;
+                    return;
+                }
+                if (game && !session.battle->Over() && session.battle->Current() == 1) {
+                    session.pause -= seconds;
+                    if (session.pause <= 0) {
+                        game->PlayEnemy();
+                        Track(stack, open);
+                    }
+                } else if (session.battle->Over() && !session.reported) {
+                    session.reported = true;
+                    if (game) stack.Close("GameMenu");
+                    SaveHero& hero = data->game.heroes[static_cast<std::size_t>(session.hero)];
+                    const auto profession = data->game.professions.find(hero.profession);
+                    const BattleSummary summary = session.battle->Apply(
+                        hero, profession == data->game.professions.end() ? nullptr : &profession->second);
+                    stack.Open(std::make_unique<cVictoryMenu>(session.hero, summary));
+                    Track(stack, open);
+                }
+                serve();
             };
             const auto draw = [&] {
                 graphics.BeginFrame(SDL_GetTicks());
@@ -285,14 +415,43 @@ int main(int argc, char** argv) {
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
                 // [Ipotesi] sotto le schermate il fondo comune (cStartupBackdropMenu, senza file).
-                graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
+                if (session.battle) {
+                    session.battle->Draw(graphics, dynamic_cast<const cGameMenu*>(stack.Top()));
+                } else {
+                    graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
+                }
                 Render(stack, open, graphics);
             };
             stack.Open(std::make_unique<cMainMenu>());
             Track(stack, open);
             if (!shot.empty()) {
                 std::istringstream list(keys);
-                for (std::string key; std::getline(list, key, ',');) handle(key);
+                // Dopo ogni tasto si aspettano le animazioni e il turno del mostro; `wait` lascia passare un secondo,
+                // `auto` muove l'eroe con la mossa suggerita (`auto*N` per N volte).
+                const auto settle = [&] {
+                    for (int i = 0; i < 20000 && session.battle; ++i) {
+                        const bool idle = !session.battle->Busy() &&
+                                          (session.battle->Over() ? session.reported : session.battle->Current() == 0);
+                        if (idle) break;
+                        update(0.02);
+                    }
+                };
+                for (std::string key; std::getline(list, key, ',');) {
+                    if (key == "wait") {
+                        for (int i = 0; i < 50; ++i) update(0.02);
+                        continue;
+                    }
+                    if (key.rfind("auto", 0) == 0) {
+                        const int times = key.size() > 5 ? std::atoi(key.c_str() + 5) : 1;
+                        for (int i = 0; i < times; ++i) {
+                            if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) game->PlayHero();
+                            settle();
+                        }
+                        continue;
+                    }
+                    handle(key);
+                    settle();
+                }
                 // Due fotogrammi, per vedere le dissolvenze concluse.
                 draw();
                 SDL_Delay(1600);
@@ -305,7 +464,11 @@ int main(int argc, char** argv) {
                 SDL_DestroySurface(pixels);
                 running = false;
             }
+            Uint64 last = SDL_GetTicks();
             while (running) {
+                const Uint64 now = SDL_GetTicks();
+                update(static_cast<double>(std::min<Uint64>(now - last, 50)) / 1000.0);
+                last = now;
                 for (SDL_Event event; SDL_PollEvent(&event);) {
                     if (event.type == SDL_EVENT_QUIT) running = false;
                     if (event.type == SDL_EVENT_KEY_DOWN) handle(KeyName(event.key.key));

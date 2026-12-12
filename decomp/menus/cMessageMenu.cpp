@@ -8,6 +8,7 @@ cMessageMenu::cMessageMenu(std::string title, std::string text, std::function<vo
 void cMessageMenu::OnOpen() {
     SetText("str_heading", Game().Text(title_));
     SetText("str_message", Game().Text(text_));
+    SetText("str_message2", "");  // [Ipotesi] il secondo testo del file serve solo a nomi di file
 }
 
 void cMessageMenu::OnCommand(int /*id*/) {
@@ -22,6 +23,7 @@ cYesNoMenu::cYesNoMenu(std::string title, std::string text, std::function<void(b
 void cYesNoMenu::OnOpen() {
     SetText("str_heading", Game().Text(title_));
     SetText("str_message", Game().Text(text_));
+    SetText("str_message2", "");  // [Ipotesi] il secondo testo del file serve solo a nomi di file
 }
 
 void cYesNoMenu::OnCommand(int id) {
