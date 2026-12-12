@@ -32,7 +32,8 @@ public:
     // `monster` è il codice per nome, ritratto e conteggi; `name` sostituisce il nome se non è vuoto.
     static std::unique_ptr<Battle> Create(const std::filesystem::path& data, const MenuGame& game,
                                           const SaveHero& hero, const std::string& monster, const Opponent& opponent,
-                                          const std::string& name, std::uint32_t seed);
+                                          const std::string& name, std::uint32_t seed,
+                                          const SaveHero* handicap = nullptr);  // sfida a due con «Handicap»
 
     bool Over() const override { return loop_->Over(); }
     int Current() const override { return loop_->Current(); }

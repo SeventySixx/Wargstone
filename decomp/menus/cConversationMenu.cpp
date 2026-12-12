@@ -95,7 +95,7 @@ void cHeadToHeadMenu::OnCommand(int id) {
     if (id == 999) {
         Close();
     } else if (id == 0 && hero_[0] >= 0 && hero_[1] >= 0) {
-        Stack().Ask({MenuRequest::Kind::StartDuel, hero_[0], "", false, hero_[1]});
+        Stack().Ask({MenuRequest::Kind::StartDuel, hero_[0], "", handicap_, hero_[1]});
     }
 }
 

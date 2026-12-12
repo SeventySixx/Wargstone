@@ -88,4 +88,47 @@ int TrainingOpponentLevel(int monster_base_level, int mount_level) { return mons
 
 int TrainingTurnSeconds(int mount_level) { return std::max(17 - mount_level, 3); }
 
+std::array<HandicapBonus, 2> Handicap(const std::array<HandicapHero, 2>& heroes) {
+    std::array<HandicapBonus, 2> bonus{};
+    if (!heroes[0].profession || !heroes[1].profession) return bonus;
+    std::array<int, 2> power{};
+    for (std::size_t side = 0; side < 2; ++side) {
+        const HandicapHero& hero = heroes[side];
+        for (std::size_t k = 0; k < 7; ++k) {
+            power[side] += (hero.skills[k] - hero.profession->start_skills[k]) * hero.profession->skill_cost[k];
+        }
+        power[side] -= (hero.level - 1) * 4;
+    }
+    if (heroes[0].level != heroes[1].level) {
+        const std::size_t weak = heroes[0].level < heroes[1].level ? 0 : 1;
+        const ProfessionData& profession = *heroes[weak].profession;
+        const int gap = heroes[1 - weak].level - heroes[weak].level;
+        bonus[weak].life = profession.life_per_level * gap;
+        for (std::size_t k = 0; k < 7; ++k) {
+            const int cost = profession.skill_cost[k];
+            const float share = cost == 1 ? 1.0f : cost == 2 ? 0.5f : cost == 3 ? 0.25f : 0.1f;
+            bonus[weak].skills[k] += static_cast<int>(static_cast<float>(gap) * share + 0.5f);
+        }
+    }
+    if (power[0] != power[1]) {
+        const std::size_t weak = power[0] < power[1] ? 0 : 1;
+        const HandicapHero& hero = heroes[weak];
+        const int gap = power[1 - weak] - power[weak];
+        std::array<int, 7> weight{};
+        int total = 0;
+        for (std::size_t k = 0; k < 7; ++k) total += weight[k] = hero.skills[k] * hero.profession->skill_cost[k];
+        if (total == 0) return bonus;
+        int carried = 0;  // il resto passa all'abilità seguente
+        for (std::size_t k = 0; k < 7; ++k) {
+            const int cost = hero.profession->skill_cost[k];
+            if (cost == 0) continue;
+            carried += static_cast<int>(static_cast<float>(weight[k]) / static_cast<float>(total) *
+                                        static_cast<float>(gap));
+            bonus[weak].skills[k] += carried / cost;
+            carried -= cost * (carried / cost);
+        }
+    }
+    return bonus;
+}
+
 }  // namespace wargstone

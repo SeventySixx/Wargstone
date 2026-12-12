@@ -70,4 +70,20 @@ int TrainingOpponentLevel(int monster_base_level, int mount_level);
 // Secondi per ogni turno del giocatore (0x00184798).
 int TrainingTurnSeconds(int mount_level);
 
+// «Handicap» della sfida a due ([Letta] 0x00166268, con 0x0016ace8, 0x0016af68, 0x0016ae10).
+struct HandicapHero {
+    int level = 1;
+    std::array<int, 7> skills{};  // quelle del salvataggio
+    const ProfessionData* profession = nullptr;
+};
+struct HandicapBonus {
+    int life = 0;                // vita massima in più
+    std::array<int, 7> skills{};  // abilità temporanee (record +0x68)
+};
+// All'eroe di livello più basso: per ogni livello di differenza la vita per livello della professione, e a ogni
+// abilità la differenza diviso il suo costo (1: intera, 2: metà, 3: un quarto, altrimenti un decimo, arrotondata).
+// All'eroe con meno punti spesi oltre i 4 di ogni livello: la differenza, ripartita in proporzione alle sue abilità
+// pesate col costo.
+std::array<HandicapBonus, 2> Handicap(const std::array<HandicapHero, 2>& heroes);
+
 }  // namespace wargstone

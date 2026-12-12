@@ -60,6 +60,21 @@ int main() {
         CHECK(BuySkill(real, *data, 0) && real.gold == 0 && real.skills[0] == 12 && TemplePurchasesLeft(real) == 59);
         CHECK(!BuySkill(real, *data, 0));
     }
+    // Handicap: livello 1 contro 11, senza punti spesi oltre i 4 per livello del primo.
+    ProfessionData duel = knight;
+    duel.life_per_level = 2;
+    const std::array<int, 7> start = duel.start_skills;
+    auto trained = start;
+    trained[4] += 40;  // 40 punti di costo 1: pari ai 4 per livello di 10 livelli
+    auto bonus = Handicap({HandicapHero{1, start, &duel}, HandicapHero{11, trained, &duel}});
+    CHECK(bonus[0].life == 20 && bonus[1].life == 0);
+    CHECK(bonus[0].skills[4] == 10 && bonus[0].skills[1] == 5 && bonus[0].skills[0] == 3);
+    CHECK((bonus[1].skills == std::array<int, 7>{}));
+    // Stesso livello, il secondo ha speso 9 punti in più: vanno al primo, con i resti riportati.
+    auto spent = start;
+    spent[4] += 9;
+    bonus = Handicap({HandicapHero{1, start, &duel}, HandicapHero{1, spent, &duel}});
+    CHECK(bonus[0].life == 0 && bonus[0].skills[0] == 0 && bonus[0].skills[6] > 0);
     // Addestramento del lupo di livello 4 (base 4): avversario di livello 8, 13 secondi a turno.
     CHECK(TrainingOpponentLevel(4, 4) == 8 && TrainingTurnSeconds(4) == 13 && TrainingTurnSeconds(30) == 3);
     return 0;

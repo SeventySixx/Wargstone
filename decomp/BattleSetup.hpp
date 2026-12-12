@@ -46,6 +46,8 @@ public:
                                      const std::vector<std::string>& extra_spells = {},
                                      const std::function<void(Combatant&, const MonsterData&)>& adjust = {});
     std::optional<Combatant> Hero(const HeroSetup& hero);
+    // La sfida a due con «Handicap»: aggiunge i bonus ai due eroi appena preparati e ne rifà i valori di inizio.
+    bool Handicap(Combatant& first, const HeroSetup& first_hero, Combatant& second, const HeroSetup& second_hero);
 
 private:
     ScriptHost& scripts_;
