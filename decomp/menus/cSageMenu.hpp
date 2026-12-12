@@ -18,6 +18,7 @@
 #include "../Shop.hpp"
 #include "../Spells.hpp"
 #include "../TextLibrary.hpp"
+#include "../cHiScoreTable.hpp"
 #include "../cMenu.hpp"
 #include "../cDice.hpp"
 #include "../cOptionsManager.hpp"
@@ -49,6 +50,7 @@ struct MenuGame {
     const std::vector<MonsterData>* monsters = nullptr;  // nell'ordine della tabella del gioco
     const SpellTable* spells = nullptr;
     const RuneTable* runes = nullptr;
+    const cHiScoreTable* records[2] = {nullptr, nullptr};  // giocatore singolo, multigiocatore
     // [Pianificato] il generatore di nomi (0x001a4428, file `.nam`) non è ricostruito.
     std::function<std::u16string(bool female)> random_name;
     cDice dice{1};
