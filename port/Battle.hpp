@@ -37,7 +37,8 @@ public:
     bool Over() const override { return loop_->Over(); }
     int Current() const override { return loop_->Current(); }
     int Turn() const override { return loop_->Turn(); }
-    int Spells() const override { return static_cast<int>(hero_->spells.size()); }
+    bool Duel() const override { return duel_; }
+    int Spells() const override { return static_cast<int>(Mover().spells.size()); }
     bool CanCast(int slot) override { return loop_->CanCast(slot); }
     SpellInput InputOf(int slot) const override;
     Action Suggest() override { return loop_->Suggest(); }
@@ -46,6 +47,8 @@ public:
     void Update(double seconds);
     // Suona un tag del registro (`snd_...`).
     void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
+    // Sfida a due: l'avversario è un eroe mosso dal secondo giocatore, con nome e ritratto suoi.
+    void SetDuel(const SaveHero& other, const std::string& class_name);
     bool Boss() const { return boss_; }
     // Secondi per ogni turno dell'eroe; 0 = senza limite.
     void SetTurnSeconds(int seconds) { turn_seconds_ = seconds, time_left_ = seconds; }
@@ -125,6 +128,11 @@ private:
     std::unique_ptr<Effects> effects_;
     int turn_owner_ = -1;
     double landing_ = 0;  // per non sovrapporre i tonfi delle gemme
+    // Chi comanda ora i tasti: nella sfida a due il lato di turno, altrimenti l'eroe.
+    const Combatant& Mover() const { return duel_ && loop_->Current() == 1 ? *monster_ : *hero_; }
+    int MoverSide() const { return duel_ && shown_.current == 1 ? 1 : 0; }
+    bool duel_ = false;
+    std::string second_class_;
     bool boss_ = false;
     int turn_seconds_ = 0;
     double time_left_ = 0;

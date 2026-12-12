@@ -160,7 +160,7 @@ struct Data {
 // La battaglia in corso, se c'è.
 struct Session {
     std::unique_ptr<port::Battle> battle;
-    int hero = 0;
+    int hero = 0, rival = 0;  // rival: il secondo eroe nella sfida a due
     bool menu_done = false;  // cGameMenu si è chiusa a battaglia finita
     bool reported = false;   // la schermata di fine è stata aperta
     double pause = 0;        // attesa prima della mossa del mostro
@@ -373,6 +373,7 @@ int main(int argc, char** argv) {
             cSageMenu* drawing = nullptr;
             port::Campaign* campaign_shown = nullptr;
             std::unique_ptr<port::Puzzle> puzzle;
+            const cHeadToHeadMenu* duel_shown = nullptr;  // la scheda mostra gli eroi scelti per la sfida
             graphics.SetUserDraw([&](const std::string& tag, const SDL_FRect& target) {
                 if (drawing && port::DrawList(graphics, tag, target, *drawing, data->game, item_icons)) {
                     return true;
@@ -402,9 +403,16 @@ int main(int argc, char** argv) {
                     if (campaign_shown) campaign_shown->DrawQuests(graphics, target);
                     return true;
                 }
-                const bool large = tag == "img_large_hero";
+                const bool second = tag == "img_large_hero2";
+                const bool large = second || tag == "img_large_hero";
                 if (!large && tag != "img_small_hero") return false;
                 const SaveHero* hero = port::CurrentHero(data->game);
+                if (duel_shown) {
+                    const int index = duel_shown->Hero(second ? 1 : 0);
+                    hero = index >= 0 && index < static_cast<int>(data->game.heroes.size())
+                               ? &data->game.heroes[static_cast<std::size_t>(index)]
+                               : nullptr;
+                }
                 if (!hero) return true;
                 (large ? port::DrawHeroSheet : port::DrawHeroHeader)(graphics, data->game, *hero,
                                                                      static_cast<int>(target.x),
@@ -672,6 +680,22 @@ int main(int argc, char** argv) {
                         save_settings();
                     } else if (request.kind == Kind::SaveHeroes) {
                         data->Save();
+                    } else if (request.kind == Kind::StartDuel) {
+                        const int count = static_cast<int>(data->game.heroes.size());
+                        const int first = request.hero, second = request.opponent;
+                        if (first < 0 || second < 0 || first >= count || second >= count) continue;
+                        const SaveHero other = data->game.heroes[static_cast<std::size_t>(second)];
+                        begin_fight(first, "",
+                                    [&other](BattleSetup& setup) {
+                                        std::optional<Combatant> rival = setup.Hero(other.Setup());
+                                        if (rival) rival->index = 1;
+                                        return rival;
+                                    },
+                                    Utf8(other.name), {});
+                        if (session.battle) {
+                            session.rival = second;
+                            session.battle->SetDuel(other, data->game.Text("[PROF_" + other.profession + "_NAME]"));
+                        }
                     } else if (request.kind == Kind::InstantBattle) {
                         start_battle(request.hero, "", false);
                     } else if (request.kind == Kind::ChosenBattle) {
@@ -732,6 +756,14 @@ int main(int argc, char** argv) {
                     (dynamic_cast<cShopMenu*>(stack.Top()) || dynamic_cast<cHeroDetailsMenu*>(stack.Top()) ||
                      dynamic_cast<cSelectMenu*>(stack.Top()))) {
                     info = true;
+                    return;
+                }
+                // Sfida a due con un pad solo: croce avvia, triangolo annulla, come dicono le icone ([Ipotesi]).
+                if (dynamic_cast<cHeadToHeadMenu*>(stack.Top()) && drop.widget.empty() && (key == "a" || key == "b")) {
+                    audio.Play("snd_buttdown");
+                    stack.Run([&key](cSageMenu& menu) { menu.OnCommand(key == "a" ? 0 : 999); });
+                    Track(stack, open);
+                    serve();
                     return;
                 }
                 // La tendina aperta prende i tasti.
@@ -809,7 +841,7 @@ int main(int argc, char** argv) {
                     session.pause = 0.6;
                     return;
                 }
-                if (game && !session.battle->Over() && session.battle->Current() == 1) {
+                if (game && !session.battle->Over() && !session.battle->Duel() && session.battle->Current() == 1) {
                     session.pause -= seconds;
                     if (session.pause <= 0) {
                         game->PlayEnemy();
@@ -818,6 +850,14 @@ int main(int argc, char** argv) {
                 } else if (session.battle->Over() && !session.reported) {
                     session.reported = true;
                     if (game) stack.Close("GameMenu");
+                    if (session.battle->Duel()) {
+                        // La sfida non cambia gli eroi. [Ipotesi] l'avviso di chi ha vinto è nostro.
+                        const int winner = session.battle->LifeFraction(0) > 0 ? session.hero : session.rival;
+                        audio.Play("snd_victory");
+                        note("[VICTORY]", Utf8(data->game.heroes[static_cast<std::size_t>(winner)].name));
+                        serve();
+                        return;
+                    }
                     SaveHero& hero = data->game.heroes[static_cast<std::size_t>(session.hero)];
                     const auto profession = data->game.professions.find(hero.profession);
                     const BattleSummary summary = session.battle->Apply(
@@ -846,6 +886,14 @@ int main(int argc, char** argv) {
                 } else {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
+                duel_shown = dynamic_cast<const cHeadToHeadMenu*>(stack.Top());
+                if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top()); head && head->Hero(1) >= 0) {
+                    // Il secondo giocatore è già dentro: via l'invito a premere croce sul suo pad.
+                    for (const char* widget : {"str_plr2login0", "str_plr2login1", "str_plr2login2", "icon_plr2login",
+                                               "icon_plr2bg"}) {
+                        if (Widget* found = head->Layout().Find(widget)) found->visible = false;
+                    }
+                }
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets");
                 if (info && stack.Top()) port::DrawInfo(graphics, *stack.Top(), data->game);
                 sync_tutorial();
@@ -867,7 +915,8 @@ int main(int argc, char** argv) {
                     for (int i = 0; i < 200 && !session.battle && campaign.active(); ++i) update(0.02);
                     for (int i = 0; i < 20000 && session.battle; ++i) {
                         const bool idle = !session.battle->Busy() &&
-                                          (session.battle->Over() ? session.reported : session.battle->Current() == 0);
+                                          (session.battle->Over() ? session.reported
+                                           : session.battle->Duel() || session.battle->Current() == 0);
                         if (idle) break;
                         update(0.02);
                     }

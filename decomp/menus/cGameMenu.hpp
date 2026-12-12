@@ -16,6 +16,8 @@ public:
     virtual bool Over() const = 0;
     virtual int Current() const = 0;  // 0 l'eroe, 1 il mostro
     virtual int Turn() const = 0;
+    // Sfida a due: anche il lato 1 è mosso da un giocatore.
+    virtual bool Duel() const { return false; }
     virtual int Spells() const = 0;   // incantesimi dell'eroe
     virtual bool CanCast(int slot) = 0;
     virtual SpellInput InputOf(int slot) const = 0;
@@ -73,7 +75,7 @@ public:
     bool help() const { return help_; }
 
 private:
-    bool HeroTurn() const { return !battle_.Over() && battle_.Current() == 0; }
+    bool HeroTurn() const { return !battle_.Over() && (battle_.Current() == 0 || battle_.Duel()); }
     void Cast(int slot);
     void Play(const Action& action);
     void Refresh();
