@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "cLevelUpMenu.hpp"
 #include "cMainMenu.hpp"
 #include "cMessageMenu.hpp"
 
@@ -129,7 +130,11 @@ void cSinglePlayerMenu::OnCommand(int id) {
                 stack.Open(std::make_unique<cMessageMenu>("[YOURCASTLE_ERR0]", "[YOURCASTLE_ERR1]"));
             }
             break;
-        case 15: screen("LevelUpMenu"); break;
+        case 15:
+            if (game.heroes[static_cast<std::size_t>(hero)].skill_points > 0) {
+                stack.Open(std::make_unique<cLevelUpMenu>(hero));
+            }
+            break;
         case 16: screen("HeroDetailsMenu"); break;
         default: break;
     }

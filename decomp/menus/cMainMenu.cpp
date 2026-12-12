@@ -1,6 +1,7 @@
 #include "cMainMenu.hpp"
 
 #include "cMessageMenu.hpp"
+#include "cOptionsMenu.hpp"
 #include "cSinglePlayerMenu.hpp"
 
 namespace wargstone {
@@ -16,7 +17,7 @@ void cMainMenu::OnCommand(int id) {
             Close();
             stack.Ask({MenuRequest::Kind::OpenScreen, -1, "HiScoreMenu"});
             break;
-        case 7: stack.Ask({MenuRequest::Kind::OpenScreen, -1, "OptionsMenu"}); break;
+        case 7: stack.Open(std::make_unique<cOptionsMenu>()); break;
         case 12:
             if (Game().heroes.empty()) {
                 stack.Open(std::make_unique<cMessageMenu>("[BLANK]", "[ERROR_NOHERO1]"));

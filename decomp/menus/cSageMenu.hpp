@@ -20,7 +20,7 @@ namespace wargstone {
 // Cose che una schermata chiede al resto del programma (battaglia, mappa, uscita...).
 struct MenuRequest {
     // OpenScreen: una schermata non ancora ricostruita, con il nome del suo file.
-    enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen };
+    enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame };
     Kind kind;
     int hero = -1;
     std::string screen{};
@@ -33,6 +33,7 @@ struct MenuGame {
     std::map<std::string, ProfessionData> professions;  // per codice
     std::vector<bool> damaged;  // cHero+0x1f1: file rovinato; vuoto = nessuno
     cOptionsManager options;
+    bool tutorials = true;  // cTutorialMgr +0x10
     std::u16string last_hero;       // impostazione «Last Hero»
     int time_limit = 0;             // «Time Limit», 0..4
     int difficulty = 1;             // «Difficulty», 0..2
@@ -41,6 +42,8 @@ struct MenuGame {
 };
 
 class cMenuStack;
+
+std::string Utf8(const std::u16string& text);
 
 class cSageMenu {
 public:
@@ -67,6 +70,8 @@ protected:
     void SetText(const std::string& widget, const std::string& text);
     void SetItems(const std::string& widget, const std::vector<std::string>& keys, int selection);
     void Close();
+    // Il testo di `key` usato come formato con un intero.
+    std::string Format(const std::string& key, int value);
 
 private:
     friend class cMenuStack;
