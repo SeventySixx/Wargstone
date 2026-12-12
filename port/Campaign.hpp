@@ -41,6 +41,8 @@ public:
 
     bool active() const { return hero_ >= 0; }
     void Start(int hero);  // «Missione»: apre la mappa
+    // Per le prove senza finestra: sposta l'eroe in un luogo della mappa.
+    void Teleport(const std::string& place);
     void Stop();           // uscita verso i menu
     void Resume();         // dopo una battaglia, di nuovo sulla mappa
 

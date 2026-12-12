@@ -325,6 +325,16 @@ void Campaign::Siege(const std::string& city) {
         });
 }
 
+void Campaign::Teleport(const std::string& place) {
+    const auto found = program_.map.places.find(place);
+    if (!active() || found == program_.map.places.end()) return;
+    Hero().location = place;
+    x0_ = x1_ = static_cast<float>(found->second.x);
+    y0_ = y1_ = static_cast<float>(found->second.y);
+    walk_ = 1;
+    Point(place);
+}
+
 void Campaign::SeekRune(const std::string& place) {
     if (!program_.game.rune_sites) return;
     const RuneSite* site = RuneToSeek(Hero(), *program_.game.rune_sites, place);
@@ -336,10 +346,11 @@ void Campaign::SeekRune(const std::string& place) {
             if (choice != cMonsterInfoMenu::Choice::Fight) return;
             program_.fight(
                 hero_, found.guard,
-                [found](BattleSetup& setup) { return setup.Monster(found.guard, found.level); }, "",
+                [found](BattleSetup& setup) { return RuneKeeper(setup, found); }, program_.game.Text("[RUNEKEEPER]"),
                 [this, found](bool won) {
-                    // [Pianificato] nel gioco dopo la vittoria c'è il minigioco della cattura della runa.
-                    if (won && WinRune(Hero(), found.rune)) program_.save();
+                    if (!won || !WinRune(Hero(), found.rune)) return;
+                    program_.save();
+                    stack_.Open(std::make_unique<cMessageMenu>("[CAPTURERUNE]", "[RUNE_SUCCESS]"));
                 });
         }));
 }

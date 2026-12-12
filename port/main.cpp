@@ -28,6 +28,7 @@
 #include "HeroPanel.hpp"
 #include "HeroProgress.hpp"
 #include "menus/cMessageMenu.hpp"
+#include "menus/cNoticeMenus.hpp"
 #include "menus/cCreateHeroMenu.hpp"
 #include "menus/cChooseOpponentMenu.hpp"
 #include "menus/cConversationMenu.hpp"
@@ -254,6 +255,9 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
             if (const Opponent* chosen = opponents->Chosen()) {
                 graphics.SetBitmap("bmp_enemyportrait", port::MonsterPortrait(assets, chosen->monster->code));
             }
+        }
+        if (const auto* info = dynamic_cast<const cMonsterInfoMenu*>(menu)) {
+            graphics.SetBitmap("bmp_charportrait1", port::MonsterPortrait(assets, info->monster()));
         }
         if (const auto* create = dynamic_cast<const cCreateHeroMenu*>(menu)) {
             graphics.SetBitmap("bmp_portraits", create->PortraitFile());
@@ -841,6 +845,10 @@ int main(int argc, char** argv) {
                             }
                             settle();
                         }
+                        continue;
+                    }
+                    if (key.rfind("goto:", 0) == 0) {
+                        campaign.Teleport(key.substr(5));
                         continue;
                     }
                     handle(key);
