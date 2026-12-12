@@ -1,0 +1,12 @@
+# Programma nativo. Solo qui si usa SDL3: senza, il resto del progetto si compila e si prova lo stesso.
+find_package(SDL3 CONFIG QUIET)
+if(NOT SDL3_FOUND)
+    message(STATUS "SDL3 non trovata: il programma nativo non si compila (docs/TOOLS.md)")
+    return()
+endif()
+
+add_executable(wargstone main.cpp Graphics.cpp)
+target_link_libraries(wargstone PRIVATE wargstone_decomp SDL3::SDL3)
+target_compile_options(wargstone PRIVATE -Wall -Wextra)
+add_custom_command(TARGET wargstone POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:wargstone>)

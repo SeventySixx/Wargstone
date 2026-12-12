@@ -1,0 +1,279 @@
+// Il disegno segue `tools/menu_screen.py` e `tools/battle_screen.py`, confrontati col gioco.
+#include "Graphics.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <vector>
+
+#include "BinaryXml.hpp"
+
+namespace wargstone::port {
+
+namespace {
+
+int Number(const XmlElement& element, const char* key) { return std::atoi(element.Attribute(key).c_str()); }
+
+// Tutti gli elementi con quel nome, a qualunque profondità.
+void Collect(const XmlElement& node, const std::string& name, std::vector<const XmlElement*>& out) {
+    if (node.name == name) out.push_back(&node);
+    for (const XmlElement& child : node.children) Collect(child, name, out);
+}
+
+std::vector<const XmlElement*> All(const XmlElement& node, const std::string& name) {
+    std::vector<const XmlElement*> out;
+    Collect(node, name, out);
+    return out;
+}
+
+std::u32string Decode(const std::string& text) {
+    std::u32string out;
+    for (std::size_t i = 0; i < text.size();) {
+        const auto first = static_cast<unsigned char>(text[i]);
+        const int extra = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : first >= 0xC0 ? 1 : 0;
+        char32_t code = extra ? first & (0x3F >> extra) : first;
+        for (int k = 1; k <= extra && i + k < text.size(); ++k) {
+            code = (code << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3F);
+        }
+        out += code == 0xA0 ? U' ' : code;
+        i += static_cast<std::size_t>(extra) + 1;
+    }
+    return out;
+}
+
+// Nei testi della libreria l'a capo è scritto `\n`.
+std::string Unescape(std::string text) {
+    for (std::size_t at = text.find("\\n"); at != std::string::npos; at = text.find("\\n", at)) {
+        text.replace(at, 2, "\n");
+    }
+    return text;
+}
+
+}  // namespace
+
+Graphics::~Graphics() {
+    for (auto& [path, texture] : textures_) SDL_DestroyTexture(texture.handle);
+}
+
+void Graphics::Missing(const std::string& what) {
+    if (missing_.insert(what).second) SDL_Log("non disegnato: %s", what.c_str());
+}
+
+const Graphics::Texture* Graphics::LoadTexture(const std::filesystem::path& file) {
+    const auto found = textures_.find(file);
+    if (found != textures_.end()) return &found->second;
+    SDL_Surface* surface = SDL_LoadPNG(file.string().c_str());
+    if (!surface) return nullptr;
+    Texture texture;
+    texture.handle = SDL_CreateTextureFromSurface(renderer_, surface);
+    texture.width = static_cast<float>(surface->w);
+    texture.height = static_cast<float>(surface->h);
+    SDL_DestroySurface(surface);
+    if (!texture.handle) return nullptr;
+    SDL_SetTextureBlendMode(texture.handle, SDL_BLENDMODE_BLEND);
+    return &textures_.emplace(file, texture).first->second;
+}
+
+const Graphics::Texture* Graphics::Bitmap(const std::string& name, int& scale) {
+    const auto found = bitmaps_.find(name);
+    if (found == bitmaps_.end()) return nullptr;
+    std::string path = found->second;
+    std::replace(path.begin(), path.end(), '\\', '/');
+    if (const auto at = path.find("English/"); at != std::string::npos) path.replace(at, 8, "Italian/");
+    const std::filesystem::path relative = path;
+    // La versione in `ps2/` sostituisce l'omonima.
+    for (const auto& candidate : {relative.parent_path() / "ps2" / relative.filename(), relative}) {
+        const auto file = data_ / "png" / (candidate.generic_string() + ".png");
+        if (!std::filesystem::exists(file)) continue;
+        const Texture* texture = LoadTexture(file);
+        if (!texture) return nullptr;
+        const auto [wide, tall] = extents_[name];
+        scale = wide > texture->width || tall > texture->height ? 2 : 1;
+        return texture;
+    }
+    return nullptr;
+}
+
+bool Graphics::Load() {
+    const auto document = LoadBinaryXml((data_ / "pak/Assets/ps2/Assets.xml").string());
+    if (!document) return false;
+    for (const XmlElement* node : All(*document, "Bitmap")) bitmaps_[node->Attribute("tag")] = node->text;
+    for (const XmlElement* node : All(*document, "BitmapImage")) {
+        Image image{node->Attribute("bitmap"),
+                    {static_cast<float>(Number(*node, "x")), static_cast<float>(Number(*node, "y")),
+                     static_cast<float>(Number(*node, "width")), static_cast<float>(Number(*node, "height"))}};
+        auto& [wide, tall] = extents_[image.bitmap];
+        wide = std::max(wide, image.source.x + image.source.w);
+        tall = std::max(tall, image.source.y + image.source.h);
+        images_[node->Attribute("tag")] = std::move(image);
+    }
+    for (const XmlElement* node : All(*document, "Animation")) {
+        const auto frames = All(*node, "Frame");
+        if (frames.empty()) continue;
+        const auto frame = images_.find(frames.front()->Attribute("image"));
+        if (frame != images_.end()) images_[node->Attribute("tag")] = frame->second;
+    }
+    // StartupFont dopo: i suoi caratteri restano quelli caricati all'avvio.
+    return LoadFonts(data_ / "pak/Italian/ps2/Font.xml") && LoadFonts(data_ / "pak/Italian/StartupFont.xml");
+}
+
+bool Graphics::LoadFonts(const std::filesystem::path& file) {
+    const auto document = LoadBinaryXml(file.string());
+    if (!document) return false;
+    for (const XmlElement* node : All(*document, "Font")) {
+        if (node->Attribute("file").empty()) continue;
+        Font font;
+        const std::string source = node->Attribute("file");
+        font.file = source.substr(source.find_last_of('\\') + 1);
+        font.colour = {static_cast<Uint8>(Number(*node, "r")), static_cast<Uint8>(Number(*node, "g")),
+                       static_cast<Uint8>(Number(*node, "b")), 255};
+        font.y_offset = Number(*node, "yoffset");
+        for (const std::string folder : {"Assets/Fonts/ps2", "Assets/Fonts"}) {
+            const auto description = LoadBinaryXml((data_ / "pak" / folder / (font.file + ".xml")).string());
+            if (!description) continue;
+            for (const XmlElement* data : All(*description, "FontData")) {
+                if (!data->Attribute("height").empty()) font.line_height = Number(*data, "height");
+            }
+            int right = 0;
+            for (const XmlElement* glyph : All(*description, "Glyph")) {
+                const Glyph value{Number(*glyph, "x"), Number(*glyph, "y"), Number(*glyph, "width"),
+                                  Number(*glyph, "height"), Number(*glyph, "leading"), Number(*glyph, "trailing")};
+                right = std::max(right, value.x + value.width);
+                font.glyphs[static_cast<char32_t>(Number(*glyph, "code"))] = value;
+            }
+            font.texture = LoadTexture(data_ / "png" / folder / (font.file + ".png.png"));
+            while (font.texture && right > font.texture->width * font.scale) font.scale *= 2;
+            break;
+        }
+        if (!font.texture) Missing("carattere " + font.file);
+        fonts_[node->Attribute("tag")] = std::move(font);
+    }
+    return true;
+}
+
+const Graphics::Glyph* Graphics::FindGlyph(const Font& font, char32_t code) const {
+    auto found = font.glyphs.find(code);
+    if (found == font.glyphs.end()) found = font.glyphs.find(U'?');
+    return found == font.glyphs.end() ? nullptr : &found->second;
+}
+
+// [Letta] 0x0022cb10: il primo e l'ultimo segno sono contati a parte.
+int Graphics::Width(const std::string& font, const std::string& text) const {
+    const auto found = fonts_.find(font);
+    if (found == fonts_.end()) return 0;
+    const std::u32string codes = Decode(text);
+    int width = 0;
+    for (std::size_t i = 0; i < codes.size(); ++i) {
+        const Glyph* glyph = FindGlyph(found->second, codes[i]);
+        if (!glyph) continue;
+        width += i == 0 ? glyph->leading + glyph->trailing
+                 : i + 1 == codes.size() ? glyph->width - glyph->leading
+                                         : glyph->trailing;
+    }
+    return width;
+}
+
+int Graphics::LineHeight(const std::string& font) const {
+    const auto found = fonts_.find(font);
+    return found == fonts_.end() ? 0 : found->second.line_height;
+}
+
+void Graphics::BeginFrame(Uint64 now) {
+    now_ = now;
+    mist_before_ = mist_drawn_;
+    mist_drawn_ = false;
+}
+
+// [Letta] 0x001317b8: due strati di quattro riquadri 1566x968 di `Mist.png` (ritaglio 1, 1, 254, 254) attorno a due
+// punti che girano col tempo; [Verificato] seno per x e coseno per y, orologio in millisecondi, comparsa in 1500 ms.
+void Graphics::DrawMist(const SDL_FRect& target) {
+    int scale = 1;
+    const Texture* texture = Bitmap("bmp_mist", scale);
+    if (!texture) {
+        Missing("img_mist");
+        return;
+    }
+    // [Ipotesi] la dissolvenza riparte ogni volta che la nebbia ricompare.
+    if (!mist_before_ && !mist_drawn_) mist_start_ = now_;
+    mist_drawn_ = true;
+    const double alpha = std::min(static_cast<double>(now_ - mist_start_) / 1500.0, 1.0);
+    const double time = static_cast<double>(now_) / 1000.0, pi = 3.14159265358979;
+    const double first = time * 0.5, second = -time * 0.7 + pi * 1.5;
+    const float points[2][2] = {
+        {static_cast<float>(static_cast<int>((std::sin(first) + 1) * 783)),
+         static_cast<float>(static_cast<int>((std::cos(first) + 1) * 484))},
+        {static_cast<float>(static_cast<int>((std::sin(second) + 1) * 783) - 150),
+         static_cast<float>(static_cast<int>((std::cos(second) + 1) * 484) - 100)}};
+    SDL_SetTextureAlphaMod(texture->handle, static_cast<Uint8>(alpha * 255));
+    const SDL_FRect source{1, 1, 254, 254};
+    for (const auto& point : points) {
+        for (const float left : {point[0] - 1566, point[0]}) {
+            for (const float top : {point[1] - 968, point[1]}) {
+                const SDL_FRect tile{target.x + left, target.y + top, 1566, 968};
+                SDL_RenderTexture(renderer_, texture->handle, &source, &tile);
+            }
+        }
+    }
+}
+
+void Graphics::Draw(const DrawImage& command) {
+    std::string tag = command.tag;
+    const SDL_FRect target{static_cast<float>(command.x), static_cast<float>(command.y),
+                           static_cast<float>(command.width), static_cast<float>(command.height)};
+    // [Ipotesi] senza la dissolvenza di 0x00157ef8: il fondo è subito pieno.
+    if (tag == "img_backdrop_fading") tag = "img_backdrop";
+    if (tag == "img_mist") {
+        DrawMist(target);
+        return;
+    }
+    const auto image = images_.find(tag);
+    if (image == images_.end()) {
+        if (tag != "img_blank") Missing(tag);
+        return;
+    }
+    int scale = 1;
+    const Texture* texture = Bitmap(image->second.bitmap, scale);
+    if (!texture) {
+        Missing(tag);
+        return;
+    }
+    SDL_FRect source = image->second.source;
+    source.x /= scale;
+    source.y /= scale;
+    source.w /= scale;
+    source.h /= scale;
+    SDL_RenderTexture(renderer_, texture->handle, &source, &target);
+}
+
+// [Letta] 0x0022ce78: le lettere non sono scalate; dopo la prima si arretra di `leading` e si avanza di `trailing`.
+void Graphics::Draw(const DrawText& command) {
+    const auto found = fonts_.find(command.font);
+    if (found == fonts_.end() || !found->second.texture) return;
+    const Font& font = found->second;
+    DrawText text = command;
+    text.text = Unescape(text.text);
+    SDL_SetTextureColorMod(font.texture->handle, font.colour.r, font.colour.g, font.colour.b);
+    for (const TextLine& line : LayoutText(text, *this)) {
+        int pen = line.x;
+        const int width = Width(command.font, line.text);
+        if (command.flags & kTextCenter) {
+            pen -= width >> 1;
+        } else if (command.flags & kTextRight) {
+            pen -= width;
+        }
+        const std::u32string codes = Decode(line.text);
+        for (std::size_t i = 0; i < codes.size(); ++i) {
+            const Glyph* glyph = FindGlyph(font, codes[i]);
+            if (!glyph) continue;
+            const float s = static_cast<float>(font.scale);
+            const SDL_FRect source{glyph->x / s, glyph->y / s, glyph->width / s, glyph->height / s};
+            const SDL_FRect target{static_cast<float>(pen - (i ? glyph->leading : 0)),
+                                   static_cast<float>(line.y + font.y_offset), static_cast<float>(glyph->width),
+                                   static_cast<float>(glyph->height)};
+            SDL_RenderTexture(renderer_, font.texture->handle, &source, &target);
+            pen += glyph->trailing + (i == 0 ? glyph->leading : 0);
+        }
+    }
+}
+
+}  // namespace wargstone::port
