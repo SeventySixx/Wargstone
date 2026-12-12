@@ -13,6 +13,8 @@
 #include <iterator>
 #include <memory>
 #include <sstream>
+#include <optional>
+#include <random>
 #include <string>
 
 #include "Audio.hpp"
@@ -20,6 +22,7 @@
 #include "Campaign.hpp"
 #include "Graphics.hpp"
 #include "Lists.hpp"
+#include "Names.hpp"
 #include "HeroPanel.hpp"
 #include "menus/cCreateHeroMenu.hpp"
 #include "menus/cChooseOpponentMenu.hpp"
@@ -110,7 +113,6 @@ struct Data {
         game.records[1] = &records[1];
         game.rune_sites = &rune_sites;
         // [Pianificato] il generatore di nomi del gioco (file `.nam`).
-        game.random_name = [](bool) { return std::u16string(u"Eroe"); };
         return texts.size() > 0 && !game.professions.empty();
     }
 
@@ -341,7 +343,10 @@ int main(int argc, char** argv) {
                     if (tag == name) return true;
                 }
                 // La mappa sta sotto le schermate (port::Campaign).
-                if (tag == "img_campaign_map" || tag == "img_tmsg_map" || tag == "img_campaignpopup") return true;
+                if (tag == "img_campaign_map" || tag == "img_tmsg_map" || tag == "img_campaignpopup" ||
+                    tag == "img_conversationbg") {
+                    return true;
+                }
                 // Il rotolo dei messaggi delle missioni ([Ipotesi] fermo e a misura fissa).
                 if (tag == "img_openingscroll") {
                     graphics.Sheet("Assets/Graphics/Scroll.png", {2, 127, 218, 232}, {192, 130, 640, 540});
@@ -364,6 +369,13 @@ int main(int argc, char** argv) {
             std::vector<std::string> open;
             bool running = true;
             Session session;
+            port::NameFile names[2];
+            names[0].Load((data_folder / "pak/Italian/Standard.nam").string());
+            names[1].Load((data_folder / "pak/Italian/StandardFemale.nam").string());
+            std::mt19937 name_random(shot.empty() ? static_cast<unsigned>(SDL_GetPerformanceCounter()) : 1u);
+            data->game.random_name = [&](bool female) { return names[female ? 1 : 0].Make(name_random); };
+            // Il nome dell'eroe nuovo si digita sulla tastiera (nel gioco c'è una tastiera a video).
+            std::optional<std::u16string> typing;
             struct {
                 std::string widget;
                 int chosen = 0;
@@ -469,6 +481,11 @@ int main(int argc, char** argv) {
                 begin_fight(index, monster,
                             [monster, level](BattleSetup& setup) { return setup.Monster(monster, level); }, "", {});
             };
+            const auto type_name = [&](const std::u16string& name) {
+                stack.Run([&name](cSageMenu& menu) {
+                    if (auto* create = dynamic_cast<cCreateHeroMenu*>(&menu)) create->SetName(name);
+                });
+            };
             const auto serve = [&] {
                 for (const MenuRequest& request : stack.TakeRequests()) {
                     using Kind = MenuRequest::Kind;
@@ -483,6 +500,10 @@ int main(int argc, char** argv) {
                         Track(stack, open);
                     } else if (request.kind == Kind::Quit) {
                         running = false;
+                    } else if (request.kind == Kind::OpenScreen && request.screen == "Keyboard") {
+                        typing = u"";
+                        type_name(*typing);
+                        SDL_StartTextInput(window);
                     } else if (request.kind == Kind::SaveHeroes) {
                         data->Save();
                     } else if (request.kind == Kind::InstantBattle) {
@@ -507,7 +528,7 @@ int main(int argc, char** argv) {
                 }
             };
             const auto handle = [&](const std::string& key) {
-                if (key.empty()) return;
+                if (key.empty() || typing) return;
                 // La tendina aperta prende i tasti.
                 if (!drop.widget.empty()) {
                     const Widget* widget = stack.Top() ? stack.Top()->Layout().Find(drop.widget) : nullptr;
@@ -657,6 +678,26 @@ int main(int argc, char** argv) {
                 last = now;
                 for (SDL_Event event; SDL_PollEvent(&event);) {
                     if (event.type == SDL_EVENT_QUIT) running = false;
+                    if (typing && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
+                        bool done = false;
+                        if (event.type == SDL_EVENT_TEXT_INPUT) {
+                            // Solo Latin-1, come i caratteri del gioco; al più 15 lettere ([Ipotesi]).
+                            const char* text = event.text.text;
+                            for (Uint32 code = SDL_StepUTF8(&text, nullptr); code; code = SDL_StepUTF8(&text, nullptr)) {
+                                if (code < 256 && typing->size() < 15) *typing += static_cast<char16_t>(code);
+                            }
+                        } else if (event.key.key == SDLK_BACKSPACE && !typing->empty()) {
+                            typing->pop_back();
+                        } else if (event.key.key == SDLK_RETURN || event.key.key == SDLK_ESCAPE) {
+                            done = true;
+                        }
+                        type_name(*typing);
+                        if (done) {
+                            typing.reset();
+                            SDL_StopTextInput(window);
+                        }
+                        continue;
+                    }
                     if (event.type == SDL_EVENT_KEY_DOWN) handle(KeyName(event.key.key));
                     if (event.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(event.gdevice.which);
                     if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {

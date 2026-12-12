@@ -17,6 +17,7 @@ public:
     void OnSelect(int id, int index) override;  // 0x001588f8: barra di scorrimento
 
     const std::vector<const Rumor*>& Rows() const { return rows_; }  // dalla meno cara
+    int First() const { return first_; }  // prima riga mostrata
 
 private:
     void Refresh();  // 0x00158ac0, 0x00159010

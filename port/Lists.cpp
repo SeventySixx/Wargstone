@@ -128,6 +128,25 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
         }
         return true;
     }
+    if (tag == "img_rumorlist") {
+        // [Letto] 0x00159150: righe di 26 punti, nome a +28 e prezzo a +320, grigie se l'oro non basta.
+        if (auto* tavern = dynamic_cast<cTavernMenu*>(&menu)) {
+            const int chosen = Focused(menu, "butt_buy");
+            // [Ipotesi] l'oro dell'eroe si ricava dalle righe spente.
+            for (int i = 0; i < cTavernMenu::kRows && tavern->First() + i < static_cast<int>(tavern->Rows().size()); ++i) {
+                const Rumor& rumor = *tavern->Rows()[static_cast<std::size_t>(tavern->First() + i)];
+                const float top = area.y + i * 26 - 1;
+                const Widget* button = menu.Layout().Find("butt_buy" + std::to_string(i));
+                const char* font = button && button->enabled ? "font_system" : "font_system_gray";
+                if (i == chosen) Bar(graphics, area.x, top);
+                Text(graphics, font, game.Text("[RUMOR_" + rumor.code + "_NAME]"), area.x + 28, top);
+                const std::string cost = rumor.cost < 1 || !game.texts ? game.Text("[FREE]")
+                                                                      : game.texts->FormatInt("[NGOLD]", rumor.cost);
+                Text(graphics, font, cost, area.x + 320, top);
+            }
+        }
+        return true;
+    }
     if (tag == "img_getquestlist") {
         // [Letto] 0x0011cc08: righe di 21 punti, un riquadro bianco sulla scelta. [Pianificato] le icone.
         if (const Widget* list = menu.Layout().Find("sbar_list")) {
@@ -158,6 +177,8 @@ bool MoveInList(cSageMenu& menu, int direction) {
         prefix = "butt_buy", count = cShopMenu::kRows, first = [shop] { return shop->First(); };
     } else if (auto* select = dynamic_cast<cSelectMenu*>(&menu)) {
         prefix = "butt_list", count = 8, first = [select] { return select->First(); };
+    } else if (auto* tavern = dynamic_cast<cTavernMenu*>(&menu)) {
+        prefix = "butt_buy", count = cTavernMenu::kRows, first = [tavern] { return tavern->First(); };
     } else if (dynamic_cast<cGetQuestMenu*>(&menu)) {
         const Widget* list = menu.Layout().Find("sbar_list");
         if (list) menu.OnSelect(50, list->selection + direction);

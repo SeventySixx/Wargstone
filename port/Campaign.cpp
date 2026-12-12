@@ -342,9 +342,8 @@ void Campaign::SeekRune(const std::string& place) {
 void Campaign::Converse(const QuestRequest& request) {
     const std::filesystem::path file = program_.data / "pak" / Slashes(request.file);
     const auto document = LoadBinaryXml(file.string());
-    const XmlElement* root = document ? document->Child("Conversation") : nullptr;
     auto conversation = std::make_unique<cConversation>();
-    if (!root || !conversation->Load(*root)) {
+    if (!document || !conversation->Load(*document)) {
         SDL_Log("dialogo non letto: %s", request.file.c_str());
         return;
     }
@@ -647,7 +646,11 @@ void Campaign::DrawOverlay(Graphics& graphics) {
     }
     const auto* talk = dynamic_cast<const cConversationMenu*>(top);
     if (!talk || !scene_) return;
-    graphics.Cover(Slashes(scene_->Backdrop()), {0, 0, kScreenWidth, kScreenHeight});
+    // Il file dei dialoghi nomina un .png, ma nel disco i fondi sono .jpg.
+    std::string backdrop = Slashes(scene_->Backdrop());
+    if (const std::size_t dot = backdrop.rfind(".png"); dot != std::string::npos) backdrop.replace(dot, 4, ".jpg");
+    graphics.Fill({0, 0, kScreenWidth, kScreenHeight}, {0, 0, 0, 255});
+    graphics.Cover(backdrop, {0, 0, kScreenWidth, kScreenHeight});
     for (int side = 0; side < 2; ++side) {
         const ConversationCharacter& character = scene_->Characters()[static_cast<std::size_t>(side)];
         if (!character.present) continue;
