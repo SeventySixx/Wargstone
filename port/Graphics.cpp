@@ -132,6 +132,40 @@ void Graphics::Sheet(const std::string& path, const SDL_FRect& source, const SDL
     SDL_SetTextureAlphaMod(texture->handle, 255);
 }
 
+void Graphics::Tinted(const std::string& bitmap, SDL_FRect source, const SDL_FRect& target, SDL_Color tint,
+                      double angle) {
+    int scale = 1;
+    const Texture* texture = Bitmap(bitmap, scale);
+    if (!texture) {
+        if (!bitmap.empty()) Missing(bitmap);
+        return;
+    }
+    source = {source.x / scale, source.y / scale, source.w / scale, source.h / scale};
+    SDL_SetTextureColorMod(texture->handle, tint.r, tint.g, tint.b);
+    SDL_SetTextureAlphaMod(texture->handle, tint.a);
+    SDL_RenderTextureRotated(renderer_, texture->handle, &source, &target, angle, nullptr, SDL_FLIP_NONE);
+    SDL_SetTextureColorMod(texture->handle, 255, 255, 255);
+    SDL_SetTextureAlphaMod(texture->handle, 255);
+}
+
+void Graphics::Glow(const std::string& path, const SDL_FRect& target, const std::array<float, 4>& colour, bool additive) {
+    std::string file = path;
+    if (file.size() > 4 && file.compare(file.size() - 4, 4, ".png") != 0) file += ".png";
+    const Texture* texture = GameFile(file);
+    if (!texture) {
+        Missing(path);
+        return;
+    }
+    const auto part = [](float value) { return std::clamp(value, 0.0f, 1.0f); };
+    SDL_SetTextureBlendMode(texture->handle, additive ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND);
+    SDL_SetTextureColorModFloat(texture->handle, part(colour[0]), part(colour[1]), part(colour[2]));
+    SDL_SetTextureAlphaModFloat(texture->handle, part(colour[3]));
+    SDL_RenderTexture(renderer_, texture->handle, nullptr, &target);
+    SDL_SetTextureBlendMode(texture->handle, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureColorMod(texture->handle, 255, 255, 255);
+    SDL_SetTextureAlphaMod(texture->handle, 255);
+}
+
 void Graphics::Cover(const std::string& path, const SDL_FRect& target) {
     const Texture* texture = GameFile(path);
     if (!texture) {
