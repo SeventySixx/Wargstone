@@ -8,7 +8,9 @@ namespace wargstone {
 // Titolo e testo sono chiavi della libreria.
 class cMessageMenu : public cSageMenu {
 public:
-    cMessageMenu(std::string title, std::string text, std::function<void()> done = {});
+    // `screen`: cMessageMenu o cQuestMessageMenu, che hanno gli stessi widget.
+    cMessageMenu(std::string title, std::string text, std::function<void()> done = {},
+                 std::string screen = "MessageMenu");
     void OnOpen() override;
     void OnCommand(int id) override;
 

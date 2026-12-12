@@ -70,10 +70,11 @@ cSageMenu* cMenuStack::Open(std::unique_ptr<cSageMenu> menu) {
     cSageMenu* opened = menu.get();
     menus_.push_back(std::move(menu));
     ++depth_;
+    const std::string name = opened->name_;  // OnOpen può chiudere la schermata stessa
     opened->OnOpen();
     --depth_;
     Collect();
-    return Find(opened->name_);
+    return Find(name);
 }
 
 void cMenuStack::Close(const std::string& name) {

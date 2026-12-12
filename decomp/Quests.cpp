@@ -32,8 +32,14 @@ std::optional<QuestData> LoadQuestData(const std::string& path) {
     if (!available) return std::nullopt;
     QuestData quest;
     quest.code = root->Attribute("id");
-    if (const XmlElement* text = root->Child("Text")) quest.name_tag = text->Attribute("name");
-    if (const XmlElement* data = root->Child("Data")) quest.can_abandon = data->Attribute("abandon") == "yes";
+    if (const XmlElement* text = root->Child("Text")) {
+        quest.name_tag = text->Attribute("name");
+        quest.description_tag = text->Attribute("description");
+    }
+    if (const XmlElement* data = root->Child("Data")) {
+        quest.can_abandon = data->Attribute("abandon") == "yes";
+        quest.important = data->Attribute("important") == "yes";
+    }
     const auto number = [&](const char* key) { return std::atoi(available->Attribute(key).c_str()); };
     quest.location = available->Attribute("location");
     for (const XmlElement& element : root->children) {

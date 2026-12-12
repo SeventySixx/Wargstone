@@ -9,8 +9,11 @@
 #include <string>
 #include <vector>
 
+#include "../CityMenu.hpp"
 #include "../GameData.hpp"
 #include "../HeroSave.hpp"
+#include "../Quests.hpp"
+#include "../Shop.hpp"
 #include "../TextLibrary.hpp"
 #include "../cMenu.hpp"
 #include "../cOptionsManager.hpp"
@@ -20,7 +23,7 @@ namespace wargstone {
 // Cose che una schermata chiede al resto del programma (battaglia, mappa, uscita...).
 struct MenuRequest {
     // OpenScreen: una schermata non ancora ricostruita, con il nome del suo file.
-    enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame };
+    enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned };
     Kind kind;
     int hero = -1;
     std::string screen{};
@@ -31,7 +34,12 @@ struct MenuGame {
     const TextLibrary* texts = nullptr;
     std::vector<SaveHero> heroes;
     std::map<std::string, ProfessionData> professions;  // per codice
+    const WorldMap* map = nullptr;
+    const std::vector<Rumor>* rumors = nullptr;
+    const std::vector<QuestData>* quests = nullptr;
+    const ItemTable* items = nullptr;
     std::vector<bool> damaged;  // cHero+0x1f1: file rovinato; vuoto = nessuno
+    std::vector<bool> female;   // dal ritratto in Professions (0x00193c30); vuoto = nessuna
     cOptionsManager options;
     bool tutorials = true;  // cTutorialMgr +0x10
     std::u16string last_hero;       // impostazione «Last Hero»

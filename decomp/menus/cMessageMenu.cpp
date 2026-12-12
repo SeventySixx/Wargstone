@@ -2,8 +2,8 @@
 
 namespace wargstone {
 
-cMessageMenu::cMessageMenu(std::string title, std::string text, std::function<void()> done)
-    : cSageMenu("MessageMenu"), title_(std::move(title)), text_(std::move(text)), done_(std::move(done)) {}
+cMessageMenu::cMessageMenu(std::string title, std::string text, std::function<void()> done, std::string screen)
+    : cSageMenu(std::move(screen)), title_(std::move(title)), text_(std::move(text)), done_(std::move(done)) {}
 
 void cMessageMenu::OnOpen() {
     SetText("str_heading", Game().Text(title_));

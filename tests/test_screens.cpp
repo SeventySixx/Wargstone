@@ -3,12 +3,15 @@
 #include <cstdlib>
 #include <filesystem>
 
+#include "menus/cCityMenu.hpp"
+#include "menus/cGetQuestMenu.hpp"
 #include "menus/cLevelUpMenu.hpp"
 #include "menus/cMainMenu.hpp"
 #include "menus/cMessageMenu.hpp"
 #include "menus/cOptionsMenu.hpp"
 #include "menus/cPauseMenu.hpp"
 #include "menus/cSinglePlayerMenu.hpp"
+#include "menus/cTavernMenu.hpp"
 
 using namespace wargstone;
 
@@ -61,10 +64,13 @@ void MainAndSinglePlayer(const std::string& folder) {
     game.heroes[1].places.push_back({'C', 'B', 'A', 'R', 1});
     CHECK(CanEnterCitadel(game.heroes[1]));
     stack.Press("butt_citadel");
+    CHECK(stack.Top()->Name() == "CityMenu");
+    stack.Press("butt_done");
     stack.Press("butt_shop");
-    auto requests = stack.TakeRequests();
-    CHECK(Has(requests, MenuRequest::Kind::OpenScreen, "CityMenu") &&
-          Has(requests, MenuRequest::Kind::OpenScreen, "ShopMenu"));
+    CHECK(stack.Top()->Name() == "ShopMenu");
+    stack.Press("gp_done");
+    CHECK(stack.Top() == single);
+    stack.TakeRequests();
 
     game.damaged = {false, true};
     stack.Press("butt_quest");
@@ -130,6 +136,72 @@ void SkillScreens(const std::string& folder) {
     CHECK(game.heroes[0].skill_purchases == 1 && game.heroes[0].skill_points == 3);
 }
 
+void CityScreens(const std::string& folder) {
+    WorldMap map;
+    const std::vector<Rumor> rumors = {{"U002", "", false, 30}, {"U001", "", false, 10}};
+    const ItemTable items = {{"IADO", 2, 100, 0}};
+    std::vector<QuestData> quests(3);
+    quests[0].code = "Q001"; quests[0].name_tag = "b"; quests[0].location = "CBAR";
+    quests[1].code = "Q002"; quests[1].name_tag = "a"; quests[1].location = "CBAR"; quests[1].min_level = 9;
+    quests[2].code = "Q003"; quests[2].name_tag = "c"; quests[2].location = "CBAR"; quests[2].important = true;
+    quests[2].can_abandon = true;
+    for (QuestData& quest : quests) quest.max_level = 1000;
+
+    MenuGame game;
+    game.map = &map;
+    game.rumors = &rumors;
+    game.items = &items;
+    game.quests = &quests;
+    SaveHero hero;
+    hero.name = u"Primo";
+    hero.gold = 450;
+    game.heroes = {hero};
+    cMenuStack stack(game, LoadFrom(folder));
+
+    stack.Open(std::make_unique<cCityMenu>(0));
+    cMenu& city = stack.Top()->Layout();
+    CHECK(city.Find("butt_build8")->visible && !city.Find("butt_forge")->enabled);
+    CHECK(city.Find("butt_build0")->enabled && !city.Find("butt_build1")->enabled);  // serve la Segreta
+    CHECK(city.Find("icon_connS1")->visible && city.Find("icon_bld0")->visible);
+    stack.Press("butt_build0");
+    CHECK(game.heroes[0].gold == 200 && !city.Find("butt_build8")->visible && !city.Find("icon_bld0")->visible);
+    stack.Press("butt_done");
+    CHECK(stack.size() == 0);
+
+    game.heroes[0].gold = 20;
+    stack.Open(std::make_unique<cTavernMenu>(0, "CBAR"));
+    auto* tavern = dynamic_cast<cTavernMenu*>(stack.Top());
+    CHECK(tavern->Rows().size() == 2 && tavern->Rows()[0]->code == "U001");
+    CHECK(!stack.Press("butt_buy1") && stack.Press("butt_buy0"));
+    CHECK(stack.Top()->Name() == "QuestMessageMenu" && game.heroes[0].gold == 10 && tavern->Rows().size() == 1);
+    stack.Press("butt_okay");
+    stack.Press("gp_done");
+    CHECK(stack.size() == 0);
+
+    game.heroes[0].gold = 500;
+    stack.Open(std::make_unique<cShopMenu>(0));
+    auto* shop = dynamic_cast<cShopMenu*>(stack.Top());
+    CHECK(shop->buying() && shop->Layout().Find("str_title")->text == "[BUYITEMS]");
+    stack.Press("gp_mode");
+    CHECK(!shop->buying() && shop->Layout().Find("str_noitems")->visible == shop->Rows().empty());
+    stack.Press("gp_done");
+
+    stack.Open(std::make_unique<cGetQuestMenu>(0, "CBAR"));
+    auto* list = dynamic_cast<cGetQuestMenu*>(stack.Top());
+    CHECK(list && list->Rows().size() == 3 && list->Rows()[0].quest->code == "Q003" && list->Rows()[2].locked);
+    stack.Press("gp_okay");
+    CHECK(stack.Top()->Name() == "GetQuestConfirmMenu");
+    stack.Press("gp_okay");
+    CHECK(stack.size() == 0 && QuestActive(game.heroes[0], "Q003"));
+
+    stack.Open(std::make_unique<cQuestInfoMenu>(0, quests[2], QuestStatus{}));
+    stack.Press("gp_abandon");
+    stack.Press("butt_yes");
+    CHECK(stack.size() == 0 && !QuestActive(game.heroes[0], "Q003"));
+    stack.Open(std::make_unique<cGetQuestMenu>(0, "CXXX"));
+    CHECK(stack.Top()->Name() == "MessageMenu" && stack.size() == 1);
+}
+
 }  // namespace
 
 int main() {
@@ -141,6 +213,7 @@ int main() {
     MainAndSinglePlayer(folder);
     OptionsAndPause(folder);
     SkillScreens(folder);
+    CityScreens(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }

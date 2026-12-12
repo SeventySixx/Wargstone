@@ -1,0 +1,102 @@
+#include "cCityMenu.hpp"
+
+#include <algorithm>
+
+#include "cLevelUpMenu.hpp"
+#include "cMessageMenu.hpp"
+
+namespace wargstone {
+
+namespace {
+
+// [Letta] tabella a 0x002c01b0: le figure di ogni edificio (la SiegeWorkshop e il Vault ne hanno due).
+const std::vector<const char*> kPictures[kBuildings] = {
+    {"icon_bld0"}, {"icon_bld1"}, {"icon_bld2"}, {"icon_bld3"}, {"icon_bld4a", "icon_bld4b"},
+    {"icon_bld5"}, {"icon_bld6"}, {"icon_bld7a", "icon_bld7b"}, {"icon_bld8"}};
+
+}  // namespace
+
+SaveHero& cCityMenu::Hero() { return Game().heroes.at(static_cast<std::size_t>(hero_)); }
+
+void cCityMenu::OnOpen() { Refresh(); }
+
+void cCityMenu::Refresh() {
+    const SaveHero& hero = Hero();
+    offered_ = Unbuilt(hero);
+    SetText("str_help", Game().Text(offered_.empty() ? "[BLDHELP_1]" : "[BLDHELP_0]"));
+    // [Letta] le figure si vedono finché l'edificio non è costruito.
+    for (int i = 0; i < kBuildings; ++i) {
+        for (const char* picture : kPictures[i]) Show(picture, !IsBuilt(hero, static_cast<Building>(i)));
+    }
+    for (int i = 0; i < kBuildings; ++i) {
+        const std::string number = std::to_string(i);
+        const bool used = i < static_cast<int>(offered_.size());
+        Show("butt_build" + number, used);
+        // Il collegamento (lungo o corto) verso l'edificio richiesto, se non è ancora costruito.
+        Show("icon_connS" + number, false);
+        Show("icon_connL" + number, false);
+        if (!used) continue;
+        const Building building = offered_[static_cast<std::size_t>(i)];
+        SetText("butt_build" + number, Game().Text(Info(building).name));
+        Enable("butt_build" + number, CanBuild(hero, building));
+    }
+    bool previous_linked = false;
+    for (std::size_t i = 0; i < offered_.size(); ++i) {
+        const int required = Info(offered_[i]).requires_building;
+        const bool missing = required >= 0 && !IsBuilt(hero, static_cast<Building>(required));
+        if (missing) {
+            Show((previous_linked ? "icon_connL" : "icon_connS") + std::to_string(i), true);
+            previous_linked = true;
+        } else {
+            previous_linked = false;
+        }
+    }
+    Enable("butt_forge", IsBuilt(hero, Building::Forge));
+    Enable("butt_research", IsBuilt(hero, Building::MageTower) && !hero.captured.empty());
+    Enable("butt_train", IsBuilt(hero, Building::Stable) && !hero.mounts.empty());
+    Enable("butt_improve", IsBuilt(hero, Building::Temple));
+}
+
+void cCityMenu::OnCommand(int id) {
+    cMenuStack& stack = Stack();
+    const auto screen = [&](const char* name) { stack.Ask({MenuRequest::Kind::OpenScreen, hero_, name}); };
+    if (id >= 10 && id < 10 + static_cast<int>(offered_.size())) {
+        const Building building = offered_[static_cast<std::size_t>(id - 10)];
+        const bool female = hero_ < static_cast<int>(Game().female.size()) && Game().female[static_cast<std::size_t>(hero_)];
+        const BuildResult result = Build(Hero(), building, female);
+        if (!result.built) return;
+        stack.Ask({MenuRequest::Kind::SaveHeroes, hero_});
+        Refresh();
+        if (building == Building::Statues) {
+            stack.Open(std::make_unique<cMessageMenu>(female ? "[HAIL_THE_KING0a]" : "[HAIL_THE_KING0]",
+                                                      female ? "[HAIL_THE_KING1a]" : "[HAIL_THE_KING1]"));
+        } else if (building == Building::Forge) {
+            stack.Open(std::make_unique<cMessageMenu>("[RUNESANDITEMS]", "[RUNESANDITEMS_HELP]"));
+        }
+        return;
+    }
+    switch (id) {
+        case 1:
+            stack.Ask({MenuRequest::Kind::SaveHeroes, hero_});
+            Close();
+            break;
+        case 5: {
+            const auto& inventory = Hero().inventory;
+            const auto forged = std::count_if(inventory.begin(), inventory.end(), [](const SaveEntry& entry) {
+                return !entry.code.empty() && entry.code[0] == 'J';
+            });
+            if (forged < kForgedItemLimit) {
+                screen("ForgeMenu");
+            } else {
+                stack.Open(std::make_unique<cMessageMenu>("[MAXRUNEITEM0]", "[MAXRUNEITEM1]"));
+            }
+            break;
+        }
+        case 6: screen("SelectSpellMenu"); break;
+        case 7: screen("SelectMountMenu"); break;
+        case 8: stack.Open(std::make_unique<cBuyStatsMenu>(hero_)); break;
+        default: break;
+    }
+}
+
+}  // namespace wargstone
