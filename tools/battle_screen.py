@@ -575,20 +575,33 @@ MESSAGE_FONTS = ("font_msg_red", "font_msg_yellow", "font_msg_green", "font_msg_
                  "font_msg_orange", "font_msg_white")  # [Letta] 0x00116ea8: indice del colore -> carattere
 
 
-def messages(server, html):
+def minigame_messages(server, html, *_):
+    """[Letto] 0x0010f250 (`img_tmsg`): in battaglia (flag 0x002f90a2) la lista di GameMenu, altrimenti quella del gioco degli incantesimi
+    (flag 0x002f9eb2, menu 0x002f9ea8, +0x7c, `Messages_Spell`) o degli oggetti, la forgia (flag 0x002f93da, menu 0x002f93d0, +0x58, `Messages_Item`); stesse voci da 0x34 byte;
+    immagini `Messages_Item.png` (forgia, [Verificato] sul testo della fascia «5 di un tipo») e `Messages_Spell.png` ([Ipotesi] per lo studio degli incantesimi), non `Messages.png`; fasce come in battaglia (tipi 1, 2, 3, 6) e 0xb (oggetti) / 0xc (incantesimi) = (0, 300, 512, 100)."""
+    if server.read(0x2F90A2, 1)[0]:
+        messages(server, html)
+    elif server.read(0x2F9EB2, 1)[0]:
+        messages(server, html, 0x2F9EA8 + 0x7C, {**BANNERS, 0xB: (0, 300, 512, 100)}, "Messages_Spell")
+    elif server.read(0x2F93DA, 1)[0]:
+        messages(server, html, 0x2F93D0 + 0x58, {**BANNERS, 0xC: (0, 300, 512, 100)}, "Messages_Item")
+
+
+def messages(server, html, where=0x2F9098 + 0x54, banners=None, sheet="Messages"):
     """[Letto] Messaggi di testo («+4», «Turno extra»...): lista di GameMenu (`0x002f9098`) a `+0x54..+0x58`, voci da 0x34
     byte, riempite da 0x00115d10 e mosse da 0x00116be8; disegnate da 0x00116fc0 (tipo 0) con 0x002296e8(carattere, x, y,
     testo, trasparenza). Voce: +0 tipo, +4 testo, +8 colore, +0x1c/+0x20 posizione attuale (x = CENTRO del testo, y = alto; [Verificato] su
     «Ululato» a x = 512), +0x2c trasparenza 0..255, resa come valore/255. Durano 2,6 s: scendono di 80 punti («+N») o salgono, e dalla metà si
     dissolvono. Tipi 1..10 (fasce e cerchi): `banner` e `resisted` (0x00116498 li crea nella stessa lista)."""
-    for entry in vector(server, 0x2F9098 + 0x54, 0x34):
+    banners = banners or BANNERS
+    for entry in vector(server, where, 0x34):
         kind, string, colour = struct.unpack_from("<iIi", entry, 0)
         x, y, alpha = struct.unpack_from("<2i", entry, 0x1C) + struct.unpack_from("<i", entry, 0x2C)
         opacity = alpha / 255  # [Verificato] misurato sui pixel (testi «+N», fasce e cerchi): non il doppio del GS
         if kind == 0 and 0 <= colour < len(MESSAGE_FONTS):
             text(html, wide_string(server, string), x, y, "center", MESSAGE_FONTS[colour], opacity)
-        elif kind in BANNERS:
-            banner(html, kind, x, y, opacity)
+        elif kind in banners:
+            banner(html, kind, x, y, opacity, banners, sheet)
         elif kind in RESIST_RINGS:
             resisted(html, kind, x, y, alpha, opacity)
 
@@ -605,11 +618,11 @@ RESIST_RINGS = {7: (0, 0, "font_msg_green"), 8: (256, 0, "font_msg_red"), 9: (0,
                 10: (256, 256, "font_msg_cyan")}
 
 
-def banner(html, kind, x, y, opacity):
+def banner(html, kind, x, y, opacity, banners=None, sheet="Messages"):
     """Fascia di testo (tipi 1..6): ritaglio di Messages.png, larghezza e altezza del ritaglio, centrata su (x, y)."""
-    sx, sy, width, height = BANNERS[kind]
+    sx, sy, width, height = (banners or BANNERS)[kind]
     html.append(f"<div style='position:absolute;left:{x - width // 2}px;top:{y - height // 2}px;width:{width}px;"
-                f"height:{height}px;opacity:{opacity:.3f};background:url(../png/Italian/Messages.png.png) -{sx}px -{sy}px'>"
+                f"height:{height}px;opacity:{opacity:.3f};background:url(../png/Italian/{sheet}.png.png) -{sx}px -{sy}px'>"
                 "</div>")
 
 

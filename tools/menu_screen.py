@@ -753,7 +753,7 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_large_hero2": lambda server, html, x, y, w, h: hero_sheet(server, html, x, y, w, h, 1),
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": lambda server, html, *a: (campaign_map(server, html, *a), travel_arrows(server, html, *a))[0],
-                 "img_questpic": quest_box, "img_credits": credits.draw, "img_tmsg_map": lambda *a: map_messages(*a),
+                 "img_questpic": quest_box, "img_credits": credits.draw, "img_tmsg_map": lambda *a: map_messages(*a), "img_tmsg": battle.minigame_messages,
                  "img_psys": lambda server, html, *_: battle.particles(server, html)}
 
 
