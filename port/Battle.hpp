@@ -67,6 +67,12 @@ public:
     BattleSummary Apply(SaveHero& hero, const ProfessionData* profession) const;
 
 private:
+    struct Floating {
+        std::string text, font;
+        float x = 0, y = 0;
+        double age = 0;
+    };
+
     struct Frame {
         BattleStep step = BattleStep::Settled;
         cGridManager grid;
@@ -76,13 +82,8 @@ private:
         std::string banner;
         std::vector<std::string> sounds;
         std::vector<std::pair<std::string, std::pair<int, int>>> effects;  // nome e punto dello schermo
+        std::vector<Floating> messages;
     };
-    struct Floating {
-        std::string text, font;
-        float x = 0, y = 0;
-        double age = 0;
-    };
-
     Battle(const MenuGame& game, std::uint32_t seed);
     void Record(BattleStep step);
     void Sound(const std::string& tag) const {
@@ -112,6 +113,7 @@ private:
     std::function<void(const std::string&)> sound_;
     std::vector<std::string> pending_sounds_;
     std::vector<std::pair<std::string, std::pair<int, int>>> pending_effects_;
+    std::vector<Floating> pending_messages_;
     std::unique_ptr<Effects> effects_;
     int turn_owner_ = -1;
     double landing_ = 0;  // per non sovrapporre i tonfi delle gemme
