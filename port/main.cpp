@@ -21,6 +21,7 @@
 #include "Audio.hpp"
 #include "Battle.hpp"
 #include "Campaign.hpp"
+#include "Tutorial.hpp"
 #include "Graphics.hpp"
 #include "Lists.hpp"
 #include "Names.hpp"
@@ -692,8 +693,36 @@ int main(int argc, char** argv) {
                     else open_single();
                 }
             };
+            port::Tutorial tutorial(data_folder, data->game);
+            if (shot.empty()) tutorial.SetRecord(data_folder / "save/port/tutorials.txt");
+            // Con --shot i suggerimenti compaiono solo col tasto di prova `tutorials`.
+            bool hints = shot.empty();
+            std::vector<std::string> announced;  // le schermate di cui i suggerimenti sanno
+            const auto sync_tutorial = [&] {
+                if (!hints) return;
+                const auto* details = dynamic_cast<const cHeroDetailsMenu*>(stack.Top());
+                tutorial.SetContext(data->game.heroes.empty() ? std::string() : Utf8(data->game.heroes.front().name),
+                                    details ? static_cast<int>(details->Tab()) : 0);
+                for (std::size_t i = announced.size(); i-- > 0;) {
+                    if (std::find(open.begin(), open.end(), announced[i]) != open.end()) continue;
+                    const std::string closed = announced[i];
+                    announced.erase(announced.begin() + static_cast<std::ptrdiff_t>(i));
+                    tutorial.Event("OnCloseMenu", closed);
+                }
+                for (const std::string& name : open) {
+                    if (std::find(announced.begin(), announced.end(), name) != announced.end()) continue;
+                    announced.push_back(name);
+                    tutorial.Event("OnOpenMenu", name);
+                }
+            };
             const auto handle = [&](const std::string& key) {
                 if (key.empty() || typing) return;
+                sync_tutorial();
+                if (tutorial.visible()) {
+                    if (key == "a" && tutorial.modal()) audio.Play("snd_buttdown");
+                    if (key == "a") tutorial.Click();
+                    if (tutorial.modal() || (key == "a" && tutorial.visible())) return;
+                }
                 // «Altre info» (cerchio) negli elenchi; qualsiasi altro tasto lo chiude.
                 if (info) {
                     info = false;
@@ -819,12 +848,14 @@ int main(int argc, char** argv) {
                 }
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets");
                 if (info && stack.Top()) port::DrawInfo(graphics, *stack.Top(), data->game);
+                sync_tutorial();
                 if (!session.battle && campaign.active()) campaign.DrawOverlay(graphics);
                 if (!drop.widget.empty() && stack.Top()) {
                     if (const Widget* widget = stack.Top()->Layout().Find(drop.widget)) {
                         port::DrawDropList(graphics, stack.Top()->Layout(), *widget, drop.chosen);
                     }
                 }
+                tutorial.Draw(graphics);
             };
             stack.Open(std::make_unique<cMainMenu>());
             Track(stack, open);
@@ -865,6 +896,10 @@ int main(int argc, char** argv) {
                             }
                             settle();
                         }
+                        continue;
+                    }
+                    if (key == "tutorials") {
+                        hints = true;
                         continue;
                     }
                     if (key.rfind("goto:", 0) == 0) {

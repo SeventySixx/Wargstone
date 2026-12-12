@@ -5,7 +5,7 @@ if(NOT SDL3_FOUND)
     return()
 endif()
 
-add_executable(wargstone main.cpp Graphics.cpp HeroPanel.cpp Battle.cpp Audio.cpp Lists.cpp Campaign.cpp Puzzle.cpp Scene.cpp Effects.cpp)
+add_executable(wargstone main.cpp Graphics.cpp HeroPanel.cpp Battle.cpp Audio.cpp Lists.cpp Campaign.cpp Puzzle.cpp Scene.cpp Effects.cpp Tutorial.cpp)
 target_link_libraries(wargstone PRIVATE wargstone_decomp SDL3::SDL3)
 target_compile_options(wargstone PRIVATE -Wall -Wextra)
 add_custom_command(TARGET wargstone POST_BUILD
