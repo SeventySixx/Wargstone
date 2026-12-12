@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -41,6 +43,25 @@ struct Data {
     cHiScoreTable records[2];
     std::vector<RuneSite> rune_sites;
     MenuGame game;
+    std::vector<std::uint8_t> save_source;  // il file letto, per conservarne le impostazioni
+    std::filesystem::path save_target;      // dove scrivere; vuoto = non si scrive
+
+    // Scrive gli eroi nella copia del programma, passando da un file temporaneo.
+    void Save() const {
+        if (save_target.empty()) return;
+        const auto bytes = BuildSaveFile(save_source, game.heroes);
+        if (!bytes) {
+            SDL_Log("salvataggio non preparato");
+            return;
+        }
+        std::error_code error;
+        std::filesystem::create_directories(save_target.parent_path(), error);
+        const std::filesystem::path temporary = save_target.string() + ".tmp";
+        std::ofstream(temporary, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
+        std::filesystem::rename(temporary, save_target, error);
+        if (error) SDL_Log("salvataggio non scritto: %s", error.message().c_str());
+    }
 
     bool Load(const std::filesystem::path& pak) {
         std::error_code error;
@@ -101,11 +122,15 @@ struct Data {
     bool LoadHeroes(const std::filesystem::path& file) {
         const auto records = ReadSaveRecords(file.string());
         if (!records) return false;
+        std::ifstream in(file, std::ios::binary);
+        save_source.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         for (const auto& record : *records) {
             if (auto hero = ParseHero(record)) {
                 game.heroes.push_back(std::move(*hero));
             } else {
-                SDL_Log("un eroe del salvataggio non è leggibile");
+                // Riscrivendo si perderebbe.
+                SDL_Log("un eroe del salvataggio non è leggibile: non si salverà");
+                save_target.clear();
             }
         }
         // [Pianificato] «Last Hero» e le altre impostazioni del salvataggio.
@@ -237,12 +262,13 @@ void Track(cMenuStack& stack, std::vector<std::string>& open) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::filesystem::path data_folder, save_file;
+    std::filesystem::path data_folder, save_file, write_file;
     std::string keys, shot;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i];
         if (option == "--data") data_folder = argv[i + 1];
         if (option == "--save") save_file = argv[i + 1];
+        if (option == "--write") write_file = argv[i + 1];
         if (option == "--keys") keys = argv[i + 1];
         if (option == "--shot") shot = argv[i + 1];
     }
@@ -273,7 +299,12 @@ int main(int argc, char** argv) {
                                      nullptr);
             result = 1;
         } else {
-            if (save_file.empty()) save_file = data_folder / "save/user/BESLES-54995/BESLES-54995";
+            // La copia del programma, se c'è, altrimenti quella estratta dalla memory card. Con --shot si scrive solo nel file di --write.
+            const std::filesystem::path own = data_folder / "save/port/BESLES-54995";
+            data->save_target = !write_file.empty() ? write_file : shot.empty() ? own : std::filesystem::path{};
+            if (save_file.empty()) {
+                save_file = std::filesystem::exists(own) ? own : data_folder / "save/user/BESLES-54995/BESLES-54995";
+            }
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
             graphics.SetUserDraw([&data, &graphics](const std::string& tag, const SDL_FRect& target) {
                 // Il disegno della battaglia sta sotto le schermate (port::Battle).
@@ -350,6 +381,8 @@ int main(int argc, char** argv) {
                     using Kind = MenuRequest::Kind;
                     if (request.kind == Kind::Quit) {
                         running = false;
+                    } else if (request.kind == Kind::SaveHeroes) {
+                        data->Save();
                     } else if (request.kind == Kind::InstantBattle) {
                         start_battle(request.hero, "", false);
                     } else if (request.kind == Kind::ChosenBattle || request.kind == Kind::CaptureBattle) {
@@ -404,6 +437,7 @@ int main(int argc, char** argv) {
                     const auto profession = data->game.professions.find(hero.profession);
                     const BattleSummary summary = session.battle->Apply(
                         hero, profession == data->game.professions.end() ? nullptr : &profession->second);
+                    data->Save();
                     stack.Open(std::make_unique<cVictoryMenu>(session.hero, summary));
                     Track(stack, open);
                 }

@@ -176,6 +176,28 @@ std::uint32_t Crc32(const std::uint8_t* data, std::size_t size) {
     return ~crc;
 }
 
+std::optional<std::vector<std::uint8_t>> BuildSaveFile(const std::vector<std::uint8_t>& original,
+                                                       const std::vector<SaveHero>& heroes) {
+    constexpr std::size_t kSize = 12 + kBlocks * kBlock;
+    if (heroes.size() > kBlocks - 1) return std::nullopt;
+    std::vector<std::uint8_t> file = original.size() == kSize ? original : std::vector<std::uint8_t>(kSize, 0);
+    std::fill(file.begin() + static_cast<std::ptrdiff_t>(12 + kBlock), file.end(), std::uint8_t{0});
+    for (std::size_t i = 0; i < heroes.size(); ++i) {
+        const std::vector<std::uint8_t> record = WriteHero(heroes[i]);
+        const std::size_t name = heroes[i].name.size() * 2;
+        if (record.size() > kBlockData || name >= kBlockName) return std::nullopt;
+        const std::size_t at = 12 + (i + 1) * kBlock;
+        const auto used = static_cast<std::uint32_t>(record.size());
+        std::memcpy(file.data() + at, &used, 4);
+        if (name) std::memcpy(file.data() + at + 4, heroes[i].name.data(), name);
+        std::memcpy(file.data() + at + 4 + kBlockName, record.data(), record.size());
+    }
+    const std::uint32_t header[3] = {0x3f3, Crc32(file.data() + 12, file.size() - 12),
+                                     static_cast<std::uint32_t>(file.size() - 12)};
+    std::memcpy(file.data(), header, sizeof header);
+    return file;
+}
+
 std::optional<std::vector<std::vector<std::uint8_t>>> ReadSaveRecords(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     const std::vector<std::uint8_t> file{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
