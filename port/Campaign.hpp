@@ -48,6 +48,8 @@ public:
     void PlayScene(const std::string& file);  // `Assets\CutScenes\X.xml`
     // Per le prove senza finestra: sposta l'eroe in un luogo della mappa.
     void Teleport(const std::string& place);
+    // L'incontro su strada con un dato nemico; senza viaggio in corso serve per le prove.
+    void Meet(const std::string& monster, bool scale);
     void Stop();           // uscita verso i menu
     void Resume();         // dopo una battaglia, di nuovo sulla mappa
 

@@ -871,6 +871,11 @@ int main(int argc, char** argv) {
                         campaign.Teleport(key.substr(5));
                         continue;
                     }
+                    if (key.rfind("meet:", 0) == 0) {
+                        if (campaign.active()) campaign.Meet(key.substr(5), true);
+                        settle();
+                        continue;
+                    }
                     if (key.rfind("scene:", 0) == 0) {
                         campaign.PlayScene("Assets/CutScenes/" + key.substr(6) + ".xml");
                         continue;
