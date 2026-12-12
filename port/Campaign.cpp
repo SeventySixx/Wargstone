@@ -83,6 +83,8 @@ void Campaign::Start(int hero) {
     walk_ = 1;
     meeting_ = false;
     stack_.Open(std::make_unique<cMapMenu>(hero));
+    // [Ipotesi] l'introduzione va all'eroe che non ha ancora fatto nulla.
+    if (Hero().quests.empty() && Hero().active_quests.empty()) PlayScene("Assets/CutScenes/Chap1_Intro.xml");
 }
 
 void Campaign::Resume() {
