@@ -24,6 +24,7 @@ public:
         : cSageMenu("MonsterInfoMenu"), hero_(hero), setup_(std::move(setup)), chosen_(std::move(chosen)) {}
     void OnOpen() override;           // 0x00139358, 0x00139a60
     void OnCommand(int id) override;  // 0x00139740
+    const std::string& monster() const { return setup_.monster; }
 
 private:
     int hero_;
