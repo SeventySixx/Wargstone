@@ -12,6 +12,7 @@
 #include "menus/cLevelUpMenu.hpp"
 #include "menus/cMainMenu.hpp"
 #include "menus/cMessageMenu.hpp"
+#include "menus/cNoticeMenus.hpp"
 #include "menus/cOptionsMenu.hpp"
 #include "menus/cPauseMenu.hpp"
 #include "menus/cSelectMenu.hpp"
@@ -375,6 +376,36 @@ void Inventory(const std::string& folder) {
     CHECK(stack.size() == 0);
 }
 
+void Notices(const std::string& folder) {
+    MenuGame game;
+    SaveHero hero;
+    hero.mounts = {{"MAAA", 8}};
+    hero.mount = 0;
+    game.heroes = {hero};
+    cMenuStack stack(game, LoadFrom(folder));
+    int chosen = -1;
+    cMonsterInfoMenu::Setup setup;
+    setup.source = cMonsterInfoMenu::Source::Encounter;
+    setup.monster = "MBBB";
+    setup.level = 5;
+    stack.Open(std::make_unique<cMonsterInfoMenu>(
+        0, setup, [&](cMonsterInfoMenu::Choice choice) { chosen = static_cast<int>(choice); }));
+    CHECK(!stack.Press("gp_capture") && stack.Press("gp_avoid"));
+    CHECK(chosen == static_cast<int>(cMonsterInfoMenu::Choice::Avoid) && stack.size() == 0);
+
+    bool continued = false;
+    stack.Open(std::make_unique<cQuestRewardMenu>("t", "m", "+10", [&] { continued = true; }));
+    CHECK(stack.Press("gp_done") && continued);
+    stack.Open(std::make_unique<cTutorialMenu>());
+    CHECK(stack.Press("gp_button_a") && stack.size() == 0);
+    bool started = false;
+    stack.Open(std::make_unique<cSplashMenu>([&] { started = true; }));
+    CHECK(stack.Press("pad_click") && started);
+    stack.Open(std::make_unique<cCreditsMenu>(true));
+    stack.Press("gp_okay");
+    CHECK(stack.Top() && stack.Top()->Name() == "MessageMenu");
+}
+
 }  // namespace
 
 int main() {
@@ -391,6 +422,7 @@ int main() {
     CitadelChoices(folder);
     EndOfBattle(folder);
     Inventory(folder);
+    Notices(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }
