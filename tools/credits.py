@@ -35,12 +35,9 @@ def entries(ending=False):
     return lines
 
 
-def render(scroll, ending=False):
+def lines(html, scroll, ending=False):
     fonts = battle.fonts()
     height = {kind: int(fonts[name]["lineheight"]) or 34 for kind, name in FONT.items()}
-    html = ["<!DOCTYPE html><meta charset='utf-8'><title>Titoli di coda</title><body style='margin:0;background:#000'>",
-            "<div style='position:relative;width:1024px;height:768px;overflow:hidden;background:#000'>",
-            battle.colour_filters()]
     cumulative = 0
     for value, kind in entries(ending):
         line = int(scroll) + cumulative
@@ -56,6 +53,20 @@ def render(scroll, ending=False):
         else:
             alpha = 255
         battle.text(html, value, 512, 117 + line, "center", FONT[kind], alpha / 255)
+
+
+def draw(server, html, *_):
+    """Callback `img_credits` per `menu_screen`: scorrimento (float) a +0x54 e «dopo la fine» a +0x68 del menu 0x002F8FC0."""
+    import struct
+    scroll = struct.unpack("<f", server.read(0x2F8FC0 + 0x54, 4))[0]
+    lines(html, scroll, bool(server.read(0x2F8FC0 + 0x68, 1)[0]))
+
+
+def render(scroll, ending=False):
+    html = ["<!DOCTYPE html><meta charset='utf-8'><title>Titoli di coda</title><body style='margin:0;background:#000'>",
+            "<div style='position:relative;width:1024px;height:768px;overflow:hidden;background:#000'>",
+            battle.colour_filters()]
+    lines(html, scroll, ending)
     html.append("</div>")
     return html
 
