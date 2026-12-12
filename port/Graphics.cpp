@@ -118,6 +118,38 @@ void Graphics::Picture(const std::string& path, SDL_FRect source, const SDL_FRec
     SDL_RenderTexture(renderer_, texture->handle, &source, &target);
 }
 
+void Graphics::Sheet(const std::string& path, const SDL_FRect& source, const SDL_FRect& target, bool mirror,
+                     float alpha, double angle) {
+    const Texture* texture = GameFile(path);
+    if (!texture) {
+        Missing(path);
+        return;
+    }
+    if (source.w <= 0 || source.h <= 0 || target.w <= 0 || target.h <= 0) return;
+    SDL_SetTextureAlphaMod(texture->handle, static_cast<Uint8>(alpha * 255));
+    SDL_RenderTextureRotated(renderer_, texture->handle, &source, &target, angle, nullptr,
+                             mirror ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+    SDL_SetTextureAlphaMod(texture->handle, 255);
+}
+
+void Graphics::Cover(const std::string& path, const SDL_FRect& target) {
+    const Texture* texture = GameFile(path);
+    if (!texture) {
+        Missing(path);
+        return;
+    }
+    // I fondi sono salvati in immagini quadrate: vale la parte in alto, con le proporzioni del rettangolo.
+    const SDL_FRect source{0, 0, texture->width, std::min(texture->height, texture->width * target.h / target.w)};
+    SDL_RenderTexture(renderer_, texture->handle, &source, &target);
+}
+
+void Graphics::Frame(const SDL_FRect& area, SDL_Color colour) {
+    SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, colour.a);
+    SDL_RenderRect(renderer_, &area);
+    const SDL_FRect inner{area.x + 1, area.y + 1, area.w - 2, area.h - 2};
+    SDL_RenderRect(renderer_, &inner);
+}
+
 void Graphics::Text(const std::string& font, const std::string& text, int x, int y, int flags) {
     Draw(DrawText{font, text, x, y, 0, 0, flags | kTextSingleLine});
 }

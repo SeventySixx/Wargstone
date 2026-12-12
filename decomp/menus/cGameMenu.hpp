@@ -63,6 +63,8 @@ public:
     void Move(int dx, int dy);
     // Il turno del mostro, chiamato dal programma quando le animazioni sono finite.
     void PlayEnemy();
+    // La mossa suggerita anche per l'eroe (prove automatiche del programma).
+    void PlayHero();
 
     Mode mode() const { return mode_; }
     int x() const { return x_; }

@@ -72,6 +72,7 @@ void BattleLoop::Refill() { queue_ = MakeIncomingGems(grid_dice_); }
 void BattleLoop::Fall() {
     grid_.Settle(queue_);
     Refill();
+    Step(BattleStep::Fallen);
 }
 
 void BattleLoop::NewBoard() {
@@ -81,6 +82,7 @@ void BattleLoop::NewBoard() {
     grid_ = {};
     grid_.Settle(incoming);
     Refill();
+    Step(BattleStep::Fallen);
 }
 
 // [Letta] fine della preparazione (0x00166268): giocatori e OnStartBattle (0x001636d8), pesi del mostro (0x0015c368),
@@ -126,6 +128,7 @@ void BattleLoop::Start() {
     CheckOver();
     Log(std::string("Inizia: ") + Name(turns_.Current()));
     Finish();
+    Step(BattleStep::Settled);
 }
 
 void BattleLoop::Resume(const cGridManager& grid, const TurnOrder& turns, const std::vector<Participant>& players,
@@ -222,6 +225,7 @@ bool BattleLoop::Play(const Action& action) {
         if (outcome.resisted) Log("Incantesimo contrastato");
         FromScripts();
         Report();
+        Step(BattleStep::Cast);
         Refill();
         Fall();
     } else {
@@ -234,6 +238,7 @@ bool BattleLoop::Play(const Action& action) {
         Refill();
         if (grid_.IsLegalMove(x1, y1, x2, y2)) {
             grid_.Swap(x1, y1, x2, y2);
+            Step(BattleStep::Swapped);
         } else {  // le gemme tornano al loro posto e il turno passa
             const int damage = ApplyIllegalMovePenalty(Active(), battle_.flags);
             Log("Mossa illecita: -" + std::to_string(damage));
@@ -245,6 +250,7 @@ bool BattleLoop::Play(const Action& action) {
     }
     Resolve();
     Finish();
+    Step(BattleStep::Settled);
     return true;
 }
 
@@ -279,6 +285,7 @@ void BattleLoop::Resolve() {
         if (!matches.empty()) {
             ResolveMatches(matches);
             Report();
+            Step(BattleStep::Cleared);
             Fall();
             continue;
         }

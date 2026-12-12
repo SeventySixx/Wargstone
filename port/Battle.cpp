@@ -1,0 +1,340 @@
+// Posizioni e ritagli portati da `tools/battle_screen.py`, confrontato col gioco. I tempi delle pause fra i passi e
+// le scritte dei cambiamenti di vita sono nostri ([Pianificato] effetti, particelle e messaggi originali).
+#include "Battle.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+
+#include "BinaryXml.hpp"
+
+namespace wargstone::port {
+
+namespace {
+
+constexpr float kGridX = 312, kGridY = 196, kCell = 50;
+const char* const kBattleMisc = "Assets/Skin/Skin_Battle_Misc.png";
+const char* const kDialogs = "Assets/Skin/Skin_Dialogs_Character.png";
+const char* const kGems = "Assets/Skin/Skin_Gems_Grid.png";
+
+// L'attributo di un elemento figlio della radice (`<Monster id><Portrait file>` e simili).
+std::string Value(const std::filesystem::path& file, const std::string& element, const std::string& key) {
+    const auto document = LoadBinaryXml(file.string());
+    if (!document || document->children.empty()) return "";
+    const XmlElement* child = document->children.front().Child(element);
+    return child ? child->Attribute(key) : "";
+}
+
+// Codice -> icona, per tutti i file di una cartella.
+std::map<std::string, int> Icons(const std::filesystem::path& folder) {
+    std::map<std::string, int> icons;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+        const auto document = LoadBinaryXml(entry.path().string());
+        if (!document || document->children.empty()) continue;
+        const XmlElement& root = document->children.front();
+        if (const XmlElement* graphics = root.Child("Graphics")) {
+            icons[root.Attribute("id")] = std::atoi(graphics->Attribute("icon").c_str());
+        }
+    }
+    return icons;
+}
+
+// [Letta] 0x001a8960..0x001a8aa8: ritaglio in Skin_Gems_Grid, lato disegnato e rientro.
+bool GemRect(Gem gem, SDL_FRect& source, float& drawn, float& inset) {
+    const int value = static_cast<int>(gem);
+    drawn = 48;
+    inset = 1;
+    if (value >= 1 && value <= 7) source = {(value - 1) * 72.f, 0, 71, 71};
+    else if (value >= 8 && value <= 14) source = {(value - 8) * 72.f, 72, 71, 71};
+    else if (value == 15) source = {0, 288, 100, 100}, drawn = 68, inset = -9;
+    else if (value == 16 || value == 17) source = {(value - 16) * 72.f + 72, 216, 71, 71};
+    else return false;
+    return true;
+}
+
+}  // namespace
+
+Battle::Battle(const MenuGame& game, std::uint32_t seed) : game_(game), dice_(seed + 4), scripts_(dice_) {}
+
+std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const MenuGame& game, const SaveHero& hero,
+                                       const std::string& monster, int level, std::uint32_t seed) {
+    std::unique_ptr<Battle> battle(new Battle(game, seed));
+    const std::filesystem::path assets = data / "pak/Assets";
+    BattleSetup setup(battle->scripts_, battle->spells_, assets.generic_string(),
+                      (data / "lua_src/Assets").generic_string());
+    if (!setup.Load()) return nullptr;
+    battle->scripts_.SetTexts(game.texts);
+    battle->hero_ = setup.Hero(hero.Setup());
+    battle->monster_ = setup.Monster(monster, level);
+    if (!battle->hero_ || !battle->monster_) return nullptr;
+    battle->monster_code_ = monster;
+    battle->names_[0] = Utf8(hero.name);
+    battle->names_[1] = game.Text("[MONSTER_" + monster + "_NAME]");
+    battle->class_name_ = game.Text("[PROF_" + hero.profession + "_NAME]");
+    battle->portraits_[0] = Utf8(hero.portrait);
+    battle->portraits_[1] = Value(assets / "Monsters" / (monster + ".xml"), "Portrait", "file");
+    battle->item_icons_ = Icons(assets / "Items");
+    battle->effect_icons_ = Icons(assets / "StatusEffects");
+    battle->start_gold_ = battle->hero_->gold;
+    battle->start_xp_ = battle->hero_->xp;
+    battle->loop_ = std::make_unique<BattleLoop>(battle->scripts_, battle->spells_, *battle->hero_, *battle->monster_,
+                                                 seed, game.difficulty);
+    Battle* self = battle.get();
+    battle->loop_->SetWatcher([self](BattleStep step) { self->Record(step); });
+    battle->loop_->SetLog([self](const std::string& text) {
+        if (text == "Turno extra") self->pending_banner_ = "[EXTRATURN]";
+    });
+    // Prima del tabellone iniziale si vedono i combattenti.
+    self->shown_.fighters[0] = *self->hero_;
+    self->shown_.fighters[1] = *self->monster_;
+    self->loop_->Start();
+    return battle;
+}
+
+SpellInput Battle::InputOf(int slot) const {
+    const Spell* spell = spells_.Find(hero_->spells.at(static_cast<std::size_t>(slot)));
+    return spell ? spell->input : SpellInput::None;
+}
+
+bool Battle::Play(const Action& action) {
+    last_action_ = action;
+    if (action.slot >= 0) {
+        const Combatant& caster = loop_->Current() == 0 ? *hero_ : *monster_;
+        if (action.slot < static_cast<int>(caster.spells.size())) {
+            pending_banner_ = SpellName(caster.spells[static_cast<std::size_t>(action.slot)]);
+        }
+    }
+    const std::size_t errors = scripts_.errors().size();
+    const bool played = loop_->Play(action);
+    for (std::size_t i = errors; i < scripts_.errors().size(); ++i) {
+        SDL_Log("errore di script: %s", scripts_.errors()[i].c_str());
+    }
+    return played;
+}
+
+void Battle::Record(BattleStep step) {
+    Frame frame;
+    frame.step = step;
+    frame.grid = loop_->grid();
+    frame.fighters[0] = *hero_;
+    frame.fighters[1] = *monster_;
+    frame.current = loop_->turns().order.empty() ? 0 : loop_->Current();  // il tabellone nasce prima dei turni
+    frame.action = last_action_;
+    frame.banner = pending_banner_;
+    pending_banner_.clear();
+    frames_.push_back(std::move(frame));
+}
+
+// Passa al fotogramma: avvia i movimenti fra il tabellone mostrato e il nuovo, e le scritte dei cambiamenti.
+void Battle::Show(const Frame& frame) {
+    for (int side = 0; side < 2; ++side) {
+        const int change = frame.fighters[side].life - shown_.fighters[side].life;
+        if (change != 0) {
+            floating_.push_back({(change > 0 ? "+" : "") + std::to_string(change),
+                                 change > 0 ? "font_msg_green" : "font_msg_red", side == 0 ? 175.f : 849.f, 110});
+        }
+    }
+    if (!frame.banner.empty()) {
+        banner_ = frame.banner == "[EXTRATURN]" ? game_.Text("[EXTRATURN]") : frame.banner;
+        banner_time_ = 1.4;
+    }
+    if (frame.step == BattleStep::Swapped) {
+        const Action& a = frame.action;
+        movements_.AddSwap(a.x1 - 1, a.y1, a.x2 - 1, a.y2, true);
+        movements_.AddSwap(a.x2 - 1, a.y2, a.x1 - 1, a.y1, false);
+        return;  // il tabellone cambia quando lo scambio arriva
+    }
+    if (frame.step == BattleStep::Fallen) {
+        for (int x = 0; x < cGridManager::kWidth; ++x) {
+            int source = cGridManager::kRows - 1, incoming = 0;
+            for (int y = cGridManager::kRows - 1; y >= 1; --y) {
+                if (frame.grid.at(x, y) == Gem::Empty) continue;
+                while (source >= 1 && shown_.grid.at(x, source) == Gem::Empty) --source;
+                const int from = source >= 1 ? source-- : incoming--;
+                if (from != y) movements_.AddGravity(x, from, y, SDL_randf());
+            }
+        }
+    }
+    shown_ = frame;
+    wait_ = frame.step == BattleStep::Cleared ? 0.3 : frame.step == BattleStep::Cast ? 0.9 : 0.05;
+}
+
+void Battle::Update(double seconds) {
+    clock_ += seconds;
+    banner_time_ = std::max(0.0, banner_time_ - seconds);
+    for (Floating& text : floating_) text.age += seconds;
+    std::erase_if(floating_, [](const Floating& text) { return text.age > 1.6; });
+    for (const GemEvent& event : movements_.Update(static_cast<float>(seconds))) {
+        if (event.kind == GemEventKind::Swap) {
+            shown_.grid.Swap(event.column, event.row, event.other_column, event.other_row);
+        }
+    }
+    if (movements_.Busy()) return;
+    if (wait_ > 0) {
+        wait_ -= seconds;
+        return;
+    }
+    if (!frames_.empty()) {
+        const Frame frame = std::move(frames_.front());
+        frames_.pop_front();
+        Show(frame);
+    }
+}
+
+// [Letta] 0x001a2a28.
+void Battle::DrawPanel(Graphics& graphics, int side) {
+    const Combatant& c = shown_.fighters[side];
+    const float x = side == 0 ? 50 : 724, y = 50;
+    const float tx = side == 0 ? x + 255 : x - 8;
+    const int align = side == 0 ? kTextLeft : kTextRight;
+    const auto text = [&graphics](const std::string& value, float left, float top, int flags = kTextCenter,
+                                  const std::string& font = "font_small") {
+        graphics.Text(font, value, static_cast<int>(left), static_cast<int>(top), flags);
+    };
+    const auto level = [this](int value) {
+        return game_.texts ? game_.texts->FormatInt("[LEVEL_N]", value) : std::to_string(value);
+    };
+    text(names_[side], tx, y - 3, align, "font_system");
+    if (side == 0) text(class_name_, tx, y + 30, align);
+    text(level(c.level), tx, y + (side == 0 ? 55 : 35), align);
+    if (!portraits_[side].empty()) {
+        graphics.Sheet(portraits_[side], {0, 0, 256, 256}, {x + 6, y + 21, 120, 120}, side == 1);
+    }
+
+    int shown = 0;
+    for (const ActiveEffect& effect : c.effects) {
+        const auto icon = effect_icons_.find(effect.code);
+        if (icon == effect_icons_.end() || shown >= 16) continue;
+        graphics.Sheet("Assets/Graphics/StatusEffects.png",
+                       {icon->second % 16 * 16.f, icon->second / 16 * 16.f, 16, 16},
+                       {x + 9 + shown % 4 * 26, y + 115 - shown / 4 * 26, 20, 20});
+        ++shown;
+    }
+
+    const int max_life = std::max(c.max_life, 1), life = std::clamp(c.life, 0, max_life);
+    graphics.Sheet(kBattleMisc, {0, 59, static_cast<float>(life * 172 / max_life), 15},
+                   {x + 5, y, static_cast<float>(life * 242 / max_life), 19});
+    text(std::to_string(c.life) + " / " + std::to_string(c.max_life), x + 127, y - 4);
+
+    // Quattro colonne di mana: capienza e contenuto, in scala sulla capienza più alta.
+    const int top = std::max(1, *std::max_element(c.max_mana.begin(), c.max_mana.end()));
+    for (int k = 0; k < 4; ++k) {
+        const auto element = static_cast<std::size_t>(k);
+        for (const auto& [source, amount] :
+             {std::pair{k * 21, c.max_mana[element]}, std::pair{84 + k * 21, c.mana[element]}}) {
+            const int height = std::min(amount, top) * 76 / top;
+            graphics.Sheet(kBattleMisc, {static_cast<float>(source), 0, 14, 58},
+                           {x + 133 + 30 * k, y + 97 - height, 22, static_cast<float>(height)});
+        }
+        text(std::to_string(c.mana[element]), x + 144 + 30 * k, y + 120);
+    }
+
+    const float nx = side == 0 ? x + 285 : x - 38;
+    text(std::to_string(c.gold), nx, y + 79, align, "font_gold");
+    text(std::to_string(c.xp), nx, y + 108, align, "font_xp");
+
+    for (int slot = 0; slot < 4; ++slot) {
+        const auto icon = item_icons_.find(c.items[static_cast<std::size_t>(slot)]);
+        if (icon == item_icons_.end()) continue;
+        graphics.Sheet("Assets/Graphics/Items.png", {icon->second % 10 * 50.f, icon->second / 10 * 50.f, 50, 50},
+                       {x + 70 + slot % 2 * 62, y + 153 + slot / 2 * 62, 48, 48});
+    }
+
+    for (int k = 0; k < 4; ++k) {
+        graphics.Sheet(kDialogs, {276 + 35.f * k, 193, 34, 36}, {x + 11 + 60 * k, y + 279, 50, 40});
+        text(std::to_string(std::clamp(c.spell_resistance[static_cast<std::size_t>(k)], 0, 100)) + "%",
+             x + 36 + 60 * k, y + 284);
+    }
+
+    for (std::size_t slot = 0; slot < c.spells.size() && slot < 7; ++slot) {
+        const Spell* spell = spells_.Find(c.spells[slot]);
+        if (!spell) continue;
+        const std::array<int, 4> cost = SpellCost(c, *spell);
+        const float row_x = x + 12, row_y = y + 322 + 50 * static_cast<float>(slot);
+        const int left = slot < c.spell_cooldown.size() ? c.spell_cooldown[slot] : 0;
+        const bool ready = side == 0 && shown_.current == 0 && left <= 0 && CanPay(c, cost);
+        graphics.Sheet(kDialogs, {95, ready ? 302.f : 378.f, 178, 37}, {row_x, row_y, 228, 42}, false,
+                       left > 0 ? 0.25f : 1);
+        text(SpellName(spell->code), x + 126, row_y - 4, kTextCenter, "font_system");
+        for (int element = 0; element < 4; ++element) {
+            if (cost[static_cast<std::size_t>(element)] <= 0) continue;
+            graphics.Sheet(kDialogs, {494, 193 + 19.f * element, 18, 18},
+                           {x + 21 + 55 * element, row_y + 25, 16, 14});
+            text(std::to_string(cost[static_cast<std::size_t>(element)]), x + 41 + 55 * element, row_y + 18, kTextLeft);
+        }
+        if (left > 0) {
+            graphics.Sheet("Assets/Graphics/Hourglass.png", {0, 0, 30, 38},
+                           {side ? row_x - 28 : row_x + 219, row_y + 4, 38, 30});
+        }
+    }
+}
+
+void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
+    for (int x = 0; x < cGridManager::kWidth; ++x) {
+        for (int y = 1; y < cGridManager::kRows; ++y) {
+            SDL_FRect source;
+            float drawn, inset;
+            if (!GemRect(shown_.grid.at(x, y), source, drawn, inset)) continue;
+            const GemOffset offset = movements_.Offset(x, y);
+            const float left = kGridX + x * kCell + inset + offset.x, top = kGridY + (y - 1) * kCell + inset + offset.y;
+            if (top < kGridY - kCell) continue;  // le gemme in arrivo restano sopra il tabellone
+            graphics.Sheet(kGems, source, {left, top, drawn, drawn});
+        }
+    }
+    if (!menu || Busy() || shown_.current != 0) return;
+    using Mode = cGameMenu::Mode;
+    if (menu->mode() == Mode::Spells || menu->mode() == Mode::EnemySpells) {
+        const float px = menu->mode() == Mode::Spells ? 62 : 736;
+        graphics.Frame({px, 372 + 50.f * menu->slot(), 228, 42}, {255, 255, 255, 255});
+        return;
+    }
+    // [Letta] 0x001ad920: l'anello che gira sulla cella; più veloce con la gemma scelta.
+    const float cx = kGridX + (menu->x() - 1) * kCell + 1, cy = kGridY + (menu->y() - 1) * kCell + 1;
+    const bool picking = menu->mode() == Mode::Gem || menu->mode() == Mode::Target;
+    graphics.Sheet(kBattleMisc, {220, 74, 128, 128}, {cx - 19, cy - 19, 88, 88}, false, 1,
+                   -clock_ * (picking ? 120 : 60));
+    if (picking) graphics.Frame({cx, cy, 48, 48}, {120, 220, 255, 255});
+}
+
+void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
+    graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, 1024, 768});
+    DrawBoard(graphics, menu);
+    for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
+    // [Ipotesi] segnalino del turno semplificato: un bordo sul ritratto di chi muove.
+    graphics.Frame({shown_.current == 0 ? 55.f : 729.f, 70, 122, 122}, {255, 210, 60, 255});
+    graphics.Text("font_button", game_.Text("[ENCOUNTER]"), 512, 618, kTextCenter);
+    for (const Floating& text : floating_) {
+        graphics.Text(text.font, text.text, static_cast<int>(text.x), static_cast<int>(text.y + 50 * text.age),
+                      kTextCenter);
+    }
+    if (banner_time_ > 0) graphics.Text("font_msg_yellow", banner_, 512, 370, kTextCenter);
+}
+
+BattleSummary Battle::Apply(SaveHero& hero, const ProfessionData* profession) const {
+    const bool won = hero_->life > 0;
+    BattleSummary summary;
+    summary.outcome = won ? BattleSummary::Outcome::Victory : BattleSummary::Outcome::Defeat;
+    const Reward& reward = loop_->reward();
+    summary.gold = loop_->battle_gold();
+    summary.xp = loop_->battle_xp();
+    summary.victory_gold = reward.gold;
+    summary.victory_xp = reward.xp;
+    summary.cunning_gold = reward.bonus_gold;
+    summary.cunning_xp = reward.bonus_xp;
+    summary.cunning = hero_->skills[5];
+    hero.gold += hero_->gold - start_gold_;
+    hero.xp = std::min(hero.xp + hero_->xp - start_xp_, 99999);
+    ++hero.battles;
+    if (won) ++hero.wins;
+    // Voce del mostro: battaglie nei 16 bit bassi, vittorie negli alti.
+    const std::uint32_t added = 1u + (won ? 0x10000u : 0u);
+    bool found = false;
+    for (SaveEntry& entry : hero.monster_record) {
+        if (entry.code == monster_code_) entry.value += added, found = true;
+    }
+    if (!found) hero.monster_record.push_back({monster_code_, added});
+    if (profession) summary.level_up = hero.LevelUp(*profession) > 0;
+    return summary;
+}
+
+}  // namespace wargstone::port

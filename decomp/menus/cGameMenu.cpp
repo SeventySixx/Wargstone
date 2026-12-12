@@ -27,6 +27,10 @@ void cGameMenu::PlayEnemy() {
     if (!battle_.Over() && battle_.Current() == 1) Play(battle_.Suggest());
 }
 
+void cGameMenu::PlayHero() {
+    if (HeroTurn()) Play(battle_.Suggest());
+}
+
 void cGameMenu::Cast(int slot) {
     if (!HeroTurn() || slot < 0 || slot >= battle_.Spells() || !battle_.CanCast(slot)) return;
     slot_ = slot;

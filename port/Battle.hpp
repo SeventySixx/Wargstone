@@ -1,0 +1,85 @@
+// Una battaglia sul tabellone: le regole sono di `BattleLoop`, i comandi di `cGameMenu`; qui i combattenti, la
+// riproduzione dei passi di ogni mossa e il disegno.
+#pragma once
+
+#include <deque>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "BattleLoop.hpp"
+#include "BattleSetup.hpp"
+#include "Graphics.hpp"
+#include "cGemMovement.hpp"
+#include "menus/cGameMenu.hpp"
+#include "menus/cVictoryMenu.hpp"
+
+namespace wargstone::port {
+
+class Battle : public BattleControl {
+public:
+    // nullptr se i dati dei combattenti non si caricano.
+    static std::unique_ptr<Battle> Create(const std::filesystem::path& data, const MenuGame& game,
+                                          const SaveHero& hero, const std::string& monster, int level,
+                                          std::uint32_t seed);
+
+    bool Over() const override { return loop_->Over(); }
+    int Current() const override { return loop_->Current(); }
+    int Turn() const override { return loop_->Turn(); }
+    int Spells() const override { return static_cast<int>(hero_->spells.size()); }
+    bool CanCast(int slot) override { return loop_->CanCast(slot); }
+    SpellInput InputOf(int slot) const override;
+    Action Suggest() override { return loop_->Suggest(); }
+    bool Play(const Action& action) override;
+
+    void Update(double seconds);
+    // Vero finché ci sono passi da mostrare.
+    bool Busy() const { return !frames_.empty() || movements_.Busy() || wait_ > 0; }
+    void Draw(Graphics& graphics, const cGameMenu* menu);
+    // A battaglia finita: applica premi e conteggi all'eroe e restituisce il riassunto.
+    BattleSummary Apply(SaveHero& hero, const ProfessionData* profession) const;
+
+private:
+    struct Frame {
+        BattleStep step = BattleStep::Settled;
+        cGridManager grid;
+        Combatant fighters[2];
+        int current = 0;
+        Action action;
+        std::string banner;
+    };
+    struct Floating {
+        std::string text, font;
+        float x = 0, y = 0;
+        double age = 0;
+    };
+
+    Battle(const MenuGame& game, std::uint32_t seed);
+    void Record(BattleStep step);
+    void Show(const Frame& frame);
+    void DrawPanel(Graphics& graphics, int side);
+    void DrawBoard(Graphics& graphics, const cGameMenu* menu);
+    std::string SpellName(const std::string& code) const { return game_.Text("[SPELL_" + code + "_NAME]"); }
+
+    const MenuGame& game_;
+    cDice dice_;
+    ScriptHost scripts_;
+    SpellTable spells_;
+    std::optional<Combatant> hero_, monster_;
+    std::unique_ptr<BattleLoop> loop_;
+    std::string names_[2], portraits_[2], class_name_, monster_code_, pending_banner_, banner_;
+    std::map<std::string, int> item_icons_, effect_icons_;
+    int start_gold_ = 0, start_xp_ = 0;
+
+    std::deque<Frame> frames_;
+    Frame shown_;
+    cGemMovementManager movements_;
+    std::vector<Floating> floating_;
+    Action last_action_;
+    double wait_ = 0, banner_time_ = 0, clock_ = 0;
+};
+
+}  // namespace wargstone::port

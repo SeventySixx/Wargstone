@@ -25,6 +25,15 @@ struct Action {
     int input0 = 0, input1 = 0;
 };
 
+// I passi intermedi di una mossa, per chi la vuole mostrare: serve al nostro programma, non è del gioco.
+enum class BattleStep {
+    Swapped,  // gemme scambiate, prima della caduta
+    Cast,     // incantesimo eseguito, prima della caduta
+    Cleared,  // linee tolte e premi dati
+    Fallen,   // gemme cadute e nuove entrate (anche il tabellone iniziale o rifatto)
+    Settled   // mossa finita: turno passato
+};
+
 class BattleLoop {
 public:
     // I combattenti devono avere indice 0 (eroe) e 1 (mostro) ed essere già preparati (BattleSetup).
@@ -62,6 +71,9 @@ public:
     cDice& grid_dice() { return grid_dice_; }
     cDice& chance_dice() { return chance_dice_; }
     cDice& resist_dice() { return resist_dice_; }
+
+    // Chiamata a ogni passo, con il tabellone e i combattenti già aggiornati.
+    void SetWatcher(std::function<void(BattleStep)> watcher) { watcher_ = std::move(watcher); }
 
     // Messaggi di quello che succede.
     void SetLog(std::function<void(const std::string&)> log) { log_ = std::move(log); }
@@ -101,6 +113,10 @@ private:
     int consecutive_ = 0;  // +0x3ac
     int shown_life_[2] = {0, 0};
     std::function<void(const std::string&)> log_;
+    void Step(BattleStep step) {
+        if (watcher_) watcher_(step);
+    }
+    std::function<void(BattleStep)> watcher_;
 };
 
 }  // namespace wargstone
