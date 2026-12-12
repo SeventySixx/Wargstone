@@ -1,6 +1,7 @@
 #include "cOptionsMenu.hpp"
 
 #include "cMessageMenu.hpp"
+#include "cNoticeMenus.hpp"
 
 namespace wargstone {
 
@@ -59,7 +60,7 @@ void cOptionsMenu::OnCommand(int id) {
                 OnOpen();
             }));
             break;
-        case 150: stack.Ask({MenuRequest::Kind::OpenScreen, -1, "CreditsMenu"}); break;
+        case 150: stack.Open(std::make_unique<cCreditsMenu>()); break;
         default: break;
     }
 }
