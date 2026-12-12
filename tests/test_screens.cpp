@@ -7,6 +7,7 @@
 #include "menus/cCityMenu.hpp"
 #include "menus/cCompanionMenu.hpp"
 #include "menus/cCreateHeroMenu.hpp"
+#include "menus/cGameMenu.hpp"
 #include "menus/cGetQuestMenu.hpp"
 #include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cLevelUpMenu.hpp"
@@ -436,6 +437,48 @@ void Map(const std::string& folder) {
     CHECK(stack.Top()->Layout().Find("str_message")->text == "[EXITGAMECONFIRM1]");
 }
 
+struct FakeBattle : BattleControl {
+    std::vector<Action> played;
+    int current = 0;
+    bool over = false;
+    bool Over() const override { return over; }
+    int Current() const override { return current; }
+    int Turn() const override { return 1; }
+    int Spells() const override { return 2; }
+    bool CanCast(int slot) override { return slot == 1; }
+    SpellInput InputOf(int) const override { return SpellInput::Row; }
+    Action Suggest() override { return {}; }
+    bool Play(const Action& action) override {
+        played.push_back(action);
+        return true;
+    }
+};
+
+void BattleScreen(const std::string& folder) {
+    MenuGame game;
+    cMenuStack stack(game, LoadFrom(folder));
+    FakeBattle battle;
+    bool finished = false;
+    stack.Open(std::make_unique<cGameMenu>(battle, [&] { finished = true; }));
+    auto* screen = dynamic_cast<cGameMenu*>(stack.Top());
+    screen->Button(cGameMenu::Pad::Confirm);
+    screen->Move(1, 0);
+    CHECK(battle.played.size() == 1 && battle.played[0].x1 == 4 && battle.played[0].x2 == 5);
+    screen->Button(cGameMenu::Pad::HeroSpells);
+    screen->Button(cGameMenu::Pad::Confirm);  // il primo non è pronto
+    CHECK(screen->mode() == cGameMenu::Mode::Spells);
+    screen->Move(0, 1);
+    screen->Button(cGameMenu::Pad::Confirm);
+    screen->Move(0, 2);
+    battle.over = false;
+    screen->Button(cGameMenu::Pad::Confirm);
+    CHECK(battle.played.size() == 2 && battle.played[1].slot == 1 && battle.played[1].input0 == 6);
+    screen->OnCommand(100);
+    stack.Press("butt_yes");
+    const auto requests = stack.TakeRequests();
+    CHECK(!requests.empty() && requests.back().kind == MenuRequest::Kind::AbandonBattle && !finished);
+}
+
 }  // namespace
 
 int main() {
@@ -454,6 +497,7 @@ int main() {
     Inventory(folder);
     Notices(folder);
     Map(folder);
+    BattleScreen(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }

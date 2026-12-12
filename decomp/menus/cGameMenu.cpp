@@ -1,0 +1,103 @@
+#include "cGameMenu.hpp"
+
+#include <algorithm>
+
+#include "cMessageMenu.hpp"
+#include "cPauseMenu.hpp"
+
+namespace wargstone {
+
+void cGameMenu::OnOpen() { Refresh(); }
+
+void cGameMenu::Refresh() { SetText("str_turn", Format("[TURNN]", battle_.Turn())); }
+
+void cGameMenu::Play(const Action& action) {
+    if (!battle_.Play(action)) return;
+    mode_ = Mode::Grid;
+    Refresh();
+    if (battle_.Over() && !done_) {
+        done_ = true;
+        const auto finished = finished_;
+        Close();
+        if (finished) finished();
+    }
+}
+
+void cGameMenu::PlayEnemy() {
+    if (!battle_.Over() && battle_.Current() == 1) Play(battle_.Suggest());
+}
+
+void cGameMenu::Cast(int slot) {
+    if (!HeroTurn() || slot < 0 || slot >= battle_.Spells() || !battle_.CanCast(slot)) return;
+    slot_ = slot;
+    if (battle_.InputOf(slot) == SpellInput::None) {
+        Action action;
+        action.slot = slot;
+        Play(action);
+    } else {
+        mode_ = Mode::Target;
+    }
+}
+
+void cGameMenu::Button(Pad button) {
+    switch (button) {
+        case Pad::Pause: Stack().Open(std::make_unique<cPauseMenu>()); break;
+        case Pad::Help: help_ = !help_; break;
+        case Pad::HeroSpells: mode_ = Mode::Spells; slot_ = 0; break;
+        case Pad::EnemySpells: mode_ = Mode::EnemySpells; slot_ = 0; break;
+        case Pad::Cancel: mode_ = Mode::Grid; break;
+        case Pad::Confirm:
+            if (mode_ == Mode::Grid) {
+                if (HeroTurn()) mode_ = Mode::Gem;
+            } else if (mode_ == Mode::Gem) {
+                mode_ = Mode::Grid;
+            } else if (mode_ == Mode::Spells) {
+                Cast(slot_);
+            } else if (mode_ == Mode::Target && HeroTurn()) {
+                Action action;
+                action.slot = slot_;
+                const SpellInput input = battle_.InputOf(slot_);
+                action.input0 = input == SpellInput::Row ? y_ : x_;
+                action.input1 = input == SpellInput::Grid ? y_ : 0;
+                Play(action);
+            }
+            break;
+    }
+}
+
+void cGameMenu::Move(int dx, int dy) {
+    if (mode_ == Mode::Spells || mode_ == Mode::EnemySpells) {
+        slot_ = std::clamp(slot_ + dy, 0, std::max(0, battle_.Spells() - 1));
+        return;
+    }
+    const int x = std::clamp(x_ + dx, 1, 8), y = std::clamp(y_ + dy, 1, 8);
+    if (mode_ == Mode::Gem) {
+        // [Ipotesi] con la gemma scelta la direzione indica con quale vicina scambiarla.
+        if (!HeroTurn() || (x == x_ && y == y_)) return;
+        Action action;
+        action.x1 = x_;
+        action.y1 = y_;
+        action.x2 = x;
+        action.y2 = y;
+        mode_ = Mode::Grid;
+        Play(action);
+        return;
+    }
+    x_ = x;
+    y_ = y;
+}
+
+void cGameMenu::OnCommand(int id) {
+    if (id == 100) {
+        cMenuStack& stack = Stack();
+        stack.Open(std::make_unique<cYesNoMenu>("[ABANDON]", "[ABANDONCONFIRM]", [&stack](bool yes) {
+            if (!yes) return;
+            stack.Ask({MenuRequest::Kind::AbandonBattle});
+            stack.Close("GameMenu");
+        }));
+    } else if (id >= 40 && id <= 46) {
+        Cast(id - 40);  // gli incantesimi dell'eroe toccati col puntatore
+    }
+}
+
+}  // namespace wargstone
