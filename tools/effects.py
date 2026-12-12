@@ -64,6 +64,16 @@ def value_at(points, time):
     return points[-1][1]
 
 
+def child_origin(line, child, age, ox, oy):
+    """[Letto] 0x001b2510: un figlio `global` resta dove nasce (origine + dest del padre in quel momento + x, y); gli altri
+    seguono il punto del padre senza lo scostamento."""
+    fixed = child.get("position") == "global"
+    moment = float(child.get("time")) if fixed else age
+    dx, dy = ((value_at(line[p], moment) if line[p][0][1] is not None else 0) for p in ("dest_x", "dest_y"))
+    extra = (float(child.get("x")), float(child.get("y"))) if fixed else (0, 0)
+    return ox + dx + extra[0], oy + dy + extra[1]
+
+
 def layers(name, start, ox, oy, cycle, out, counter, skipped, depth=0):
     """Aggiunge a `out` gli strati (div, regola @keyframes) dell'effetto `name` iniziato a `start` secondi."""
     effect = read_effect(name)
@@ -92,9 +102,9 @@ def layers(name, start, ox, oy, cycle, out, counter, skipped, depth=0):
                     f"transform-origin:0 0;opacity:0;animation:{ident} {cycle:.2f}s linear infinite'></div>",
                     f"@keyframes {ident}{{{''.join(frames)}}}"))
     for child in effect.findall("Child"):
-        if child.get("type") == "effect" and depth < 4:
-            layers(child.get("name"), start + float(child.get("time")), ox + float(child.get("x")),
-                   oy + float(child.get("y")), cycle, out, counter, skipped, depth + 1)
+        if child.get("type") == "effect" and depth == 0:  # i figli di un figlio non partono
+            layers(child.get("name"), start + float(child.get("time")),
+                   *child_origin(line, child, float(child.get("time")), ox, oy), cycle, out, counter, skipped, 1)
         elif child.get("type") == "particle":
             skipped.append(child.get("name"))
 
@@ -120,9 +130,9 @@ def snapshot(name, elapsed, ox, oy, start=0.0, depth=0):
                         f"rotate({-v['rotation']:.4f}rad) translate({-dw / 2:.2f}px,{-dh / 2:.2f}px) "
                         f"scale({dw / sw:.4f},{dh / sh:.4f})'></div>")
     for child in effect.findall("Child"):
-        if child.get("type") == "effect" and depth < 4:
-            divs += snapshot(child.get("name"), elapsed, ox + float(child.get("x")), oy + float(child.get("y")),
-                             start + float(child.get("time")), depth + 1)
+        born = float(child.get("time"))
+        if child.get("type") == "effect" and depth == 0 and born <= local < born + float(child.get("duration")):
+            divs += snapshot(child.get("name"), elapsed, *child_origin(line, child, local, ox, oy), start + born, 1)
     return divs
 
 
