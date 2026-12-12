@@ -846,6 +846,8 @@ def main():
         particles(server, html)
     messages(server, html)
     turn_marker(server, html)
+    import menu_screen  # aiuto della battaglia (`img_help_gm`), disegnato sopra tutto
+    menu_screen.game_help(server, html)
     out = Path("analysis/ui/battle_wide.html" if WIDE else "analysis/ui/battle.html")
     if "--pillarbox" in sys.argv:  # anteprima 1366x768: [Pianificato] battaglia 4:3 al centro, bordi con i pilastri
         out = Path("analysis/ui/battle_1366.html")

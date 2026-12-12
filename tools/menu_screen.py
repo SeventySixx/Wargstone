@@ -768,6 +768,35 @@ def map_messages(server, html, *_):
         battle.text(html, battle.wide_string(server, string), x, y, "center", font, alpha / 255)
 
 
+def game_help(server, html, *_):
+    """[Letto] 0x00119858 (`img_help_gm`, dati `GameMenu` 0x002f9098): riquadro di aiuto della battaglia, visibile se +0x9c (col pad
+    +0x114) è acceso e il testo a +0xe4 non è vuoto; rettangolo a +0xa4 (x, y, larghezza, altezza a 16 bit), stato a +0xa0. [Verificato]
+    solo per l'aiuto di un incantesimo (stato 10..29, cattura `hg2`): fondo e bordo come `help_box`, titolo (+0xe4, `font_system_dark`)
+    centrato a y+2, poi le righe non vuote +0xec, +0xf0, +0xf4, +0xf8, +0xfc, +0x100 (`font_small`) centrate (nella cattura appaiono centrate: [Ipotesi] il ramo con +0x24 diverso da 1 di `FUN_0021b470`), la prima a y+0x20,
+    le altre ogni 26. Gli stati 0/1 (elenco delle sette abilità) e 2..9 (altri aiuti) non sono ricostruiti."""
+    data = 0x2F9098
+    pad = server.word(0x34145C) == 1
+    if not server.read(data + (0x114 if pad else 0x9C), 1)[0] or not server.word(data + 0xE4):
+        return
+    state = server.word(data + 0xA0)
+    if not 10 <= state < 30:
+        return
+    x, y, width, height = struct.unpack("<4h", server.read(data + 0xA4, 8))
+    blit(html, "bmp_skin_buttmisc", (462, 0, 50, 50), x, y, width, height, 0.8)
+    for left, top, wide, tall in ((1, 1, width - 3, 1.6), (1, height - 2, width - 3, 1.6),
+                                  (1, 1, 1.6, height - 3), (width - 2, 1, 1.6, height - 3)):
+        html.append(f"<div style='position:absolute;left:{x + left}px;top:{y + top}px;width:{wide}px;"
+                    f"height:{tall}px;background:rgb(100,180,240)'></div>")
+    battle.text(html, battle.wide_string(server, server.word(data + 0xE4)), x + width // 2, y + 2, "center", "font_system_dark")
+    shown = 0
+    for offset in (0xEC, 0xF0, 0xF4, 0xF8, 0xFC, 0x100):
+        value = server.word(data + offset)
+        text = battle.wide_string(server, value) if value else ""
+        if text:
+            shown += 1
+            battle.text(html, text, x + width // 2, y + 2 + 4 + shown * 26, "center", "font_small")
+
+
 def travel_arrows(server, html, x, y, width, height):
     """[Letto] 0x001376e0 (fine): con la vista (0x002f9620) +0xb0 accesa, intorno al nodo dell'eroe una freccia
     (`bmp_skin_battlemisc` 480,0 32x32, ruotata di -angolo) per ogni angolo (float) del vettore +0xb4..+0xb8, a distanza
