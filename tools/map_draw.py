@@ -90,9 +90,10 @@ def sprite_object(server, html, address, x, y, angle):
             break
     index, _, off_x, off_y, scale = chosen
     column, row = (index, turn) if raw[0x2C] else (turn, index)
-    w, h = int(width * scale), int(height * scale)
+    grow_x, grow_y = width * scale - width, height * scale - height  # [Letto] 0x001dc108: troncati verso zero
+    w, h = width + int(grow_x), height + int(grow_y)
     piece(html, path, (sx + column * step_x, sy + row * step_y, width, height),
-          x + off_x - anchor_x - (w - width) // 2, y + off_y - anchor_y - (h - height) // 2, w, h)
+          x + off_x - anchor_x - int(grow_x * 0.5), y + off_y - anchor_y - int(grow_y * 0.5), w, h)
 
 
 def city(server, html, obj, raw, layer, cx, cy, manager, here):
