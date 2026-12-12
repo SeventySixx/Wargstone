@@ -410,18 +410,23 @@ int PlaySoundTag(lua_State* L) {
     return 0;
 }
 // [Letta] gli argomenti: (x, y, nome) sulla griglia, (combattente, nome) su un ritratto.
-int GridEffect(lua_State* L) {
+int GridEffect(lua_State* L, bool animated) {
     if (lua_isnumber(L, 1) && lua_isnumber(L, 2) && lua_isstring(L, 3)) {
-        Host(L).ShowEffect(lua_tostring(L, 3), static_cast<int>(lua_tonumber(L, 1)), static_cast<int>(lua_tonumber(L, 2)));
+        Host(L).ShowEffect(lua_tostring(L, 3), static_cast<int>(lua_tonumber(L, 1)), static_cast<int>(lua_tonumber(L, 2)),
+                           animated);
     }
     return 0;
 }
-int CharacterEffect(lua_State* L) {
+int CharacterEffect(lua_State* L, bool animated) {
     if (lua_isnumber(L, 1) && lua_type(L, 2) == LUA_TSTRING) {
-        Host(L).ShowEffect(lua_tostring(L, 2), static_cast<int>(lua_tonumber(L, 1)), -1);
+        Host(L).ShowEffect(lua_tostring(L, 2), static_cast<int>(lua_tonumber(L, 1)), -1, animated);
     }
     return 0;
 }
+int GridParticles(lua_State* L) { return GridEffect(L, false); }
+int GridAnimation(lua_State* L) { return GridEffect(L, true); }
+int CharacterParticles(lua_State* L) { return CharacterEffect(L, false); }
+int CharacterAnimation(lua_State* L) { return CharacterEffect(L, true); }
 // [Letta] gli argomenti dagli script: (testo, durata, colore) e (combattente, testo, durata, colore).
 int CentreMessage(lua_State* L) {
     if (lua_type(L, 1) == LUA_TSTRING) Host(L).ShowMessage(lua_tostring(L, 1), -1, static_cast<int>(lua_tonumber(L, 3)));
@@ -616,8 +621,8 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_ENEMY", GetEnemy}, {"ADD_TEMP_SKILL", TempSkill}, {"ADD_TEMP_RESISTANCE", TempResistance}, {"GET_CHARACTER_ID", CharacterId},
         {"GET_CURRENT_RUNE_CODE", RuneCode}, {"GET_CURRENT_RUNE_BASEDATA", RuneBaseData},
         {"GET_CURRENT_RUNE_POWERDATA", RunePowerData},
-        {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", CharacterEffect},
-        {"ADD_EFFECT_TO_GRID", GridEffect}, {"ADD_ANIMEFFECT_TO_CHARACTER", Ignore}, {"ADD_LIGHTNING", Lightning},
+        {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", CharacterParticles},
+        {"ADD_EFFECT_TO_GRID", GridParticles}, {"ADD_ANIMEFFECT_TO_CHARACTER", CharacterAnimation}, {"ADD_LIGHTNING", Lightning},
         {"ADD_TEXT_MESSAGE2", CentreMessage}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", CharacterMessage},
         {"GET_CHARACTER_X", CharacterX}, {"GET_CHARACTER_Y", CharacterY},
         {"GET_NUM_SPELLS", GetNumSpells}, {"IS_SPELL_CASTABLE", IsSpellCastable},
@@ -628,7 +633,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_INPUT_DATA", LuaGetInputData}, {"SET_INPUT_DATA", LuaSetInputData},
         // Solo interfaccia. ACTIVATE_COMPANION (0x001bbf60) chiama 0x00161370: [Ipotesi] segnala il compagno a video.
         {"ACTIVATE_COMPANION", Ignore}, {"ADD_TEXT_MESSAGE", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER2", Ignore},
-        {"ADD_ANIMEFFECT_TO_GRID", Ignore}, {"GET_GRID_X", GridPointX}, {"GET_GRID_Y", GridPointY},
+        {"ADD_ANIMEFFECT_TO_GRID", GridAnimation}, {"GET_GRID_X", GridPointX}, {"GET_GRID_Y", GridPointY},
         {"GET_ITEM", GetItem}, {"SET_ITEM", SetItem}};
     for (const auto& [name, function] : functions) Register(state_, this, name, function, 0);
     Register(state_, this, "TUTORIAL_ACTIVE", TutorialActive, 0);

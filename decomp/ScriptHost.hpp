@@ -78,9 +78,13 @@ public:
     void SetTexts(const TextLibrary* texts) { texts_ = texts; }
     // PLAY_SOUND degli script: chi mostra la partita suona il tag.
     // Effetti chiesti dagli script: sulla casella (x 1..8, y 1..8) o su un combattente (`x` = indice, `y` < 0).
-    void SetEffect(std::function<void(const std::string& name, int x, int y)> effect) { effect_ = std::move(effect); }
-    void ShowEffect(const std::string& name, int x, int y) const {
-        if (effect_) effect_(name, x, y);
+    // [Letta] ADD_EFFECT_* crea particelle (0x001bc140, 0x001bc2a8), ADD_ANIMEFFECT_* un effetto di Assets/Effects
+    // (0x001bc690, 0x001bc4d0): `animated`.
+    void SetEffect(std::function<void(const std::string& name, int x, int y, bool animated)> effect) {
+        effect_ = std::move(effect);
+    }
+    void ShowEffect(const std::string& name, int x, int y, bool animated) const {
+        if (effect_) effect_(name, x, y, animated);
     }
     // Messaggi degli script: combattente (-1 = al centro) e colore (le costanti MESSAGE_*).
     void SetMessage(std::function<void(const std::string& text, int target, int colour)> message) {
@@ -178,7 +182,7 @@ private:
     const SpellTable* spell_table_ = nullptr;
     const TextLibrary* texts_ = nullptr;
     std::function<void(const std::string&)> sound_;
-    std::function<void(const std::string&, int, int)> effect_;
+    std::function<void(const std::string&, int, int, bool)> effect_;
     std::function<void(const std::string&, int, int)> message_;
     std::function<Point(int, int)> grid_point_;
     std::function<Point(int)> character_point_;

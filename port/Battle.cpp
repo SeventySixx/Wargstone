@@ -70,10 +70,11 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
         SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "messaggio %s", self->game_.Text(text).c_str());
         self->pending_messages_.push_back({self->game_.Text(text), kFonts[std::clamp(colour, 0, 6)], x, y});
     });
-    // [Ipotesi] il punto: il centro della casella o del ritratto.
-    battle->scripts_.SetEffect([self](const std::string& name, int x, int y) {
+    // [Letta] un'animazione su un combattente parte 50 punti sotto il centro del ritratto (0x001bc690), su una casella
+    // al suo centro (0x001ad8a8); le particelle al centro di entrambi ([Ipotesi] per le caselle: 49 punti nell'originale).
+    battle->scripts_.SetEffect([self](const std::string& name, int x, int y, bool animated) {
         const std::pair<int, int> at =
-            y < 0 ? std::pair<int, int>{x == 0 ? 116 : 790, 131}
+            y < 0 ? std::pair<int, int>{x == 0 ? 116 : 790, animated ? 181 : 131}
                   : std::pair<int, int>{static_cast<int>(kGridX + (static_cast<float>(x) - 0.5f) * kCell),
                                         static_cast<int>(kGridY + (static_cast<float>(y) - 0.5f) * kCell)};
         self->pending_effects_.emplace_back(name, at);
