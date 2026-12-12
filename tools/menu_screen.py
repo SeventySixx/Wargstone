@@ -771,7 +771,7 @@ def map_messages(server, html, *_):
 def travel_arrows(server, html, x, y, width, height):
     """[Letto] 0x001376e0 (fine): con la vista (0x002f9620) +0xb0 accesa, intorno al nodo dell'eroe una freccia
     (`bmp_skin_battlemisc` 480,0 32x32, ruotata di -angolo) per ogni angolo (float) del vettore +0xb4..+0xb8, a distanza
-    r = contatore/2 + 40 (contatore a 0x002f5614: +2 a ogni disegno, da 0 a 66): x = r·cos, y = -r·sin, meno 12 pixel."""
+    r = contatore/2 + 40 (contatore a 0x002f5614: +2 a ogni disegno, da 0 a 66): x = r·sin, y = -r·cos (angolo = direzione dal nord, in senso orario), meno 12 pixel."""
     import math
     from map_draw import MAP_VIEW, features, HERO, CITY, MAP_MANAGER
     if not server.read(MAP_VIEW + 0xB0, 1)[0]:
@@ -799,8 +799,8 @@ def travel_arrows(server, html, x, y, width, height):
     radius = server.word(0x2F5614) // 2 + 0x28
     url, total_w, total_h = picture("bmp_skin_battlemisc")
     for angle in struct.unpack(f"<{(end - begin) // 4}f", server.read(begin, end - begin)):
-        left = hx - (scroll_x - x) + int(radius * math.cos(angle)) - 12
-        top = hy - (scroll_y - y) - int(radius * math.sin(angle)) - 12
+        left = hx - (scroll_x - x) + int(radius * math.sin(angle)) - 12
+        top = hy - (scroll_y - y) - int(radius * math.cos(angle)) - 12
         stretched(html, url, (480, 0, 32, 32), (total_w, total_h), left, top, 24, 24, 0.55)
         html[-1] = html[-1].replace("<div style='", f"<div style='transform:rotate({-angle:.4f}rad);", 1)
 
