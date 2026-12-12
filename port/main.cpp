@@ -332,6 +332,30 @@ int main(int argc, char** argv) {
             if (save_file.empty()) {
                 save_file = std::filesystem::exists(own) ? own : data_folder / "save/user/BESLES-54995/BESLES-54995";
             }
+            // Le impostazioni stanno in un file nostro accanto al salvataggio (il gioco le tiene sulla memory card).
+            const std::filesystem::path settings = data_folder / "save/port/settings.txt";
+            if (shot.empty()) {
+                std::ifstream in(settings);
+                cOptionsManager& options = data->game.options;
+                for (std::string key; in >> key;) {
+                    int value = 0;
+                    if (!(in >> value)) break;
+                    if (key == "music") options.music_volume = std::clamp(value, 0, 5);
+                    if (key == "sfx") options.sfx_volume = std::clamp(value, 0, 5);
+                    if (key == "tutorials") data->game.tutorials = value != 0;
+                    if (key == "rumble") options.rumble = value != 0;
+                    if (key == "autosave") options.autosave = value != 0;
+                }
+            }
+            const auto save_settings = [&] {
+                if (!shot.empty()) return;
+                std::error_code error;
+                std::filesystem::create_directories(settings.parent_path(), error);
+                std::ofstream out(settings);
+                const cOptionsManager& options = data->game.options;
+                out << "music " << options.music_volume << "\nsfx " << options.sfx_volume << "\ntutorials "
+                    << data->game.tutorials << "\nrumble " << options.rumble << "\nautosave " << options.autosave << "\n";
+            };
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
             const port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
             cSageMenu* drawing = nullptr;
@@ -625,6 +649,8 @@ int main(int argc, char** argv) {
                         typing = u"";
                         type_name(*typing);
                         SDL_StartTextInput(window);
+                    } else if (request.kind == Kind::SaveSettings) {
+                        save_settings();
                     } else if (request.kind == Kind::SaveHeroes) {
                         data->Save();
                     } else if (request.kind == Kind::InstantBattle) {
