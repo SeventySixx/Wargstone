@@ -15,6 +15,7 @@
 #include <sstream>
 #include <string>
 
+#include "Audio.hpp"
 #include "Battle.hpp"
 #include "Graphics.hpp"
 #include "HeroPanel.hpp"
@@ -332,6 +333,21 @@ int main(int argc, char** argv) {
                 cSinglePlayerMenu::OpenOn(stack);
                 Track(stack, open);
             };
+            // Con --shot niente audio.
+            port::Audio audio;
+            // Per le prove: SDL_AUDIO_DRIVER=dummy e SDL_LOGGING=app=debug mostrano che cosa suonerebbe.
+            if ((shot.empty() || SDL_getenv("SDL_AUDIO_DRIVER")) && !audio.Open(data_folder)) SDL_Log("audio non disponibile: %s", SDL_GetError());
+            // Musica secondo la situazione, con i volumi delle impostazioni.
+            const auto hear = [&](double seconds) {
+                audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume);
+                MusicSituation music;
+                music.main_menu = stack.Find("MainMenu") != nullptr;
+                if (session.battle && !session.reported) {
+                    music.battle = MusicBattle{session.battle->Boss(), session.battle->LifeFraction(0),
+                                               session.battle->LifeFraction(1)};
+                }
+                audio.Update(music, seconds);
+            };
             const auto close_all = [&] {
                 while (cSageMenu* top = stack.Top()) stack.Close(top->Name());
                 open.clear();
@@ -364,6 +380,11 @@ int main(int argc, char** argv) {
                     SDL_Log("battaglia non preparata: %s", monster.c_str());
                     open_single();
                     return;
+                }
+                session.battle->SetSound([&audio](const std::string& tag) { audio.Play(tag); });
+                audio.Play("snd_battle");
+                for (const MonsterData& found : data->monsters) {
+                    if (found.code == monster) session.battle->SetBoss(found.boss);
                 }
                 stack.Open(std::make_unique<cGameMenu>(*session.battle, [&session] { session.menu_done = true; }));
                 if (cSageMenu* menu = stack.Top()) {
@@ -409,6 +430,7 @@ int main(int argc, char** argv) {
                     // Durante le animazioni si può solo mettere in pausa.
                     if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
                 } else {
+                    if (key == "a") audio.Play("snd_buttdown");  // [Ipotesi] il suono dei pulsanti (asset_buttsound)
                     Press(stack, key);
                 }
                 Track(stack, open);
@@ -416,6 +438,7 @@ int main(int argc, char** argv) {
             };
             // Fa avanzare la battaglia: passi da mostrare, mossa del mostro, schermata di fine.
             const auto update = [&](double seconds) {
+                if (!shot.empty()) hear(seconds);
                 if (!session.battle) return;
                 auto* game = dynamic_cast<cGameMenu*>(stack.Top());
                 if (!game && !session.menu_done) return;  // pausa
@@ -438,6 +461,10 @@ int main(int argc, char** argv) {
                     const BattleSummary summary = session.battle->Apply(
                         hero, profession == data->game.professions.end() ? nullptr : &profession->second);
                     data->Save();
+                    const bool won = summary.outcome == BattleSummary::Outcome::Victory;
+                    audio.RequestMusic(won ? MusicState::Victory : MusicState::Defeat);
+                    audio.Play(won ? "snd_victory" : "snd_defeat");
+                    audio.Play(won ? "snd_voice_victory" : "snd_voice_defeat");
                     stack.Open(std::make_unique<cVictoryMenu>(session.hero, summary));
                     Track(stack, open);
                 }
@@ -502,6 +529,7 @@ int main(int argc, char** argv) {
             while (running) {
                 const Uint64 now = SDL_GetTicks();
                 update(static_cast<double>(std::min<Uint64>(now - last, 50)) / 1000.0);
+                hear(static_cast<double>(now - last) / 1000.0);
                 last = now;
                 for (SDL_Event event; SDL_PollEvent(&event);) {
                     if (event.type == SDL_EVENT_QUIT) running = false;

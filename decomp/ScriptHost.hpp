@@ -76,6 +76,11 @@ public:
     void SetSpellTable(const SpellTable* table) { spell_table_ = table; }
     // Testi di GET_TEXT; senza libreria gli script ricevono la chiave.
     void SetTexts(const TextLibrary* texts) { texts_ = texts; }
+    // PLAY_SOUND degli script: chi mostra la partita suona il tag.
+    void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
+    void PlaySound(const std::string& tag) const {
+        if (sound_) sound_(tag);
+    }
     const TextLibrary* texts() const { return texts_; }
 
     // [Letta] 0x001be7e8: EVALUATE_BOARD restituisce il voto di 0x0015e018, non ricostruito: lo fornisce l'host.
@@ -146,6 +151,7 @@ private:
     std::vector<std::string> errors_;
     const SpellTable* spell_table_ = nullptr;
     const TextLibrary* texts_ = nullptr;
+    std::function<void(const std::string&)> sound_;
     std::map<int, int> input_data_;
     std::array<int, 4> spell_cost_{};
     bool spell_paid_ = false;

@@ -64,6 +64,8 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
                       (data / "lua_src/Assets").generic_string());
     if (!setup.Load()) return nullptr;
     battle->scripts_.SetTexts(game.texts);
+    Battle* self = battle.get();
+    battle->scripts_.SetSound([self](const std::string& tag) { self->pending_sounds_.push_back(tag); });
     battle->hero_ = setup.Hero(hero.Setup());
     battle->monster_ = setup.Monster(monster, level);
     if (!battle->hero_ || !battle->monster_) return nullptr;
@@ -79,7 +81,6 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     battle->start_xp_ = battle->hero_->xp;
     battle->loop_ = std::make_unique<BattleLoop>(battle->scripts_, battle->spells_, *battle->hero_, *battle->monster_,
                                                  seed, game.difficulty);
-    Battle* self = battle.get();
     battle->loop_->SetWatcher([self](BattleStep step) { self->Record(step); });
     battle->loop_->SetLog([self](const std::string& text) {
         if (text == "Turno extra") self->pending_banner_ = "[EXTRATURN]";
@@ -122,11 +123,37 @@ void Battle::Record(BattleStep step) {
     frame.action = last_action_;
     frame.banner = pending_banner_;
     pending_banner_.clear();
+    frame.sounds = std::move(pending_sounds_);
+    pending_sounds_.clear();
     frames_.push_back(std::move(frame));
+}
+
+// I suoni di un passo ([Letto] gli eventi, docs/analysis/audio.md; qui ricavati dalle differenze).
+void Battle::SoundsFor(const Frame& frame) {
+    for (const std::string& tag : frame.sounds) Sound(tag);
+    static const char* const kElements[4] = {"snd_earth", "snd_fire", "snd_air", "snd_water"};
+    if (frame.step == BattleStep::Cleared) {
+        for (int side = 0; side < 2; ++side) {
+            const Combatant &now = frame.fighters[side], &before = shown_.fighters[side];
+            for (std::size_t k = 0; k < 4; ++k) {
+                if (now.mana[k] > before.mana[k]) Sound(kElements[k]);
+            }
+            if (now.gold > before.gold) Sound("snd_gold");
+            if (now.xp > before.xp) Sound("snd_xp");
+            if (now.life < before.life) Sound("snd_damage");
+        }
+    }
+    if (frame.banner == "[EXTRATURN]") Sound("snd_extraturn");
+    if (frame.step == BattleStep::Cast && frame.current == 1) Sound("snd_aispell");
+    if (frame.step == BattleStep::Settled && frame.current != turn_owner_) {
+        if (turn_owner_ >= 0) Sound(frame.current == 0 ? "snd_newturn" : "snd_enemyturn");
+        turn_owner_ = frame.current;
+    }
 }
 
 // Passa al fotogramma: avvia i movimenti fra il tabellone mostrato e il nuovo, e le scritte dei cambiamenti.
 void Battle::Show(const Frame& frame) {
+    SoundsFor(frame);
     for (int side = 0; side < 2; ++side) {
         const int change = frame.fighters[side].life - shown_.fighters[side].life;
         if (change != 0) {
@@ -164,7 +191,13 @@ void Battle::Update(double seconds) {
     banner_time_ = std::max(0.0, banner_time_ - seconds);
     for (Floating& text : floating_) text.age += seconds;
     std::erase_if(floating_, [](const Floating& text) { return text.age > 1.6; });
+    landing_ -= seconds;
     for (const GemEvent& event : movements_.Update(static_cast<float>(seconds))) {
+        // [Letto] 0x001a73b0: un tonfo a caso, non più di uno ogni 50 ms.
+        if (event.kind == GemEventKind::Landed && landing_ <= 0) {
+            Sound("snd_stopgem" + std::to_string(SDL_rand(4)));
+            landing_ = 0.05;
+        }
         if (event.kind == GemEventKind::Swap) {
             shown_.grid.Swap(event.column, event.row, event.other_column, event.other_row);
         }
