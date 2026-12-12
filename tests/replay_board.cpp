@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
     std::vector<TurnRecord> turn_log;
     cDice unused(0);
     std::vector<Combatant> predicted_players;
-    int extra_checks = 0, extra_different = 0, reward_checks = 0, reward_different = 0, steps_with_rolls = 0, starved_steps = 0, chance_steps = 0, chance_mismatch = 0;
+    int random_extras = 0, extra_checks = 0, extra_different = 0, reward_checks = 0, reward_different = 0, steps_with_rolls = 0, starved_steps = 0, chance_steps = 0, chance_mismatch = 0;
     for (; at < lines.size(); ++at) {
         line = lines[at];
         std::istringstream fields(line);
@@ -345,6 +345,7 @@ int main(int argc, char** argv) {
                             recorded_extra = recorded_extra || lines[next].rfind("EVENTO extra", 0) == 0;
                         }
                         ++extra_checks;
+                        if (recorded_extra && !long_line) ++random_extras;  // turno extra dal solo tiro di probabilità
                         if (recorded_extra != predicted_extra) {
                             ++extra_different;
                             std::printf("passo %d: turno extra previsto %d, registrato %d (linee %zu, da 4 o più %d)%s", steps, predicted_extra,
@@ -776,7 +777,7 @@ int main(int argc, char** argv) {
                     wait_different, "\n");
         std::printf("blocco incantesimi e durate degli effetti dopo l'inizio del turno %d (diversi %d)\n", lock_checks, lock_different);
     }
-    if (extra_checks) std::printf("turni extra controllati %d (diversi %d)\n", extra_checks, extra_different);
+    if (extra_checks) std::printf("turni extra controllati %d (diversi %d, casuali con sole linee da 3: %d)\n", extra_checks, extra_different, random_extras);
     std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
     if (chance_steps) std::printf("passi con tiri di probabilità %d (consumo diverso in %d)\n", chance_steps, chance_mismatch);
