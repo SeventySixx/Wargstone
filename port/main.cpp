@@ -288,7 +288,10 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
 void Track(cMenuStack& stack, std::vector<std::string>& open) {
     std::erase_if(open, [&stack](const std::string& name) { return !stack.Find(name); });
     cSageMenu* top = stack.Top();
-    if (top && std::find(open.begin(), open.end(), top->Name()) == open.end()) open.push_back(top->Name());
+    if (top && std::find(open.begin(), open.end(), top->Name()) == open.end()) {
+        open.push_back(top->Name());
+        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "schermata %s", top->Name().c_str());
+    }
 }
 
 }  // namespace
