@@ -28,8 +28,14 @@ void cHeroDetailsMenu::Fill() {
     const int tab = static_cast<int>(tab_);
     SetText("str_title", Game().Text(std::string("[") + kTitles[tab] + "]"));
     SetText("str_help", Game().Text(std::string("[") + kTitles[tab] + "_HELP]"));
-    SetText("str_details", tab_ == HeroTab::Spells       ? Game().Text("[SPECIALABILITIES_DETAILS]")
-                           : tab_ == HeroTab::Companions ? Game().Text("[COMPANIONS_DETAILS]")
+    // Quanti incantesimi o compagni sono scelti.
+    int chosen = 0;
+    for (const ClassSpell& spell : hero.class_spells) chosen += tab_ == HeroTab::Spells && spell.equipped;
+    for (const SaveEntry& companion : hero.companions) {
+        chosen += tab_ == HeroTab::Companions && CompanionSelected(hero, companion.code);
+    }
+    SetText("str_details", tab_ == HeroTab::Spells       ? Format("[SPECIALABILITIES_DETAILS]", chosen)
+                           : tab_ == HeroTab::Companions ? Format("[COMPANIONS_DETAILS]", chosen)
                                                          : "");
     rows_.clear();
     const auto add = [&](const std::string& code, const std::string& key, bool checked = false) {
@@ -106,7 +112,10 @@ void cHeroDetailsMenu::Refresh() {
         if (row >= rows_.size()) continue;
         SetText(name, rows_[row].label);
         Enable(name, !rows_[row].heading && rows_[row].enabled);
-        if (Widget* box = Layout().Find(name)) box->selection = rows_[row].checked ? 1 : 0;
+        if (Widget* box = Layout().Find(name)) {
+            box->selection = rows_[row].checked ? 1 : 0;
+            box->checked = rows_[row].checked;
+        }
     }
 }
 

@@ -39,6 +39,7 @@ public:
     // L'immagine intera stesa sul rettangolo (fondi).
     void Cover(const std::string& path, const SDL_FRect& target);
     void Frame(const SDL_FRect& area, SDL_Color colour);
+    void Fill(const SDL_FRect& area, SDL_Color colour);
     // Riga singola con il punto di allineamento in (x, y); `flags` sono quelli di TextFlag.
     void Text(const std::string& font, const std::string& text, int x, int y, int flags = kTextLeft);
     // Il file di una bitmap che il programma sostituisce (ritratti, fondi).

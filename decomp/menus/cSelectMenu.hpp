@@ -24,6 +24,7 @@ public:
     void OnSelect(int id, int index) override;  // 50: barra di scorrimento
 
     const std::vector<Row>& Rows() const { return rows_; }
+    int First() const { return first_; }  // prima riga mostrata
 
 protected:
     cSelectMenu(std::string name, int hero, int visible = 7)
