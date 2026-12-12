@@ -98,6 +98,7 @@ void Campaign::Stop() {
     journey_.reset();
     road_.reset();
     scene_.reset();
+    slides_.reset();
     entered_.clear();
 }
 
@@ -325,6 +326,12 @@ void Campaign::Siege(const std::string& city) {
         });
 }
 
+void Campaign::PlayScene(const std::string& file) {
+    auto slides = std::make_unique<Scene>();
+    if (slides->Load(program_.data, file)) slides_ = std::move(slides);
+    else SDL_Log("scena non letta: %s", file.c_str());
+}
+
 void Campaign::Teleport(const std::string& place) {
     const auto found = program_.map.places.find(place);
     if (!active() || found == program_.map.places.end()) return;
@@ -418,7 +425,7 @@ void Campaign::Serve(const QuestRequest& request) {
             Hero().location = request.location;
             pointed_ = request.location;
             break;
-        case QuestRequestKind::Cutscene: SDL_Log("filmato non mostrato: %s", request.file.c_str()); break;
+        case QuestRequestKind::Cutscene: PlayScene(request.file); break;
         case QuestRequestKind::Credits: stack_.Open(std::make_unique<cCreditsMenu>(true)); break;
     }
 }
@@ -454,6 +461,13 @@ void Campaign::Pump() {
 void Campaign::Update(double seconds) {
     clock_ += seconds;
     if (!active()) return;
+    if (slides_) {
+        slides_->Update(seconds);
+        std::string voice;
+        if (slides_->VoiceDue(voice) && program_.voice) program_.voice(voice);
+        if (slides_->Finished()) slides_.reset();
+        return;
+    }
     if (walk_ < 1) {
         walk_ = std::min(1.0, walk_ + seconds / kWalkSeconds);
         return;
@@ -495,6 +509,10 @@ void Campaign::MoveCursor(int dx, int dy) {
 bool Campaign::Key(const std::string& key) {
     cSageMenu* top = stack_.Top();
     if (!active() || !top) return false;
+    if (slides_) {
+        if (key == "a" || key == "b" || key == "start") slides_.reset();
+        return true;
+    }
     if (dynamic_cast<cConversationMenu*>(top)) {
         if (key == "a") {
             stack_.Run([](cSageMenu& menu) { static_cast<cConversationMenu&>(menu).Advance(); });
@@ -648,6 +666,10 @@ void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
 }
 
 void Campaign::DrawOverlay(Graphics& graphics) {
+    if (slides_) {
+        slides_->Draw(graphics);
+        return;
+    }
     cSageMenu* top = stack_.Top();
     if (const auto* popup = dynamic_cast<const cCampaignPopupMenu*>(top)) {
         const float height = 34.0f * popup->Entries().size() + 24, x = 312, y = 384 - height / 2;

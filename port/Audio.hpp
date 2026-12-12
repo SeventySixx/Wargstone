@@ -27,6 +27,8 @@ public:
     bool Open(const std::filesystem::path& data);
     // Effetto o voce; lo stesso suono non riparte entro 5 ms ([Letto] 0x001f0710).
     void Play(const std::string& tag);
+    // Una voce da un file relativo a `pak/`, con il formato degli effetti.
+    void PlayFile(const std::string& path);
     // Da chiamare a ogni fotogramma: avvia la musica che la situazione richiede e gestisce dissolvenza e fine brano.
     void Update(const MusicSituation& situation, double seconds);
     // Musica chiesta da una schermata (vittoria, sconfitta).
