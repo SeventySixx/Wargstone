@@ -36,6 +36,7 @@ def has_match(board, kind=None):
     return False
 
 
+PORT = 0  # porta del pad usato (1 = secondo pad)
 SKULL = 5  # [Verificato] tipo del teschio nella griglia
 
 
@@ -68,7 +69,7 @@ def move_cursor(server, here, target):
             button, here = "down", (here[0], here[1] + 1)
         else:
             button, here = "up", (here[0], here[1] - 1)
-        play.press(server, button, 8)
+        play.press(server, button, 8, PORT)
         time.sleep(0.4)
 
 
@@ -84,9 +85,9 @@ def main():
             continue
         target, button = swap
         move_cursor(server, here, target)
-        play.press(server, "cross", 4)
+        play.press(server, "cross", 4, PORT)
         time.sleep(0.4)
-        play.press(server, button, 8)
+        play.press(server, button, 8, PORT)
         print(f"scambio {target} verso {button}")
         time.sleep(6)
 
