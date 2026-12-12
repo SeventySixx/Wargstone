@@ -4,6 +4,7 @@
 
 #include "cLevelUpMenu.hpp"
 #include "cMessageMenu.hpp"
+#include "cSelectMenu.hpp"
 
 namespace wargstone {
 
@@ -59,7 +60,6 @@ void cCityMenu::Refresh() {
 
 void cCityMenu::OnCommand(int id) {
     cMenuStack& stack = Stack();
-    const auto screen = [&](const char* name) { stack.Ask({MenuRequest::Kind::OpenScreen, hero_, name}); };
     if (id >= 10 && id < 10 + static_cast<int>(offered_.size())) {
         const Building building = offered_[static_cast<std::size_t>(id - 10)];
         const auto profession = Game().professions.find(Hero().profession);
@@ -87,14 +87,14 @@ void cCityMenu::OnCommand(int id) {
                 return !entry.code.empty() && entry.code[0] == 'J';
             });
             if (forged < kForgedItemLimit) {
-                screen("ForgeMenu");
+                stack.Open(std::make_unique<cSelectRuneMenu>(hero_));
             } else {
                 stack.Open(std::make_unique<cMessageMenu>("[MAXRUNEITEM0]", "[MAXRUNEITEM1]"));
             }
             break;
         }
-        case 6: screen("SelectSpellMenu"); break;
-        case 7: screen("SelectMountMenu"); break;
+        case 6: stack.Open(std::make_unique<cSelectSpellMenu>(hero_)); break;
+        case 7: stack.Open(std::make_unique<cSelectMountMenu>(hero_)); break;
         case 8: stack.Open(std::make_unique<cBuyStatsMenu>(hero_)); break;
         default: break;
     }

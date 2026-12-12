@@ -1,0 +1,77 @@
+// Le tre scelte della Cittadella: incantesimo da studiare (cSelectSpellMenu), cavalcatura da addestrare
+// (cSelectMountMenu) e rune per la forgia (cSelectRuneMenu); nomi originali, RTTI. La base comune è nostra.
+#pragma once
+
+#include <array>
+#include <string>
+#include <vector>
+
+#include "cSageMenu.hpp"
+
+namespace wargstone {
+
+// Elenco a scorrimento: pulsanti `butt_list0..` (id da 10) sulle righe visibili, sette o (rune) otto; `0` annulla,
+// `1` conferma.
+class cSelectMenu : public cSageMenu {
+public:
+    struct Row {
+        std::string code, label;
+        int value = 0;  // difficoltà (incantesimi), livello (cavalcature), tipo (rune)
+    };
+
+    void OnOpen() override;
+    void OnCommand(int id) override;
+    void OnSelect(int id, int index) override;  // 50: barra di scorrimento
+
+    const std::vector<Row>& Rows() const { return rows_; }
+
+protected:
+    cSelectMenu(std::string name, int hero, int visible = 7)
+        : cSageMenu(std::move(name)), hero_(hero), visible_(visible) {}
+    SaveHero& Hero() { return Game().heroes.at(static_cast<std::size_t>(hero_)); }
+    virtual std::vector<Row> Fill() = 0;
+    virtual void Pick(int row);
+    virtual bool Ready() const { return selected_ >= 0; }
+    virtual void Confirm() = 0;
+    void Refresh();
+
+    int hero_, visible_, first_ = 0, selected_ = -1;
+    std::vector<Row> rows_;
+};
+
+class cSelectSpellMenu : public cSelectMenu {
+public:
+    explicit cSelectSpellMenu(int hero) : cSelectMenu("SelectSpellMenu", hero) {}
+    void OnOpen() override;  // 0x001482c0
+
+private:
+    std::vector<Row> Fill() override;
+    void Confirm() override;  // 0x00148e30
+};
+
+class cSelectMountMenu : public cSelectMenu {
+public:
+    explicit cSelectMountMenu(int hero) : cSelectMenu("SelectMountMenu", hero) {}
+
+private:
+    std::vector<Row> Fill() override;
+    void Confirm() override;  // 0x00142d90
+};
+
+class cSelectRuneMenu : public cSelectMenu {
+public:
+    explicit cSelectRuneMenu(int hero) : cSelectMenu("SelectRuneMenu", hero, 8) {}
+
+    const std::optional<RuneTable::Recipe>& Recipe() const { return recipe_; }
+
+private:
+    std::vector<Row> Fill() override;  // base, modifica, potenza in fila
+    void Pick(int row) override;
+    bool Ready() const override { return recipe_.has_value(); }
+    void Confirm() override;  // 0x00146830
+
+    std::array<int, 3> chosen_{-1, -1, -1};  // +0x6c: riga scelta per tipo
+    std::optional<RuneTable::Recipe> recipe_;
+};
+
+}  // namespace wargstone
