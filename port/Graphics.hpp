@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -36,6 +37,10 @@ public:
     // Ritaglio in pixel dell'immagine salvata; `mirror` la specchia, `angle` la ruota (gradi, senso orario).
     void Sheet(const std::string& path, const SDL_FRect& source, const SDL_FRect& target, bool mirror = false,
                float alpha = 1, double angle = 0);
+    // Un ritaglio (pixel logici) di una bitmap, colorato e ruotato.
+    void Tinted(const std::string& bitmap, SDL_FRect source, const SDL_FRect& target, SDL_Color tint, double angle);
+    // Una particella: la sua immagine colorata (0..1), sommata allo sfondo se `additive`.
+    void Glow(const std::string& path, const SDL_FRect& target, const std::array<float, 4>& colour, bool additive);
     // L'immagine intera stesa sul rettangolo (fondi).
     void Cover(const std::string& path, const SDL_FRect& target);
     void Frame(const SDL_FRect& area, SDL_Color colour);

@@ -50,6 +50,15 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     battle->scripts_.SetTexts(game.texts);
     Battle* self = battle.get();
     battle->scripts_.SetSound([self](const std::string& tag) { self->pending_sounds_.push_back(tag); });
+    battle->effects_ = std::make_unique<Effects>(data);
+    // [Ipotesi] il punto: il centro della casella o del ritratto.
+    battle->scripts_.SetEffect([self](const std::string& name, int x, int y) {
+        const std::pair<int, int> at =
+            y < 0 ? std::pair<int, int>{x == 0 ? 116 : 790, 131}
+                  : std::pair<int, int>{static_cast<int>(kGridX + (static_cast<float>(x) - 0.5f) * kCell),
+                                        static_cast<int>(kGridY + (static_cast<float>(y) - 0.5f) * kCell)};
+        self->pending_effects_.emplace_back(name, at);
+    });
     battle->hero_ = setup.Hero(hero.Setup());
     battle->monster_ = opponent(setup);
     if (!battle->hero_ || !battle->monster_) return nullptr;
@@ -109,6 +118,8 @@ void Battle::Record(BattleStep step) {
     pending_banner_.clear();
     frame.sounds = std::move(pending_sounds_);
     pending_sounds_.clear();
+    frame.effects = std::move(pending_effects_);
+    pending_effects_.clear();
     frames_.push_back(std::move(frame));
 }
 
@@ -138,6 +149,7 @@ void Battle::SoundsFor(const Frame& frame) {
 // Passa al fotogramma: avvia i movimenti fra il tabellone mostrato e il nuovo, e le scritte dei cambiamenti.
 void Battle::Show(const Frame& frame) {
     SoundsFor(frame);
+    for (const auto& [name, at] : frame.effects) effects_->Start(name, at.first, at.second);
     for (int side = 0; side < 2; ++side) {
         const int change = frame.fighters[side].life - shown_.fighters[side].life;
         if (change != 0) {
@@ -187,6 +199,7 @@ bool Battle::CountDown(double seconds) {
 
 void Battle::Update(double seconds) {
     clock_ += seconds;
+    effects_->Update(seconds);
     banner_time_ = std::max(0.0, banner_time_ - seconds);
     for (Floating& text : floating_) text.age += seconds;
     std::erase_if(floating_, [](const Floating& text) { return text.age > 1.6; });
@@ -332,6 +345,7 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, 1024, 768});
     DrawBoard(graphics, menu);
     for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
+    effects_->Draw(graphics);
     // [Ipotesi] segnalino del turno semplificato: un bordo sul ritratto di chi muove.
     graphics.Frame({shown_.current == 0 ? 55.f : 729.f, 70, 122, 122}, {255, 210, 60, 255});
     graphics.Text("font_button", game_.Text("[ENCOUNTER]"), 512, 618, kTextCenter);

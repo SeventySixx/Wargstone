@@ -859,6 +859,15 @@ int main(int argc, char** argv) {
                         campaign.PlayScene("Assets/CutScenes/" + key.substr(6) + ".xml");
                         continue;
                     }
+                    if (key.rfind("fx:", 0) == 0) {
+                        // L'effetto parte sul tabellone e sul ritratto nemico; la foto arriva dopo tre decimi.
+                        if (session.battle) {
+                            session.battle->ShowEffect(key.substr(3), 512, 396);
+                            session.battle->ShowEffect(key.substr(3), 790, 131);
+                            for (int i = 0; i < 15; ++i) update(0.02);
+                        }
+                        continue;
+                    }
                     handle(key);
                     settle();
                 }

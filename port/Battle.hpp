@@ -13,6 +13,7 @@
 
 #include "BattleLoop.hpp"
 #include "BattleSetup.hpp"
+#include "Effects.hpp"
 #include "Graphics.hpp"
 #include "cGemMovement.hpp"
 #include "menus/cGameMenu.hpp"
@@ -52,6 +53,8 @@ public:
     double time_left() const { return time_left_; }
     // Fa scorrere il conto quando tocca all'eroe; vero se è appena scaduto e il turno è passato.
     bool CountDown(double seconds);
+    // Per le prove senza finestra.
+    void ShowEffect(const std::string& name, int x, int y) { effects_->Start(name, x, y); }
     void SetBoss(bool boss) { boss_ = boss; }
     float LifeFraction(int side) const {
         const Combatant& c = shown_.fighters[side];
@@ -72,6 +75,7 @@ private:
         Action action;
         std::string banner;
         std::vector<std::string> sounds;
+        std::vector<std::pair<std::string, std::pair<int, int>>> effects;  // nome e punto dello schermo
     };
     struct Floating {
         std::string text, font;
@@ -107,6 +111,8 @@ private:
     Action last_action_;
     std::function<void(const std::string&)> sound_;
     std::vector<std::string> pending_sounds_;
+    std::vector<std::pair<std::string, std::pair<int, int>>> pending_effects_;
+    std::unique_ptr<Effects> effects_;
     int turn_owner_ = -1;
     double landing_ = 0;  // per non sovrapporre i tonfi delle gemme
     bool boss_ = false;
