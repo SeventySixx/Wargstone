@@ -35,6 +35,23 @@ void WriteText(std::uint8_t* data, std::size_t characters, const std::u16string&
 
 }  // namespace
 
+std::int32_t BattleScore(const ScoreFighter& hero, const std::vector<ScoreFighter>& enemies, const ScoreBattle& battle) {
+    if (!battle.won) return std::max(500 - (hero.max_life - hero.life) + battle.steps * 25, 1);
+    int score = (100 - battle.rounds) * 15 + 1000 + battle.steps * 250 - 4 * (hero.max_life - hero.life);
+    const bool light = battle.mode == 4;
+    for (const ScoreFighter& enemy : enemies) {
+        score += enemy.spells * (light ? 10 : 100) + (enemy.level - hero.level) * (light ? 25 : 250) +
+                 (enemy.max_life - hero.max_life) * 3 + enemy.level * (light ? 10 : 100);
+        if (hero.level < enemy.level) score += 150;
+        if (enemy.level < hero.level) score -= 150;
+    }
+    if (!light) {
+        if (battle.difficulty == 0) score /= 3;
+        if (battle.difficulty == 1) score = score * 2 / 3;
+    }
+    return std::clamp(score, 1, 9999);
+}
+
 bool cHiScoreTable::Qualifies(std::int32_t score) const {
     return entries_.size() < kEntries || entries_.back().score < score;
 }
