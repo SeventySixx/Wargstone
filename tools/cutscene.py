@@ -7,7 +7,8 @@ Uso: py -3.11 tools/cutscene.py Chap1_Intro TEMPO_MS [--out FILE]   (scrive anal
 `Image` (ritaglio di una bitmap); `Display image start duration [x y width height]` con `Key parameter value time` che
 interpolano linearmente (`alpha`, `x`, `y`...). Il testo (`CutScene`) ha il carattere `font`, il centro del testo
 (`textx`, `texty`) e righe `Text time`, che restano fino alla successiva. Le bitmap hanno 1024x1024 logici, il file estratto
-è a metà ([Verificato] 512x512). [Da chiarire] la posizione e le misure di `Display` senza x/y (l'icona 50x48 di fine scena).
+è a metà ([Verificato] 512x512). Un `Display` senza x/y sta a (0, 0) dell'area; senza misure ha quelle dell'immagine ([Letto] 0x001e2ca8).
+L'icona di fine scena (`Image 0`) non è ridisegnata. Le regole complete sono in `decomp/cCutScene`.
 """
 import re
 import sys
@@ -65,7 +66,7 @@ def render(name, time_ms):
     shown = [t for when, t in lines if int(when) <= time_ms]
     if shown:
         words, rows = shown[-1].strip().split(), [""]
-        for word in words:  # [Ipotesi] larghezza di 800 pixel: nella cattura la riga più lunga misura ~760
+        for word in words:  # [Letto] 0x001e0430: larghezza di 800
             trial = (rows[-1] + " " + word).strip()
             if battle.measure(trial, "font_system") > 800:
                 rows.append(word)
