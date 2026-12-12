@@ -50,7 +50,7 @@ cCaptureMenu::cCaptureMenu(int hero, std::string monster, CapturePuzzle& puzzle,
       hero_(hero), monster_(std::move(monster)) {}
 
 void cCaptureMenu::Refresh() {
-    SetText("str_name0", Game().heroes.at(static_cast<std::size_t>(hero_)).name);
+    SetText("str_name0", Utf8(Game().heroes.at(static_cast<std::size_t>(hero_)).name));
     SetText("str_name1", Game().Text("[MONSTER_" + monster_ + "_NAME]"));
 }
 
@@ -73,6 +73,6 @@ cItemGameMenu::cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::
                   std::move(finished)),
       item_name_(std::move(item_name)) {}
 
-void cItemGameMenu::Refresh() { SetText("str_name1", item_name_); }
+void cItemGameMenu::Refresh() { SetText("str_name1", Utf8(item_name_)); }
 
 }  // namespace wargstone
