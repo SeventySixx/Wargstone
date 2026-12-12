@@ -209,10 +209,10 @@ def campaign_map(server, html, x, y, width, height):
     html.append("</div>")
 
 
-def current_hero(server):
+def current_hero(server, player=0):
     """[Letto] 0x001a1920 e 0x0016e5a0: la chiave in *0x002fa648 nella mappa del singleton 0x002f5ad0 (+4 testa; nodi:
     +8 sinistra, +0xc destra, +0x10 chiave, +0x14 personaggio)."""
-    key = server.word(0x2FA648)
+    key = server.word(0x2FA648 + 4 * player)  # [Letto] 0x001a1920: chiave del giocatore `player` (0..4)
     node = server.word(server.word(server.word(0x2F5AD0) + 4) + 4)
     while node:
         other = server.word(node + 0x10)

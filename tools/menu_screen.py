@@ -113,9 +113,9 @@ def blit(html, bitmap, source, x, y, width, height=None, opacity=1.0):
     stretched(html, url, source, (total_w, total_h), x, y, width, height or width, opacity)
 
 
-def hero_header(server, html, x, y, width=None, height=None):
+def hero_header(server, html, x, y, width=None, height=None, player=0):
     """[Letto] 0x001a19e0 (`img_small_hero`): nome, ritratto, classe, livello, oro, esperienza e soglia seguente."""
-    hero = current_hero(server)
+    hero = current_hero(server, player)
     if not hero:
         return
     word = lambda offset: server.word(hero + offset)
@@ -142,13 +142,13 @@ def hero_header(server, html, x, y, width=None, height=None):
                     "right", "font_small_dark")
 
 
-def hero_sheet(server, html, x, y, width, height):
+def hero_sheet(server, html, x, y, width, height, player=0):
     """[Letto] 0x001a20d0 (`img_large_hero`): l'intestazione, le sette abilità e battaglie e vittorie. [Ipotesi] i
     valori sono quelli base (+0x34): il gioco li passa da un metodo che può aggiungere bonus (0x001868e0)."""
-    hero = current_hero(server)
+    hero = current_hero(server, player)
     if not hero:
         return
-    hero_header(server, html, x, y)
+    hero_header(server, html, x, y, player=player)
     skills = struct.unpack("<7i", server.read(hero + 0x34, 28))
     keys = ("EARTHMASTERY", "FIREMASTERY", "AIRMASTERY", "WATERMASTERY", "BATTLE", "CUNNING", "MORALE")
     rows = (157, 177, 197, 217, 242, 262, 282)
@@ -750,6 +750,7 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_gamechar1": lambda server, html, *_: battle.panel(server, html, 1, server.read(battle.record_address(server, 1), 0xA8)),
                  "img_getquestlist": quest_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
+                 "img_large_hero2": lambda server, html, x, y, w, h: hero_sheet(server, html, x, y, w, h, 1),
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
                  "img_questpic": quest_box,
                  "img_psys": lambda server, html, *_: battle.particles(server, html)}
