@@ -1,5 +1,6 @@
 #include "cMainMenu.hpp"
 
+#include "cConversationMenu.hpp"
 #include "cMessageMenu.hpp"
 #include "cOptionsMenu.hpp"
 #include "cVictoryMenu.hpp"
@@ -24,7 +25,7 @@ void cMainMenu::OnCommand(int id) {
                 stack.Open(std::make_unique<cMessageMenu>("[BLANK]", "[ERROR_NOHERO1]"));
             } else {
                 Close();
-                stack.Ask({MenuRequest::Kind::OpenScreen, -1, "MultiplayerMenu"});
+                stack.Open(std::make_unique<cHeadToHeadMenu>());  // [Verificata] su PS2 la sfida a due
             }
             break;
         case 0:

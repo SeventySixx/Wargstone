@@ -1,0 +1,102 @@
+#include "cConversationMenu.hpp"
+
+#include <algorithm>
+
+namespace wargstone {
+
+void cConversationMenu::OnOpen() {
+    conversation_.Start(male_, young_);
+    if (!Step()) Finish();
+}
+
+bool cConversationMenu::Step() {
+    while (const ConversationAction* action = conversation_.Next()) {
+        if (action->kind == ConversationActionKind::Talk) {
+            line_ = Game().Text(action->text);
+            speaker_ = action->character;
+            SetText("str_help", line_);
+            return true;
+        }
+        if (action->kind == ConversationActionKind::ScriptCall && call_) call_(action->object, action->function);
+        if (action->kind == ConversationActionKind::End) break;
+    }
+    return false;
+}
+
+void cConversationMenu::Finish() {
+    const auto done = done_;
+    Close();
+    if (done) done();
+}
+
+void cConversationMenu::Advance() {
+    if (!Step()) Finish();
+}
+
+void cConversationMenu::OnCommand(int id) {
+    if (id != 10) return;
+    // [Ipotesi] saltando, le chiamate agli script rimaste vengono comunque eseguite.
+    while (Step()) {}
+    Finish();
+}
+
+void cSmallMessageMenu::OnOpen() {
+    SetText("str_heading", Game().Text(heading_));
+    SetText("str_message", Game().Text(text_));
+}
+
+void cSmallMessageMenu::OnCommand(int id) {
+    if (id != 0) return;
+    const auto done = done_;
+    Close();
+    if (done) done();
+}
+
+void cHeadToHeadMenu::OnOpen() {
+    const int heroes = static_cast<int>(Game().heroes.size());
+    hero_[1] = heroes > 1 ? 1 : -1;
+    SetText("str_help", Game().Text("[MP_HELP_H2H]"));
+    std::vector<std::string> limits;
+    for (int i = 0; i < 5; ++i) limits.push_back("[TIMELIMIT" + std::to_string(i) + "]");
+    SetItems("drop_timelimit", limits, Game().time_limit);
+    SetItems("drop_handicap", {"[OFF]", "[ON]"}, handicap_ ? 1 : 0);
+    Refresh();
+}
+
+void cHeadToHeadMenu::Refresh() {
+    for (int player = 0; player < 2; ++player) {
+        const std::string n = std::to_string(player + 1);
+        const bool chosen = hero_[player] >= 0 && hero_[player] < static_cast<int>(Game().heroes.size());
+        SetText("str_startbutt" + n,
+                chosen ? Utf8(Game().heroes[static_cast<std::size_t>(hero_[player])].name) : "");
+    }
+    Show("str_plr2nohero", hero_[1] < 0);
+    Enable("gp_done", hero_[0] >= 0 && hero_[1] >= 0);
+}
+
+void cHeadToHeadMenu::NextHero(int player, int direction) {
+    const int heroes = static_cast<int>(Game().heroes.size());
+    if (player < 0 || player > 1 || heroes < 2 || hero_[player] < 0) return;
+    // I due giocatori non possono usare lo stesso eroe.
+    do {
+        hero_[player] = (hero_[player] + direction + heroes) % heroes;
+    } while (hero_[player] == hero_[1 - player]);
+    Refresh();
+}
+
+void cHeadToHeadMenu::OnSelect(int, int index) {
+    if (const Widget* drop = Layout().Find("drop_handicap")) handicap_ = drop->selection == 1;
+    if (const Widget* drop = Layout().Find("drop_timelimit")) {
+        if (drop->selection == index) Game().time_limit = std::clamp(index, 0, 4);
+    }
+}
+
+void cHeadToHeadMenu::OnCommand(int id) {
+    if (id == 999) {
+        Close();
+    } else if (id == 0 && hero_[0] >= 0 && hero_[1] >= 0) {
+        Stack().Ask({MenuRequest::Kind::StartDuel, hero_[0], "", false, hero_[1]});
+    }
+}
+
+}  // namespace wargstone

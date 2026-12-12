@@ -6,6 +6,7 @@
 #include "menus/cChooseOpponentMenu.hpp"
 #include "menus/cCityMenu.hpp"
 #include "menus/cCompanionMenu.hpp"
+#include "menus/cConversationMenu.hpp"
 #include "menus/cCreateHeroMenu.hpp"
 #include "menus/cGameMenu.hpp"
 #include "menus/cGetQuestMenu.hpp"
@@ -498,6 +499,26 @@ void Puzzles(const std::string& folder) {
     CHECK(result == 0 && stack.size() == 0);
 }
 
+void DialogueAndDuel(const std::string& folder) {
+    MenuGame game;
+    game.heroes = {SaveHero{}, SaveHero{}, SaveHero{}};
+    cMenuStack stack(game, LoadFrom(folder));
+    XmlElement talk;
+    cConversation empty;
+    bool done = false;
+    stack.Open(std::make_unique<cConversationMenu>(empty, true, true, cConversationMenu::ScriptCall{},
+                                                   [&] { done = true; }));
+    CHECK(done && stack.size() == 0);
+    stack.Open(std::make_unique<cHeadToHeadMenu>());
+    auto* duel = dynamic_cast<cHeadToHeadMenu*>(stack.Top());
+    CHECK(duel && duel->HeroOf(1) == 1);
+    duel->NextHero(1, -1);
+    CHECK(duel->HeroOf(1) == 2);  // il primo è già preso
+    stack.Press("gp_done");
+    const auto requests = stack.TakeRequests();
+    CHECK(requests.size() == 1 && requests[0].hero == 0 && requests[0].opponent == 2);
+}
+
 }  // namespace
 
 int main() {
@@ -518,6 +539,7 @@ int main() {
     Map(folder);
     BattleScreen(folder);
     Puzzles(folder);
+    DialogueAndDuel(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }
