@@ -24,7 +24,7 @@ void cGameMenu::Play(const Action& action) {
 }
 
 void cGameMenu::PlayEnemy() {
-    if (!battle_.Over() && battle_.Current() == 1) Play(battle_.Suggest());
+    if (!battle_.Over() && !battle_.Duel() && battle_.Current() == 1) Play(battle_.Suggest());
 }
 
 void cGameMenu::PlayHero() {

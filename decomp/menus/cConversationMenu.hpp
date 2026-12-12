@@ -60,6 +60,7 @@ private:
 class cHeadToHeadMenu : public cSageMenu {
 public:
     cHeadToHeadMenu() : cSageMenu("HeadToHeadMenu") {}
+    int Hero(int player) const { return hero_[player]; }
     void OnOpen() override;                     // 0x0011d490
     void OnCommand(int id) override;            // 0x0011d9f8
     void OnSelect(int id, int index) override;  // id delle due tendine

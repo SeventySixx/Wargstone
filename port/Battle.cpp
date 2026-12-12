@@ -104,8 +104,15 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     return battle;
 }
 
+void Battle::SetDuel(const SaveHero& other, const std::string& class_name) {
+    duel_ = true;
+    names_[1] = Utf8(other.name);
+    second_class_ = class_name;
+    portraits_[1] = Utf8(other.portrait);
+}
+
 SpellInput Battle::InputOf(int slot) const {
-    const Spell* spell = spells_.Find(hero_->spells.at(static_cast<std::size_t>(slot)));
+    const Spell* spell = spells_.Find(Mover().spells.at(static_cast<std::size_t>(slot)));
     return spell ? spell->input : SpellInput::None;
 }
 
@@ -249,7 +256,7 @@ void Battle::Show(const Frame& frame) {
 bool Battle::CountDown(double seconds) {
     if (turn_seconds_ <= 0) return false;
     // Durante le animazioni e il turno del mostro il conto è fermo, e riparte da capo al turno successivo.
-    if (Busy() || loop_->Over() || loop_->Current() != 0) {
+    if (Busy() || loop_->Over() || (loop_->Current() != 0 && !duel_)) {
         time_left_ = turn_seconds_;
         return false;
     }
@@ -304,8 +311,9 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
         return game_.texts ? game_.texts->FormatInt("[LEVEL_N]", value) : std::to_string(value);
     };
     text(names_[side], tx, y - 3, align, "font_system");
-    if (side == 0) text(class_name_, tx, y + 30, align);
-    text(level(c.level), tx, y + (side == 0 ? 55 : 35), align);
+    const std::string& class_name = side == 0 ? class_name_ : second_class_;
+    if (!class_name.empty()) text(class_name, tx, y + 30, align);
+    text(level(c.level), tx, y + (class_name.empty() ? 35 : 55), align);
     if (!portraits_[side].empty()) {
         graphics.Sheet(portraits_[side], {0, 0, 256, 256}, {x + 6, y + 21, 120, 120}, side == 1);
     }
@@ -361,7 +369,7 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
         const std::array<int, 4> cost = SpellCost(c, *spell);
         const float row_x = x + 12, row_y = y + 322 + 50 * static_cast<float>(slot);
         const int left = slot < c.spell_cooldown.size() ? c.spell_cooldown[slot] : 0;
-        const bool ready = side == 0 && shown_.current == 0 && left <= 0 && CanPay(c, cost);
+        const bool ready = (side == 0 || duel_) && shown_.current == side && left <= 0 && CanPay(c, cost);
         graphics.Sheet(kDialogs, {95, ready ? 302.f : 378.f, 178, 37}, {row_x, row_y, 228, 42}, false,
                        left > 0 ? 0.25f : 1);
         text(SpellName(spell->code), x + 126, row_y - 4, kTextCenter, "font_system");
@@ -390,10 +398,11 @@ void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
             graphics.Sheet(kGems, source, {left, top, drawn, drawn});
         }
     }
-    if (!menu || Busy() || shown_.current != 0) return;
+    if (!menu || Busy() || (shown_.current != 0 && !duel_)) return;
     using Mode = cGameMenu::Mode;
     if (menu->mode() == Mode::Spells || menu->mode() == Mode::EnemySpells) {
-        const float px = menu->mode() == Mode::Spells ? 62 : 736;
+        // «I miei incantesimi» sono quelli di chi muove.
+        const float px = (menu->mode() == Mode::Spells) == (MoverSide() == 0) ? 62 : 736;
         graphics.Frame({px, 372 + 50.f * menu->slot(), 228, 42}, {255, 255, 255, 255});
         return;
     }
@@ -421,7 +430,7 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     // La descrizione dell'incantesimo scelto nella lista. [Ipotesi] il riquadro è nostro.
     using Mode = cGameMenu::Mode;
     if (!menu || !menu->help() || (menu->mode() != Mode::Spells && menu->mode() != Mode::EnemySpells)) return;
-    const Combatant& owner = shown_.fighters[menu->mode() == Mode::Spells ? 0 : 1];
+    const Combatant& owner = shown_.fighters[menu->mode() == Mode::Spells ? MoverSide() : 1 - MoverSide()];
     if (menu->slot() >= static_cast<int>(owner.spells.size())) return;
     const std::string& code = owner.spells[static_cast<std::size_t>(menu->slot())];
     graphics.Fill({312, 296, 400, 180}, {20, 14, 10, 240});
