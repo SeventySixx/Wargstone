@@ -2,6 +2,8 @@
 
 #include <filesystem>
 
+#include "HeroProgress.hpp"
+
 namespace wargstone {
 
 BattleSetup::BattleSetup(ScriptHost& scripts, SpellTable& spells, std::string data_dir, std::string script_dir)
@@ -125,6 +127,26 @@ std::optional<Combatant> BattleSetup::Hero(const HeroSetup& hero) {
     if (mount && !mount->mount.spell.empty() && !AddSpell(combatant, mount->mount.spell)) return std::nullopt;
     StartBattleStats(combatant, hero.state.base_life, profession->life_per_level);
     return combatant;
+}
+
+bool BattleSetup::Handicap(Combatant& first, const HeroSetup& first_hero, Combatant& second,
+                           const HeroSetup& second_hero) {
+    const auto a = LoadProfessionData(data_ + "/Professions/" + first_hero.profession + ".xml");
+    const auto b = LoadProfessionData(data_ + "/Professions/" + second_hero.profession + ".xml");
+    if (!a || !b) return false;
+    const auto bonus = wargstone::Handicap({HandicapHero{first_hero.state.level, first_hero.state.skills, &*a},
+                                            HandicapHero{second_hero.state.level, second_hero.state.skills, &*b}});
+    const auto apply = [](Combatant& combatant, const HandicapBonus& extra, const HeroSetup& hero,
+                          const ProfessionData& profession) {
+        for (std::size_t k = 0; k < 7; ++k) combatant.skill_bonus[k] += extra.skills[k];
+        StartBattleStats(combatant, hero.state.base_life, profession.life_per_level);
+        // [Letta] 0x001636d8: la vita in più (+0xa4) si somma dopo, a massima e attuale.
+        combatant.max_life += extra.life;
+        combatant.life += extra.life;
+    };
+    apply(first, bonus[0], first_hero, *a);
+    apply(second, bonus[1], second_hero, *b);
+    return true;
 }
 
 }  // namespace wargstone

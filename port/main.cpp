@@ -465,14 +465,15 @@ int main(int argc, char** argv) {
             };
             // La battaglia prende il posto delle schermate.
             const auto begin_fight = [&](int index, const std::string& monster, const port::Battle::Opponent& opponent,
-                                         const std::string& name, std::function<void(bool)> done) {
+                                         const std::string& name, std::function<void(bool)> done,
+                                         const SaveHero* handicap = nullptr) {
                 if (index < 0 || index >= static_cast<int>(data->game.heroes.size())) return;
                 const SaveHero& hero = data->game.heroes[static_cast<std::size_t>(index)];
                 close_all();
                 session = {};
                 session.hero = index;
                 session.done = std::move(done);
-                session.battle = port::Battle::Create(data_folder, data->game, hero, monster, opponent, name, seed++);
+                session.battle = port::Battle::Create(data_folder, data->game, hero, monster, opponent, name, seed++, handicap);
                 if (!session.battle) {
                     SDL_Log("battaglia non preparata: %s", monster.c_str());
                     open_single();
@@ -691,7 +692,7 @@ int main(int argc, char** argv) {
                                         if (rival) rival->index = 1;
                                         return rival;
                                     },
-                                    Utf8(other.name), {});
+                                    Utf8(other.name), {}, request.scale ? &other : nullptr);  // scale = handicap
                         if (session.battle) {
                             session.rival = second;
                             session.battle->SetDuel(other, data->game.Text("[PROF_" + other.profession + "_NAME]"));
@@ -786,6 +787,18 @@ int main(int argc, char** argv) {
                     if (widget && widget->enabled && !widget->items.empty() &&
                         (widget->kind == WidgetKind::Droplist || widget->kind == WidgetKind::GamepadDroplist)) {
                         drop = {widget->name, std::max(widget->selection, 0)};
+                        audio.Play("snd_buttdown");
+                        return;
+                    }
+                }
+                // Le tendine da pad hanno un tasto proprio (i grilletti).
+                if (cSageMenu* top = stack.Top()) {
+                    for (const Widget& widget : top->Layout().Widgets()) {
+                        if (widget.kind != WidgetKind::GamepadDroplist || !widget.visible || !widget.enabled ||
+                            widget.items.empty() || widget.Attribute("gp_button") != key) {
+                            continue;
+                        }
+                        drop = {widget.name, std::max(widget.selection, 0)};
                         audio.Play("snd_buttdown");
                         return;
                     }

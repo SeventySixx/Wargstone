@@ -41,7 +41,7 @@ Battle::Battle(const MenuGame& game, std::uint32_t seed) : game_(game), dice_(se
 
 std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const MenuGame& game, const SaveHero& hero,
                                        const std::string& monster, const Opponent& opponent, const std::string& name,
-                                       std::uint32_t seed) {
+                                       std::uint32_t seed, const SaveHero* handicap) {
     std::unique_ptr<Battle> battle(new Battle(game, seed));
     const std::filesystem::path assets = data / "pak/Assets";
     BattleSetup setup(battle->scripts_, battle->spells_, assets.generic_string(),
@@ -81,6 +81,7 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     battle->hero_ = setup.Hero(hero.Setup());
     battle->monster_ = opponent(setup);
     if (!battle->hero_ || !battle->monster_) return nullptr;
+    if (handicap && !setup.Handicap(*battle->hero_, hero.Setup(), *battle->monster_, handicap->Setup())) return nullptr;
     battle->monster_code_ = monster;
     battle->names_[0] = Utf8(hero.name);
     battle->names_[1] = name.empty() ? game.Text("[MONSTER_" + monster + "_NAME]") : name;
