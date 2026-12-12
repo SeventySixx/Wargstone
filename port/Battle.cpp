@@ -51,6 +51,16 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     Battle* self = battle.get();
     battle->scripts_.SetSound([self](const std::string& tag) { self->pending_sounds_.push_back(tag); });
     battle->effects_ = std::make_unique<Effects>(data);
+    // [Ipotesi] i punti: il centro della casella o del ritratto.
+    battle->scripts_.SetScreenPoints(
+        [](int x, int y) {
+            return ScriptHost::Point{static_cast<int>(kGridX + (static_cast<float>(x) - 0.5f) * kCell),
+                                     static_cast<int>(kGridY + (static_cast<float>(y) - 0.5f) * kCell)};
+        },
+        [](int index) { return ScriptHost::Point{index == 0 ? 116 : 790, 131}; });
+    battle->scripts_.SetLightning([self](ScriptHost::Point from, ScriptHost::Point to, float seconds) {
+        self->pending_bolts_.push_back({from, to, seconds});
+    });
     battle->scripts_.SetMessage([self](const std::string& text, int target, int colour) {
         static const char* const kFonts[7] = {"font_msg_red",    "font_msg_yellow", "font_msg_green", "font_msg_cyan",
                                               "font_msg_purple", "font_msg_orange", "font_msg_white"};
@@ -128,6 +138,8 @@ void Battle::Record(BattleStep step) {
     frame.sounds = std::move(pending_sounds_);
     pending_sounds_.clear();
     frame.messages = std::move(pending_messages_);
+    frame.bolts = std::move(pending_bolts_);
+    pending_bolts_.clear();
     pending_messages_.clear();
     frame.effects = std::move(pending_effects_);
     pending_effects_.clear();
@@ -161,6 +173,9 @@ void Battle::SoundsFor(const Frame& frame) {
 void Battle::Show(const Frame& frame) {
     SoundsFor(frame);
     floating_.insert(floating_.end(), frame.messages.begin(), frame.messages.end());
+    for (const auto& bolt : frame.bolts) {
+        effects_->Lightning(bolt.from.first, bolt.from.second, bolt.to.first, bolt.to.second, bolt.seconds);
+    }
     for (const auto& [name, at] : frame.effects) effects_->Start(name, at.first, at.second);
     for (int side = 0; side < 2; ++side) {
         const int change = frame.fighters[side].life - shown_.fighters[side].life;

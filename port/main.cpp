@@ -915,6 +915,14 @@ int main(int argc, char** argv) {
                         campaign.PlayScene("Assets/CutScenes/" + key.substr(6) + ".xml");
                         continue;
                     }
+                    if (key == "bolt") {
+                        if (session.battle) {
+                            session.battle->ShowLightning(116, 131, 790, 131);
+                            session.battle->ShowLightning(487, 221, 487, 571);
+                            for (int i = 0; i < 8; ++i) update(0.02);
+                        }
+                        continue;
+                    }
                     if (key.rfind("fx:", 0) == 0) {
                         // L'effetto parte sul tabellone e sul ritratto nemico; la foto arriva dopo tre decimi.
                         if (session.battle) {
