@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 import battle_screen as battle
+import credits
 from map_draw import asset_picture, campaign_map, current_hero, piece, quest_box, translate
 from pcsx2_watch_gold import DebugServer
 from xml_binary import load, to_text
@@ -752,7 +753,7 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_large_hero2": lambda server, html, x, y, w, h: hero_sheet(server, html, x, y, w, h, 1),
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": campaign_map,
-                 "img_questpic": quest_box,
+                 "img_questpic": quest_box, "img_credits": credits.draw,
                  "img_psys": lambda server, html, *_: battle.particles(server, html)}
 
 
