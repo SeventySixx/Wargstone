@@ -32,11 +32,12 @@ struct MenuRequest {
     enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned,
                       ChosenBattle, CaptureBattle,
                       StudySpell, TrainMount, ForgeItem,
-                      Travel, Siege, QuestStep, SeekRune, AbandonBattle };
+                      Travel, Siege, QuestStep, SeekRune, AbandonBattle, StartDuel };
     Kind kind;
     int hero = -1;
     std::string screen{};  // schermata, missione o mostro
-    bool scale = false;    // avversario al livello dell'eroe
+    bool scale = false;   // avversario al livello dell'eroe
+    int opponent = -1;    // StartDuel: l'eroe del secondo giocatore
 };
 
 // Quello che lo script di una missione sa dire di sé.
