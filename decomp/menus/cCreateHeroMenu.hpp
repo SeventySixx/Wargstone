@@ -18,6 +18,8 @@ public:
     // Il nome scritto con la tastiera a video (richiesta `OpenScreen`, "Keyboard").
     void SetName(const std::u16string& name);
     const std::u16string& HeroName() const { return name_; }
+    // Il file del ritratto scelto (bitmap `bmp_portraits`), o vuoto.
+    std::string PortraitFile() const;
 
 private:
     void Refresh();  // 0x0010bab8

@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -27,6 +28,18 @@ public:
 
     void Draw(const DrawImage& image);
     void Draw(const DrawText& text);
+
+    // Primitive per le grafiche disegnate dal programma; i ritagli sono in pixel logici.
+    void Blit(const std::string& bitmap, SDL_FRect source, const SDL_FRect& target);
+    // Un'immagine scelta dal programma, col percorso del gioco (`Assets\\...\\nome.png`), larga 256 punti logici.
+    void Picture(const std::string& path, SDL_FRect source, const SDL_FRect& target);
+    // Riga singola con il punto di allineamento in (x, y); `flags` sono quelli di TextFlag.
+    void Text(const std::string& font, const std::string& text, int x, int y, int flags = kTextLeft);
+    // Il file di una bitmap che il programma sostituisce (ritratti, fondi).
+    void SetBitmap(const std::string& name, const std::string& path) { bitmaps_[name] = path; }
+    // Chi disegna le grafiche del programma (`UserGraphic`): vero se l'ha disegnata.
+    using UserDraw = std::function<bool(const std::string& tag, const SDL_FRect& target)>;
+    void SetUserDraw(UserDraw draw) { user_draw_ = std::move(draw); }
 
     int Width(const std::string& font, const std::string& text) const override;
     int LineHeight(const std::string& font) const override;
@@ -54,6 +67,7 @@ private:
 
     const Texture* LoadTexture(const std::filesystem::path& file);
     const Texture* Bitmap(const std::string& name, int& scale);
+    const Texture* GameFile(std::string path);
     bool LoadFonts(const std::filesystem::path& file);
     const Glyph* FindGlyph(const Font& font, char32_t code) const;
     void Missing(const std::string& what);
@@ -67,6 +81,7 @@ private:
     std::map<std::string, Image> images_;
     std::map<std::string, Font> fonts_;
     std::set<std::string> missing_;
+    UserDraw user_draw_;
     Uint64 now_ = 0, mist_start_ = 0;
     bool mist_drawn_ = false, mist_before_ = false;
 };
