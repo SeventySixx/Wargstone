@@ -15,7 +15,8 @@ target_compile_options(lua502 PRIVATE -w)
 
 add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp decomp/TurnOrder.cpp decomp/RuneTable.cpp decomp/Spells.cpp decomp/MonsterAI.cpp decomp/BinaryXml.cpp decomp/TextLibrary.cpp decomp/GameData.cpp decomp/BattleSetup.cpp decomp/BattleLoop.cpp decomp/HeroProgress.cpp decomp/HeroSave.cpp decomp/CapturePuzzle.cpp decomp/SpellStudy.cpp decomp/ForgePuzzle.cpp decomp/Quests.cpp decomp/QuestHost.cpp decomp/QuestWorld.cpp decomp/Shop.cpp decomp/RuneKeeper.cpp decomp/WorldMap.cpp decomp/CityMenu.cpp decomp/cSprite.cpp decomp/cSpecialEffect.cpp decomp/cParticleSystem.cpp decomp/cMusicManager.cpp decomp/cCutScene.cpp decomp/cMenu.cpp decomp/cGemMovement.cpp decomp/cConversation.cpp decomp/cHiScoreTable.cpp decomp/Citadel.cpp decomp/menus/cSageMenu.cpp decomp/menus/cMessageMenu.cpp
     decomp/menus/cMainMenu.cpp decomp/menus/cSinglePlayerMenu.cpp decomp/menus/cOptionsMenu.cpp
-    decomp/menus/cPauseMenu.cpp decomp/menus/cLevelUpMenu.cpp)
+    decomp/menus/cPauseMenu.cpp decomp/menus/cLevelUpMenu.cpp decomp/menus/cCityMenu.cpp
+    decomp/menus/cTavernMenu.cpp decomp/menus/cGetQuestMenu.cpp)
 target_link_libraries(wargstone_decomp PUBLIC lua502)
 target_include_directories(wargstone_decomp PUBLIC decomp)
 target_compile_options(wargstone_decomp PRIVATE -Wall -Wextra)

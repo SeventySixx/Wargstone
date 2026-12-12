@@ -2,9 +2,11 @@
 
 #include <algorithm>
 
+#include "cCityMenu.hpp"
 #include "cLevelUpMenu.hpp"
 #include "cMainMenu.hpp"
 #include "cMessageMenu.hpp"
+#include "cTavernMenu.hpp"
 
 namespace wargstone {
 
@@ -96,6 +98,7 @@ void cSinglePlayerMenu::OnCommand(int id) {
             MenuGame& now = Game();
             now.heroes.erase(now.heroes.begin() + hero);
             if (hero < static_cast<int>(now.damaged.size())) now.damaged.erase(now.damaged.begin() + hero);
+            if (hero < static_cast<int>(now.female.size())) now.female.erase(now.female.begin() + hero);
             Stack().Ask({MenuRequest::Kind::SaveHeroes});
             hero_ = -1;
             if (now.heroes.empty()) {
@@ -121,11 +124,11 @@ void cSinglePlayerMenu::OnCommand(int id) {
             Close();
             stack.Ask({MenuRequest::Kind::InstantBattle, hero});
             break;
-        case 3: screen("ShopMenu"); break;
+        case 3: stack.Open(std::make_unique<cShopMenu>(hero)); break;
         case 6: screen("ChooseOpponentMenu"); break;
         case 7:
             if (CanEnterCitadel(game.heroes[static_cast<std::size_t>(hero)])) {
-                screen("CityMenu");
+                stack.Open(std::make_unique<cCityMenu>(hero));
             } else {
                 stack.Open(std::make_unique<cMessageMenu>("[YOURCASTLE_ERR0]", "[YOURCASTLE_ERR1]"));
             }

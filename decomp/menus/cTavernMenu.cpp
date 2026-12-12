@@ -1,0 +1,137 @@
+#include "cTavernMenu.hpp"
+
+#include <algorithm>
+
+#include "cMessageMenu.hpp"
+
+namespace wargstone {
+
+namespace {
+
+int Scrolled(int first, std::size_t count, int rows) {
+    return std::clamp(first, 0, std::max(0, static_cast<int>(count) - rows));
+}
+
+}  // namespace
+
+void cTavernMenu::OnOpen() {
+    Show("butt_done", false);
+    Show("butt_help", false);
+    Refresh();
+}
+
+void cTavernMenu::Refresh() {
+    const SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
+    rows_.clear();
+    if (Game().rumors && Game().map) rows_ = RumorsAt(hero, *Game().rumors, *Game().map, place_);
+    std::stable_sort(rows_.begin(), rows_.end(), [](const Rumor* a, const Rumor* b) { return a->cost < b->cost; });
+    first_ = Scrolled(first_, rows_.size(), kRows);
+    SetText("str_gold", Format("[YOUHAVEGOLD]", hero.gold));
+    SetText("str_norumors", Game().Text("[NORUMORS]"));
+    Show("str_norumors", rows_.empty());
+    Show("sbar_list", static_cast<int>(rows_.size()) > kRows);
+    for (int i = 0; i < kRows; ++i) {
+        const std::string button = "butt_buy" + std::to_string(i);
+        const std::size_t row = static_cast<std::size_t>(first_ + i);
+        Show(button, row < rows_.size());
+        if (row >= rows_.size()) continue;
+        SetText(button, Game().Text("[RUMOR_" + rows_[row]->code + "_NAME]"));
+        Enable(button, hero.gold >= rows_[row]->cost);
+    }
+}
+
+void cTavernMenu::OnSelect(int id, int index) {
+    if (id != 50) return;
+    first_ = index;
+    Refresh();
+}
+
+void cTavernMenu::OnCommand(int id) {
+    if (id == 0) {
+        Close();
+        return;
+    }
+    const std::size_t row = static_cast<std::size_t>(first_ + id - 10);
+    if (id < 10 || id >= 10 + kRows || row >= rows_.size()) return;
+    const Rumor& rumor = *rows_[row];
+    if (!HearRumor(Game().heroes.at(static_cast<std::size_t>(hero_)), rumor)) return;
+    Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
+    const std::string code = rumor.code;
+    Refresh();
+    Stack().Open(std::make_unique<cMessageMenu>("[RUMOR_" + code + "_NAME]", "[RUMOR_" + code + "_DESC]",
+                                                std::function<void()>{}, "QuestMessageMenu"));
+}
+
+void cShopMenu::OnOpen() {
+    // [Verificato] col pad si usano i tasti, non i pulsanti a video.
+    for (const char* button : {"butt_done", "butt_mode", "butt_help"}) Show(button, false);
+    buying_ = true;
+    Stock();
+}
+
+void cShopMenu::Stock() {
+    const SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
+    rows_.clear();
+    if (Game().items) rows_ = buying_ ? ShopStock(hero, *Game().items) : ShopSales(hero, *Game().items);
+    first_ = 0;
+    Refresh();
+}
+
+void cShopMenu::Refresh() {
+    const SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
+    first_ = Scrolled(first_, rows_.size(), kRows);
+    SetText("str_title", Game().Text(buying_ ? "[BUYITEMS]" : "[SELLITEMS]"));
+    SetText("gp_mode", Game().Text(buying_ ? "[SELLITEMS_]" : "[BUYITEMS_]"));
+    SetText("gp_action", Game().Text(buying_ ? "[BUYSELECTED]" : "[SELLSELECTED]"));
+    SetText("str_gold", Format("[YOUHAVEGOLD]", hero.gold));
+    SetText("str_noitems", Game().Text(buying_ ? "[NOITEMS_BUY]" : "[NOITEMS_SELL]"));
+    Show("str_noitems", rows_.empty());
+    Show("sbar_list", static_cast<int>(rows_.size()) > kRows);
+    for (int i = 0; i < kRows; ++i) {
+        const std::string button = "butt_buy" + std::to_string(i);
+        const std::size_t row = static_cast<std::size_t>(first_ + i);
+        Show(button, row < rows_.size());
+        if (row >= rows_.size()) continue;
+        const ShopRow& entry = rows_[row];
+        if (entry.heading) {
+            Enable(button, false);
+            continue;
+        }
+        SetText(button, Game().Text("[ITEM_" + entry.code + "_NAME]"));
+        // [Letta] si compra se l'oro basta e l'eroe può usarlo; si vende sempre.
+        Enable(button, !buying_ || (entry.allowed && hero.gold >= entry.price));
+    }
+}
+
+void cShopMenu::OnSelect(int id, int index) {
+    if (id != 50) return;
+    first_ = index;
+    Refresh();
+}
+
+void cShopMenu::OnCommand(int id) {
+    if (id == 0) {
+        Close();
+    } else if (id == 1) {
+        buying_ = !buying_;
+        Stock();
+    } else if (id >= 10 && id < 10 + kRows) {
+        const std::size_t row = static_cast<std::size_t>(first_ + id - 10);
+        if (row >= rows_.size() || rows_[row].heading) return;
+        const ShopRow chosen = rows_[row];
+        Stack().Open(std::make_unique<cYesNoMenu>(
+            "[SHOP]", buying_ ? "[CONFIRM_BUY]" : "[CONFIRM_SELL]", [this, chosen](bool yes) {
+                if (!yes) return;
+                SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
+                const bool done = buying_ ? Buy(hero, chosen, *Game().items) : Sell(hero, chosen);
+                if (!done) return;
+                Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
+                const int first = first_;
+                Stock();
+                first_ = first;
+                Refresh();
+            }));
+    }
+}
+
+}  // namespace wargstone
