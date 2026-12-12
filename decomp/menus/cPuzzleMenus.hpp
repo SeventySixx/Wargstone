@@ -1,0 +1,72 @@
+// Le schermate dei tre giochi senza avversario: cCaptureMenu, cSpellGameMenu e cItemGameMenu (nomi originali, RTTI).
+#pragma once
+
+#include <functional>
+#include <string>
+
+#include "../CapturePuzzle.hpp"
+#include "../ForgePuzzle.hpp"
+#include "../SpellStudy.hpp"
+#include "cSageMenu.hpp"
+
+namespace wargstone {
+
+// Parte comune: cursore sulla griglia, gemma scelta, scambio e abbandono.
+class cPuzzleMenu : public cSageMenu {
+public:
+    struct Puzzle {
+        std::function<bool(int x1, int y1, int x2, int y2)> play;  // x 0..7, y 1..8
+        std::function<bool()> over, won;
+    };
+    void OnOpen() override;
+    void OnCommand(int id) override;  // 100: abbandona
+    void Confirm();                   // sceglie o lascia la gemma sotto il cursore
+    void Move(int dx, int dy);
+
+    int x() const { return x_; }
+    int y() const { return y_; }
+    bool selected() const { return selected_; }
+
+protected:
+    cPuzzleMenu(std::string name, Puzzle puzzle, std::function<void(bool won)> finished)
+        : cSageMenu(std::move(name)), puzzle_(std::move(puzzle)), finished_(std::move(finished)) {}
+    virtual void Refresh() {}
+
+private:
+    void Finish(bool won);
+
+    Puzzle puzzle_;
+    std::function<void(bool)> finished_;
+    int x_ = 3, y_ = 4;
+    bool selected_ = false, done_ = false;
+};
+
+class cCaptureMenu : public cPuzzleMenu {
+public:
+    cCaptureMenu(int hero, std::string monster, CapturePuzzle& puzzle, std::function<void(bool)> finished);
+
+private:
+    void Refresh() override;
+    int hero_;
+    std::string monster_;
+};
+
+class cSpellGameMenu : public cPuzzleMenu {
+public:
+    cSpellGameMenu(std::string spell, SpellStudy& study, std::function<void(bool)> finished);
+
+private:
+    void Refresh() override;
+    std::string spell_;
+};
+
+class cItemGameMenu : public cPuzzleMenu {
+public:
+    cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::function<void(bool)> finished);
+
+private:
+    void Refresh() override;
+    std::u16string item_name_;
+};
+
+}  // namespace wargstone
