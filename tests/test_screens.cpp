@@ -15,6 +15,7 @@
 #include "menus/cMainMenu.hpp"
 #include "menus/cMessageMenu.hpp"
 #include "menus/cNoticeMenus.hpp"
+#include "menus/cPuzzleMenus.hpp"
 #include "menus/cOptionsMenu.hpp"
 #include "menus/cPauseMenu.hpp"
 #include "menus/cSelectMenu.hpp"
@@ -479,6 +480,24 @@ void BattleScreen(const std::string& folder) {
     CHECK(!requests.empty() && requests.back().kind == MenuRequest::Kind::AbandonBattle && !finished);
 }
 
+void Puzzles(const std::string& folder) {
+    MenuGame game;
+    cMenuStack stack(game, LoadFrom(folder));
+    ForgePuzzle forge(5, 1);
+    int result = -1;
+    stack.Open(std::make_unique<cItemGameMenu>(u"x", forge, [&](bool won) { result = won; }));
+    auto* screen = dynamic_cast<cItemGameMenu*>(stack.Top());
+    CHECK(screen);
+    screen->Move(1, 0);
+    CHECK(screen->x() == 4 && !screen->selected());
+    screen->OnCommand(100);
+    stack.Press("butt_no");
+    CHECK(stack.Top() == screen && result == -1);
+    screen->OnCommand(100);
+    stack.Press("butt_yes");
+    CHECK(result == 0 && stack.size() == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -498,6 +517,7 @@ int main() {
     Notices(folder);
     Map(folder);
     BattleScreen(folder);
+    Puzzles(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }
