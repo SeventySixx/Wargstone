@@ -13,12 +13,16 @@ target_include_directories(lua502 PUBLIC ${LUA_DIR}/include PRIVATE ${LUA_DIR}/s
 target_compile_definitions(lua502 PUBLIC LUA_NUMBER=float [=[LUA_NUMBER_SCAN="%f"]=])
 target_compile_options(lua502 PRIVATE -w)
 
-add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp decomp/TurnOrder.cpp decomp/RuneTable.cpp decomp/Spells.cpp decomp/MonsterAI.cpp decomp/BinaryXml.cpp decomp/TextLibrary.cpp decomp/GameData.cpp decomp/BattleSetup.cpp decomp/BattleLoop.cpp decomp/HeroProgress.cpp decomp/HeroSave.cpp decomp/CapturePuzzle.cpp decomp/SpellStudy.cpp decomp/ForgePuzzle.cpp decomp/Quests.cpp decomp/QuestHost.cpp decomp/QuestWorld.cpp decomp/Shop.cpp decomp/RuneKeeper.cpp decomp/WorldMap.cpp decomp/CityMenu.cpp decomp/cSprite.cpp decomp/cSpecialEffect.cpp decomp/cParticleSystem.cpp decomp/cMusicManager.cpp decomp/cCutScene.cpp decomp/cMenu.cpp decomp/cGemMovement.cpp decomp/cConversation.cpp decomp/cHiScoreTable.cpp decomp/Citadel.cpp)
+add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp decomp/TurnOrder.cpp decomp/RuneTable.cpp decomp/Spells.cpp decomp/MonsterAI.cpp decomp/BinaryXml.cpp decomp/TextLibrary.cpp decomp/GameData.cpp decomp/BattleSetup.cpp decomp/BattleLoop.cpp decomp/HeroProgress.cpp decomp/HeroSave.cpp decomp/CapturePuzzle.cpp decomp/SpellStudy.cpp decomp/ForgePuzzle.cpp decomp/Quests.cpp decomp/QuestHost.cpp decomp/QuestWorld.cpp decomp/Shop.cpp decomp/RuneKeeper.cpp decomp/WorldMap.cpp decomp/CityMenu.cpp decomp/cSprite.cpp decomp/cSpecialEffect.cpp decomp/cParticleSystem.cpp decomp/cMusicManager.cpp decomp/cCutScene.cpp decomp/cMenu.cpp decomp/cGemMovement.cpp decomp/cConversation.cpp decomp/cHiScoreTable.cpp decomp/Citadel.cpp decomp/menus/cSageMenu.cpp decomp/menus/cMessageMenu.cpp
+    decomp/menus/cMainMenu.cpp decomp/menus/cSinglePlayerMenu.cpp)
 target_link_libraries(wargstone_decomp PUBLIC lua502)
 target_include_directories(wargstone_decomp PUBLIC decomp)
 target_compile_options(wargstone_decomp PRIVATE -Wall -Wextra)
 
 enable_testing()
+add_executable(test_screens tests/test_screens.cpp)
+target_link_libraries(test_screens PRIVATE wargstone_decomp)
+add_test(NAME screens COMMAND test_screens WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_executable(test_options tests/test_options.cpp)
 target_link_libraries(test_options PRIVATE wargstone_decomp)
 add_test(NAME options COMMAND test_options WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
