@@ -14,6 +14,11 @@ using namespace wargstone;
     } while (0)
 
 int main() {
+    // Sconfitta: 500 meno i danni subiti. Vittoria: a pari livello e vita, 10 giri, normale.
+    CHECK(BattleScore({1, 52, 0}, {}, {}) == 448);
+    CHECK(BattleScore({10, 100, 100}, {{10, 100, 100, 3}}, {true, 10}) == (1350 + 1000 + 300 + 1000) * 2 / 3);
+    CHECK(BattleScore({50, 500, 1}, {{1, 10, 0, 0}}, {true, 200, 0, 0, 0}) == 1);
+
     cHiScoreTable table;
     for (int i = 1; i <= 20; ++i) CHECK(table.Add({i * 10, u"Eroe", u"Mago", u"Ratto", u"01-01-26", i}));
     CHECK(table.Entries().size() == 20 && table.Entries().front().score == 200 && table.Entries().back().score == 10);
