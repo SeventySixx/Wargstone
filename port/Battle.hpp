@@ -22,10 +22,13 @@ namespace wargstone::port {
 
 class Battle : public BattleControl {
 public:
+    // Come si costruisce l'avversario (mostro qualunque, di missione, difensori di una città).
+    using Opponent = std::function<std::optional<Combatant>(BattleSetup&)>;
     // nullptr se i dati dei combattenti non si caricano.
+    // `monster` è il codice per nome, ritratto e conteggi; `name` sostituisce il nome se non è vuoto.
     static std::unique_ptr<Battle> Create(const std::filesystem::path& data, const MenuGame& game,
-                                          const SaveHero& hero, const std::string& monster, int level,
-                                          std::uint32_t seed);
+                                          const SaveHero& hero, const std::string& monster, const Opponent& opponent,
+                                          const std::string& name, std::uint32_t seed);
 
     bool Over() const override { return loop_->Over(); }
     int Current() const override { return loop_->Current(); }

@@ -139,6 +139,15 @@ void cMenuStack::Select(const std::string& widget, int index) {
     Collect();
 }
 
+void cMenuStack::Run(const std::function<void(cSageMenu&)>& action) {
+    cSageMenu* menu = Top();
+    if (!menu) return;
+    ++depth_;
+    action(*menu);
+    --depth_;
+    Collect();
+}
+
 void cMenuStack::Activate() {
     if (Top()) Press(Top()->focus_);
 }

@@ -1,0 +1,115 @@
+// La campagna: la mappa con il cursore, il menu del luogo, il viaggio con gli incontri, le missioni e gli assedi.
+// Le regole sono di `decomp/` (WorldMap, QuestWorld, QuestHost, Quests); qui il collegamento e il disegno.
+#pragma once
+
+#include <deque>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "Audio.hpp"
+#include "Battle.hpp"
+#include "Graphics.hpp"
+#include "QuestHost.hpp"
+#include "WorldMap.hpp"
+#include "cConversation.hpp"
+#include "menus/cSageMenu.hpp"
+
+namespace wargstone::port {
+
+class Campaign {
+public:
+    struct Program {
+        cMenuStack& stack;
+        MenuGame& game;
+        std::filesystem::path data;  // la cartella con pak/ e lua_src/
+        const WorldMap& map;
+        TextLibrary& texts;  // vi si aggiungono quelli di missioni e dialoghi
+        std::function<void()> save;
+        // Avvia una battaglia; a schermata di fine chiusa chiama `done` con l'esito.
+        std::function<void(int hero, const std::string& monster, Battle::Opponent opponent, const std::string& name,
+                           std::function<void(bool)> done)>
+            fight;
+    };
+
+    explicit Campaign(Program program);
+
+    bool active() const { return hero_ >= 0; }
+    void Start(int hero);  // «Missione»: apre la mappa
+    void Stop();           // uscita verso i menu
+    void Resume();         // dopo una battaglia, di nuovo sulla mappa
+
+    // Le richieste delle schermate che riguardano la campagna; falso se non è sua.
+    bool Handle(const MenuRequest& request);
+    // Tasti sulla mappa, sul menu del luogo e nei dialoghi; falso se vanno alle schermate.
+    bool Key(const std::string& key);
+    void Update(double seconds);
+    // Disegno sotto le schermate (mappa) e sopra (menu del luogo, dialogo).
+    void DrawMap(Graphics& graphics);
+    void DrawOverlay(Graphics& graphics);
+    // `img_questpic`: la data e le missioni in corso.
+    void DrawQuests(Graphics& graphics, const SDL_FRect& area);
+
+    QuestStatus Status(int hero, const std::string& quest);
+    std::string QuestAction(int hero, const std::string& place);
+
+private:
+    struct City {
+        int type = 0;
+    };
+
+    SaveHero& Hero() { return program_.game.heroes.at(static_cast<std::size_t>(hero_)); }
+    std::unique_ptr<QuestHost> Host(const std::string& code, int hero);  // caricato e con il suo stato
+    QuestContext Context(int hero) const;
+    void StoreState(QuestHost& host, const std::string& code);
+    void DropState(const std::string& code);
+    std::vector<std::string> ActiveQuests(const SaveHero& hero) const;
+    void Run(const std::string& code, const std::function<void(QuestHost&)>& event);
+    void Siege(const std::string& city);
+    void SeekRune(const std::string& place);
+    void Meet();  // il nemico che sbarra la strada
+    void Pump();                      // la prossima richiesta dello script o il prossimo tratto di viaggio
+    void Serve(const QuestRequest& request);
+    void Converse(const QuestRequest& request);
+    void Travel(const std::string& destination);
+    void Walk();
+    void Point(const std::string& place);
+    void MoveCursor(int dx, int dy);
+    std::string PlaceName(const std::string& code) const;
+
+    Program program_;
+    cMenuStack& stack_;
+    int hero_ = -1;
+    std::string pointed_;
+    float camera_x_ = 0, camera_y_ = 0;
+    double clock_ = 0;
+
+    std::map<std::string, City> cities_;
+    std::map<std::string, std::pair<int, std::string>> ruins_;  // codice -> icona
+    std::map<std::string, int> waypoints_;                      // codice -> tipo
+    std::map<std::string, QuestData> quests_;
+    EncounterTable encounters_;
+    ItemTable items_;
+
+    // La missione che sta parlando; `order_` sono le missioni in corso nell'ordine dei valori salvati.
+    std::unique_ptr<QuestHost> quest_;
+    std::string quest_code_, location_;
+    std::vector<std::string> order_;
+
+    // Il viaggio in corso: il segnalino va da (x0, y0) a (x1, y1).
+    std::unique_ptr<QuestHost> road_;
+    std::unique_ptr<Journey> journey_;
+    float x0_ = 0, y0_ = 0, x1_ = 0, y1_ = 0;
+    double walk_ = 1;  // 0..1
+    bool meeting_ = false;  // arrivati a metà tratta c'è un incontro
+    std::deque<std::string> entered_;  // missioni da avvisare dell'arrivo
+
+    // Menu del luogo e dialogo.
+    int popup_choice_ = 0;
+    std::unique_ptr<cConversation> scene_;  // copia per sfondo e ritratti
+};
+
+}  // namespace wargstone::port

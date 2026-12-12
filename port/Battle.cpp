@@ -34,7 +34,8 @@ bool GemRect(Gem gem, SDL_FRect& source, float& drawn, float& inset) {
 Battle::Battle(const MenuGame& game, std::uint32_t seed) : game_(game), dice_(seed + 4), scripts_(dice_) {}
 
 std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const MenuGame& game, const SaveHero& hero,
-                                       const std::string& monster, int level, std::uint32_t seed) {
+                                       const std::string& monster, const Opponent& opponent, const std::string& name,
+                                       std::uint32_t seed) {
     std::unique_ptr<Battle> battle(new Battle(game, seed));
     const std::filesystem::path assets = data / "pak/Assets";
     BattleSetup setup(battle->scripts_, battle->spells_, assets.generic_string(),
@@ -44,11 +45,11 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     Battle* self = battle.get();
     battle->scripts_.SetSound([self](const std::string& tag) { self->pending_sounds_.push_back(tag); });
     battle->hero_ = setup.Hero(hero.Setup());
-    battle->monster_ = setup.Monster(monster, level);
+    battle->monster_ = opponent(setup);
     if (!battle->hero_ || !battle->monster_) return nullptr;
     battle->monster_code_ = monster;
     battle->names_[0] = Utf8(hero.name);
-    battle->names_[1] = game.Text("[MONSTER_" + monster + "_NAME]");
+    battle->names_[1] = name.empty() ? game.Text("[MONSTER_" + monster + "_NAME]") : name;
     battle->class_name_ = game.Text("[PROF_" + hero.profession + "_NAME]");
     battle->portraits_[0] = Utf8(hero.portrait);
     battle->portraits_[1] = MonsterPortrait(assets, monster);
