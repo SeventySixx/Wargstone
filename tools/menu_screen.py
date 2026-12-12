@@ -753,8 +753,19 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
                  "img_backdrop_fading": backdrop_fading, "img_mist": mist, "img_large_hero": hero_sheet,
                  "img_large_hero2": lambda server, html, x, y, w, h: hero_sheet(server, html, x, y, w, h, 1),
                  "img_small_hero": hero_header, "img_herodetails": hero_details, "img_campaign_map": lambda server, html, *a: (campaign_map(server, html, *a), travel_arrows(server, html, *a))[0],
-                 "img_questpic": quest_box, "img_credits": credits.draw,
+                 "img_questpic": quest_box, "img_credits": credits.draw, "img_tmsg_map": lambda *a: map_messages(*a),
                  "img_psys": lambda server, html, *_: battle.particles(server, html)}
+
+
+def map_messages(server, html, *_):
+    """[Letto] 0x001375f0 (`img_tmsg_map`): lista della vista della mappa (0x002f9620) a +0x64..+0x68, voci da 0x34 byte con lo
+    stesso schema dei messaggi di battaglia (+4 testo, +8 colore -> carattere con 0x00136c60, +0x1c/+0x20 posizione, +0x2c
+    trasparenza); disegnate con 0x002296e8 (x = centro del testo)."""
+    for entry in battle.vector(server, 0x2F9620 + 0x64, 0x34):
+        string, colour = struct.unpack_from("<Ii", entry, 4)
+        x, y, alpha = struct.unpack_from("<2i", entry, 0x1C) + struct.unpack_from("<i", entry, 0x2C)
+        font = battle.MESSAGE_FONTS[colour if 0 <= colour < len(battle.MESSAGE_FONTS) else 6]
+        battle.text(html, battle.wide_string(server, string), x, y, "center", font, alpha / 255)
 
 
 def travel_arrows(server, html, x, y, width, height):
