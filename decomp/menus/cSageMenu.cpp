@@ -60,7 +60,7 @@ cSageMenu* cMenuStack::Find(const std::string& name) {
 
 cSageMenu* cMenuStack::Open(std::unique_ptr<cSageMenu> menu) {
     if (cSageMenu* open = Find(menu->name_)) return open;
-    if (!loader_(menu->name_, menu->layout_)) return nullptr;
+    if (menu->HasLayout() && !loader_(menu->name_, menu->layout_)) return nullptr;
     menu->stack_ = this;
     menu->focus_ = menu->layout_.Entry();
     // Il testo dei file è una chiave della libreria.
