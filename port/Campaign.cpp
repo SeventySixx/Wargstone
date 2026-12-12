@@ -287,11 +287,13 @@ void Campaign::Walk() {
 
 void Campaign::Meet() {
     meeting_ = false;
-    const std::string monster = road_->encounter_monster();
-    const bool scale = road_->encounter_scale();
+    Meet(road_->encounter_monster(), road_->encounter_scale());
+}
+
+void Campaign::Meet(const std::string& monster, bool scale) {
     const auto data = LoadMonsterData((program_.data / "pak/Assets/Monsters" / (monster + ".xml")).string());
     if (!data) {
-        journey_->Resolve(true);
+        if (journey_) journey_->Resolve(true);
         return;
     }
     const int level = scale ? std::max(data->base_level, Hero().level) : data->base_level;
@@ -305,14 +307,14 @@ void Campaign::Meet() {
                     if (journey_) journey_->Resolve(won);
                 });
             } else if (choice == Choice::Avoid) {
-                journey_->Resolve(true);
+                if (journey_) journey_->Resolve(true);
             } else if (choice == Choice::Fight) {
                 program_.fight(hero_, monster,
                                [monster, level](BattleSetup& setup) { return setup.Monster(monster, level); }, "",
                                [this](bool won) {
                                    if (journey_) journey_->Resolve(won);
                                });
-            } else {
+            } else if (journey_) {
                 journey_->Resolve(false);
             }
         }));
