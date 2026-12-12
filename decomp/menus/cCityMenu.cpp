@@ -25,6 +25,10 @@ void cCityMenu::Refresh() {
     const SaveHero& hero = Hero();
     offered_ = Unbuilt(hero);
     SetText("str_help", Game().Text(offered_.empty() ? "[BLDHELP_1]" : "[BLDHELP_0]"));
+    // [Ipotesi] il file non indica il pulsante iniziale (e con tutto costruito il primo è nascosto).
+    if (Focus().empty() || (offered_.empty() && Focus().rfind("butt_build", 0) == 0)) {
+        SetFocus(offered_.empty() ? "butt_forge" : "butt_build0");
+    }
     // [Letta] le figure si vedono finché l'edificio non è costruito.
     for (int i = 0; i < kBuildings; ++i) {
         for (const char* picture : kPictures[i]) Show(picture, !IsBuilt(hero, static_cast<Building>(i)));

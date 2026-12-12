@@ -11,11 +11,6 @@ namespace wargstone::port {
 
 namespace {
 
-constexpr float kGridX = 312, kGridY = 196, kCell = 50;
-const char* const kBattleMisc = "Assets/Skin/Skin_Battle_Misc.png";
-const char* const kDialogs = "Assets/Skin/Skin_Dialogs_Character.png";
-const char* const kGems = "Assets/Skin/Skin_Gems_Grid.png";
-
 // [Letta] 0x001a8960..0x001a8aa8: ritaglio in Skin_Gems_Grid, lato disegnato e rientro.
 bool GemRect(Gem gem, SDL_FRect& source, float& drawn, float& inset) {
     const int value = static_cast<int>(gem);
@@ -29,7 +24,18 @@ bool GemRect(Gem gem, SDL_FRect& source, float& drawn, float& inset) {
     return true;
 }
 
+constexpr float kGridX = 312, kGridY = 196, kCell = 50;
+const char* const kBattleMisc = "Assets/Skin/Skin_Battle_Misc.png";
+const char* const kDialogs = "Assets/Skin/Skin_Dialogs_Character.png";
+const char* const kGems = "Assets/Skin/Skin_Gems_Grid.png";
+
 }  // namespace
+
+void DrawGem(Graphics& graphics, Gem gem, float x, float y) {
+    SDL_FRect source;
+    float drawn, inset;
+    if (GemRect(gem, source, drawn, inset)) graphics.Sheet(kGems, source, {x + inset, y + inset, drawn, drawn});
+}
 
 Battle::Battle(const MenuGame& game, std::uint32_t seed) : game_(game), dice_(seed + 4), scripts_(dice_) {}
 

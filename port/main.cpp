@@ -23,7 +23,10 @@
 #include "Graphics.hpp"
 #include "Lists.hpp"
 #include "Names.hpp"
+#include "Puzzle.hpp"
 #include "HeroPanel.hpp"
+#include "HeroProgress.hpp"
+#include "menus/cMessageMenu.hpp"
 #include "menus/cCreateHeroMenu.hpp"
 #include "menus/cChooseOpponentMenu.hpp"
 #include "menus/cConversationMenu.hpp"
@@ -333,9 +336,16 @@ int main(int argc, char** argv) {
             const port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
             cSageMenu* drawing = nullptr;
             port::Campaign* campaign_shown = nullptr;
+            std::unique_ptr<port::Puzzle> puzzle;
             graphics.SetUserDraw([&](const std::string& tag, const SDL_FRect& target) {
                 if (drawing && port::DrawList(graphics, tag, target, *drawing, data->game, item_icons)) {
                     return true;
+                }
+                if (tag == "img_grid" && puzzle) {
+                    if (const auto* game = dynamic_cast<const cPuzzleMenu*>(drawing)) {
+                        puzzle->Draw(graphics, target, *game);
+                        return true;
+                    }
                 }
                 // Il disegno della battaglia sta sotto le schermate (port::Battle).
                 for (const char* name : {"img_grid", "img_gamechar0", "img_gamechar1", "img_tmsg", "img_pmsg",
@@ -439,8 +449,48 @@ int main(int argc, char** argv) {
                 }
                 Track(stack, open);
             };
+            port::Campaign* back_to_map = nullptr;
+            // Il gioco senza avversario prende il posto delle schermate; poi si torna da dove si era venuti.
+            const auto begin_puzzle = [&](std::unique_ptr<port::Puzzle> made, std::function<void(bool)> done) {
+                if (!made) {
+                    SDL_Log("prova non preparata");
+                    return;
+                }
+                close_all();
+                puzzle = std::move(made);
+                stack.Open(puzzle->Menu([&, done = std::move(done)](bool won) {
+                    if (back_to_map && back_to_map->active()) {
+                        open.clear();
+                        back_to_map->Resume();
+                    } else {
+                        open_single();
+                    }
+                    if (done) done(won);
+                    data->Save();
+                    Track(stack, open);
+                }));
+                Track(stack, open);
+            };
+            const auto note = [&](const std::string& title, const std::string& text) {
+                stack.Open(std::make_unique<cMessageMenu>(title, text));
+                Track(stack, open);
+            };
+            const auto saved_hero = [&](int index) -> SaveHero& {
+                return data->game.heroes.at(static_cast<std::size_t>(index));
+            };
+            const auto capture = [&](int index, const std::string& monster, std::function<void(bool)> done) {
+                begin_puzzle(port::Puzzle::Capture(data_folder, index, monster),
+                             [&, index, monster, done = std::move(done)](bool won) {
+                                 const auto found = LoadMonsterData(
+                                     (data_folder / "pak/Assets/Monsters" / (monster + ".xml")).string());
+                                 if (won && found) saved_hero(index).AddCaptured(*found);
+                                 if (done) done(won);
+                                 if (!won) note("[CAPTURE]", "[CAPTURE_FAIL]");
+                             });
+            };
             port::Campaign campaign({stack, data->game, data_folder, data->map, data->texts,
-                                     [&] { data->Save(); }, begin_fight});
+                                     [&] { data->Save(); }, begin_fight, capture});
+            back_to_map = &campaign;
             campaign_shown = &campaign;
             data->game.quest_status = [&campaign](int hero, const std::string& quest) {
                 return campaign.Status(hero, quest);
@@ -496,6 +546,77 @@ int main(int argc, char** argv) {
                         campaign.Stop();
                         close_all();
                         open_single();
+                    } else if (request.kind == Kind::CaptureBattle) {
+                        capture(request.hero, request.screen, {});
+                    } else if (request.kind == Kind::StudySpell) {
+                        const std::string code = request.screen;
+                        const int index = request.hero;
+                        begin_puzzle(port::Puzzle::Study(data_folder, saved_hero(index), code, seed++),
+                                     [&, code, index](bool won) {
+                                         if (!won) return;
+                                         saved_hero(index).Learn(code);
+                                         note("[SPELLGAME]", "[SPELL_" + code + "_NAME]");
+                                     });
+                    } else if (request.kind == Kind::ForgeItem) {
+                        // La difficoltà si ritrova fra le combinazioni delle rune possedute.
+                        const std::string code = request.screen;
+                        const int index = request.hero;
+                        int difficulty = 0;
+                        std::string shown = code;
+                        for (const auto& base : saved_hero(index).runes) {
+                            for (const auto& modifier : saved_hero(index).runes) {
+                                for (const auto& power : saved_hero(index).runes) {
+                                    const auto recipe = data->runes.Craft(base, modifier, power);
+                                    if (!recipe || recipe->item != code) continue;
+                                    difficulty = recipe->difficulty;
+                                    // [Ipotesi] il nome: oggetto di base e modifica, poi la potenza ("%s del Lago").
+                                    const std::string key = "[RUNE_" + base + "_" + modifier + "_NAME]";
+                                    const std::string item = data->game.Text(key);
+                                    std::string full = data->game.Text("[RUNE_" + power + "_HELP]");
+                                    const std::size_t at = full.find("%s");
+                                    if (item != key && at != std::string::npos) shown = full.replace(at, 2, item);
+                                }
+                            }
+                        }
+                        // I testi sono UTF-8.
+                        std::u16string name;
+                        const char* next = shown.c_str();
+                        for (Uint32 c = SDL_StepUTF8(&next, nullptr); c; c = SDL_StepUTF8(&next, nullptr)) {
+                            name += static_cast<char16_t>(c);
+                        }
+                        begin_puzzle(port::Puzzle::Forge(name, difficulty, seed++), [&, code, index](bool won) {
+                            if (won) saved_hero(index).AddItem(code);
+                            note("[FORGEITEMS]", won ? "[FORGEITEMS_SUCCESS]" : "[FORGEITEMS_FAIL]");
+                        });
+                    } else if (request.kind == Kind::TrainMount) {
+                        // [Ipotesi] si combatte contro il mostro della cavalcatura al livello raggiunto; vincendo sale
+                        // di uno. [Pianificato] il limite di tempo per turno.
+                        const std::string code = request.screen;
+                        const int index = request.hero;
+                        int level = 1;
+                        for (const SaveEntry& mount : saved_hero(index).mounts) {
+                            if (mount.code == code) level = static_cast<int>(mount.value & 0xffff);
+                        }
+                        const auto monster_data = LoadMonsterData(
+                            (data_folder / "pak/Assets/Monsters" / (code + ".xml")).string());
+                        const int foe = TrainingOpponentLevel(monster_data ? monster_data->base_level : 1, level);
+                        begin_fight(index, code,
+                                    [code, foe](BattleSetup& setup) { return setup.Monster(code, foe, true); }, "",
+                                    [&, code, index](bool won) {
+                                        if (!won) return;
+                                        for (SaveEntry& mount : saved_hero(index).mounts) {
+                                            if (mount.code != code) continue;
+                                            ++mount.value;
+                                            const std::string format = data->game.Text("[TRAINMOUNTS_SUCCESS]");
+                                            std::string text = format;
+                                            const std::size_t at = text.find("%d");
+                                            if (at != std::string::npos) {
+                                                text.replace(at, 2, std::to_string(mount.value & 0xffff));
+                                            }
+                                            note("[TRAINMOUNTS]", text);
+                                        }
+                                        data->Save();
+                                    });
                     } else if (campaign.Handle(request)) {
                         Track(stack, open);
                     } else if (request.kind == Kind::Quit) {
@@ -508,7 +629,7 @@ int main(int argc, char** argv) {
                         data->Save();
                     } else if (request.kind == Kind::InstantBattle) {
                         start_battle(request.hero, "", false);
-                    } else if (request.kind == Kind::ChosenBattle || request.kind == Kind::CaptureBattle) {
+                    } else if (request.kind == Kind::ChosenBattle) {
                         start_battle(request.hero, request.screen, request.scale);
                     } else if (request.kind == Kind::AbandonBattle) {
                         close_all();
@@ -556,6 +677,15 @@ int main(int argc, char** argv) {
                 if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) {
                     // Durante le animazioni si può solo mettere in pausa.
                     if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
+                } else if (auto* game_of = dynamic_cast<cPuzzleMenu*>(stack.Top())) {
+                    stack.Run([&](cSageMenu&) {
+                        if (key == "up") game_of->Move(0, -1);
+                        else if (key == "down") game_of->Move(0, 1);
+                        else if (key == "left") game_of->Move(-1, 0);
+                        else if (key == "right") game_of->Move(1, 0);
+                        else if (key == "a" || (key == "b" && game_of->selected())) game_of->Confirm();
+                    });
+                    if (key == "start") stack.Button("start");
                 } else if (!session.battle && campaign.Key(key)) {
                 } else if ((key == "up" || key == "down") && stack.Top() &&
                            port::MoveInList(*stack.Top(), key == "up" ? -1 : 1)) {
