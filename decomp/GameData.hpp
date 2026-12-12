@@ -46,8 +46,20 @@ struct MonsterData {
     std::array<std::string, 8> capture;  // Capture/Row: il tabellone della cattura (+0x148)
 };
 
+struct HeroPortrait {
+    std::string file;
+    bool female = false;  // sex="1"
+    bool old = false;     // age="1"
+};
+
 struct ProfessionData {
     std::string code;
+    std::vector<HeroPortrait> portraits;  // nell'ordine del file
+    std::string start_city;               // Campaign/city
+    bool Female(int portrait) const {
+        return portrait >= 0 && portrait < static_cast<int>(portraits.size()) &&
+               portraits[static_cast<std::size_t>(portrait)].female;
+    }
     int life_per_level = 0;  // Level/life, record della professione +0x15c
     std::array<int, 7> start_skills{};  // Start, +0x120
     std::array<int, 7> skill_cost{};    // Skill, +0x13c: punti per alzare di 1 ogni abilità

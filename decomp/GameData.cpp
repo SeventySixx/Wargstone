@@ -80,6 +80,14 @@ std::optional<ProfessionData> LoadProfessionData(const std::string& path) {
     if (!root) return std::nullopt;
     ProfessionData data;
     data.code = root->Attribute("id");
+    if (const XmlElement* list = root->Child("Portraits")) {
+        for (const XmlElement& e : list->children) {
+            if (e.name == "Portrait") {
+                data.portraits.push_back({e.Attribute("file"), Int(e, "sex") == 1, Int(e, "age") == 1});
+            }
+        }
+    }
+    if (const XmlElement* e = root->Child("Campaign")) data.start_city = e->Attribute("city");
     if (const XmlElement* e = root->Child("Level")) data.life_per_level = Int(*e, "life");
     static constexpr const char* kSkills[7] = {"earth", "fire", "air", "water", "battle", "cunning", "morale"};
     for (int k = 0; k < 7; ++k) {

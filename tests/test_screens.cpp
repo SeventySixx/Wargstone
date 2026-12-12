@@ -3,7 +3,10 @@
 #include <cstdlib>
 #include <filesystem>
 
+#include "menus/cChooseOpponentMenu.hpp"
 #include "menus/cCityMenu.hpp"
+#include "menus/cCompanionMenu.hpp"
+#include "menus/cCreateHeroMenu.hpp"
 #include "menus/cGetQuestMenu.hpp"
 #include "menus/cLevelUpMenu.hpp"
 #include "menus/cMainMenu.hpp"
@@ -202,6 +205,56 @@ void CityScreens(const std::string& folder) {
     CHECK(stack.Top()->Name() == "MessageMenu" && stack.size() == 1);
 }
 
+void HeroAndOpponent(const std::string& folder) {
+    const std::vector<CompanionData> companions = {{"NSER", "CBAR", 0, 30}};
+    std::vector<MonsterData> monsters(3);
+    monsters[0].code = "MAAA"; monsters[0].min_level = 10; monsters[0].max_level = 20;
+    monsters[1].code = "MBOS"; monsters[1].max_level = 50; monsters[1].boss = true;
+    monsters[2].code = "MBBB"; monsters[2].min_level = 1; monsters[2].max_level = 3;
+
+    MenuGame game;
+    game.monsters = &monsters;
+    ProfessionData druid;
+    druid.code = "PDRU";
+    druid.start_city = "CBAR";
+    druid.start_gold = 100;
+    druid.portraits = {{"a.png", false, false}, {"b.png", true, false}};
+    game.professions["PDRU"] = druid;
+    game.random_name = [](bool female) { return std::u16string(female ? u"Ada" : u"Bo"); };
+    cMenuStack stack(game, LoadFrom(folder));
+
+    cSinglePlayerMenu::OpenOn(stack);
+    auto* create = dynamic_cast<cCreateHeroMenu*>(stack.Top());
+    CHECK(create && create->HeroName() == u"Bo");
+    stack.Press("gp_portraitnext");
+    CHECK(create->HeroName() == u"Ada");
+    stack.Press("gp_okay");
+    CHECK(game.heroes.size() == 1 && game.heroes[0].location == "CBAR" && game.heroes[0].gold == 100);
+    auto* single = dynamic_cast<cSinglePlayerMenu*>(stack.Top());
+    CHECK(single && single->Hero() == 0);
+
+    stack.Press("butt_chooseopponent");
+    auto* choose = dynamic_cast<cChooseOpponentMenu*>(stack.Top());
+    CHECK(choose && choose->Chosen()->monster->code == "MBBB" && choose->Chosen()->difficulty == 2);
+    stack.Press("gp_next");
+    CHECK(choose->Chosen()->monster->code == "MAAA" && choose->Chosen()->difficulty == 4);
+    stack.TakeRequests();
+    stack.Press("gp_okay");
+    const auto requests = stack.TakeRequests();
+    CHECK(stack.size() == 0 && requests.size() == 1 && requests[0].screen == "MAAA" && requests[0].scale);
+
+    AddCompanion(game.heroes[0], "NSER");
+    stack.Open(std::make_unique<cCompanionMenu>(0, companions[0]));
+    CHECK(stack.Top()->Layout().Find("gp_action")->text == "[REMOVE]");
+    stack.Press("gp_action");
+    CHECK(stack.Top()->Name() == "DepartureMenu");
+    stack.Press("gp_yes");
+    CHECK(stack.size() == 0 && !CompanionSelected(game.heroes[0], "NSER"));
+    stack.Open(std::make_unique<cCompanionMenu>(0, companions[0]));
+    stack.Press("gp_action");  // è a casa sua: torna
+    CHECK(CompanionSelected(game.heroes[0], "NSER"));
+}
+
 }  // namespace
 
 int main() {
@@ -214,6 +267,7 @@ int main() {
     OptionsAndPause(folder);
     SkillScreens(folder);
     CityScreens(folder);
+    HeroAndOpponent(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }

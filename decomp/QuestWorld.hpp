@@ -46,6 +46,7 @@ struct CompanionData {
     std::string code;
     std::string home;  // dove aspetta quando è lasciato
     int uses = 0;      // 0 = senza limite (è il caso di tutti i compagni del gioco)
+    int age = 0;
 };
 std::vector<CompanionData> LoadCompanions(const std::string& directory);
 

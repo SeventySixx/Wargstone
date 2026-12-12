@@ -12,10 +12,12 @@
 #include "../CityMenu.hpp"
 #include "../GameData.hpp"
 #include "../HeroSave.hpp"
+#include "../QuestWorld.hpp"
 #include "../Quests.hpp"
 #include "../Shop.hpp"
 #include "../TextLibrary.hpp"
 #include "../cMenu.hpp"
+#include "../cDice.hpp"
 #include "../cOptionsManager.hpp"
 
 namespace wargstone {
@@ -23,10 +25,12 @@ namespace wargstone {
 // Cose che una schermata chiede al resto del programma (battaglia, mappa, uscita...).
 struct MenuRequest {
     // OpenScreen: una schermata non ancora ricostruita, con il nome del suo file.
-    enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned };
+    enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned,
+                      ChosenBattle, CaptureBattle };
     Kind kind;
     int hero = -1;
-    std::string screen{};
+    std::string screen{};  // schermata, missione o mostro
+    bool scale = false;    // avversario al livello dell'eroe
 };
 
 // Stato comune a tutte le schermate.
@@ -38,8 +42,12 @@ struct MenuGame {
     const std::vector<Rumor>* rumors = nullptr;
     const std::vector<QuestData>* quests = nullptr;
     const ItemTable* items = nullptr;
+    const std::vector<CompanionData>* companions = nullptr;
+    const std::vector<MonsterData>* monsters = nullptr;  // nell'ordine della tabella del gioco
+    // [Pianificato] il generatore di nomi (0x001a4428, file `.nam`) non è ricostruito.
+    std::function<std::u16string(bool female)> random_name;
+    cDice dice{1};
     std::vector<bool> damaged;  // cHero+0x1f1: file rovinato; vuoto = nessuno
-    std::vector<bool> female;   // dal ritratto in Professions (0x00193c30); vuoto = nessuna
     cOptionsManager options;
     bool tutorials = true;  // cTutorialMgr +0x10
     std::u16string last_hero;       // impostazione «Last Hero»
