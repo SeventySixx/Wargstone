@@ -149,6 +149,16 @@ void Graphics::Fill(const SDL_FRect& area, SDL_Color colour) {
     SDL_RenderFillRect(renderer_, &area);
 }
 
+void Graphics::Line(float x1, float y1, float x2, float y2, SDL_Color colour) {
+    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, colour.a);
+    const bool flat = std::abs(x2 - x1) > std::abs(y2 - y1);
+    for (int offset = -1; offset <= 1; ++offset) {
+        const float dx = flat ? 0.0f : static_cast<float>(offset), dy = flat ? static_cast<float>(offset) : 0.0f;
+        SDL_RenderLine(renderer_, x1 + dx, y1 + dy, x2 + dx, y2 + dy);
+    }
+}
+
 void Graphics::Frame(const SDL_FRect& area, SDL_Color colour) {
     SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, colour.a);
     SDL_RenderRect(renderer_, &area);

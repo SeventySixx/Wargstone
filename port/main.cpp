@@ -17,11 +17,14 @@
 
 #include "Audio.hpp"
 #include "Battle.hpp"
+#include "Campaign.hpp"
 #include "Graphics.hpp"
 #include "Lists.hpp"
 #include "HeroPanel.hpp"
 #include "menus/cCreateHeroMenu.hpp"
 #include "menus/cChooseOpponentMenu.hpp"
+#include "menus/cConversationMenu.hpp"
+#include "menus/cMapMenu.hpp"
 #include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cMainMenu.hpp"
 #include "menus/cSinglePlayerMenu.hpp"
@@ -150,6 +153,8 @@ struct Session {
     bool menu_done = false;  // cGameMenu si è chiusa a battaglia finita
     bool reported = false;   // la schermata di fine è stata aperta
     double pause = 0;        // attesa prima della mossa del mostro
+    std::function<void(bool)> done;  // battaglia della campagna: che cosa fare dopo
+    bool won = false;
 };
 
 // In battaglia la croce direzionale e i tasti vanno a cGameMenu (0x00112970), non al fuoco dei widget.
@@ -325,6 +330,7 @@ int main(int argc, char** argv) {
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
             const port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
             cSageMenu* drawing = nullptr;
+            port::Campaign* campaign_shown = nullptr;
             graphics.SetUserDraw([&](const std::string& tag, const SDL_FRect& target) {
                 if (drawing && port::DrawList(graphics, tag, target, *drawing, data->game, item_icons)) {
                     return true;
@@ -333,6 +339,17 @@ int main(int argc, char** argv) {
                 for (const char* name : {"img_grid", "img_gamechar0", "img_gamechar1", "img_tmsg", "img_pmsg",
                                          "img_psys", "img_help_gm", "img_help_sp"}) {
                     if (tag == name) return true;
+                }
+                // La mappa sta sotto le schermate (port::Campaign).
+                if (tag == "img_campaign_map" || tag == "img_tmsg_map" || tag == "img_campaignpopup") return true;
+                // Il rotolo dei messaggi delle missioni ([Ipotesi] fermo e a misura fissa).
+                if (tag == "img_openingscroll") {
+                    graphics.Sheet("Assets/Graphics/Scroll.png", {2, 127, 218, 232}, {192, 130, 640, 540});
+                    return true;
+                }
+                if (tag == "img_questpic") {
+                    if (campaign_shown) campaign_shown->DrawQuests(graphics, target);
+                    return true;
                 }
                 const bool large = tag == "img_large_hero";
                 if (!large && tag != "img_small_hero") return false;
@@ -367,6 +384,8 @@ int main(int argc, char** argv) {
                 audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume);
                 MusicSituation music;
                 music.main_menu = stack.Find("MainMenu") != nullptr;
+                music.map_or_city = !session.battle && stack.Find("MapMenu") != nullptr;
+                music.conversation = dynamic_cast<cConversationMenu*>(stack.Top()) != nullptr;
                 if (session.battle && !session.reported) {
                     music.battle = MusicBattle{session.battle->Boss(), session.battle->LifeFraction(0),
                                                session.battle->LifeFraction(1)};
@@ -377,30 +396,16 @@ int main(int argc, char** argv) {
                 while (cSageMenu* top = stack.Top()) stack.Close(top->Name());
                 open.clear();
             };
-            const auto start_battle = [&](int index, std::string monster, bool scale) {
+            // La battaglia prende il posto delle schermate.
+            const auto begin_fight = [&](int index, const std::string& monster, const port::Battle::Opponent& opponent,
+                                         const std::string& name, std::function<void(bool)> done) {
                 if (index < 0 || index >= static_cast<int>(data->game.heroes.size())) return;
                 const SaveHero& hero = data->game.heroes[static_cast<std::size_t>(index)];
-                int level = hero.level;
-                // [Ipotesi] per l'Azione rapida un mostro a caso fra quelli del livello dell'eroe.
-                if (monster.empty()) {
-                    std::vector<std::string> fitting;
-                    for (const MonsterData& found : data->monsters) {
-                        if (found.code != "MTUT" && !found.boss && found.min_level <= hero.level &&
-                            hero.level <= found.max_level) {
-                            fitting.push_back(found.code);
-                        }
-                    }
-                    if (fitting.empty()) return;
-                    monster = fitting[seed % fitting.size()];
-                } else if (!scale) {
-                    for (const MonsterData& found : data->monsters) {
-                        if (found.code == monster) level = found.base_level;
-                    }
-                }
                 close_all();
                 session = {};
                 session.hero = index;
-                session.battle = port::Battle::Create(data_folder, data->game, hero, monster, level, seed++);
+                session.done = std::move(done);
+                session.battle = port::Battle::Create(data_folder, data->game, hero, monster, opponent, name, seed++);
                 if (!session.battle) {
                     SDL_Log("battaglia non preparata: %s", monster.c_str());
                     open_single();
@@ -422,10 +427,61 @@ int main(int argc, char** argv) {
                 }
                 Track(stack, open);
             };
+            port::Campaign campaign({stack, data->game, data_folder, data->map, data->texts,
+                                     [&] { data->Save(); }, begin_fight});
+            campaign_shown = &campaign;
+            data->game.quest_status = [&campaign](int hero, const std::string& quest) {
+                return campaign.Status(hero, quest);
+            };
+            data->game.quest_action = [&campaign](int hero, const std::string& place) {
+                return campaign.QuestAction(hero, place);
+            };
+            // Finita la battaglia della campagna si torna alla mappa.
+            const auto resume = [&](bool won) {
+                const auto done = std::move(session.done);
+                session = {};
+                open.clear();
+                campaign.Resume();
+                Track(stack, open);
+                if (done) done(won);
+                Track(stack, open);
+            };
+            const auto start_battle = [&](int index, std::string monster, bool scale) {
+                if (index < 0 || index >= static_cast<int>(data->game.heroes.size())) return;
+                const SaveHero& hero = data->game.heroes[static_cast<std::size_t>(index)];
+                int level = hero.level;
+                // [Ipotesi] per l'Azione rapida un mostro a caso fra quelli del livello dell'eroe.
+                if (monster.empty()) {
+                    std::vector<std::string> fitting;
+                    for (const MonsterData& found : data->monsters) {
+                        if (found.code != "MTUT" && !found.boss && found.min_level <= hero.level &&
+                            hero.level <= found.max_level) {
+                            fitting.push_back(found.code);
+                        }
+                    }
+                    if (fitting.empty()) return;
+                    monster = fitting[seed % fitting.size()];
+                } else if (!scale) {
+                    for (const MonsterData& found : data->monsters) {
+                        if (found.code == monster) level = found.base_level;
+                    }
+                }
+                begin_fight(index, monster,
+                            [monster, level](BattleSetup& setup) { return setup.Monster(monster, level); }, "", {});
+            };
             const auto serve = [&] {
                 for (const MenuRequest& request : stack.TakeRequests()) {
                     using Kind = MenuRequest::Kind;
-                    if (request.kind == Kind::Quit) {
+                    if (request.kind == Kind::AbandonBattle && session.done) {
+                        close_all();
+                        resume(false);
+                    } else if (request.kind == Kind::LeaveGame) {
+                        campaign.Stop();
+                        close_all();
+                        open_single();
+                    } else if (campaign.Handle(request)) {
+                        Track(stack, open);
+                    } else if (request.kind == Kind::Quit) {
                         running = false;
                     } else if (request.kind == Kind::SaveHeroes) {
                         data->Save();
@@ -433,7 +489,7 @@ int main(int argc, char** argv) {
                         start_battle(request.hero, "", false);
                     } else if (request.kind == Kind::ChosenBattle || request.kind == Kind::CaptureBattle) {
                         start_battle(request.hero, request.screen, request.scale);
-                    } else if (request.kind == Kind::LeaveGame || request.kind == Kind::AbandonBattle) {
+                    } else if (request.kind == Kind::AbandonBattle) {
                         close_all();
                         open_single();
                     } else {
@@ -446,7 +502,8 @@ int main(int argc, char** argv) {
                     stack.Open(std::make_unique<cMainMenu>());
                     Track(stack, open);
                 } else if (!stack.Top() && session.reported) {
-                    open_single();
+                    if (session.done) resume(session.won);
+                    else open_single();
                 }
             };
             const auto handle = [&](const std::string& key) {
@@ -478,6 +535,7 @@ int main(int argc, char** argv) {
                 if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) {
                     // Durante le animazioni si può solo mettere in pausa.
                     if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
+                } else if (!session.battle && campaign.Key(key)) {
                 } else if ((key == "up" || key == "down") && stack.Top() &&
                            port::MoveInList(*stack.Top(), key == "up" ? -1 : 1)) {
                 } else {
@@ -490,7 +548,12 @@ int main(int argc, char** argv) {
             // Fa avanzare la battaglia: passi da mostrare, mossa del mostro, schermata di fine.
             const auto update = [&](double seconds) {
                 if (!shot.empty()) hear(seconds);
-                if (!session.battle) return;
+                if (!session.battle) {
+                    campaign.Update(seconds);
+                    Track(stack, open);
+                    serve();
+                    return;
+                }
                 auto* game = dynamic_cast<cGameMenu*>(stack.Top());
                 if (!game && !session.menu_done) return;  // pausa
                 session.battle->Update(seconds);
@@ -513,6 +576,7 @@ int main(int argc, char** argv) {
                         hero, profession == data->game.professions.end() ? nullptr : &profession->second);
                     data->Save();
                     const bool won = summary.outcome == BattleSummary::Outcome::Victory;
+                    session.won = won;
                     audio.RequestMusic(won ? MusicState::Victory : MusicState::Defeat);
                     audio.Play(won ? "snd_victory" : "snd_defeat");
                     audio.Play(won ? "snd_voice_victory" : "snd_voice_defeat");
@@ -529,10 +593,13 @@ int main(int argc, char** argv) {
                 // [Ipotesi] sotto le schermate il fondo comune (cStartupBackdropMenu, senza file).
                 if (session.battle) {
                     session.battle->Draw(graphics, dynamic_cast<const cGameMenu*>(stack.Top()));
+                } else if (campaign.active() && stack.Find("MapMenu")) {
+                    campaign.DrawMap(graphics);
                 } else {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets");
+                if (!session.battle && campaign.active()) campaign.DrawOverlay(graphics);
                 if (!drop.widget.empty() && stack.Top()) {
                     if (const Widget* widget = stack.Top()->Layout().Find(drop.widget)) {
                         port::DrawDropList(graphics, stack.Top()->Layout(), *widget, drop.chosen);
@@ -546,6 +613,7 @@ int main(int argc, char** argv) {
                 // Dopo ogni tasto si aspettano le animazioni e il turno del mostro; `wait` lascia passare un secondo,
                 // `auto` muove l'eroe con la mossa suggerita (`auto*N` per N volte).
                 const auto settle = [&] {
+                    for (int i = 0; i < 200 && !session.battle && campaign.active(); ++i) update(0.02);
                     for (int i = 0; i < 20000 && session.battle; ++i) {
                         const bool idle = !session.battle->Busy() &&
                                           (session.battle->Over() ? session.reported : session.battle->Current() == 0);

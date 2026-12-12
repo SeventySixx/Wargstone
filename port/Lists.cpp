@@ -7,6 +7,7 @@
 #include "BinaryXml.hpp"
 
 #include "menus/cChooseOpponentMenu.hpp"
+#include "menus/cGetQuestMenu.hpp"
 #include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cSelectMenu.hpp"
 #include "menus/cTavernMenu.hpp"
@@ -127,6 +128,19 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
         }
         return true;
     }
+    if (tag == "img_getquestlist") {
+        // [Letto] 0x0011cc08: righe di 21 punti, un riquadro bianco sulla scelta. [Pianificato] le icone.
+        if (const Widget* list = menu.Layout().Find("sbar_list")) {
+            for (std::size_t i = 0; i < list->items.size(); ++i) {
+                const float top = area.y + 21 * static_cast<float>(i);
+                if (static_cast<int>(i) == list->selection) {
+                    graphics.Frame({area.x + 4, top + 7, 331, 21}, {255, 255, 255, 255});
+                }
+                Text(graphics, "font_system", list->items[i], area.x + 36, top + 5);
+            }
+        }
+        return true;
+    }
     if (tag == "img_herodetails") {
         if (auto* details = dynamic_cast<cHeroDetailsMenu*>(&menu)) HeroDetails(graphics, area, *details, icons);
         return true;
@@ -144,6 +158,10 @@ bool MoveInList(cSageMenu& menu, int direction) {
         prefix = "butt_buy", count = cShopMenu::kRows, first = [shop] { return shop->First(); };
     } else if (auto* select = dynamic_cast<cSelectMenu*>(&menu)) {
         prefix = "butt_list", count = 8, first = [select] { return select->First(); };
+    } else if (dynamic_cast<cGetQuestMenu*>(&menu)) {
+        const Widget* list = menu.Layout().Find("sbar_list");
+        if (list) menu.OnSelect(50, list->selection + direction);
+        return true;
     } else {
         return false;
     }

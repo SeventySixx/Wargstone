@@ -136,6 +136,8 @@ public:
     void Activate();
     // La voce scelta in una tendina della schermata in cima: aggiorna il widget e chiama `vf18`.
     void Select(const std::string& widget, int index);
+    // Esegue un'azione sulla schermata in cima (cursore della mappa, voci senza widget): può chiuderla.
+    void Run(const std::function<void(cSageMenu&)>& action);
     bool Press(const std::string& widget);  // falso se assente, nascosto o spento
     // Preme il pulsante del pad di un widget `GamepadButton` (`gp_button`: `y`, `start`, `left_bumper`...).
     bool Button(const std::string& button);
