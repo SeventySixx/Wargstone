@@ -50,6 +50,8 @@ public:
     void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     // Sfida a due: l'avversario è un eroe mosso dal secondo giocatore, con nome e ritratto suoi.
     void SetDuel(const SaveHero& other, const std::string& class_name);
+    // Il titolo sotto il tabellone, per tipo di scontro (0x00110918).
+    void SetTitle(std::string title) { title_ = std::move(title); }
     bool Boss() const { return boss_; }
     // Secondi per ogni turno dell'eroe; 0 = senza limite.
     void SetTurnSeconds(int seconds) { turn_seconds_ = seconds, time_left_ = seconds; }
@@ -133,6 +135,8 @@ private:
     const Combatant& Mover() const { return duel_ && loop_->Current() == 1 ? *monster_ : *hero_; }
     int MoverSide() const { return duel_ && shown_.current == 1 ? 1 : 0; }
     bool duel_ = false;
+    int selected_side_ = -1, selected_slot_ = -1;  // la riga scelta negli elenchi
+    std::string title_;
     std::string second_class_;
     bool boss_ = false;
     int turn_seconds_ = 0;

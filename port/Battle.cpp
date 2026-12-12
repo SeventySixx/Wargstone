@@ -3,6 +3,7 @@
 #include "Battle.hpp"
 
 #include <algorithm>
+#include <sstream>
 #include <cstdlib>
 
 #include "Lists.hpp"
@@ -333,7 +334,7 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
     const int max_life = std::max(c.max_life, 1), life = std::clamp(c.life, 0, max_life);
     graphics.Sheet(kBattleMisc, {0, 59, static_cast<float>(life * 172 / max_life), 15},
                    {x + 5, y, static_cast<float>(life * 242 / max_life), 19});
-    text(std::to_string(c.life) + " / " + std::to_string(c.max_life), x + 127, y - 4);
+    text(std::to_string(c.life) + " di " + std::to_string(c.max_life), x + 127, y - 4);
 
     // Quattro colonne di mana: capienza e contenuto, in scala sulla capienza più alta.
     const int top = std::max(1, *std::max_element(c.max_mana.begin(), c.max_mana.end()));
@@ -374,6 +375,10 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
         const bool ready = (side == 0 || duel_) && shown_.current == side && left <= 0 && CanPay(c, cost);
         graphics.Sheet(kDialogs, {95, ready ? 302.f : 378.f, 178, 37}, {row_x, row_y, 228, 42}, false,
                        left > 0 ? 0.25f : 1);
+        // [Verificato in gioco] la riga scelta è illuminata come negli elenchi.
+        if (selected_side_ == side && selected_slot_ == static_cast<int>(slot)) {
+            graphics.Sheet(kBattleMisc, {0, 206, 200, 50}, {row_x - 4, row_y, 236, 42}, false, 0.6f);
+        }
         text(SpellName(spell->code), x + 126, row_y - 4, kTextCenter, "font_system");
         for (int element = 0; element < 4; ++element) {
             if (cost[static_cast<std::size_t>(element)] <= 0) continue;
@@ -403,10 +408,7 @@ void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
     if (!menu || Busy() || (shown_.current != 0 && !duel_)) return;
     using Mode = cGameMenu::Mode;
     if (menu->mode() == Mode::Spells || menu->mode() == Mode::EnemySpells) {
-        // «I miei incantesimi» sono quelli di chi muove.
-        const float px = (menu->mode() == Mode::Spells) == (MoverSide() == 0) ? 62 : 736;
-        graphics.Frame({px, 372 + 50.f * menu->slot(), 228, 42}, {255, 255, 255, 255});
-        return;
+        return;  // la riga scelta è illuminata da DrawPanel
     }
     // [Letta] 0x001ad920: l'anello che gira sulla cella; più veloce con la gemma scelta.
     const float cx = kGridX + (menu->x() - 1) * kCell + 1, cy = kGridY + (menu->y() - 1) * kCell + 1;
@@ -418,27 +420,65 @@ void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
 
 void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, 1024, 768});
+    // «I miei incantesimi» sono quelli di chi muove.
+    using Mode = cGameMenu::Mode;
+    const bool listing = menu && !Busy() && (shown_.current == 0 || duel_) &&
+                         (menu->mode() == Mode::Spells || menu->mode() == Mode::EnemySpells);
+    selected_side_ = !listing ? -1 : menu->mode() == Mode::Spells ? MoverSide() : 1 - MoverSide();
+    selected_slot_ = listing ? menu->slot() : -1;
     DrawBoard(graphics, menu);
     for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
     effects_->Draw(graphics);
-    // [Ipotesi] segnalino del turno semplificato: un bordo sul ritratto di chi muove.
-    graphics.Frame({shown_.current == 0 ? 55.f : 729.f, 70, 122, 122}, {255, 210, 60, 255});
-    graphics.Text("font_button", game_.Text("[ENCOUNTER]"), 512, 618, kTextCenter);
+    // [Letta] 0x00114000: il segnalino del turno, un alone (anim_shieldglow) e lo scudo verde o rosso al centro.
+    const int side = shown_.current == 1 ? 1 : 0;
+    const float left = side == 0 ? 393.0f : 506.0f;
+    static const int kGlow[6] = {0, 1, 2, 3, 2, 1};
+    const float glow = 216 + 65.0f * static_cast<float>(kGlow[static_cast<int>(clock_ / 0.15) % 6]);
+    graphics.Sheet("Assets/Skin/Skin_Gems_Grid.png", {glow, 216, 64, 64}, {left, 72, 128, 128});
+    graphics.Sheet(kBattleMisc, {173 + 33.0f * static_cast<float>(static_cast<int>(clock_ / 0.09) % 9), 33.0f * side, 32, 32},
+                   {left + 48, 120, 32, 32});
+    graphics.Text("font_button", title_.empty() ? game_.Text("[BATTLE]") : title_, 512, 618, kTextCenter);
     for (const Floating& text : floating_) {
         graphics.Text(text.font, text.text, static_cast<int>(text.x), static_cast<int>(text.y + 50 * text.age),
                       kTextCenter);
     }
     if (banner_time_ > 0) graphics.Text("font_msg_yellow", banner_, 512, 370, kTextCenter);
-    // La descrizione dell'incantesimo scelto nella lista. [Ipotesi] il riquadro è nostro.
-    using Mode = cGameMenu::Mode;
-    if (!menu || !menu->help() || (menu->mode() != Mode::Spells && menu->mode() != Mode::EnemySpells)) return;
-    const Combatant& owner = shown_.fighters[menu->mode() == Mode::Spells ? MoverSide() : 1 - MoverSide()];
-    if (menu->slot() >= static_cast<int>(owner.spells.size())) return;
-    const std::string& code = owner.spells[static_cast<std::size_t>(menu->slot())];
-    graphics.Fill({312, 296, 400, 180}, {20, 14, 10, 240});
-    graphics.Frame({312, 296, 400, 180}, {200, 170, 110, 255});
-    graphics.Text("font_button", SpellName(code), 512, 306, kTextCenter);
-    graphics.Draw(DrawText{"font_system", game_.Text("[SPELL_" + code + "_DESC]"), 328, 344, 368, 120, kTextCenter});
+    if (!listing) return;
+    // «Altre info» sotto l'elenco scelto (GameMenu.xml: icon_help_ly/ry, str_help_ly/ry).
+    const bool right = selected_side_ == 1;
+    graphics.Draw(DrawImage{"img_gamepad_y", right ? 778 : 92, 712, 30, 30});
+    graphics.Text("font_small", game_.Text("[MOREINFO_]"), right ? 814 : 128, 713, kTextLeft);
+    if (!menu->help()) return;
+    const Combatant& owner = shown_.fighters[selected_side_];
+    if (selected_slot_ >= static_cast<int>(owner.spells.size())) return;
+    const std::string& code = owner.spells[static_cast<std::size_t>(selected_slot_)];
+    // [Letto] 0x00119858 (img_help_gm), rettangolo [Verificato] in gioco: largo 247, sopra la riga scelta.
+    std::vector<std::string> lines;
+    std::istringstream words(game_.Text("[SPELL_" + code + "_DESC]"));
+    for (std::string word, line;;) {
+        const bool more = static_cast<bool>(words >> word);
+        const std::string joined = line.empty() ? word : line + " " + word;
+        if (more && (line.empty() || graphics.Width("font_small", joined) <= 235)) {
+            line = joined;
+            continue;
+        }
+        if (!line.empty()) lines.push_back(line);
+        if (!more) break;
+        line = word;
+    }
+    const float width = 247, height = 36 + 26.0f * static_cast<float>(lines.size());
+    const float bx = right ? 1024 - 60 - width : 60;
+    const float by = std::max(0.0f, 364 + 50.0f * static_cast<float>(selected_slot_) - height);
+    graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {bx, by, width, height}, {255, 255, 255, 230}, 0);
+    for (const SDL_FRect& edge : {SDL_FRect{bx + 1, by + 1, width - 3, 2}, SDL_FRect{bx + 1, by + height - 2, width - 3, 2},
+                                  SDL_FRect{bx + 1, by + 1, 2, height - 3}, SDL_FRect{bx + width - 2, by + 1, 2, height - 3}}) {
+        graphics.Fill(edge, {100, 180, 240, 255});
+    }
+    const int middle = static_cast<int>(bx + width / 2);
+    graphics.Text("font_system_dark", SpellName(code), middle, static_cast<int>(by) + 2, kTextCenter);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        graphics.Text("font_small", lines[i], middle, static_cast<int>(by) + 32 + 26 * static_cast<int>(i), kTextCenter);
+    }
 }
 
 BattleSummary Battle::Apply(SaveHero& hero, const ProfessionData* profession) const {

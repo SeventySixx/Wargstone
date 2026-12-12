@@ -32,7 +32,7 @@ public:
         std::function<void()> save;
         // Avvia una battaglia; a schermata di fine chiusa chiama `done` con l'esito.
         std::function<void(int hero, const std::string& monster, Battle::Opponent opponent, const std::string& name,
-                           std::function<void(bool)> done)>
+                           std::function<void(bool)> done, const std::string& title)>
             fight;
         // La prova di cattura; alla fine si torna alla mappa e arriva `done`.
         std::function<void(int hero, const std::string& monster, std::function<void(bool)> done)> capture;

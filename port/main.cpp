@@ -466,7 +466,7 @@ int main(int argc, char** argv) {
             // La battaglia prende il posto delle schermate.
             const auto begin_fight = [&](int index, const std::string& monster, const port::Battle::Opponent& opponent,
                                          const std::string& name, std::function<void(bool)> done,
-                                         const SaveHero* handicap = nullptr) {
+                                         const std::string& title = "[BATTLE]", const SaveHero* handicap = nullptr) {
                 if (index < 0 || index >= static_cast<int>(data->game.heroes.size())) return;
                 const SaveHero& hero = data->game.heroes[static_cast<std::size_t>(index)];
                 close_all();
@@ -480,6 +480,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 session.battle->SetSound([&audio](const std::string& tag) { audio.Play(tag); });
+                session.battle->SetTitle(data->game.Text(title));
                 audio.Play("snd_battle");
                 for (const MonsterData& found : data->monsters) {
                     if (found.code == monster) session.battle->SetBoss(found.boss);
@@ -667,7 +668,8 @@ int main(int argc, char** argv) {
                                             note("[TRAINMOUNTS]", text);
                                         }
                                         data->Save();
-                                    });
+                                    },
+                                    "[TRAINMOUNTS]");
                         if (session.battle) session.battle->SetTurnSeconds(TrainingTurnSeconds(level));
                     } else if (campaign.Handle(request)) {
                         Track(stack, open);
@@ -692,7 +694,8 @@ int main(int argc, char** argv) {
                                         if (rival) rival->index = 1;
                                         return rival;
                                     },
-                                    Utf8(other.name), {}, request.scale ? &other : nullptr);  // scale = handicap
+                                    Utf8(other.name), {}, "[MPBATTLE]",
+                                    request.scale ? &other : nullptr);  // scale = handicap
                         if (session.battle) {
                             session.rival = second;
                             session.battle->SetDuel(other, data->game.Text("[PROF_" + other.profession + "_NAME]"));
