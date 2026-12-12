@@ -684,8 +684,9 @@ int main(int argc, char** argv) {
                         else if (key == "left") game_of->Move(-1, 0);
                         else if (key == "right") game_of->Move(1, 0);
                         else if (key == "a" || (key == "b" && game_of->selected())) game_of->Confirm();
+                        // Il file non ha un pulsante: START chiede di abbandonare. [Ipotesi]
+                        else if (key == "start") game_of->OnCommand(100);
                     });
-                    if (key == "start") stack.Button("start");
                 } else if (!session.battle && campaign.Key(key)) {
                 } else if ((key == "up" || key == "down") && stack.Top() &&
                            port::MoveInList(*stack.Top(), key == "up" ? -1 : 1)) {
