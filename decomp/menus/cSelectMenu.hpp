@@ -64,6 +64,7 @@ public:
     explicit cSelectRuneMenu(int hero) : cSelectMenu("SelectRuneMenu", hero, 8) {}
 
     const std::optional<RuneTable::Recipe>& Recipe() const { return recipe_; }
+    bool Chosen(int row) const { return row == chosen_[0] || row == chosen_[1] || row == chosen_[2]; }
 
 private:
     std::vector<Row> Fill() override;  // base, modifica, potenza in fila

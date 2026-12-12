@@ -67,6 +67,7 @@ public:
 private:
     void Refresh() override;
     std::u16string item_name_;
+    ForgePuzzle& forge_;
 };
 
 }  // namespace wargstone

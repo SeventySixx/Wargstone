@@ -76,9 +76,13 @@ std::vector<cSelectMenu::Row> cSelectSpellMenu::Fill() {
         const int score = spell ? spell->score : 0;
         // [Ipotesi] le soglie 250, 500 e 800 si applicano al punteggio di studio dell'incantesimo.
         const int difficulty = score < 250 ? 0 : score < 500 ? 1 : score < 800 ? 2 : 3;
-        rows.push_back({code, Game().Text("[SPELL_" + code + "_NAME]") + " - " +
-                                  Game().Text("[SPELLDIFF" + std::to_string(difficulty) + "]"),
-                        difficulty});
+        // Il testo della difficoltà contiene il nome: "%s (moderata)".
+        const std::string name = Game().Text("[SPELL_" + code + "_NAME]");
+        std::string label = Game().Text("[SPELLDIFF" + std::to_string(difficulty) + "]");
+        const std::size_t at = label.find("%s");
+        if (at != std::string::npos) label.replace(at, 2, name);
+        else label = name + " - " + label;
+        rows.push_back({code, label, difficulty});
     }
     return rows;
 }

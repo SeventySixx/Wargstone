@@ -293,10 +293,15 @@ void Campaign::Meet() {
     }
     const int level = scale ? std::max(data->base_level, Hero().level) : data->base_level;
     stack_.Open(std::make_unique<cMonsterInfoMenu>(
-        hero_, cMonsterInfoMenu::Setup{cMonsterInfoMenu::Source::Encounter, monster, "", false, level},
+        hero_, cMonsterInfoMenu::Setup{cMonsterInfoMenu::Source::Encounter, monster, "", Hero().CanCapture(*data), level},
         [this, monster, level](cMonsterInfoMenu::Choice choice) {
             using Choice = cMonsterInfoMenu::Choice;
-            if (choice == Choice::Avoid) {
+            if (choice == Choice::Capture) {
+                // [Ipotesi] catturato o no, lo scontro è superato solo se la prova riesce.
+                program_.capture(hero_, monster, [this](bool won) {
+                    if (journey_) journey_->Resolve(won);
+                });
+            } else if (choice == Choice::Avoid) {
                 journey_->Resolve(true);
             } else if (choice == Choice::Fight) {
                 program_.fight(hero_, monster,

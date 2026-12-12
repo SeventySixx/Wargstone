@@ -160,6 +160,24 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
         }
         return true;
     }
+    if (tag == "img_spelllist" || tag == "img_mountlist" || tag == "img_runelist") {
+        // Le righe stanno dove il file mette i pulsanti `butt_list`. [Ipotesi] colori e barra.
+        if (auto* select = dynamic_cast<cSelectMenu*>(&menu)) {
+            const int chosen = Focused(menu, "butt_list");
+            const auto* runes = dynamic_cast<const cSelectRuneMenu*>(select);
+            const int shown = runes ? 8 : 7;
+            const float step = std::min(26.f, (area.h - 6) / static_cast<float>(shown));
+            for (int i = 0; i < shown; ++i) {
+                const int row = select->First() + i;
+                if (row >= static_cast<int>(select->Rows().size())) break;
+                const float x = area.x, top = area.y + 3 + step * static_cast<float>(i);
+                if (i == chosen) Bar(graphics, x + 12, top);
+                Text(graphics, runes && runes->Chosen(row) ? "font_system_green" : "font_system",
+                     select->Rows()[static_cast<std::size_t>(row)].label, x + 12, top);
+            }
+        }
+        return true;
+    }
     if (tag == "img_herodetails") {
         if (auto* details = dynamic_cast<cHeroDetailsMenu*>(&menu)) HeroDetails(graphics, area, *details, icons);
         return true;

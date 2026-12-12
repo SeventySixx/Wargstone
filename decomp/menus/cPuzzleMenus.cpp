@@ -71,8 +71,16 @@ cItemGameMenu::cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::
                   {[&forge](int a, int b, int c, int d) { return forge.Play(a, b, c, d); },
                    [&forge] { return forge.Over(); }, [&forge] { return forge.Forged(); }},
                   std::move(finished)),
-      item_name_(std::move(item_name)) {}
+      item_name_(std::move(item_name)), forge_(forge) {}
 
-void cItemGameMenu::Refresh() { SetText("str_name1", Utf8(item_name_)); }
+void cItemGameMenu::Refresh() {
+    SetText("str_name1", Utf8(item_name_));
+    // [Ipotesi] un'incudine per punto da fare, accesa quando è fatto.
+    for (int i = 0; i < 21; ++i) {
+        const std::string name = "icon_point" + std::to_string(i);
+        Show(name, i < forge_.target());
+        if (Widget* icon = Layout().Find(name)) icon->graphic = i < forge_.score() ? "img_hammanv_on" : "img_hammanv_off";
+    }
+}
 
 }  // namespace wargstone

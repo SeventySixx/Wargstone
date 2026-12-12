@@ -20,6 +20,9 @@
 
 namespace wargstone::port {
 
+// Una gemma nella cella con l'angolo in (x, y); le celle vuote non disegnano nulla.
+void DrawGem(Graphics& graphics, Gem gem, float x, float y);
+
 class Battle : public BattleControl {
 public:
     // Come si costruisce l'avversario (mostro qualunque, di missione, difensori di una città).
