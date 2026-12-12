@@ -2,7 +2,9 @@
 
 #include <algorithm>
 
+#include "cChooseOpponentMenu.hpp"
 #include "cCityMenu.hpp"
+#include "cCreateHeroMenu.hpp"
 #include "cLevelUpMenu.hpp"
 #include "cMainMenu.hpp"
 #include "cMessageMenu.hpp"
@@ -20,7 +22,7 @@ bool CanEnterCitadel(const SaveHero& hero) {
 
 void cSinglePlayerMenu::OpenOn(cMenuStack& stack) {
     stack.Open(std::make_unique<cSinglePlayerMenu>());
-    if (stack.Game().heroes.empty()) stack.Ask({MenuRequest::Kind::OpenScreen, -1, "CreateHeroMenu"});
+    if (stack.Game().heroes.empty()) stack.Open(std::make_unique<cCreateHeroMenu>());
 }
 
 void cSinglePlayerMenu::OnOpen() {
@@ -56,8 +58,13 @@ void cSinglePlayerMenu::Select(int hero) {
 }
 
 void cSinglePlayerMenu::OnFocusBack() {
-    if (Game().heroes.empty()) return;
-    Select(std::min(hero_ < 0 ? 0 : hero_, static_cast<int>(Game().heroes.size()) - 1));
+    const std::vector<SaveHero>& heroes = Game().heroes;
+    if (heroes.empty()) return;
+    int chosen = std::clamp(hero_, 0, static_cast<int>(heroes.size()) - 1);
+    for (std::size_t i = 0; i < heroes.size(); ++i) {
+        if (heroes[i].name == Game().last_hero) chosen = static_cast<int>(i);
+    }
+    Select(chosen);
 }
 
 void cSinglePlayerMenu::OnSelect(int id, int index) {
@@ -78,7 +85,7 @@ void cSinglePlayerMenu::OnCommand(int id) {
         return;
     }
     if (id == 4) {
-        screen("CreateHeroMenu");
+        stack.Open(std::make_unique<cCreateHeroMenu>());
         return;
     }
     if (id == 10 || id == 11) {
@@ -98,7 +105,6 @@ void cSinglePlayerMenu::OnCommand(int id) {
             MenuGame& now = Game();
             now.heroes.erase(now.heroes.begin() + hero);
             if (hero < static_cast<int>(now.damaged.size())) now.damaged.erase(now.damaged.begin() + hero);
-            if (hero < static_cast<int>(now.female.size())) now.female.erase(now.female.begin() + hero);
             Stack().Ask({MenuRequest::Kind::SaveHeroes});
             hero_ = -1;
             if (now.heroes.empty()) {
@@ -125,7 +131,7 @@ void cSinglePlayerMenu::OnCommand(int id) {
             stack.Ask({MenuRequest::Kind::InstantBattle, hero});
             break;
         case 3: stack.Open(std::make_unique<cShopMenu>(hero)); break;
-        case 6: screen("ChooseOpponentMenu"); break;
+        case 6: stack.Open(std::make_unique<cChooseOpponentMenu>(hero)); break;
         case 7:
             if (CanEnterCitadel(game.heroes[static_cast<std::size_t>(hero)])) {
                 stack.Open(std::make_unique<cCityMenu>(hero));

@@ -62,7 +62,8 @@ void cCityMenu::OnCommand(int id) {
     const auto screen = [&](const char* name) { stack.Ask({MenuRequest::Kind::OpenScreen, hero_, name}); };
     if (id >= 10 && id < 10 + static_cast<int>(offered_.size())) {
         const Building building = offered_[static_cast<std::size_t>(id - 10)];
-        const bool female = hero_ < static_cast<int>(Game().female.size()) && Game().female[static_cast<std::size_t>(hero_)];
+        const auto profession = Game().professions.find(Hero().profession);
+        const bool female = profession != Game().professions.end() && profession->second.Female(Hero().portrait_variant);
         const BuildResult result = Build(Hero(), building, female);
         if (!result.built) return;
         stack.Ask({MenuRequest::Kind::SaveHeroes, hero_});

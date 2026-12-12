@@ -190,7 +190,9 @@ std::vector<CompanionData> LoadCompanions(const std::string& directory) {
         const XmlElement* root = document ? document->Child("Companion") : nullptr;
         const XmlElement* data = root ? root->Child("Data") : nullptr;
         if (!data) continue;
-        companions.push_back({root->Attribute("id"), data->Attribute("home"), std::atoi(data->Attribute("uses").c_str())});
+        const XmlElement* text = root->Child("Text");
+        companions.push_back({root->Attribute("id"), data->Attribute("home"), std::atoi(data->Attribute("uses").c_str()),
+                              text ? std::atoi(text->Attribute("age").c_str()) : 0});
     }
     std::sort(companions.begin(), companions.end(),
               [](const CompanionData& a, const CompanionData& b) { return a.code < b.code; });
