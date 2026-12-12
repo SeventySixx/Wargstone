@@ -170,6 +170,21 @@ void Battle::Show(const Frame& frame) {
     wait_ = frame.step == BattleStep::Cleared ? 0.3 : frame.step == BattleStep::Cast ? 0.9 : 0.05;
 }
 
+bool Battle::CountDown(double seconds) {
+    if (turn_seconds_ <= 0) return false;
+    // Durante le animazioni e il turno del mostro il conto è fermo, e riparte da capo al turno successivo.
+    if (Busy() || loop_->Over() || loop_->Current() != 0) {
+        time_left_ = turn_seconds_;
+        return false;
+    }
+    time_left_ -= seconds;
+    if (time_left_ > 0) return false;
+    time_left_ = turn_seconds_;
+    last_action_ = {};
+    loop_->Pass();
+    return true;
+}
+
 void Battle::Update(double seconds) {
     clock_ += seconds;
     banner_time_ = std::max(0.0, banner_time_ - seconds);

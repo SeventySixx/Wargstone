@@ -22,6 +22,8 @@ public:
                                          const std::string& spell, unsigned seed);
     static std::unique_ptr<Puzzle> Forge(const std::u16string& item_name, int difficulty, unsigned seed);
 
+    // Uno scambio che forma una linea (per le prove senza finestra); falso se non ce n'è.
+    bool Suggest(int& x1, int& y1, int& x2, int& y2) const;
     // La schermata, da mettere sulla pila; va chiamata una volta.
     std::unique_ptr<cPuzzleMenu> Menu(Finished finished);
     // Gemme, cursore e obiettivi nel riquadro di `img_grid`.

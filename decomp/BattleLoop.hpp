@@ -62,6 +62,8 @@ public:
     Action Suggest();
     // Esegue la mossa e tutto ciò che segue fino al turno successivo. false se la mossa non è ammessa.
     bool Play(const Action& action);
+    // [Letta] 0x001110a0: allo scadere del tempo il turno passa senza mosse.
+    void Pass();
 
     // Per il confronto con il gioco (tests/replay_battle.cpp): riparte a metà battaglia da uno stato dato, con i
     // combattenti già impostati; i dadi si possono sovrascrivere.
