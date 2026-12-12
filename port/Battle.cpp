@@ -169,6 +169,42 @@ void Battle::SoundsFor(const Frame& frame) {
     }
 }
 
+// [Letto] 0x001a97a8: per ogni gemma abbinata la particella <Colore>Sparkle e una scia verso la barra del suo colore,
+// l'oro o l'esperienza di chi muove; dai teschi parte una saetta verso il ritratto avversario (arrivi 0x001152d0).
+// [Ipotesi] i punti di arrivo, la durata della scia (mezzo secondo) e la scintilla bianca dei teschi.
+void Battle::SparkCleared(const Frame& frame) {
+    const int side = frame.current == 1 ? 1 : 0;
+    const float panel = side == 0 ? 50.0f : 724.0f, numbers = side == 0 ? 335.0f + 20 : 686.0f - 20;
+    for (int x = 0; x < cGridManager::kWidth; ++x) {
+        for (int y = 1; y < cGridManager::kRows; ++y) {
+            const Gem gem = shown_.grid.at(x, y);
+            if (gem == Gem::Empty || frame.grid.at(x, y) != Gem::Empty) continue;
+            const float cx = kGridX + (static_cast<float>(x) + 0.5f) * kCell;
+            const float cy = kGridY + (static_cast<float>(y) - 0.5f) * kCell;
+            const int ix = static_cast<int>(cx), iy = static_cast<int>(cy);
+            const auto go = [&](const char* sparkle, const char* trail, float tx, float ty) {
+                effects_->Start(sparkle, ix, iy);
+                effects_->Trail(trail, cx, cy, tx, ty, 0.5);
+            };
+            const auto bar = [panel](int element) { return panel + 144 + 30.0f * static_cast<float>(element); };
+            switch (gem) {
+                case Gem::Earth: go("GreenSparkle", "MessageGreen", bar(0), 120); break;
+                case Gem::Fire: go("RedSparkle", "MessageRed", bar(1), 120); break;
+                case Gem::Air: go("YellowSparkle", "MessageYellow", bar(2), 120); break;
+                case Gem::Water: go("CyanSparkle", "MessageCyan", bar(3), 120); break;
+                case Gem::Gold: go("OrangeSparkle", "MessageOrange", numbers, 137); break;
+                case Gem::Star: go("PurpleSparkle", "MessagePurple", numbers, 166); break;
+                case Gem::Skull:
+                case Gem::RedSkull:
+                    effects_->Start("WhiteSparkle", ix, iy);
+                    effects_->Lightning(ix, iy, side == 0 ? 790 : 116, 131, 0.5f);
+                    break;
+                default: effects_->Start("WhiteSparkle", ix, iy); break;
+            }
+        }
+    }
+}
+
 // Passa al fotogramma: avvia i movimenti fra il tabellone mostrato e il nuovo, e le scritte dei cambiamenti.
 void Battle::Show(const Frame& frame) {
     SoundsFor(frame);
@@ -177,6 +213,7 @@ void Battle::Show(const Frame& frame) {
         effects_->Lightning(bolt.from.first, bolt.from.second, bolt.to.first, bolt.to.second, bolt.seconds);
     }
     for (const auto& [name, at] : frame.effects) effects_->Start(name, at.first, at.second);
+    if (frame.step == BattleStep::Cleared) SparkCleared(frame);
     for (int side = 0; side < 2; ++side) {
         const int change = frame.fighters[side].life - shown_.fighters[side].life;
         if (change != 0) {

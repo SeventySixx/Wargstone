@@ -877,6 +877,12 @@ int main(int argc, char** argv) {
                         for (int i = 0; i < 50; ++i) update(0.02);
                         continue;
                     }
+                    if (key.rfind("move:", 0) == 0) {
+                        // La mossa suggerita, fotografata dopo N cinquantesimi senza aspettare la fine.
+                        if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) game->PlayHero();
+                        for (int i = std::atoi(key.c_str() + 5); i > 0; --i) update(0.02);
+                        continue;
+                    }
                     if (key.rfind("auto", 0) == 0) {
                         const int times = key.size() > 5 ? std::atoi(key.c_str() + 5) : 1;
                         for (int i = 0; i < times; ++i) {
