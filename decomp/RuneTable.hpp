@@ -51,6 +51,13 @@ public:
     // potenza (identificativi come nel salvataggio). Vuoto se una non è del tipo richiesto.
     std::optional<Recipe> Craft(const std::string& base, const std::string& modifier, const std::string& power) const;
     int BaseData(const std::string& item_code) const;
+    // Il tipo di una runa per identificativo: 0 base, 1 modifica, 2 potenza, -1 sconosciuta.
+    int KindOf(const std::string& id) const {
+        for (const Base& rune : bases_) if (rune.id == id) return 0;
+        for (const Modifier& rune : modifiers_) if (rune.id == id) return 1;
+        for (const Power& rune : powers_) if (rune.id == id) return 2;
+        return -1;
+    }
     // [Letta] 0x001bedd0: come sopra con il dato del potere e i campi `power_*` del modificatore.
     int PowerData(const std::string& item_code) const;
 

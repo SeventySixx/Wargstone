@@ -13,6 +13,7 @@
 #include "menus/cMessageMenu.hpp"
 #include "menus/cOptionsMenu.hpp"
 #include "menus/cPauseMenu.hpp"
+#include "menus/cSelectMenu.hpp"
 #include "menus/cSinglePlayerMenu.hpp"
 #include "menus/cTavernMenu.hpp"
 
@@ -255,6 +256,55 @@ void HeroAndOpponent(const std::string& folder) {
     CHECK(CompanionSelected(game.heroes[0], "NSER"));
 }
 
+void CitadelChoices(const std::string& folder) {
+    std::vector<MonsterData> monsters(1);
+    monsters[0].code = "MAAA";
+    monsters[0].teaches = {"SAAA"};
+    SpellTable spells;
+    Spell spell;
+    spell.code = "SAAA";
+    spell.score = 600;
+    spells.Add(spell);
+    RuneTable runes;
+    runes.Add(RuneTable::Base{'A', 1, "UAAA", 200, 1});
+    runes.Add(RuneTable::Modifier{'B', 0, 1, 0, 1, "UBBB", 100, 1});
+    runes.Add(RuneTable::Power{'C', 1, "UCCC", 0, 1});
+
+    MenuGame game;
+    game.monsters = &monsters;
+    game.spells = &spells;
+    game.runes = &runes;
+    SaveHero hero;
+    hero.captured = {{"MAAA", 0}};
+    hero.mounts = {{"MAAA", 4}};
+    hero.runes = {"UCCC", "UAAA", "UBBB"};
+    game.heroes = {hero};
+    cMenuStack stack(game, LoadFrom(folder));
+
+    stack.Open(std::make_unique<cSelectSpellMenu>(0));
+    auto* study = dynamic_cast<cSelectSpellMenu*>(stack.Top());
+    CHECK(study && study->Rows().size() == 1 && study->Rows()[0].value == 2);
+    stack.Press("gp_okay");
+    auto requests = stack.TakeRequests();
+    CHECK(stack.size() == 0 && requests.size() == 1 && requests[0].screen == "SAAA");
+
+    stack.Open(std::make_unique<cSelectRuneMenu>(0));
+    auto* forge = dynamic_cast<cSelectRuneMenu*>(stack.Top());
+    CHECK(forge && forge->Rows().size() == 3 && forge->Rows()[0].code == "UAAA" && forge->Recipe());
+    CHECK(forge->Recipe()->item == "JABC" && forge->Recipe()->difficulty == 300);
+    CHECK(stack.Press("butt_list2") && forge->Recipe());
+    stack.Press("gp_okay");
+    requests = stack.TakeRequests();
+    CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::ForgeItem);
+
+    stack.Open(std::make_unique<cSelectMountMenu>(0));
+    stack.Press("gp_okay");
+    CHECK(stack.Top()->Name() == "MessageMenu");
+    stack.Press("butt_okay");
+    requests = stack.TakeRequests();
+    CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::TrainMount && requests[0].screen == "MAAA");
+}
+
 }  // namespace
 
 int main() {
@@ -268,6 +318,7 @@ int main() {
     SkillScreens(folder);
     CityScreens(folder);
     HeroAndOpponent(folder);
+    CitadelChoices(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }

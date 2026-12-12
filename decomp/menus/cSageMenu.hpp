@@ -14,7 +14,9 @@
 #include "../HeroSave.hpp"
 #include "../QuestWorld.hpp"
 #include "../Quests.hpp"
+#include "../RuneTable.hpp"
 #include "../Shop.hpp"
+#include "../Spells.hpp"
 #include "../TextLibrary.hpp"
 #include "../cMenu.hpp"
 #include "../cDice.hpp"
@@ -26,7 +28,8 @@ namespace wargstone {
 struct MenuRequest {
     // OpenScreen: una schermata non ancora ricostruita, con il nome del suo file.
     enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned,
-                      ChosenBattle, CaptureBattle };
+                      ChosenBattle, CaptureBattle,
+                      StudySpell, TrainMount, ForgeItem };
     Kind kind;
     int hero = -1;
     std::string screen{};  // schermata, missione o mostro
@@ -44,6 +47,8 @@ struct MenuGame {
     const ItemTable* items = nullptr;
     const std::vector<CompanionData>* companions = nullptr;
     const std::vector<MonsterData>* monsters = nullptr;  // nell'ordine della tabella del gioco
+    const SpellTable* spells = nullptr;
+    const RuneTable* runes = nullptr;
     // [Pianificato] il generatore di nomi (0x001a4428, file `.nam`) non è ricostruito.
     std::function<std::u16string(bool female)> random_name;
     cDice dice{1};
