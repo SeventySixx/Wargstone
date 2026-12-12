@@ -82,6 +82,13 @@ public:
     void ShowEffect(const std::string& name, int x, int y) const {
         if (effect_) effect_(name, x, y);
     }
+    // Messaggi degli script: combattente (-1 = al centro) e colore (le costanti MESSAGE_*).
+    void SetMessage(std::function<void(const std::string& text, int target, int colour)> message) {
+        message_ = std::move(message);
+    }
+    void ShowMessage(const std::string& text, int target, int colour) const {
+        if (message_) message_(text, target, colour);
+    }
     void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     void PlaySound(const std::string& tag) const {
         if (sound_) sound_(tag);
@@ -158,6 +165,7 @@ private:
     const TextLibrary* texts_ = nullptr;
     std::function<void(const std::string&)> sound_;
     std::function<void(const std::string&, int, int)> effect_;
+    std::function<void(const std::string&, int, int)> message_;
     std::map<int, int> input_data_;
     std::array<int, 4> spell_cost_{};
     bool spell_paid_ = false;

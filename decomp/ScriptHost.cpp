@@ -422,6 +422,17 @@ int CharacterEffect(lua_State* L) {
     }
     return 0;
 }
+// [Letta] gli argomenti dagli script: (testo, durata, colore) e (combattente, testo, durata, colore).
+int CentreMessage(lua_State* L) {
+    if (lua_type(L, 1) == LUA_TSTRING) Host(L).ShowMessage(lua_tostring(L, 1), -1, static_cast<int>(lua_tonumber(L, 3)));
+    return 0;
+}
+int CharacterMessage(lua_State* L) {
+    if (lua_isnumber(L, 1) && lua_type(L, 2) == LUA_TSTRING) {
+        Host(L).ShowMessage(lua_tostring(L, 2), static_cast<int>(lua_tonumber(L, 1)), static_cast<int>(lua_tonumber(L, 4)));
+    }
+    return 0;
+}
 // Non è la tabella dei testi del gioco (non ricostruita): restituisce la chiave, per riconoscere i messaggi negli script.
 // [Letta] 0x001c07b8: testo della chiave (la chiave se manca); con un argomento non stringa nessun risultato.
 int GetText(lua_State* L) {
@@ -587,7 +598,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_CURRENT_RUNE_POWERDATA", RunePowerData},
         {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", CharacterEffect},
         {"ADD_EFFECT_TO_GRID", GridEffect}, {"ADD_ANIMEFFECT_TO_CHARACTER", Ignore}, {"ADD_LIGHTNING", Ignore},
-        {"ADD_TEXT_MESSAGE2", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", Ignore},
+        {"ADD_TEXT_MESSAGE2", CentreMessage}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", CharacterMessage},
         {"GET_CHARACTER_X", Zero}, {"GET_CHARACTER_Y", Zero},
         {"GET_NUM_SPELLS", GetNumSpells}, {"IS_SPELL_CASTABLE", IsSpellCastable},
         {"GET_TEXT", GetText}, {"GET_TEXT_FORMAT_INT", GetTextFormatInt},

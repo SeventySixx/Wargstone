@@ -51,6 +51,15 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     Battle* self = battle.get();
     battle->scripts_.SetSound([self](const std::string& tag) { self->pending_sounds_.push_back(tag); });
     battle->effects_ = std::make_unique<Effects>(data);
+    battle->scripts_.SetMessage([self](const std::string& text, int target, int colour) {
+        static const char* const kFonts[7] = {"font_msg_red",    "font_msg_yellow", "font_msg_green", "font_msg_cyan",
+                                              "font_msg_purple", "font_msg_orange", "font_msg_white"};
+        // [Ipotesi] al centro del tabellone o sotto il ritratto; righe successive più in basso.
+        const float x = target == 0 ? 175.f : target == 1 ? 849.f : 512.f;
+        const float y = (target < 0 ? 330.f : 150.f) + 24.f * static_cast<float>(self->pending_messages_.size() % 4);
+        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "messaggio %s", self->game_.Text(text).c_str());
+        self->pending_messages_.push_back({self->game_.Text(text), kFonts[std::clamp(colour, 0, 6)], x, y});
+    });
     // [Ipotesi] il punto: il centro della casella o del ritratto.
     battle->scripts_.SetEffect([self](const std::string& name, int x, int y) {
         const std::pair<int, int> at =
@@ -118,6 +127,8 @@ void Battle::Record(BattleStep step) {
     pending_banner_.clear();
     frame.sounds = std::move(pending_sounds_);
     pending_sounds_.clear();
+    frame.messages = std::move(pending_messages_);
+    pending_messages_.clear();
     frame.effects = std::move(pending_effects_);
     pending_effects_.clear();
     frames_.push_back(std::move(frame));
@@ -149,6 +160,7 @@ void Battle::SoundsFor(const Frame& frame) {
 // Passa al fotogramma: avvia i movimenti fra il tabellone mostrato e il nuovo, e le scritte dei cambiamenti.
 void Battle::Show(const Frame& frame) {
     SoundsFor(frame);
+    floating_.insert(floating_.end(), frame.messages.begin(), frame.messages.end());
     for (const auto& [name, at] : frame.effects) effects_->Start(name, at.first, at.second);
     for (int side = 0; side < 2; ++side) {
         const int change = frame.fighters[side].life - shown_.fighters[side].life;
