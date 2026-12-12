@@ -1,5 +1,9 @@
 #include "Effects.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
 namespace wargstone::port {
 
 Effects::Effects(const std::filesystem::path& data)
@@ -17,8 +21,42 @@ void Effects::Start(const std::string& name, int x, int y) {
     }
 }
 
+int Effects::Roll(int spread) { return std::uniform_int_distribution<int>(-spread, spread)(random_); }
+
+// [Letto] 0x00115440: punti = clamp(max(|dx|, |dy|) / 50, 3, 24); gli intermedi di ogni spezzata g spostati di
+// ±(4+g) in x e ±2 in y, poi ogni 60 ms di x ±1 e y ±(4 + g/2), cumulativo.
+void Effects::Lightning(int x1, int y1, int x2, int y2, float seconds) {
+    Bolt bolt;
+    const int count = std::clamp(std::max(std::abs(x2 - x1), std::abs(y2 - y1)) / 50, 3, 24);
+    for (int g = 0; g < 5; ++g) {
+        for (int i = 0; i < count; ++i) {
+            const float along = static_cast<float>(i) / static_cast<float>(count - 1);
+            const bool end = i == 0 || i == count - 1;
+            bolt.lines[static_cast<std::size_t>(g)].emplace_back(
+                static_cast<float>(x1) + static_cast<float>(x2 - x1) * along + (end ? 0 : static_cast<float>(Roll(4 + g))),
+                static_cast<float>(y1) + static_cast<float>(y2 - y1) * along + (end ? 0 : static_cast<float>(Roll(2))));
+        }
+    }
+    bolt.end = time_ + seconds;
+    bolt.next = time_ + 0.06;
+    bolts_.push_back(std::move(bolt));
+    Start("MessageWhite", x2, y2);
+}
+
 void Effects::Update(double seconds) {
     time_ += seconds;
+    std::erase_if(bolts_, [this](const Bolt& bolt) { return time_ >= bolt.end; });
+    for (Bolt& bolt : bolts_) {
+        if (time_ < bolt.next) continue;
+        bolt.next += 0.06;
+        for (int g = 0; g < 5; ++g) {
+            auto& line = bolt.lines[static_cast<std::size_t>(g)];
+            for (std::size_t i = 1; i + 1 < line.size(); ++i) {
+                line[i].first += static_cast<float>(Roll(1));
+                line[i].second += static_cast<float>(Roll(4 + g / 2));
+            }
+        }
+    }
     std::erase_if(loose_, [this](const auto& emitter) {
         if (time_ < emitter.second) return false;
         particles_.Stop(emitter.first);
@@ -32,6 +70,32 @@ void Effects::Update(double seconds) {
 void Effects::Draw(Graphics& graphics) {
     graphics_ = &graphics;
     effects_.Update(static_cast<int>(time_ * 1000), 0, 0, *this);
+    // [Letto] 0x00115800: ogni segmento è una striscia verticale di Skin_Buttons_Misc alta 80, lunga 1,4 volte il
+    // segmento; strisce, colori e posizione come in tools/battle_screen.py (verificato in gioco).
+    static const int kStrips[5] = {2, 1, 1, 0, 0};
+    int variant = 0;
+    for (const Bolt& bolt : bolts_) {
+        for (int g = 0; g < 5; ++g) {
+            const auto& line = bolt.lines[static_cast<std::size_t>(g)];
+            const int kind = kStrips[g];
+            const float width = kind == 0 ? 10.0f : kind == 1 ? 20.0f : 32.0f;
+            const SDL_Color tint{0xf0, 0xf0, static_cast<Uint8>(0xdc - 16 * g), static_cast<Uint8>(0xff - 20 * g)};
+            for (std::size_t i = 0; i + 1 < line.size(); ++i, ++variant) {
+                const auto [ax, ay] = line[i];
+                const auto [bx, by] = line[i + 1];
+                const float length = 1.4f * std::hypot(ax - bx, ay - by);
+                if (length < 1) continue;
+                const float v = static_cast<float>(variant & 3);
+                const SDL_FRect source = kind == 0 ? SDL_FRect{438 + 11 * v, 312, width, 80}
+                                         : kind == 1 ? SDL_FRect{350 + 21 * v, 312, width, 80}
+                                                     : SDL_FRect{350 + 33 * v, 231, width, 80};
+                const SDL_FRect target{ax + (bx - ax) / 2 - width / 2 - (bx - ax) / 5,
+                                       ay + (by - ay) / 2 - 40 - (by - ay) / 5, width, length};
+                const double angle = 1.5707963 - std::atan2(ay - by, ax - bx);
+                graphics.Tinted("bmp_skin_buttmisc", source, target, tint, -angle * 57.29578);
+            }
+        }
+    }
     for (const ParticleQuad& quad : particles_.Quads()) {
         // Il file dà il solo nome dell'immagine, nella cartella delle particelle.
         graphics.Glow("Assets/Particles/" + quad.definition->texture, {quad.x - quad.side / 2, quad.y - quad.side / 2, quad.side, quad.side},

@@ -89,6 +89,20 @@ public:
     void ShowMessage(const std::string& text, int target, int colour) const {
         if (message_) message_(text, target, colour);
     }
+    // Punti dello schermo chiesti dagli script per gli effetti (casella x 1..8, y 1..8; combattente) e saette.
+    using Point = std::pair<int, int>;
+    void SetScreenPoints(std::function<Point(int x, int y)> grid, std::function<Point(int index)> character) {
+        grid_point_ = std::move(grid);
+        character_point_ = std::move(character);
+    }
+    Point GridPoint(int x, int y) const { return grid_point_ ? grid_point_(x, y) : Point{}; }
+    Point CharacterPoint(int index) const { return character_point_ ? character_point_(index) : Point{}; }
+    void SetLightning(std::function<void(Point from, Point to, float seconds)> lightning) {
+        lightning_ = std::move(lightning);
+    }
+    void ShowLightning(Point from, Point to, float seconds) const {
+        if (lightning_) lightning_(from, to, seconds);
+    }
     void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     void PlaySound(const std::string& tag) const {
         if (sound_) sound_(tag);
@@ -166,6 +180,9 @@ private:
     std::function<void(const std::string&)> sound_;
     std::function<void(const std::string&, int, int)> effect_;
     std::function<void(const std::string&, int, int)> message_;
+    std::function<Point(int, int)> grid_point_;
+    std::function<Point(int)> character_point_;
+    std::function<void(Point, Point, float)> lightning_;
     std::map<int, int> input_data_;
     std::array<int, 4> spell_cost_{};
     bool spell_paid_ = false;

@@ -55,6 +55,7 @@ public:
     bool CountDown(double seconds);
     // Per le prove senza finestra.
     void ShowEffect(const std::string& name, int x, int y) { effects_->Start(name, x, y); }
+    void ShowLightning(int x1, int y1, int x2, int y2) { effects_->Lightning(x1, y1, x2, y2, 1.2f); }
     void SetBoss(bool boss) { boss_ = boss; }
     float LifeFraction(int side) const {
         const Combatant& c = shown_.fighters[side];
@@ -73,6 +74,10 @@ private:
         double age = 0;
     };
 
+    struct PendingBolt {
+        std::pair<int, int> from, to;
+        float seconds = 0;
+    };
     struct Frame {
         BattleStep step = BattleStep::Settled;
         cGridManager grid;
@@ -83,6 +88,7 @@ private:
         std::vector<std::string> sounds;
         std::vector<std::pair<std::string, std::pair<int, int>>> effects;  // nome e punto dello schermo
         std::vector<Floating> messages;
+        std::vector<PendingBolt> bolts;
     };
     Battle(const MenuGame& game, std::uint32_t seed);
     void Record(BattleStep step);
@@ -114,6 +120,7 @@ private:
     std::vector<std::string> pending_sounds_;
     std::vector<std::pair<std::string, std::pair<int, int>>> pending_effects_;
     std::vector<Floating> pending_messages_;
+    std::vector<PendingBolt> pending_bolts_;
     std::unique_ptr<Effects> effects_;
     int turn_owner_ = -1;
     double landing_ = 0;  // per non sovrapporre i tonfi delle gemme

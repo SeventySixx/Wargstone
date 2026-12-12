@@ -433,6 +433,26 @@ int CharacterMessage(lua_State* L) {
     }
     return 0;
 }
+// Punti dello schermo per gli effetti; senza chi li fornisce valgono zero.
+int PointValue(lua_State* L, bool grid, bool vertical) {
+    const int first = lua_isnumber(L, 1) ? static_cast<int>(lua_tonumber(L, 1)) : 0;
+    const ScriptHost::Point point =
+        grid ? Host(L).GridPoint(vertical ? 1 : first, vertical ? first : 1) : Host(L).CharacterPoint(first);
+    lua_pushnumber(L, static_cast<lua_Number>(vertical ? point.second : point.first));
+    return 1;
+}
+int GridPointX(lua_State* L) { return PointValue(L, true, false); }
+int GridPointY(lua_State* L) { return PointValue(L, true, true); }
+int CharacterX(lua_State* L) { return PointValue(L, false, false); }
+int CharacterY(lua_State* L) { return PointValue(L, false, true); }
+int Lightning(lua_State* L) {
+    for (int i = 1; i <= 5; ++i) {
+        if (!lua_isnumber(L, i)) return 0;
+    }
+    const auto at = [L](int i) { return static_cast<int>(lua_tonumber(L, i)); };
+    Host(L).ShowLightning({at(1), at(2)}, {at(3), at(4)}, static_cast<float>(lua_tonumber(L, 5)));
+    return 0;
+}
 // Non è la tabella dei testi del gioco (non ricostruita): restituisce la chiave, per riconoscere i messaggi negli script.
 // [Letta] 0x001c07b8: testo della chiave (la chiave se manca); con un argomento non stringa nessun risultato.
 int GetText(lua_State* L) {
@@ -597,9 +617,9 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_CURRENT_RUNE_CODE", RuneCode}, {"GET_CURRENT_RUNE_BASEDATA", RuneBaseData},
         {"GET_CURRENT_RUNE_POWERDATA", RunePowerData},
         {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", CharacterEffect},
-        {"ADD_EFFECT_TO_GRID", GridEffect}, {"ADD_ANIMEFFECT_TO_CHARACTER", Ignore}, {"ADD_LIGHTNING", Ignore},
+        {"ADD_EFFECT_TO_GRID", GridEffect}, {"ADD_ANIMEFFECT_TO_CHARACTER", Ignore}, {"ADD_LIGHTNING", Lightning},
         {"ADD_TEXT_MESSAGE2", CentreMessage}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", CharacterMessage},
-        {"GET_CHARACTER_X", Zero}, {"GET_CHARACTER_Y", Zero},
+        {"GET_CHARACTER_X", CharacterX}, {"GET_CHARACTER_Y", CharacterY},
         {"GET_NUM_SPELLS", GetNumSpells}, {"IS_SPELL_CASTABLE", IsSpellCastable},
         {"GET_TEXT", GetText}, {"GET_TEXT_FORMAT_INT", GetTextFormatInt},
         {"CHECK_TYPE", CheckType}, {"IS_MONSTER", IsMonster}, {"GET_NUM_ENEMIES", GetNumEnemies},
@@ -608,7 +628,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_INPUT_DATA", LuaGetInputData}, {"SET_INPUT_DATA", LuaSetInputData},
         // Solo interfaccia. ACTIVATE_COMPANION (0x001bbf60) chiama 0x00161370: [Ipotesi] segnala il compagno a video.
         {"ACTIVATE_COMPANION", Ignore}, {"ADD_TEXT_MESSAGE", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER2", Ignore},
-        {"ADD_ANIMEFFECT_TO_GRID", Ignore}, {"GET_GRID_X", Zero}, {"GET_GRID_Y", Zero},
+        {"ADD_ANIMEFFECT_TO_GRID", Ignore}, {"GET_GRID_X", GridPointX}, {"GET_GRID_Y", GridPointY},
         {"GET_ITEM", GetItem}, {"SET_ITEM", SetItem}};
     for (const auto& [name, function] : functions) Register(state_, this, name, function, 0);
     Register(state_, this, "TUTORIAL_ACTIVE", TutorialActive, 0);
