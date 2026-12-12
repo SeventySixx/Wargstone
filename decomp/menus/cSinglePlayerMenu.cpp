@@ -5,6 +5,7 @@
 #include "cChooseOpponentMenu.hpp"
 #include "cCityMenu.hpp"
 #include "cCreateHeroMenu.hpp"
+#include "cHeroDetailsMenu.hpp"
 #include "cLevelUpMenu.hpp"
 #include "cMainMenu.hpp"
 #include "cMessageMenu.hpp"
@@ -78,7 +79,6 @@ void cSinglePlayerMenu::OnCommand(int id) {
     MenuGame& game = Game();
     const int hero = hero_;
     const int count = static_cast<int>(game.heroes.size());
-    const auto screen = [&](const char* name) { stack.Ask({MenuRequest::Kind::OpenScreen, hero, name}); };
     if (id == 0) {
         Close();
         stack.Open(std::make_unique<cMainMenu>());
@@ -144,7 +144,7 @@ void cSinglePlayerMenu::OnCommand(int id) {
                 stack.Open(std::make_unique<cLevelUpMenu>(hero));
             }
             break;
-        case 16: screen("HeroDetailsMenu"); break;
+        case 16: stack.Open(std::make_unique<cHeroDetailsMenu>(hero)); break;
         default: break;
     }
 }

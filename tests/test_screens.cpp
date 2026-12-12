@@ -8,6 +8,7 @@
 #include "menus/cCompanionMenu.hpp"
 #include "menus/cCreateHeroMenu.hpp"
 #include "menus/cGetQuestMenu.hpp"
+#include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cLevelUpMenu.hpp"
 #include "menus/cMainMenu.hpp"
 #include "menus/cMessageMenu.hpp"
@@ -340,6 +341,40 @@ void EndOfBattle(const std::string& folder) {
     CHECK(stack.Top()->Name() == "MainMenu" && stack.Top()->Focus() == "butt_bhiscore");
 }
 
+void Inventory(const std::string& folder) {
+    const ItemTable items = {{"IAAA", 2, 10, 0}, {"IBBB", 2, 10, 0}};
+    MenuGame game;
+    game.items = &items;
+    SaveHero hero;
+    hero.inventory = {{"IAAA", 1}, {"IBBB", 0}};
+    for (int i = 0; i < 7; ++i) {
+        ClassSpell spell;
+        spell.code = "S00" + std::to_string(i);
+        spell.unlocked = true;
+        spell.equipped = i < 6;
+        hero.class_spells.push_back(spell);
+    }
+    game.heroes = {hero};
+    cMenuStack stack(game, LoadFrom(folder));
+    stack.Open(std::make_unique<cHeroDetailsMenu>(0));
+    auto* details = dynamic_cast<cHeroDetailsMenu*>(stack.Top());
+    CHECK(details && details->Rows().size() == 3 && details->Rows()[0].heading);
+    CHECK(!stack.Press("chk_0") && stack.Press("chk_2"));
+    CHECK(game.heroes[0].inventory[0].value == 0 && game.heroes[0].inventory[1].value == 1);
+    stack.Press("gp_nextmode");
+    CHECK(details->Tab() == HeroTab::Spells);
+    stack.Press("chk_6");  // sei già scelti
+    CHECK(!game.heroes[0].class_spells[6].equipped);
+    stack.Press("chk_0");
+    stack.Press("chk_6");
+    CHECK(!game.heroes[0].class_spells[0].equipped && game.heroes[0].class_spells[6].equipped);
+    stack.Press("gp_prevmode");
+    stack.Press("gp_prevmode");
+    CHECK(details->Tab() == HeroTab::Awards);
+    stack.Press("gp_close");
+    CHECK(stack.size() == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -355,6 +390,7 @@ int main() {
     HeroAndOpponent(folder);
     CitadelChoices(folder);
     EndOfBattle(folder);
+    Inventory(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }
