@@ -15,6 +15,7 @@
 #include "menus/cPauseMenu.hpp"
 #include "menus/cSelectMenu.hpp"
 #include "menus/cSinglePlayerMenu.hpp"
+#include "menus/cVictoryMenu.hpp"
 #include "menus/cTavernMenu.hpp"
 
 using namespace wargstone;
@@ -305,6 +306,40 @@ void CitadelChoices(const std::string& folder) {
     CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::TrainMount && requests[0].screen == "MAAA");
 }
 
+void EndOfBattle(const std::string& folder) {
+    cHiScoreTable single;
+    HiScoreEntry entry;
+    entry.score = 448;
+    entry.name = u"Forthas";
+    entry.level = 1;
+    CHECK(single.Add(entry));
+    MenuGame game;
+    game.records[1] = &single;
+    game.professions["PDRU"] = ProfessionData{};
+    SaveHero hero;
+    hero.profession = "PDRU";
+    hero.skill_points = 4;
+    game.heroes = {hero};
+    cMenuStack stack(game, LoadFrom(folder));
+
+    BattleSummary summary;
+    summary.gold = 12;
+    summary.level_up = true;
+    summary.score = 448;
+    stack.Open(std::make_unique<cVictoryMenu>(0, summary));
+    cMenu& layout = stack.Top()->Layout();
+    CHECK(layout.Find("str_gold")->text == "+12" && layout.Find("gp_continue")->text == "[LEVELUP]");
+    stack.Press("gp_continue");
+    CHECK(stack.Top()->Name() == "LevelUpMenu" && stack.size() == 1);
+    stack.Press("gp_done");
+    stack.Open(std::make_unique<cHiScoreMenu>());
+    cMenu& records = stack.Top()->Layout();
+    CHECK(records.Find("str_rec101")->text == "0448" && records.Find("str_rec102")->text == "Forthas");
+    CHECK(records.Find("str_rec111")->text == "[NOENTRY]");
+    stack.Press("gp_done");
+    CHECK(stack.Top()->Name() == "MainMenu" && stack.Top()->Focus() == "butt_bhiscore");
+}
+
 }  // namespace
 
 int main() {
@@ -319,6 +354,7 @@ int main() {
     CityScreens(folder);
     HeroAndOpponent(folder);
     CitadelChoices(folder);
+    EndOfBattle(folder);
     std::printf("schermate: tutto bene\n");
     return 0;
 }
