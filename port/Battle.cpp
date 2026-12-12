@@ -354,6 +354,16 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
                       kTextCenter);
     }
     if (banner_time_ > 0) graphics.Text("font_msg_yellow", banner_, 512, 370, kTextCenter);
+    // La descrizione dell'incantesimo scelto nella lista. [Ipotesi] il riquadro è nostro.
+    using Mode = cGameMenu::Mode;
+    if (!menu || !menu->help() || (menu->mode() != Mode::Spells && menu->mode() != Mode::EnemySpells)) return;
+    const Combatant& owner = shown_.fighters[menu->mode() == Mode::Spells ? 0 : 1];
+    if (menu->slot() >= static_cast<int>(owner.spells.size())) return;
+    const std::string& code = owner.spells[static_cast<std::size_t>(menu->slot())];
+    graphics.Fill({312, 296, 400, 180}, {20, 14, 10, 240});
+    graphics.Frame({312, 296, 400, 180}, {200, 170, 110, 255});
+    graphics.Text("font_button", SpellName(code), 512, 306, kTextCenter);
+    graphics.Draw(DrawText{"font_system", game_.Text("[SPELL_" + code + "_DESC]"), 328, 344, 368, 120, kTextCenter});
 }
 
 BattleSummary Battle::Apply(SaveHero& hero, const ProfessionData* profession) const {
