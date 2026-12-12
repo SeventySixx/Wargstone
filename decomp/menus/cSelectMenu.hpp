@@ -25,6 +25,7 @@ public:
 
     const std::vector<Row>& Rows() const { return rows_; }
     int First() const { return first_; }  // prima riga mostrata
+    int Selected() const { return selected_; }
 
 protected:
     cSelectMenu(std::string name, int hero, int visible = 7)

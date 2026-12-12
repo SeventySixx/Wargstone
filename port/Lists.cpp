@@ -228,6 +228,43 @@ bool MoveInList(cSageMenu& menu, int direction) {
     return true;
 }
 
+bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game) {
+    std::string code;
+    const auto row_of = [&menu](const std::string& prefix, int first, std::size_t size) {
+        const int focus = Focused(menu, prefix);
+        const int row = focus < 0 ? -1 : first + focus;
+        return row >= 0 && row < static_cast<int>(size) ? row : -1;
+    };
+    if (auto* shop = dynamic_cast<cShopMenu*>(&menu)) {
+        const int row = row_of("butt_buy", shop->First(), shop->Rows().size());
+        if (row >= 0) code = shop->Rows()[static_cast<std::size_t>(row)].code;
+    } else if (auto* details = dynamic_cast<cHeroDetailsMenu*>(&menu)) {
+        const int row = row_of("chk_", details->First(), details->Rows().size());
+        if (row >= 0) code = details->Rows()[static_cast<std::size_t>(row)].code;
+    } else if (auto* select = dynamic_cast<cSelectMenu*>(&menu)) {
+        int row = row_of("butt_list", select->First(), select->Rows().size());
+        if (row < 0) row = select->Selected();
+        if (row >= 0) code = select->Rows()[static_cast<std::size_t>(row)].code;
+    } else {
+        return false;
+    }
+    if (code.empty()) return false;
+    for (const auto& [kind, suffix] : {std::pair{"ITEM", "_POWER]"}, std::pair{"SPELL", "_DESC]"},
+                                       std::pair{"COMP", "_DESC]"}, std::pair{"RUNE", "_DESC]"}}) {
+        const std::string key = "[" + std::string(kind) + "_" + code + suffix;
+        const std::string text = game.Text(key);
+        // Le descrizioni delle rune hanno un numero da riempire.
+        if (text == key || text.find("%d") != std::string::npos) continue;
+        const std::string name = "[" + std::string(kind) + "_" + code + "_NAME]";
+        graphics.Fill({212, 250, 600, 260}, {20, 14, 10, 245});
+        graphics.Frame({212, 250, 600, 260}, {200, 170, 110, 255});
+        graphics.Text("font_button", game.Text(name), 512, 262, kTextCenter);
+        graphics.Draw(DrawText{"font_system", text, 232, 304, 560, 200, kTextCenter});
+        return true;
+    }
+    return false;
+}
+
 void DrawDropList(Graphics& graphics, const cMenu& layout, const Widget& widget, int chosen) {
     const float x = static_cast<float>(layout.X() + widget.x), width = static_cast<float>(widget.width);
     const float height = 28 * static_cast<float>(widget.items.size()) + 8;

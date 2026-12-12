@@ -18,6 +18,7 @@ void cSelectMenu::OnOpen() {
     Show("butt_help", false);
     if (!rows_.empty()) Pick(0);
     Refresh();
+    if (!rows_.empty()) SetFocus("butt_list0");
 }
 
 void cSelectMenu::Pick(int row) { selected_ = row; }
