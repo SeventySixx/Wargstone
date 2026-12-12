@@ -72,6 +72,7 @@ public:
     void Draw(Graphics& graphics, const cGameMenu* menu);
     // A battaglia finita: applica premi e conteggi all'eroe e restituisce il riassunto.
     BattleSummary Apply(SaveHero& hero, const ProfessionData* profession) const;
+    BattleSummary DuelSummary() const;  // la fine della sfida a due: gli eroi non cambiano
 
 private:
     struct Floating {
@@ -135,6 +136,7 @@ private:
     const Combatant& Mover() const { return duel_ && loop_->Current() == 1 ? *monster_ : *hero_; }
     int MoverSide() const { return duel_ && shown_.current == 1 ? 1 : 0; }
     bool duel_ = false;
+    int rival_gold_ = 0, rival_xp_ = 0;  // quelli del secondo eroe a inizio sfida
     int selected_side_ = -1, selected_slot_ = -1;  // la riga scelta negli elenchi
     std::string title_;
     std::string second_class_;

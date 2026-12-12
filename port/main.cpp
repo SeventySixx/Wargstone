@@ -867,10 +867,10 @@ int main(int argc, char** argv) {
                     session.reported = true;
                     if (game) stack.Close("GameMenu");
                     if (session.battle->Duel()) {
-                        // La sfida non cambia gli eroi. [Ipotesi] l'avviso di chi ha vinto è nostro.
-                        const int winner = session.battle->LifeFraction(0) > 0 ? session.hero : session.rival;
+                        // La sfida non cambia gli eroi.
                         audio.Play("snd_victory");
-                        note("[VICTORY]", Utf8(data->game.heroes[static_cast<std::size_t>(winner)].name));
+                        stack.Open(std::make_unique<cVictoryMenu>(session.hero, session.battle->DuelSummary()));
+                        Track(stack, open);
                         serve();
                         return;
                     }

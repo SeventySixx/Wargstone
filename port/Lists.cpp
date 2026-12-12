@@ -256,10 +256,10 @@ bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game) {
         // Le descrizioni delle rune hanno un numero da riempire.
         if (text == key || text.find("%d") != std::string::npos) continue;
         const std::string name = "[" + std::string(kind) + "_" + code + "_NAME]";
-        graphics.Fill({212, 250, 600, 260}, {20, 14, 10, 245});
-        graphics.Frame({212, 250, 600, 260}, {200, 170, 110, 255});
-        graphics.Text("font_button", game.Text(name), 512, 262, kTextCenter);
-        graphics.Draw(DrawText{"font_system", text, 232, 304, 560, 200, kTextCenter});
+        // [Verificato] nelle catture: il riquadro piccolo sopra la riga scelta. [Ipotesi] misure e scostamento.
+        const Widget* row = menu.Layout().Find(menu.Focus().empty() ? "butt_list0" : menu.Focus());
+        const float x = row ? static_cast<float>(row->x) - 20 : 362, bottom = row ? static_cast<float>(row->y) - 2 : 400;
+        graphics.HelpBox(x, bottom, 300, game.Text(name), text, 5, 35, 20);
         return true;
     }
     return false;
