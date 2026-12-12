@@ -8,6 +8,8 @@ namespace wargstone::port {
 
 bool Scene::Load(const std::filesystem::path& data, std::string file) {
     std::replace(file.begin(), file.end(), '\\', '/');
+    // Gli script danno il percorso dentro Assets (`CutScenes\X.xml`).
+    if (file.rfind("Assets/", 0) != 0) file = "Assets/" + file;
     const std::filesystem::path relative = file;
     const auto slides = LoadBinaryXml((data / "pak" / relative).string());
     const auto texts = LoadBinaryXml((data / "pak/Italian/CutScenes" / relative.filename()).string());
