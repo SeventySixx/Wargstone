@@ -222,6 +222,69 @@ struct Session {
     bool won = false;
 };
 
+// Il fumetto delle mosse suggerite dalle lezioni (cOppTuteMenu, 0x0013b2d0): riquadro e testo.
+struct Bubble {
+    SDL_FRect source, target, body;  // `body`: dove sta il testo
+    std::string sheet, text;
+};
+
+// «TUTORIAL_OPPTUTE_SWAP x1,y1,x2,y2,testo,0,1» e simili. [Letta] 0x001c4ef8, 0x001c4c80, 0x001c49c0 i punti di
+// partenza (la casella è il centro, da 312+25 e 196+25 a passi di 50); [Verificato in gioco] sullo scambio
+// orizzontale la posizione del fumetto rispetto alle gemme; le altre seguono dagli spostamenti letti.
+std::optional<Bubble> ParseBubble(const std::string& call, const MenuGame& game) {
+    const std::size_t space = call.find(' ');
+    if (space == std::string::npos) return std::nullopt;
+    const std::string name = call.substr(0, space);
+    const std::size_t numbers = name == "TUTORIAL_OPPTUTE_SPELL" ? 1 : name == "TUTORIAL_OPPTUTE_GEM" ? 2
+                                : name == "TUTORIAL_OPPTUTE_SWAP" ? 4 : 0;
+    if (numbers == 0) return std::nullopt;
+    std::string rest = call.substr(space + 1);
+    int value[4] = {};
+    for (std::size_t i = 0; i < numbers; ++i) {
+        const std::size_t comma = rest.find(',');
+        if (comma == std::string::npos) return std::nullopt;
+        value[i] = std::atoi(rest.c_str());
+        rest.erase(0, comma + 1);
+    }
+    for (int i = 0; i < 2; ++i) {  // i due indicatori in coda
+        if (const std::size_t comma = rest.rfind(','); comma != std::string::npos) rest.erase(comma);
+    }
+    const auto centre_x = [](int x) { return 337.0f + 50.0f * static_cast<float>(x - 1); };
+    const auto centre_y = [](int y) { return 221.0f + 50.0f * static_cast<float>(y - 1); };
+    Bubble bubble;
+    bubble.sheet = "Assets/Graphics/ps2/OppTuteDialog_50.png";
+    bubble.text = game.Text(rest);
+    float left = 0, top = 0;
+    if (name == "TUTORIAL_OPPTUTE_SWAP" && value[0] == value[2]) {  // scambio verticale: frecce a destra
+        const float x = centre_x(value[0]) - 50, y = centre_y(std::min(value[1], value[3])) - 25;
+        left = x - 269, top = y - 35;
+        bubble.source = {0, 256, 224, 176};
+        bubble.body = {left + 10, top + 7, 248, 168};
+    } else {
+        float x = 100, y = 350 + 50.0f * static_cast<float>(value[0]);  // incantesimo: il posto nell'elenco
+        if (numbers > 1) {
+            x = centre_x(numbers == 4 ? std::min(value[0], value[2]) : value[0]) - 25;
+            y = centre_y(value[1]) - 50;
+        }
+        const bool pair = numbers == 4;
+        left = x - (pair ? 94.0f : 34.0f), top = y - 145;
+        bubble.source = {0, pair ? 0.0f : 128.0f, 256, 128};
+        bubble.body = {left + 8, top + 10, 295, 116};
+    }
+    bubble.target = {left, top, 312, 183};
+    return bubble;
+}
+
+void DrawBubble(port::Graphics& graphics, const Bubble& bubble) {
+    graphics.Sheet(bubble.sheet, bubble.source, bubble.target);
+    const int width = static_cast<int>(bubble.body.w) - 20;
+    const int height = static_cast<int>(graphics.Wrap("font_speech", bubble.text, width).size()) *
+                       graphics.LineHeight("font_speech");
+    graphics.Draw(DrawText{"font_speech", bubble.text, static_cast<int>(bubble.body.x + bubble.body.w / 2) - width / 2,
+                           static_cast<int>(bubble.body.y + (bubble.body.h - static_cast<float>(height)) / 2), width,
+                           height + 10, kTextCenter});
+}
+
 // In battaglia la croce direzionale e i tasti vanno a cGameMenu (0x00112970), non al fuoco dei widget.
 void PressInBattle(cGameMenu& menu, const std::string& key) {
     using Pad = cGameMenu::Pad;
@@ -689,6 +752,7 @@ int main(int argc, char** argv) {
                 stack.Open(std::make_unique<cSplashMenu>([] {}));
                 Track(stack, open);
             };
+            std::optional<port::Battle::Lesson> next_lesson;  // le lezioni della battaglia di missione in arrivo
             // La battaglia prende il posto delle schermate.
             const auto begin_fight = [&](int index, const std::string& monster, const port::Battle::Opponent& opponent,
                                          const std::string& name, std::function<void(bool)> done,
@@ -699,7 +763,9 @@ int main(int argc, char** argv) {
                 session = {};
                 session.hero = index;
                 session.done = std::move(done);
-                session.battle = port::Battle::Create(data_folder, data->game, hero, monster, opponent, name, seed++, handicap);
+                const std::optional<port::Battle::Lesson> lesson = std::exchange(next_lesson, std::nullopt);
+                session.battle = port::Battle::Create(data_folder, data->game, hero, monster, opponent, name, seed++,
+                                                      handicap, lesson ? &*lesson : nullptr);
                 if (!session.battle) {
                     SDL_Log("battaglia non preparata: %s", monster.c_str());
                     open_single();
@@ -828,6 +894,10 @@ int main(int argc, char** argv) {
             const auto saved_hero = [&](int index) -> SaveHero& {
                 return data->game.heroes.at(static_cast<std::size_t>(index));
             };
+            std::function<bool(const std::string&)> open_tutorial;  // i suggerimenti, creati più avanti
+            std::function<bool()> tutorial_shown;
+            std::function<void()> after_screens;  // sync_tutorial
+            std::optional<Bubble> bubble;
             std::function<void(int, std::string, std::function<void(bool)>)> capture_game;
             capture_game = [&](int index, std::string monster, std::function<void(bool)> done) {
                 retry = [&, index, monster, done] { capture_game(index, monster, done); };
@@ -845,7 +915,12 @@ int main(int argc, char** argv) {
             port::Campaign campaign({stack, data->game, data_folder, data->map, data->texts,
                                      [&] { data->Save(); }, begin_fight, capture,
                                      [&](const std::string& file) { audio.PlayFile(file); },
-                                     [&](const std::string& tag) { audio.Play(tag); }});
+                                     [&](const std::string& tag) { audio.Play(tag); },
+                                     [&](const BattleScript& script, const std::string& file) {
+                                         next_lesson = port::Battle::Lesson{script, file, data->game.tutorials};
+                                     },
+                                     [&](const std::string& name) { return open_tutorial && open_tutorial(name); },
+                                     [&] { return tutorial_shown && tutorial_shown(); }});
             back_to_map = &campaign;
             campaign_shown = &campaign;
             data->game.quest_status = [&campaign](int hero, const std::string& quest) {
@@ -1088,8 +1163,11 @@ int main(int argc, char** argv) {
             // Con --shot i suggerimenti compaiono solo col tasto di prova `tutorials`.
             bool hints = shot.empty();
             std::vector<std::string> announced;  // le schermate di cui i suggerimenti sanno
+            open_tutorial = [&](const std::string& name) { return hints && tutorial.Open(name); };
+            tutorial_shown = [&] { return tutorial.visible() && tutorial.modal(); };
+            tutorial.SetCompleter([&](const std::string& code) { campaign.CompleteQuest(code); });
             const auto sync_tutorial = [&] {
-                if (!hints) return;
+                if (!hints || campaign.playing_scene()) return;  // sotto una scena non si vedrebbero
                 const auto* details = dynamic_cast<const cHeroDetailsMenu*>(stack.Top());
                 tutorial.SetContext(data->game.heroes.empty() ? std::string() : Utf8(data->game.heroes.front().name),
                                     details ? static_cast<int>(details->Tab()) : 0);
@@ -1105,6 +1183,7 @@ int main(int argc, char** argv) {
                     tutorial.Event("OnOpenMenu", name);
                 }
             };
+            after_screens = [&] { sync_tutorial(); };
             const auto handle = [&](const std::string& key) {
                 if (dynamic_cast<cSplashMenu*>(stack.Top())) {
                     if (key == "a") {
@@ -1124,6 +1203,8 @@ int main(int argc, char** argv) {
                     if (key == "a") tutorial.Click();
                     if (tutorial.modal() || (key == "a" && tutorial.visible())) return;
                 }
+                // [Letta] cOppTuteMenu::vf23: il fumetto di una mossa suggerita si chiude usando il tabellone.
+                if (key == "a" && session.battle && dynamic_cast<cGameMenu*>(stack.Top())) bubble.reset();
                 // «Altre info» (cerchio). Nelle abilità il riquadro segue la scelta ([Verificato in gioco]); altrove
                 // qualsiasi tasto lo chiude.
                 const bool abilities = stack.Top() && (dynamic_cast<cBuyStatsMenu*>(stack.Top()) ||
@@ -1233,6 +1314,16 @@ int main(int argc, char** argv) {
                 }
                 if (release > 0 && (release -= seconds) <= 0) audio.Play("snd_buttup");
                 monster_shown = stack.Top() && stack.Top()->Name() == "MonsterInfoMenu" ? monster_shown + seconds : 0;
+                if (!session.battle) bubble.reset();
+                if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) {
+                    const std::vector<std::string> calls = session.battle->TakeTutorialCalls();
+                    // Prima le schermate già aperte: un loro evento chiuderebbe il suggerimento della lezione.
+                    if (!calls.empty() && after_screens) after_screens();
+                    for (const std::string& call : calls) {
+                        if (call.starts_with("TUTORIAL_OPEN ")) open_tutorial(call.substr(14));
+                        else if (auto parsed = ParseBubble(call, data->game)) bubble = std::move(parsed);
+                    }
+                }
                 if (!session.battle) {
                     // I giochi senza avversario: animazioni, poi l'eventuale chiusura.
                     if (puzzle) {
@@ -1373,6 +1464,16 @@ int main(int argc, char** argv) {
                     if (const Widget* widget = stack.Top()->Layout().Find(drop.widget)) {
                         port::DrawDropList(graphics, stack.Top()->Layout(), *widget, drop.chosen);
                     }
+                }
+                if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) {
+                    // [Letta] 0x001c32b0 (TUTORIAL_GLOW_WIDGET): il riquadro della vita del nemico, allargato di 60 e
+                    // 30, lampeggia finché c'è la prima spiegazione.
+                    if (tutorial.current() == "Quest_T1") {
+                        const float beat = 0.5f + 0.5f * std::sin(static_cast<float>(SDL_GetTicks()) / 200.0f);
+                        graphics.Sheet("Assets/Graphics/InteractiveTutorial.png", {0, 437, 300, 75}, {667, 18, 364, 82},
+                                       false, beat);
+                    }
+                    if (bubble) DrawBubble(graphics, *bubble);
                 }
                 tutorial.Draw(graphics);
             };

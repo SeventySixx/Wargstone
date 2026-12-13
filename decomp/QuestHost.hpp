@@ -18,7 +18,7 @@ struct lua_State;
 
 namespace wargstone {
 
-enum class QuestRequestKind { Conversation, Battle, Message, RewardMenu, CompanionMessage, Move, Cutscene, Credits };
+enum class QuestRequestKind { Conversation, Battle, Message, RewardMenu, CompanionMessage, Move, Cutscene, Credits, Tutorial };
 
 struct QuestRequest {
     QuestRequestKind kind = QuestRequestKind::Message;
@@ -41,6 +41,14 @@ struct QuestContext {
     ItemTable items;  // per indossare subito gli oggetti ricevuti
     unsigned seed = 1;
     std::optional<ProfessionData> profession;  // quella dell'eroe: per salire di livello
+    bool tutorials = false;                    // TUTORIAL_ACTIVE
+};
+
+// Una voce della schermata delle ricompense; `code` vale per premi e oggetti.
+struct QuestReward {
+    enum class Kind { Gold, Experience, Award, Item };
+    Kind kind = Kind::Gold;
+    std::string code;
 };
 
 class QuestHost {
@@ -72,8 +80,8 @@ public:
     int reward_xp() const { return reward_xp_; }
     int reward_gold() const { return reward_gold_; }
     int levels_gained() const { return levels_gained_; }
-    const std::vector<std::string>& reward_items() const { return reward_items_; }
-    const std::vector<std::string>& reward_awards() const { return reward_awards_; }
+    // Nell'ordine in cui lo script li ha dati ([Verificato in gioco]: nella prima missione l'oggetto poi l'esperienza).
+    const std::vector<QuestReward>& rewards() const { return rewards_; }
 
     // Gli incontri sulle strade usano le stesse funzioni QUEST_*. Chiama una funzione dello script dell'incontro e
     // torna: il numero restituito, oppure per OnComplete 1 = proseguire, -1 = tornare indietro.
@@ -97,7 +105,7 @@ public:
     void AddAward(const std::string& code);
     void RewardXp(int value);
     void RewardGold(int value);
-    void RewardItem(const std::string& code) { reward_items_.push_back(code); }
+    void RewardItem(const std::string& code) { rewards_.push_back({QuestReward::Kind::Item, code}); }
     void Store(int value) { stored_ = value; }
     int loaded() const { return loaded_value_; }
 
@@ -113,7 +121,8 @@ private:
     cDice dice_;
     std::string code_, error_;
     std::deque<QuestRequest> requests_;
-    std::vector<std::string> reward_items_, reward_awards_;
+    void Listed(QuestReward::Kind kind);  // oro ed esperienza hanno una sola riga
+    std::vector<QuestReward> rewards_;
     int loaded_value_ = 0, reward_xp_ = 0, reward_gold_ = 0, levels_gained_ = 0;
     std::optional<int> stored_;
     bool completed_ = false, abandoned_ = false;

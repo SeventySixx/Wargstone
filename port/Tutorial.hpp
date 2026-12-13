@@ -4,6 +4,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -31,6 +32,9 @@ public:
     bool visible() const { return !current_.empty(); }
     bool modal() const;  // prende i tasti finché non si preme A
     void Click();        // A
+    bool Open(const std::string& name);  // chiesto da uno script di missione; falso se non compare
+    const std::string& current() const { return current_; }
+    void SetCompleter(std::function<void(const std::string&)> complete) { complete_ = std::move(complete); }
     void Draw(Graphics& graphics) const;
 
 private:
@@ -39,12 +43,17 @@ private:
         bool per_hero = false, modal = false;
         int appearances = 1;
     };
-    static int Open(lua_State* L);
+    static int OpenFromLua(lua_State* L);
+    static int Complete(lua_State* L);
+    static int QuestCount(lua_State* L);
+    static int QuestActive(lua_State* L);
+    static int Location(lua_State* L);
     static int Close(lua_State* L);
     static int InventoryTab(lua_State* L);
     static int HeroIndex(lua_State* L);
     const Definition* Find(const std::string& name) const;
-    void Show(const std::string& name);
+    bool Show(const std::string& name);
+    std::function<void(const std::string&)> complete_;
 
     const MenuGame& game_;
     lua_State* state_;

@@ -153,6 +153,9 @@ public:
     // [Letta] 0x001c3100: TUTORIAL_ACTIVE restituisce il byte +0x10 del cTutorialManager (0x001ddab8), messo a 1
     // dal costruttore (0x001dd8a8). [Da chiarire] chi lo cambia.
     void SetTutorialActive(bool active) { tutorial_active_ = active; }
+    // Il menu che IS_MENU_OPEN dichiara aperto (vuoto: nessuno).
+    void SetOpenMenu(std::string name) { open_menu_ = std::move(name); }
+    const std::string& open_menu() const { return open_menu_; }
     bool tutorial_active() const { return tutorial_active_; }
     // Chiamate alle funzioni di interfaccia del tutorial (TUTORIAL_OPEN, GLOW_WIDGET, OPPTUTE_*): nell'originale
     // aprono finestre e suggerimenti; qui non disegnano nulla e si registrano come "NOME arg,arg,...".
@@ -203,6 +206,7 @@ private:
     std::array<int, 4> spell_cost_{};
     bool spell_paid_ = false;
     bool tutorial_active_ = true;
+    std::string open_menu_;
     int board_evaluation_ = 0;
     std::function<int()> board_evaluator_;
     std::vector<std::string> tutorial_calls_;

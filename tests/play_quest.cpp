@@ -174,6 +174,7 @@ int main(int argc, char** argv) {
             case QuestRequestKind::Cutscene:
                 std::printf("  filmato %s\n", request.file.c_str());
                 break;
+            case QuestRequestKind::Tutorial: break;  // con TUTORIAL_ACTIVE spento non arrivano
             case QuestRequestKind::Credits:
                 std::printf("  titoli di coda\n");
                 break;
