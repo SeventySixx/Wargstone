@@ -26,6 +26,7 @@
 #include "Tutorial.hpp"
 #include "Graphics.hpp"
 #include "Lists.hpp"
+#include "Movies.hpp"
 #include "Names.hpp"
 #include "Puzzle.hpp"
 #include "HeroPanel.hpp"
@@ -601,9 +602,15 @@ int main(int argc, char** argv) {
             const auto hear = [&](double seconds) {
                 audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume);
                 MusicSituation music;
-                music.main_menu = stack.Find("MainMenu") != nullptr;
+                // [Verificato] il tema iniziale parte già con la schermata del titolo.
+                music.main_menu = stack.Find("MainMenu") != nullptr || stack.Find("SplashMenu") != nullptr;
                 music.map_or_city = !session.battle && stack.Find("MapMenu") != nullptr;
-                music.conversation = dynamic_cast<cConversationMenu*>(stack.Top()) != nullptr;
+                const auto* talk = dynamic_cast<cConversationMenu*>(stack.Top());
+                music.conversation = talk != nullptr;
+                if (talk) {
+                    const auto& speakers = talk->Conversation().Characters();
+                    audio.SetConversation({speakers[0].portrait, speakers[1].portrait});
+                }
                 if (session.battle && !session.reported) {
                     music.battle = MusicBattle{session.battle->Boss(), session.battle->LifeFraction(0),
                                                session.battle->LifeFraction(1)};
@@ -613,6 +620,12 @@ int main(int argc, char** argv) {
             const auto close_all = [&] {
                 while (cSageMenu* top = stack.Top()) stack.Close(top->Name());
                 open.clear();
+            };
+            // Il titolo («premi per continuare») prende il posto delle schermate; chiuso, torna il menu principale.
+            const auto open_splash = [&] {
+                close_all();
+                stack.Open(std::make_unique<cSplashMenu>([] {}));
+                Track(stack, open);
             };
             // La battaglia prende il posto delle schermate.
             const auto begin_fight = [&](int index, const std::string& monster, const port::Battle::Opponent& opponent,
@@ -927,6 +940,13 @@ int main(int argc, char** argv) {
                 }
             };
             const auto handle = [&](const std::string& key) {
+                if (dynamic_cast<cSplashMenu*>(stack.Top())) {
+                    if (key == "a") {
+                        audio.Play("snd_buttdown");
+                        stack.Run([](cSageMenu& menu) { menu.OnCommand(666); });  // il pad invisibile della schermata
+                    }
+                    return;
+                }
                 if (key.empty()) return;
                 if (typing) {
                     edit_key(key);
@@ -1220,6 +1240,10 @@ int main(int argc, char** argv) {
                         settle();
                         continue;
                     }
+                    if (key == "splash") {  // la schermata del titolo, dopo i filmati
+                        open_splash();
+                        continue;
+                    }
                     if (key.rfind("scene:", 0) == 0) {
                         campaign.PlayScene("Assets/CutScenes/" + key.substr(6) + ".xml");
                         continue;
@@ -1257,8 +1281,34 @@ int main(int argc, char** argv) {
                 running = false;
             }
             std::vector<SDL_Gamepad*> pads;
+            // All'avvio i filmati, poi il titolo; con --shot solo su richiesta (chiave `splash`).
+            port::Movies movies;
+            if (shot.empty()) {
+                open_splash();
+                movies.Start(data_folder);
+            }
             Uint64 last = SDL_GetTicks();
             while (running) {
+                if (movies.active()) {
+                    for (SDL_Event event; SDL_PollEvent(&event);) {
+                        if (event.type == SDL_EVENT_QUIT) running = false;
+                        if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+                            if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which)) pads.push_back(pad);
+                        }
+                        if ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) ||
+                            event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                            movies.Skip();
+                        }
+                    }
+                    SDL_SetRenderTarget(renderer, nullptr);
+                    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                    SDL_RenderClear(renderer);
+                    movies.Draw(renderer, kWidth, kHeight);
+                    SDL_RenderPresent(renderer);
+                    SDL_Delay(5);
+                    last = SDL_GetTicks();
+                    continue;
+                }
                 const SDL_FPoint push = HeldDirection(pads);
                 campaign.Steer(push.x, push.y);
                 const Uint64 now = SDL_GetTicks();

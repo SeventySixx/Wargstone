@@ -21,6 +21,7 @@ public:
     void Advance();  // tasto 0 (0x0010a1a8)
     const std::string& Line() const { return line_; }
     int Speaker() const { return speaker_; }
+    const cConversation& Conversation() const { return conversation_; }
 
 private:
     bool Step();  // falso a dialogo finito

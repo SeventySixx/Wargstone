@@ -63,6 +63,8 @@ bool Audio::Open(const std::filesystem::path& data) {
     pak_ = data / "pak";
     const auto assets = LoadBinaryXml((pak_ / "Assets/ps2/Assets.xml").string());
     if (!assets || !registry_.Load(*assets)) return false;
+    const auto themes = LoadBinaryXml((pak_ / "Assets/Music/StandardThemes.xml").string());
+    if (!themes || !manager_.LoadThemes(*themes)) SDL_Log("temi dei dialoghi non letti");
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return false;
     device_ = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
     if (!device_) return false;
@@ -83,8 +85,8 @@ Audio::Sound* Audio::Load(const std::string& tag) {
         std::replace(path.begin(), path.end(), '\\', '/');
         std::ifstream in(pak_ / path, std::ios::binary);
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-        // [Letto] 0x001f0128: gli effetti hanno frequenza, 16/28 e numero di blocchi; la musica solo i blocchi.
-        const bool headerless = entry && entry->type == "music";
+        // [Letto] 0x001f0128: gli effetti hanno frequenza, 16/28 e numero di blocchi; la musica (`.ogg`) solo i blocchi.
+        const bool headerless = path.ends_with(".ogg");
         if (headerless) {
             sound.rate = kMusicRate;
             sound.samples = Decode(bytes.data(), bytes.size());
@@ -119,7 +121,17 @@ void Audio::PlayFile(const std::string& path) { Play(path); }
 
 void Audio::Start(const std::string& tag) {
     if (tag.empty()) return;
-    next_ = tag;
+    // La voce `music_theme` del registro indica un file che non esiste: vale il tema scelto.
+    next_ = tag == "music_theme" ? theme_ : tag;
+}
+
+void Audio::SetConversation(const std::vector<std::string>& portraits) {
+    std::string theme = manager_.ThemeFile(portraits);
+    std::replace(theme.begin(), theme.end(), '\\', '/');
+    const bool changed = theme != theme_;
+    theme_ = std::move(theme);
+    // Un tema diverso prende il posto di quello in corso (stessa priorità).
+    if (changed && manager_.Current() == MusicState::ConversationTheme) Start("music_theme");
 }
 
 void Audio::RequestMusic(MusicState state) {
@@ -128,10 +140,14 @@ void Audio::RequestMusic(MusicState state) {
 
 void Audio::Update(const MusicSituation& situation, double seconds) {
     if (!device_ || !music_) return;
-    const MusicState wanted = cMusicManager::Choose(situation);
+    MusicState wanted = cMusicManager::Choose(situation);
+    // [Verificato] le schermate chiedono il brano quando si aprono; «sta per vincere o perdere» si calcola solo a brano
+    // finito (0x0013a518 non ha altri chiamanti). I brani non si ripetono: finito uno, si ricalcola.
+    if (wanted == MusicState::AboutToWin || wanted == MusicState::AboutToLose) wanted = MusicState::Background;
     if (wanted < manager_.Current()) {
         Start(manager_.Request(wanted, dice_));
-    } else if (playing_ && next_.empty() && Idle(music_)) {
+    } else if (next_.empty() && manager_.Current() != MusicState::None && (!playing_ || Idle(music_))) {
+        // Anche un brano non letto conta come finito: non deve bloccare la priorità.
         playing_ = false;
         Start(manager_.TrackFinished(situation, dice_));
     }

@@ -11,7 +11,7 @@ Il programma in `port/` è giocabile: campagna (mappa, viaggi, missioni, dialogh
 con i minigiochi, negozi, eroe nuovo, sfida a due, musica e suoni, salvataggio. Menu, mappa e battaglia sono stati
 confrontati a schermo con l'originale in PCSX2.
 
-Mancano tra l'altro i filmati, il formato 16:9 e una prova completa di audio, pad e campagna lunga. Elenco in
+Mancano tra l'altro il formato 16:9 e una prova completa di audio, pad e campagna lunga. Elenco in
 [`docs/PORTING_PLAN.md`](docs/PORTING_PLAN.md).
 
 ## Requisiti
@@ -20,6 +20,7 @@ Provato solo su Windows 11.
 - compilatore C++20 (llvm-mingw, clang), CMake 3.20 o successivo, Ninja;
 - SDL3 3.4.22 (pacchetto `mingw`);
 - Python 3.11;
+- per i filmati d'avvio: `ffmpeg`;
 - per preparare i dati: `chdman` (se l'immagine è un `.chd`), Java e
   [unluac](https://sourceforge.net/projects/unluac/) (versione e impronta in [`docs/TOOLS.md`](docs/TOOLS.md)).
 
@@ -45,7 +46,10 @@ py -3.11 tools/pak.py analysis/image/wargstone.bin --offset $((600000*2048)) --e
 # 3. Immagini in PNG
 py -3.11 tools/ps2_texture.py analysis/pak analysis/png
 
-# 4. Script Lua
+# 4. Filmati d'avvio (facoltativo, richiede ffmpeg)
+py -3.11 tools/movies.py --frames
+
+# 5. Script Lua
 py -3.11 tools/decompile_lua.py analysis/pak analysis/lua_src --java <java.exe> --jar <unluac.jar>
 ```
 

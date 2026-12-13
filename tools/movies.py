@@ -4,7 +4,8 @@ Audio [Verificato sui file]: ogni pacchetto 0xBD ha 4 byte di prefisso (ff a0 00
 (lunghezza 0x18, codifica, frequenza, canali, interleave) e `SSbd` (lunghezza, dati). Codifica 1 = PCM a 16 bit,
 canali alternati a blocchi di `interleave` byte.
 
-Uso: py -3.11 tools/movies.py          converte i .pss estratti in analysis/movies/*.mp4 (richiede ffmpeg)
+Uso: py -3.11 tools/movies.py --frames fotogrammi e audio per il porting
+     py -3.11 tools/movies.py          converte i .pss estratti in analysis/movies/*.mp4 (richiede ffmpeg)
      py -3.11 tools/movies.py --list   elenca video e audio di ogni filmato
 """
 import struct
@@ -78,6 +79,19 @@ def probe(path):
                           capture_output=True, text=True, check=True).stdout.split()
 
 
+def frames(path, sound, folder):
+    """Fotogrammi PNG e audio WAV per il porting (`port/Movies.cpp`)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), str(folder / "%04d.png")], check=True)
+    if sound:
+        with wave.open(str(folder / "sound.wav"), "wb") as output:
+            output.setnchannels(sound[1])
+            output.setsampwidth(2)
+            output.setframerate(sound[0])
+            output.writeframes(sound[2])
+    print(folder.as_posix())
+
+
 def main():
     listing = "--list" in sys.argv
     for path in movies():
@@ -87,6 +101,9 @@ def main():
         if listing:
             text = f"{sound[0]} Hz, {sound[1]} canali, {len(sound[2]) / (2 * sound[1] * sound[0]):.2f} s" if sound else "muto"
             print(name.as_posix(), " ".join(probe(path)), "| audio:", text)
+            continue
+        if "--frames" in sys.argv:
+            frames(path, sound, (OUT / name).with_suffix(""))
             continue
         target = (OUT / name).with_suffix(".mp4")
         target.parent.mkdir(parents=True, exist_ok=True)
