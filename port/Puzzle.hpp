@@ -48,6 +48,7 @@ public:
     std::unique_ptr<cPuzzleMenu> Menu(Finished finished);
     // Gemme, cursore e obiettivi nel riquadro di `img_grid`.
     void Draw(Graphics& graphics, const SDL_FRect& area, const cPuzzleMenu& menu);
+    void DrawBanners(Graphics& graphics) const;  // dopo la schermata
 
 private:
     Puzzle() : dice_(1), scripts_(dice_) {}
@@ -58,7 +59,15 @@ private:
         std::array<int, 5> progress{};  // lo studio
         std::pair<int, int> from, to;   // lo scambio (x 0..7, y 1..8)
         bool refused = false;
+        std::vector<BoardNote> notes;
     };
+    // Una fascia di `Messages*.png` che scorre da un punto all'altro.
+    struct Banner {
+        float row, x1, y1, x2, y2;
+        double age = 0, life = 2;
+    };
+    void Announce(const BoardNote& note);
+    const std::vector<BoardNote>& Notes() const;
     void Show(const Frame& frame);
     void CellEffect(const std::string& name, int x, int y);  // x 0..7, y 1..8
     void Sound(const std::string& tag) const {
@@ -73,6 +82,9 @@ private:
     void Gains(const Frame& frame);  // lo studio: «+N» e scie verso gli obiettivi
 
     std::vector<Floating> floating_;
+    std::vector<Banner> banners_;
+    int cascade_ = 0;
+    bool ended_ = false;  // la fascia «Game Over» è già partita
     bool abandoned_ = false;
     std::deque<Frame> frames_;
     cGridManager shown_;

@@ -17,16 +17,18 @@ void cMessageMenu::OnCommand(int /*id*/) {
     if (done) done();
 }
 
-cYesNoMenu::cYesNoMenu(std::string title, std::string text, std::function<void(bool)> answer)
-    : cSageMenu("YesNoMenu"), title_(std::move(title)), text_(std::move(text)), answer_(std::move(answer)) {}
+cYesNoMenu::cYesNoMenu(std::string title, std::string text, std::function<void(bool)> answer, std::string yes,
+                       std::string no)
+    : cSageMenu("YesNoMenu"), title_(std::move(title)), text_(std::move(text)), answer_(std::move(answer)),
+      yes_(std::move(yes)), no_(std::move(no)) {}
 
 void cYesNoMenu::OnOpen() {
     SetText("str_heading", Game().Text(title_));
     SetText("str_message", Game().Text(text_));
     SetText("str_message2", "");  // [Ipotesi] il secondo testo del file serve solo a nomi di file
     // Nel file le due scritte dei pulsanti del pad sono scambiate: △ è «No», ✕ è «Sì» ([Verificato in gioco]).
-    SetText("gp_yes", Game().Text("[YES]"));
-    SetText("gp_no", Game().Text("[NO]"));
+    SetText("gp_yes", Game().Text(yes_));
+    SetText("gp_no", Game().Text(no_));
 }
 
 void cYesNoMenu::OnCommand(int id) {

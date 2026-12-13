@@ -18,6 +18,14 @@ namespace wargstone {
 enum class BoardStep { Swapped, Cleared, Fallen };
 using BoardObserver = std::function<void(BoardStep)>;
 
+// Ciò che una prova annuncia a schermo in un passo ([Letto] i creatori dei messaggi: 0x001ac2d8, 0x001ab6d8,
+// 0x00154a98, 0x0012e830). Per le linee lunghe (x, y) è la casella di mezzo.
+struct BoardNote {
+    enum class Kind { LongLine, HeroicEffort, Category, Hammer };
+    Kind kind;
+    int x = 0, y = 0, length = 0;
+};
+
 enum class Gem : std::int32_t {
     Empty = 0,
     Earth = 1,

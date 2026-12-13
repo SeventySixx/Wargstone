@@ -54,6 +54,11 @@ void SpellStudy::Resolve() {
         // Prima si svuotano tutte le linee, poi se ne applicano gli effetti.
         for (const Match& match : matches) grid_.ClearLine(match, grid_dice_, false);
         for (const Match& match : matches) {
+            const int length = match.line.length, middle = (length - 1) / 2;
+            if (length >= 4) {
+                notes_.push_back({BoardNote::Kind::LongLine, match.x + (match.horizontal ? middle : 0),
+                                  match.y + (match.horizontal ? 0 : middle), length});
+            }
             ResolveLine(match, matches);
             if (Learned()) {
                 Step(BoardStep::Cleared);
@@ -61,7 +66,10 @@ void SpellStudy::Resolve() {
             }
         }
         // [Letta] 0x001ab6d8 e 0x00153708: alla quinta cascata di fila spariscono teschi, stelle e oro.
-        if (++cascades == 5) ClearUseless();
+        if (++cascades == 5) {
+            notes_.push_back({BoardNote::Kind::HeroicEffort});
+            ClearUseless();
+        }
         Step(BoardStep::Cleared);
         grid_.Settle(queue_);
         Step(BoardStep::Fallen);
@@ -124,6 +132,7 @@ void SpellStudy::Count(int target, int amount) {
     const bool was_done = progress_[target] >= targets_[target];
     progress_[target] = std::min(progress_[target] + amount, targets_[target]);
     if (was_done || progress_[target] < targets_[target] || Learned()) return;
+    notes_.push_back({BoardNote::Kind::Category});
     const Gem done = target == kScrolls ? Gem::Scroll : static_cast<Gem>(target + 1);
     for (int x = 0; x < cGridManager::kWidth; ++x) {
         for (int y = 1; y < cGridManager::kRows; ++y) {

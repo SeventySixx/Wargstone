@@ -306,6 +306,18 @@ void CitadelChoices(const std::string& folder) {
     requests = stack.TakeRequests();
     CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::ForgeItem);
 
+    // L'oggetto già posseduto: domanda, e solo con «Sì» si gioca lo stesso.
+    game.heroes[0].AddItem("JABC");
+    stack.Open(std::make_unique<cSelectRuneMenu>(0));
+    CHECK(stack.Press("butt_list1") && stack.Press("butt_list3") && stack.Press("butt_list5"));
+    stack.Press("gp_okay");
+    CHECK(stack.Top()->Name() == "YesNoMenu" && stack.Press("gp_no"));
+    CHECK(stack.TakeRequests().empty() && stack.Top()->Name() == "SelectRuneMenu");
+    stack.Press("gp_okay");
+    stack.Press("gp_yes");
+    requests = stack.TakeRequests();
+    CHECK(stack.size() == 0 && requests.size() == 1 && requests[0].kind == MenuRequest::Kind::ForgeItem);
+
     stack.Open(std::make_unique<cSelectMountMenu>(0));
     stack.Press("gp_okay");
     CHECK(stack.Top()->Name() == "YesNoMenu");

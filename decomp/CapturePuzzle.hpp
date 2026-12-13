@@ -1,6 +1,8 @@
 // La cattura dei mostri: un tabellone fisso da svuotare del tutto (battaglia di modalità 2).
 #pragma once
 
+#include <vector>
+
 #include "GameData.hpp"
 #include "cGridManager.hpp"
 
@@ -20,12 +22,16 @@ public:
     bool Captured() const;
     const cGridManager& grid() const { return grid_; }
     void Watch(BoardObserver watch) { watch_ = std::move(watch); }
+    // Gli annunci del passo appena comunicato a chi guarda.
+    const std::vector<BoardNote>& notes() const { return notes_; }
 
 private:
     cGridManager grid_;
     BoardObserver watch_;
-    void Step(BoardStep step) const {
+    std::vector<BoardNote> notes_;
+    void Step(BoardStep step) {
         if (watch_) watch_(step);
+        notes_.clear();
     }
 };
 

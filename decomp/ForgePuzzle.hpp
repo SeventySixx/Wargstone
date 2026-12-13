@@ -30,6 +30,8 @@ public:
     bool Over() const { return Forged() || !grid_.HasLegalMove(); }
     const cGridManager& grid() const { return grid_; }
     void Watch(BoardObserver watch) { watch_ = std::move(watch); }
+    // Gli annunci del passo appena comunicato a chi guarda.
+    const std::vector<BoardNote>& notes() const { return notes_; }
     int score() const { return score_; }
     int target() const { return target_; }
 
@@ -44,8 +46,10 @@ private:
     cDice dice_;
     cGridManager grid_;
     BoardObserver watch_;
-    void Step(BoardStep step) const {
+    std::vector<BoardNote> notes_;
+    void Step(BoardStep step) {
         if (watch_) watch_(step);
+        notes_.clear();
     }
     IncomingGems queue_{};
 };

@@ -36,7 +36,10 @@ void cPuzzleMenu::Abandon() {
 void cPuzzleMenu::Tick() {
     if (done_ || Busy()) return;
     Refresh();
-    if (puzzle_.over()) Finish(puzzle_.won());
+    if (!puzzle_.over() || announced_) return;
+    if (!over_) return Finish(puzzle_.won());
+    announced_ = true;
+    over_(puzzle_.won());
 }
 
 void cPuzzleMenu::Move(int dx, int dy) {
