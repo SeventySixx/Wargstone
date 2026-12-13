@@ -39,6 +39,7 @@ std::optional<QuestData> LoadQuestData(const std::string& path) {
     if (const XmlElement* data = root->Child("Data")) {
         quest.can_abandon = data->Attribute("abandon") == "yes";
         quest.important = data->Attribute("important") == "yes";
+        quest.icon = std::atoi(data->Attribute("icon").c_str());
     }
     const auto number = [&](const char* key) { return std::atoi(available->Attribute(key).c_str()); };
     quest.location = available->Attribute("location");

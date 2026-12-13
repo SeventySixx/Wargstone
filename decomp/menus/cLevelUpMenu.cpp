@@ -68,6 +68,7 @@ void cBuyStatsMenu::OnOpen() {
     Show("butt_done", false);
     Show("butt_help", false);
     Refresh();
+    SetFocus("butt_skill0");  // [Verificato in gioco]
 }
 
 void cBuyStatsMenu::Refresh() {

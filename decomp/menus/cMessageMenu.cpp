@@ -24,6 +24,9 @@ void cYesNoMenu::OnOpen() {
     SetText("str_heading", Game().Text(title_));
     SetText("str_message", Game().Text(text_));
     SetText("str_message2", "");  // [Ipotesi] il secondo testo del file serve solo a nomi di file
+    // Nel file le due scritte dei pulsanti del pad sono scambiate: △ è «No», ✕ è «Sì» ([Verificato in gioco]).
+    SetText("gp_yes", Game().Text("[YES]"));
+    SetText("gp_no", Game().Text("[NO]"));
 }
 
 void cYesNoMenu::OnCommand(int id) {

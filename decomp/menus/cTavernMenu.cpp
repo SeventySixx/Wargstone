@@ -67,6 +67,12 @@ void cShopMenu::OnOpen() {
     for (const char* button : {"butt_done", "butt_mode", "butt_help"}) Show(button, false);
     buying_ = true;
     Stock();
+    // [Verificato in gioco] la scelta parte dalla prima voce in vendita.
+    for (std::size_t i = 0; i < rows_.size() && i < static_cast<std::size_t>(kRows); ++i) {
+        if (rows_[i].heading) continue;
+        SetFocus("butt_buy" + std::to_string(i));
+        break;
+    }
 }
 
 void cShopMenu::Stock() {
@@ -90,13 +96,10 @@ void cShopMenu::Refresh() {
     for (int i = 0; i < kRows; ++i) {
         const std::string button = "butt_buy" + std::to_string(i);
         const std::size_t row = static_cast<std::size_t>(first_ + i);
-        Show(button, row < rows_.size());
-        if (row >= rows_.size()) continue;
+        // Le intestazioni non hanno il pulsante.
+        Show(button, row < rows_.size() && !rows_[row].heading);
+        if (row >= rows_.size() || rows_[row].heading) continue;
         const ShopRow& entry = rows_[row];
-        if (entry.heading) {
-            Enable(button, false);
-            continue;
-        }
         SetText(button, Game().Text("[ITEM_" + entry.code + "_NAME]"));
         // [Letta] si compra se l'oro basta e l'eroe può usarlo; si vende sempre.
         Enable(button, !buying_ || (entry.allowed && hero.gold >= entry.price));

@@ -49,7 +49,7 @@ void MainAndSinglePlayer(const std::string& folder) {
     CHECK(stack.Top()->Focus() == "butt_multiplayer");
     stack.Activate();  // senza eroi: avviso
     CHECK(stack.Top()->Name() == "MessageMenu" && stack.size() == 2);
-    CHECK(stack.Press("butt_okay") && stack.Top()->Name() == "MainMenu");
+    CHECK(stack.Press("gp_okay") && stack.Top()->Name() == "MainMenu");
 
     SaveHero first;
     first.name = u"Primo";
@@ -71,12 +71,12 @@ void MainAndSinglePlayer(const std::string& folder) {
 
     stack.Press("butt_citadel");  // in una città non conquistata
     CHECK(stack.Top()->Name() == "MessageMenu");
-    stack.Press("butt_okay");
+    stack.Press("gp_okay");
     game.heroes[1].places.push_back({'C', 'B', 'A', 'R', 1});
     CHECK(CanEnterCitadel(game.heroes[1]));
     stack.Press("butt_citadel");
     CHECK(stack.Top()->Name() == "CityMenu");
-    stack.Press("butt_done");
+    stack.Press("gp_done");
     stack.Press("butt_shop");
     CHECK(stack.Top()->Name() == "ShopMenu");
     stack.Press("gp_done");
@@ -86,14 +86,14 @@ void MainAndSinglePlayer(const std::string& folder) {
     game.damaged = {false, true};
     stack.Press("butt_quest");
     CHECK(stack.Top()->Name() == "MessageMenu");
-    stack.Press("butt_okay");
+    stack.Press("gp_okay");
 
     stack.Press("butt_deletehero");
     CHECK(stack.Top()->Name() == "YesNoMenu");
-    stack.Press("butt_no");
+    stack.Press("gp_no");
     CHECK(game.heroes.size() == 2);
     stack.Press("butt_deletehero");
-    stack.Press("butt_yes");
+    stack.Press("gp_yes");
     CHECK(game.heroes.size() == 1 && single->Hero() == 0);
     CHECK(Has(stack.TakeRequests(), MenuRequest::Kind::SaveHeroes));
     stack.Press("butt_instantaction");
@@ -115,7 +115,7 @@ void OptionsAndPause(const std::string& folder) {
     stack.Top()->OnCommand(0);
     CHECK(game.options.sfx_volume == 4 && !game.options.rumble && stack.Top()->Name() == "PauseMenu");
     stack.Press("butt_quit");
-    stack.Press("butt_yes");
+    stack.Press("gp_yes");
     CHECK(stack.size() == 0 && Has(stack.TakeRequests(), MenuRequest::Kind::LeaveGame));
 }
 
@@ -176,7 +176,7 @@ void CityScreens(const std::string& folder) {
     CHECK(city.Find("icon_connS1")->visible && city.Find("icon_bld0")->visible);
     stack.Press("butt_build0");
     CHECK(game.heroes[0].gold == 200 && !city.Find("butt_build8")->visible && !city.Find("icon_bld0")->visible);
-    stack.Press("butt_done");
+    stack.Press("gp_done");
     CHECK(stack.size() == 0);
 
     game.heroes[0].gold = 20;
@@ -185,7 +185,7 @@ void CityScreens(const std::string& folder) {
     CHECK(tavern->Rows().size() == 2 && tavern->Rows()[0]->code == "U001");
     CHECK(!stack.Press("butt_buy1") && stack.Press("butt_buy0"));
     CHECK(stack.Top()->Name() == "QuestMessageMenu" && game.heroes[0].gold == 10 && tavern->Rows().size() == 1);
-    stack.Press("butt_okay");
+    stack.Press("gp_okay");
     stack.Press("gp_done");
     CHECK(stack.size() == 0);
 
@@ -207,7 +207,7 @@ void CityScreens(const std::string& folder) {
 
     stack.Open(std::make_unique<cQuestInfoMenu>(0, quests[2], QuestStatus{}));
     stack.Press("gp_abandon");
-    stack.Press("butt_yes");
+    stack.Press("gp_yes");
     CHECK(stack.size() == 0 && !QuestActive(game.heroes[0], "Q003"));
     stack.Open(std::make_unique<cGetQuestMenu>(0, "CXXX"));
     CHECK(stack.Top()->Name() == "MessageMenu" && stack.size() == 1);
@@ -297,9 +297,11 @@ void CitadelChoices(const std::string& folder) {
 
     stack.Open(std::make_unique<cSelectRuneMenu>(0));
     auto* forge = dynamic_cast<cSelectRuneMenu*>(stack.Top());
-    CHECK(forge && forge->Rows().size() == 3 && forge->Rows()[0].code == "UAAA" && forge->Recipe());
+    // Tre intestazioni e una runa per tipo; nessuna è scelta finché non la si sceglie.
+    CHECK(forge && forge->Rows().size() == 6 && forge->Rows()[1].code == "UAAA" && !forge->Recipe());
+    CHECK(!stack.Press("butt_list0") && stack.Press("butt_list1") && !forge->Recipe());
+    CHECK(stack.Press("butt_list3") && stack.Press("butt_list5") && forge->Recipe());
     CHECK(forge->Recipe()->item == "JABC" && forge->Recipe()->difficulty == 300);
-    CHECK(stack.Press("butt_list2") && forge->Recipe());
     stack.Press("gp_okay");
     requests = stack.TakeRequests();
     CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::ForgeItem);
@@ -307,7 +309,7 @@ void CitadelChoices(const std::string& folder) {
     stack.Open(std::make_unique<cSelectMountMenu>(0));
     stack.Press("gp_okay");
     CHECK(stack.Top()->Name() == "MessageMenu");
-    stack.Press("butt_okay");
+    stack.Press("gp_okay");
     requests = stack.TakeRequests();
     CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::TrainMount && requests[0].screen == "MAAA");
 }
@@ -320,7 +322,7 @@ void EndOfBattle(const std::string& folder) {
     entry.level = 1;
     CHECK(single.Add(entry));
     MenuGame game;
-    game.records[1] = &single;
+    game.records[0] = &single;
     game.professions["PDRU"] = ProfessionData{};
     SaveHero hero;
     hero.profession = "PDRU";
@@ -476,7 +478,7 @@ void BattleScreen(const std::string& folder) {
     screen->Button(cGameMenu::Pad::Confirm);
     CHECK(battle.played.size() == 2 && battle.played[1].slot == 1 && battle.played[1].input0 == 6);
     screen->OnCommand(100);
-    stack.Press("butt_yes");
+    stack.Press("gp_yes");
     const auto requests = stack.TakeRequests();
     CHECK(!requests.empty() && requests.back().kind == MenuRequest::Kind::AbandonBattle && !finished);
 }
@@ -492,10 +494,10 @@ void Puzzles(const std::string& folder) {
     screen->Move(1, 0);
     CHECK(screen->x() == 4 && !screen->selected());
     screen->OnCommand(100);
-    stack.Press("butt_no");
+    stack.Press("gp_no");
     CHECK(stack.Top() == screen && result == -1);
     screen->OnCommand(100);
-    stack.Press("butt_yes");
+    stack.Press("gp_yes");
     CHECK(result == 0 && stack.size() == 0);
 }
 

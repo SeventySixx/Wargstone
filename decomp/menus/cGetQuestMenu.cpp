@@ -58,6 +58,8 @@ void cGetQuestMenu::OnOpen() {
         }
         list->selection = selected_ = 0;
     }
+    // [Verificato in gioco] con una sola missione la scheda si apre da sé; con più di una [Ipotesi] no.
+    if (rows_.size() == 1) OnCommand(0);
 }
 
 void cGetQuestMenu::OnSelect(int id, int index) {

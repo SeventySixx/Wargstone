@@ -38,6 +38,7 @@ public:
     const std::vector<ShopRow>& Rows() const { return rows_; }
     bool buying() const { return buying_; }  // +0xdc
     int First() const { return first_; }  // prima riga mostrata
+    int hero() const { return hero_; }
 
 private:
     void Stock();    // 0x0014c170

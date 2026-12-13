@@ -4,6 +4,7 @@
 // FILE di --save: il file `BESLES-54995` estratto dalla memory card (tools/ps2_memcard.py); è solo letto.
 // TASTI: elenco separato da virgole di up, down, left, right, a, b, x, y, start, back, left_bumper...
 // Con --shot la finestra resta nascosta: si eseguono i tasti, si salva l'immagine e si esce.
+#include <cstring>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -28,6 +29,7 @@
 #include "Puzzle.hpp"
 #include "HeroPanel.hpp"
 #include "HeroProgress.hpp"
+#include "menus/cLevelUpMenu.hpp"
 #include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cMessageMenu.hpp"
 #include "menus/cSelectMenu.hpp"
@@ -49,6 +51,30 @@ namespace {
 constexpr int kWidth = 1024, kHeight = 768;
 
 // I dati di gioco che le schermate leggono; le tabelle non ancora caricate restano vuote.
+// Il premio di ogni `Awards/*.lua`: OnAddAward chiama QUEST_ADD_SKILL(abilità, punti). Il numero è la costante
+// (float di 32 bit, tipo 3) che nel blocco compilato segue il nome dell'abilità.
+std::map<std::string, std::pair<int, int>> LoadAwards(const std::string& folder) {
+    static const char* const kSkills[7] = {"SKILL_EARTH", "SKILL_FIRE",    "SKILL_AIR",   "SKILL_WATER",
+                                           "SKILL_BATTLE", "SKILL_CUNNING", "SKILL_MORALE"};
+    std::map<std::string, std::pair<int, int>> awards;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+        if (entry.path().extension() != ".lua") continue;
+        std::ifstream file(entry.path(), std::ios::binary);
+        const std::string code{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+        for (int skill = 0; skill < 7; ++skill) {
+            const std::string name(kSkills[skill], std::string(kSkills[skill]).size() + 1);  // con lo zero finale
+            const std::size_t at = code.find(name);
+            if (at == std::string::npos || at + name.size() + 5 > code.size() || code[at + name.size()] != 3) continue;
+            float points = 0;
+            std::memcpy(&points, code.data() + at + name.size() + 1, sizeof points);
+            awards[entry.path().stem().string()] = {skill, static_cast<int>(points)};
+            break;
+        }
+    }
+    return awards;
+}
+
 struct Data {
     TextLibrary texts;
     WorldMap map;
@@ -101,7 +127,27 @@ struct Data {
         rune_sites = LoadRuneSites(assets + "/Runes/Runes.xml");
         items = LoadItemTable(assets + "/Items");
         companions = LoadCompanions(assets + "/Companions");
+        game.awards = LoadAwards(assets + "/Awards");
         runes.Load(assets + "/Runes/Runes.xml");
+        // [Verificato in gioco] un oggetto forgiato si chiama "<base e modifica> <potenza>" ("Kriss dell'Avarizia"),
+        // si descrive con l'effetto della base seguito da quello della potenza, sta nel posto della base e si vende
+        // a un quarto di kRunicCost. Entrano nella tabella degli oggetti, che così li tratta come gli altri.
+        for (const RuneTable::Forged& forged : runes.AllForged()) {
+            ShopItem item;
+            item.code = forged.code;
+            item.location = forged.location;
+            item.cost = kRunicCost;
+            item.icon = forged.icon;
+            items.push_back(item);
+            std::string name = texts.Get("[RUNE_" + forged.power + "_HELP]");
+            if (const std::size_t at = name.find("%s"); at != std::string::npos) {
+                name.replace(at, 2, texts.Get("[RUNE_" + forged.base + "_" + forged.modifier + "_NAME]"));
+            }
+            texts.Add("[ITEM_" + forged.code + "_NAME]", name);
+            texts.Add("[ITEM_" + forged.code + "_POWER]",
+                      texts.FormatInt("[RUNE_" + forged.base + "_DESC]", runes.BaseData(forged.code)) + " " +
+                          texts.FormatInt("[RUNE_" + forged.power + "_DESC]", runes.PowerData(forged.code)));
+        }
         for (const auto& file : Files(pak / "Assets/Monsters")) {
             if (const auto monster = LoadMonsterData(file.string())) monsters.push_back(*monster);
         }
@@ -277,7 +323,8 @@ std::filesystem::path FindData() {
 
 // Disegna le schermate dalla prima aperta all'ultima; il widget col fuoco è evidenziato.
 void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graphics& graphics,
-            cSageMenu*& drawing, const std::filesystem::path& assets) {
+            cSageMenu*& drawing, const std::filesystem::path& assets, const std::vector<SaveHero>& heroes,
+            const std::string& open_list) {
     for (const std::string& name : open) {
         cSageMenu* menu = stack.Find(name);
         if (!menu) continue;
@@ -289,6 +336,10 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
         }
         if (const auto* info = dynamic_cast<const cMonsterInfoMenu*>(menu)) {
             graphics.SetBitmap("bmp_charportrait1", port::MonsterPortrait(assets, info->monster()));
+        }
+        if (const auto* temple = dynamic_cast<const cBuyStatsMenu*>(menu)) {
+            const std::u16string& portrait = heroes.at(static_cast<std::size_t>(temple->hero())).portrait;
+            graphics.SetBitmap("bmp_listportraits", std::string(portrait.begin(), portrait.end()));  // percorso ASCII
         }
         if (const auto* create = dynamic_cast<const cCreateHeroMenu*>(menu)) {
             graphics.SetBitmap("bmp_portraits", create->PortraitFile());
@@ -302,26 +353,75 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
         // Le righe dell'inventario le scrive l'elenco (port/Lists): alle caselle resta il quadratino.
         if (dynamic_cast<const cHeroDetailsMenu*>(menu)) {
             for (int i = 0; i < cHeroDetailsMenu::kRows; ++i) {
-                if (Widget* box = menu->Layout().Find("chk_" + std::to_string(i))) box->text.clear();
+                if (Widget* box = menu->Layout().Find("chk_" + std::to_string(i))) {
+                    box->text.clear();
+                    box->state = WidgetState::Normal;  // la riga scelta è segnata dalla barra, non dalla casella
+                }
             }
         }
+        if (dynamic_cast<const cShopMenu*>(menu)) {
+            for (int i = 0; i < cShopMenu::kRows; ++i) {  // [Verificato in gioco] come sopra
+                Widget* button = menu->Layout().Find("butt_buy" + std::to_string(i));
+                if (button && button->enabled) button->state = WidgetState::Normal;
+            }
+        }
+        if (dynamic_cast<const cBuyStatsMenu*>(menu)) {
+            for (int i = 0; i < 7; ++i) {  // [Verificato in gioco] come sopra
+                Widget* button = menu->Layout().Find("butt_skill" + std::to_string(i));
+                if (button && button->enabled) button->state = WidgetState::Normal;
+            }
+        }
+        // La barra luminosa segue l'abilità scelta; nel file parte 4 punti sopra il primo pulsante nel Tempio e alla
+        // stessa altezza nel passaggio di livello ([Ipotesi] per quest'ultimo).
+        const bool temple = dynamic_cast<const cBuyStatsMenu*>(menu) != nullptr;
+        if ((temple || dynamic_cast<const cLevelUpMenu*>(menu)) && menu->Focus().rfind("butt_skill", 0) == 0) {
+            const Widget* button = menu->Layout().Find(menu->Focus());
+            Widget* glow = menu->Layout().Find("icon_selglow");
+            if (button && glow) glow->y = button->y - (temple ? 4 : 0);
+        }
+        // La tendina aperta lascia il suo pulsante nello stato normale ([Verificato in gioco]).
+        if (!open_list.empty()) {
+            if (Widget* list = menu->Layout().Find(open_list)) list->state = WidgetState::Normal;
+        }
+        const auto draw_cursor = [&](const cCreateHeroMenu& create) {
+            const Widget* field = menu->Layout().Find("edit_name");
+            if (!field || !create.editing()) return;
+            // [Verificato in gioco] il riquadro sotto la lettera corrente, largo quanto lei (almeno 8).
+            const std::string& text = field->text;
+            std::size_t last = text.size() - 1;
+            while (last > 0 && (static_cast<unsigned char>(text[last]) & 0xc0) == 0x80) --last;  // UTF-8
+            const std::string before = text.substr(0, last), letter = text.substr(last);
+            const int shift = 2 * std::atoi(field->Attribute("buttonx").c_str()) +
+                              std::atoi(field->Attribute("buttonwidth").c_str());
+            const int x = menu->Layout().X() + field->x + shift + std::atoi(field->Attribute("textx").c_str()) +
+                          graphics.Advance(field->font, before);
+            graphics.Draw(DrawImage{"img_editor_blink", x, menu->Layout().Y() + field->y + 5,
+                                    std::max(graphics.Width(field->font, letter), 8), 40});
+        };
         for (const DrawCommand& command : menu->Layout().Draw()) {
             if (command.is_text) {
+                // Il cursore del nome sta sotto le lettere.
+                if (const auto* create = dynamic_cast<const cCreateHeroMenu*>(menu)) {
+                    const Widget* field = menu->Layout().Find("edit_name");
+                    if (field && command.text.text == field->text) draw_cursor(*create);
+                }
                 graphics.Draw(command.text);
             } else {
                 graphics.Draw(command.image);
             }
         }
+        port::DrawScrollbar(graphics, *menu);
     }
 }
 
 // L'ordine di apertura: la pila non lo espone, lo si tiene qui.
 void Track(cMenuStack& stack, std::vector<std::string>& open) {
     std::erase_if(open, [&stack](const std::string& name) { return !stack.Find(name); });
-    cSageMenu* top = stack.Top();
-    if (top && std::find(open.begin(), open.end(), top->Name()) == open.end()) {
-        open.push_back(top->Name());
-        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "schermata %s", top->Name().c_str());
+    // Anche quelle aperte da un'altra mentre si apriva, che non sono mai state in cima.
+    for (const std::string& name : stack.Names()) {
+        if (std::find(open.begin(), open.end(), name) != open.end()) continue;
+        open.push_back(name);
+        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "schermata %s", name.c_str());
     }
 }
 
@@ -396,7 +496,8 @@ int main(int argc, char** argv) {
                     << data->game.tutorials << "\nrumble " << options.rumble << "\nautosave " << options.autosave << "\n";
             };
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
-            const port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
+            port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
+            for (const ShopItem& item : data->items) item_icons.emplace(item.code, item.icon);  // anche i forgiati
             cSageMenu* drawing = nullptr;
             port::Campaign* campaign_shown = nullptr;
             std::unique_ptr<port::Puzzle> puzzle;
@@ -456,17 +557,19 @@ int main(int argc, char** argv) {
             std::mt19937 name_random(shot.empty() ? static_cast<unsigned>(SDL_GetPerformanceCounter()) : 1u);
             data->game.random_name = [&](bool female) { return names[female ? 1 : 0].Make(name_random); };
             // Il nome dell'eroe nuovo si digita sulla tastiera (nel gioco c'è una tastiera a video).
-            std::optional<std::u16string> typing;
+            bool typing = false;  // si sta scrivendo il nome dell'eroe
             bool info = false;  // riquadro «Altre info» aperto
             struct {
                 std::string widget;
                 int chosen = 0;
             } drop;
             std::uint32_t seed = shot.empty() ? static_cast<std::uint32_t>(SDL_GetPerformanceCounter()) : 1;
+            std::string single_focus;
             const auto open_single = [&] {
                 session = {};
                 open.clear();
                 cSinglePlayerMenu::OpenOn(stack);
+                if (!single_focus.empty() && stack.Top()) stack.Top()->SetFocus(single_focus);
                 Track(stack, open);
             };
             // Con --shot niente audio.
@@ -610,14 +713,37 @@ int main(int argc, char** argv) {
                 begin_fight(index, monster,
                             [monster, level](BattleSetup& setup) { return setup.Monster(monster, level); }, "", {});
             };
-            const auto type_name = [&](const std::u16string& name) {
-                stack.Run([&name](cSageMenu& menu) {
-                    if (auto* create = dynamic_cast<cCreateHeroMenu*>(&menu)) create->SetName(name);
+            const auto edit_name = [&](const auto& change) {
+                stack.Run([&change](cSageMenu& menu) {
+                    if (auto* create = dynamic_cast<cCreateHeroMenu*>(&menu)) change(*create);
                 });
+            };
+            // I tasti del pad mentre si scrive il nome.
+            const auto edit_key = [&](const std::string& key) {
+                edit_name([&key](cCreateHeroMenu& create) {
+                    if (key == "up") create.StepLetter(1);
+                    else if (key == "down") create.StepLetter(-1);
+                    else if (key == "right_bumper") create.Advance();
+                    else if (key == "left_bumper") create.Erase();
+                    else if (key == "a" || key == "b") create.EndEdit(key == "a");
+                });
+                if (key == "a" || key == "b") {
+                    typing = false;
+                    SDL_StopTextInput(window);
+                }
             };
             const auto serve = [&] {
                 for (const MenuRequest& request : stack.TakeRequests()) {
                     using Kind = MenuRequest::Kind;
+                    // La battaglia abbandonata conta (nella sfida a due non provato: non si conta).
+                    if ((request.kind == Kind::AbandonBattle || request.kind == Kind::LeaveGame) && session.battle &&
+                        !session.battle->Duel()) {
+                        session.battle->Abandon(saved_hero(session.hero));
+                        data->Save();
+                    }
+                    // [Verificato in gioco] tornando al giocatore singolo è scelto il pulsante da cui si era partiti.
+                    if (request.kind == Kind::InstantBattle) single_focus = "butt_instantaction";
+                    else if (request.kind == Kind::ChosenBattle) single_focus = "butt_chooseopponent";
                     if (request.kind == Kind::AbandonBattle && session.done) {
                         close_all();
                         resume(false);
@@ -703,8 +829,8 @@ int main(int argc, char** argv) {
                     } else if (request.kind == Kind::Quit) {
                         running = false;
                     } else if (request.kind == Kind::OpenScreen && request.screen == "Keyboard") {
-                        typing = u"";
-                        type_name(*typing);
+                        typing = true;
+                        edit_name([](cCreateHeroMenu& create) { create.BeginEdit(); });
                         SDL_StartTextInput(window);
                     } else if (request.kind == Kind::SaveSettings) {
                         save_settings();
@@ -771,21 +897,28 @@ int main(int argc, char** argv) {
                 }
             };
             const auto handle = [&](const std::string& key) {
-                if (key.empty() || typing) return;
+                if (key.empty()) return;
+                if (typing) {
+                    edit_key(key);
+                    return;
+                }
                 sync_tutorial();
                 if (tutorial.visible()) {
                     if (key == "a" && tutorial.modal()) audio.Play("snd_buttdown");
                     if (key == "a") tutorial.Click();
                     if (tutorial.modal() || (key == "a" && tutorial.visible())) return;
                 }
-                // «Altre info» (cerchio) negli elenchi; qualsiasi altro tasto lo chiude.
-                if (info) {
+                // «Altre info» (cerchio). Nelle abilità il riquadro segue la scelta ([Verificato in gioco]); altrove
+                // qualsiasi tasto lo chiude.
+                const bool abilities = stack.Top() && (dynamic_cast<cBuyStatsMenu*>(stack.Top()) ||
+                                                       dynamic_cast<cLevelUpMenu*>(stack.Top()));
+                if (info && !(abilities && (key == "up" || key == "down"))) {
                     info = false;
                     return;
                 }
                 if (key == "y" && stack.Top() &&
-                    (dynamic_cast<cShopMenu*>(stack.Top()) || dynamic_cast<cHeroDetailsMenu*>(stack.Top()) ||
-                     dynamic_cast<cSelectMenu*>(stack.Top()))) {
+                    (abilities || dynamic_cast<cShopMenu*>(stack.Top()) ||
+                     dynamic_cast<cHeroDetailsMenu*>(stack.Top()) || dynamic_cast<cSelectMenu*>(stack.Top()))) {
                     info = true;
                     return;
                 }
@@ -937,7 +1070,7 @@ int main(int argc, char** argv) {
                         if (Widget* found = head->Layout().Find(widget)) found->visible = false;
                     }
                 }
-                Render(stack, open, graphics, drawing, data_folder / "pak/Assets");
+                Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget);
                 if (info && stack.Top()) port::DrawInfo(graphics, *stack.Top(), data->game);
                 sync_tutorial();
                 if (!session.battle && campaign.active()) campaign.DrawOverlay(graphics);
@@ -1072,22 +1205,21 @@ int main(int argc, char** argv) {
                 for (SDL_Event event; SDL_PollEvent(&event);) {
                     if (event.type == SDL_EVENT_QUIT) running = false;
                     if (typing && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
-                        bool done = false;
                         if (event.type == SDL_EVENT_TEXT_INPUT) {
-                            // Solo Latin-1, come i caratteri del gioco; al più 15 lettere ([Ipotesi]).
+                            // Solo Latin-1, come i caratteri del gioco.
                             const char* text = event.text.text;
                             for (Uint32 code = SDL_StepUTF8(&text, nullptr); code; code = SDL_StepUTF8(&text, nullptr)) {
-                                if (code < 256 && typing->size() < 15) *typing += static_cast<char16_t>(code);
+                                if (code >= 256) continue;
+                                edit_name([code](cCreateHeroMenu& create) { create.Type(static_cast<char16_t>(code)); });
                             }
-                        } else if (event.key.key == SDLK_BACKSPACE && !typing->empty()) {
-                            typing->pop_back();
+                        } else if (event.key.key == SDLK_BACKSPACE) {
+                            edit_name([](cCreateHeroMenu& create) { create.Erase(); });
+                        } else if (event.key.key == SDLK_UP) {
+                            edit_key("up");
+                        } else if (event.key.key == SDLK_DOWN) {
+                            edit_key("down");
                         } else if (event.key.key == SDLK_RETURN || event.key.key == SDLK_ESCAPE) {
-                            done = true;
-                        }
-                        type_name(*typing);
-                        if (done) {
-                            typing.reset();
-                            SDL_StopTextInput(window);
+                            edit_key(event.key.key == SDLK_RETURN ? "a" : "b");
                         }
                         continue;
                     }

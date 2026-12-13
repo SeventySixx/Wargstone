@@ -13,7 +13,11 @@ bool cPauseMenu::InBattle() {
     return false;
 }
 
-void cPauseMenu::OnOpen() { SetText("butt_quit", Game().Text(InBattle() ? "[EXITBATTLE]" : "[EXITGAME]")); }
+void cPauseMenu::OnOpen() {
+    SetText("butt_quit", Game().Text(InBattle() ? "[EXITBATTLE]" : "[EXITGAME]"));
+    // [Verificato in gioco] sulla mappa il menu si apre sull'uscita, benché il file indichi `butt_resume`.
+    if (!InBattle()) SetFocus("butt_quit");
+}
 
 void cPauseMenu::OnCommand(int id) {
     cMenuStack& stack = Stack();

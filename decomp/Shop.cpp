@@ -14,7 +14,6 @@ namespace wargstone {
 namespace {
 
 constexpr int kStockSize = 20, kTries = 1000, kGoldCap = 99999;
-constexpr int kRunicCost = 4;  // [Letta] 0x00199628
 constexpr std::ptrdiff_t kSortThreshold = 16;
 
 int IndexOf(const char* const* names, int count, const std::string& value) {
@@ -97,6 +96,7 @@ ItemTable LoadItemTable(const std::string& directory) {
             item.skill = IndexOf(kSkills, 7, limit->Attribute("skill"));
             item.minimum = std::atoi(limit->Attribute("level").c_str());
         }
+        if (const XmlElement* art = root->Child("Graphics")) item.icon = std::atoi(art->Attribute("icon").c_str());
         table.push_back(item);
     }
     std::sort(table.begin(), table.end(), [](const ShopItem& a, const ShopItem& b) {

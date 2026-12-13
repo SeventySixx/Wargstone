@@ -67,8 +67,11 @@ void cHeadToHeadMenu::Refresh() {
     for (int player = 0; player < 2; ++player) {
         const std::string n = std::to_string(player + 1);
         const bool chosen = hero_[player] >= 0 && hero_[player] < static_cast<int>(Game().heroes.size());
-        SetText("str_startbutt" + n,
-                chosen ? Utf8(Game().heroes[static_cast<std::size_t>(hero_[player])].name) : "");
+        // [Verificato in gioco] «Inizia battaglia» resta; «Liv. Succ.» solo con punti da spendere ([Ipotesi]).
+        Show("str_startbutt" + n, chosen);
+        const bool pending = chosen && Game().heroes[static_cast<std::size_t>(hero_[player])].skill_points > 0;
+        Show("str_levelup" + std::to_string(player), pending);
+        Show("icon_levelup" + std::to_string(player), pending);
     }
     Show("str_plr2nohero", hero_[1] < 0);
     Enable("gp_done", hero_[0] >= 0 && hero_[1] >= 0);

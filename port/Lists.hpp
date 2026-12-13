@@ -24,6 +24,9 @@ std::string MonsterPortrait(const std::filesystem::path& assets, const std::stri
 bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area, cSageMenu& menu,
               const MenuGame& game, const ItemIcons& icons);
 
+// La barra di scorrimento `sbar_list` della schermata, se è in vista.
+void DrawScrollbar(Graphics& graphics, cSageMenu& menu);
+
 // Su e giù nelle schermate a elenco, dove i file non dicono i vicini: fuoco alla riga successiva, con lo scorrimento
 // (`vf18` della barra, id 50). Falso se la schermata non è un elenco. [Ipotesi] il comportamento del cursore.
 bool MoveInList(cSageMenu& menu, int direction);

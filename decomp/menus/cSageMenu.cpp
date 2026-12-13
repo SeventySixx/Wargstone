@@ -51,6 +51,16 @@ std::string Utf8(const std::u16string& text) {
     return out;
 }
 
+void cSageMenu::HideTwinButtons() {
+    // [Verificato in gioco] (conferma di uscita) su PS2 un bottone a schermo che ripete un comando del pad non si vede.
+    for (const Widget& pad : layout_.Widgets()) {
+        if (pad.kind != WidgetKind::GamepadButton || !pad.visible) continue;
+        for (const Widget& button : layout_.Widgets()) {
+            if (button.kind == WidgetKind::TextButton && button.id == pad.id) layout_.Find(button.name)->visible = false;
+        }
+    }
+}
+
 cSageMenu* cMenuStack::Find(const std::string& name) {
     for (auto& menu : menus_) {
         if (menu->name_ == name) return menu.get();
@@ -64,8 +74,9 @@ cSageMenu* cMenuStack::Open(std::unique_ptr<cSageMenu> menu) {
     menu->stack_ = this;
     menu->focus_ = menu->layout_.Entry();
     // Il testo dei file è una chiave della libreria.
-    for (const Widget& widget : menu->layout_.Widgets()) {
-        if (!widget.text.empty()) menu->layout_.Find(widget.name)->text = game_.Text(widget.text);
+    // Uno per uno: più caselle possono avere lo stesso nome (le intestazioni dei record).
+    for (Widget& widget : menu->layout_.Widgets()) {
+        if (!widget.text.empty()) widget.text = game_.Text(widget.text);
     }
     cSageMenu* opened = menu.get();
     menus_.push_back(std::move(menu));
@@ -73,6 +84,7 @@ cSageMenu* cMenuStack::Open(std::unique_ptr<cSageMenu> menu) {
     const std::string name = opened->name_;  // OnOpen può chiudere la schermata stessa
     opened->OnOpen();
     --depth_;
+    opened->HideTwinButtons();
     Collect();
     return Find(name);
 }
@@ -97,7 +109,9 @@ void cMenuStack::Move(const std::string& direction) {
     cSageMenu* menu = Top();
     if (!menu) return;
     const std::string next = menu->layout_.Neighbour(menu->focus_, direction);
-    if (!next.empty()) menu->focus_ = next;
+    if (next.empty()) return;
+    menu->focus_ = next;
+    menu->OnFocusMoved();
 }
 
 bool cMenuStack::Press(const std::string& widget) {
@@ -117,7 +131,7 @@ bool cMenuStack::Button(const std::string& button) {
     cSageMenu* menu = Top();
     if (!menu) return false;
     for (const Widget& widget : menu->layout_.Widgets()) {
-        if (widget.kind == WidgetKind::GamepadButton && widget.visible && widget.enabled &&
+        if ((widget.kind == WidgetKind::GamepadButton || widget.kind == WidgetKind::Editor) && widget.visible && widget.enabled &&
             widget.Attribute("gp_button") == button) {
             return Press(widget.name);
         }

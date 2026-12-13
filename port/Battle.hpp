@@ -70,6 +70,8 @@ public:
     // Vero finché ci sono passi da mostrare.
     bool Busy() const { return !frames_.empty() || movements_.Busy() || wait_ > 0; }
     void Draw(Graphics& graphics, const cGameMenu* menu);
+    // [Verificato in gioco] uscire dalla battaglia la conta fra quelle combattute.
+    void Abandon(SaveHero& hero) const;
     // A battaglia finita: applica premi e conteggi all'eroe e restituisce il riassunto.
     BattleSummary Apply(SaveHero& hero, const ProfessionData* profession) const;
     BattleSummary DuelSummary() const;  // la fine della sfida a due: gli eroi non cambiano

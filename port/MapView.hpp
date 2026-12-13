@@ -37,6 +37,8 @@ public:
     void Advance(double seconds, const SaveHero& hero, const WorldMap& map, const MapMarks& marks);
     void Steer(double seconds, float x, float y, const SaveHero& hero, const WorldMap& map);
     // In viaggio la telecamera segue l'eroe ([Ipotesi]).
+    // Dove cade sullo schermo un punto della mappa.
+    SDL_FPoint Screen(float x, float y) const { return {x - camera_x_, y - camera_y_}; }
     void Follow(float x, float y);
 
     // Il luogo sotto il cursore, o vuoto.
