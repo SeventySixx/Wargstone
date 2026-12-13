@@ -32,6 +32,8 @@ void DrawHeroHeader(Graphics& graphics, const MenuGame& game, const SaveHero& he
         graphics.Text("font_small_dark",
                       format("[NEXTLEVEL_N]", profession->second.xp[static_cast<std::size_t>(hero.level) + 1]),
                       x + 380, y + 124, kTextRight);
+    } else if (hero.level >= 50) {  // [Letto] 0x001a19e0
+        graphics.Text("font_small_dark", game.Text("[HERO_LEVEL_CAP]"), x + 380, y + 124, kTextRight);
     }
 }
 

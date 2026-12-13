@@ -13,6 +13,8 @@
 #include "menus/cLevelUpMenu.hpp"
 #include "BoardRewards.hpp"
 #include "GameData.hpp"
+#include "HeroProgress.hpp"
+#include "Spells.hpp"
 #include "menus/cSelectMenu.hpp"
 #include "menus/cTavernMenu.hpp"
 
@@ -460,7 +462,14 @@ void DrawSkillInfo(Graphics& graphics, const cSageMenu& menu, const MenuGame& ga
     for (const auto* list : {&now, &next}) {
         for (const std::string& line : *list) wide = std::max(wide, graphics.Width("font_small", line));
     }
-    const float width = static_cast<float>(wide + 12), height = static_cast<float>(130 + 48 * static_cast<int>(now.size()));
+    // [Letto] 0x00100cf0 e 0x00130d08: al limite, al posto del grado successivo «Grado max.» e il perché.
+    const auto profession = game.professions.find(hero.profession);
+    const bool capped = profession != game.professions.end() &&
+                        rank >= SkillCap(hero.level, profession->second.skill_cost[static_cast<std::size_t>(skill)]);
+    const std::string why = game.Text(hero.level < kMaxLevel ? "[SKILL_CAP_DESC2]" : "[SKILL_CAP_DESC]");
+    if (capped) wide = std::max(wide, graphics.Width("font_small", why));
+    const int rows = static_cast<int>(now.size());
+    const float width = static_cast<float>(wide + 12), height = static_cast<float>(capped ? 154 + 24 * rows : 130 + 48 * rows);
     // [Verificato in gioco] a sinistra, sopra la riga scelta senza uscire dall'alto.
     const float x = 60, y = std::max(60.0f, row_y - height - 2);
     graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, 204}, 0);
@@ -476,8 +485,12 @@ void DrawSkillInfo(Graphics& graphics, const cSageMenu& menu, const MenuGame& ga
         Text(graphics, "font_small", line, centre, top, kTextCenter);
         top += 24;
     }
-    Text(graphics, "font_system_dark", second, centre, top + 12, kTextCenter);
+    Text(graphics, "font_system_dark", capped ? game.Text("[SKILL_CAP]") : second, centre, top + 12, kTextCenter);
     top += 42;
+    if (capped) {
+        Text(graphics, "font_small", why, centre, top, kTextCenter);
+        return;
+    }
     for (const std::string& line : next) {
         Text(graphics, "font_small", line, centre, top, kTextCenter);
         top += 24;
@@ -543,6 +556,34 @@ bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game) {
         if (!row) return false;
         graphics.HelpBox(60, static_cast<float>(menu.Layout().Y() + row->y - 4), static_cast<float>(wide + 12), title,
                          text, 5, 35, 20);
+        return true;
+    }
+    // [Verificato in gioco] un incantesimo nell'inventario: nome, costi, ricarica, descrizione e dettaglio, al centro e
+    // sopra la riga scelta.
+    const auto* details = dynamic_cast<const cHeroDetailsMenu*>(&menu);
+    if (const Spell* spell = details && game.spells ? game.spells->Find(code) : nullptr) {
+        const SaveHero& hero = game.heroes.at(static_cast<std::size_t>(details->hero()));
+        const bool own = std::any_of(hero.class_spells.begin(), hero.class_spells.end(),
+                                     [&code](const ClassSpell& entry) { return entry.code == code; });
+        const std::array<int, 4> cost = own ? spell->cost : SurchargedCost(spell->cost);
+        const std::string title = game.Text("[SPELL_" + code + "_NAME]");
+        const std::string desc = game.Text("[SPELL_" + code + "_DESC]"), detail = game.Text("[SPELL_" + code + "_DETL]");
+        const int limit = std::clamp(
+            std::max(graphics.Width("font_small", desc), graphics.Width("font_small", detail)) * 2 / 3, 200, 512);
+        const std::string text = desc + "\n" + detail;
+        int wide = graphics.Width("font_system_dark", title);
+        for (const std::string& line : graphics.Wrap("font_small", text, limit)) {
+            wide = std::max(wide, graphics.Width("font_small", line));
+        }
+        const std::string warning =
+            spell->cooldown > 0 && game.texts
+                ? game.texts->FormatInt(spell->cooldown == 1 ? "[COOLDOWN_N1]" : "[COOLDOWN_N2]", spell->cooldown)
+                : std::string();
+        const Widget* row = menu.Layout().Find(menu.Focus());
+        if (!row) return false;
+        const float width = static_cast<float>(wide + 12);
+        graphics.HelpBox(494 - width / 2, static_cast<float>(menu.Layout().Y() + row->y - 4), width, title, text, 3, 26, 20,
+                         &cost, warning);
         return true;
     }
     for (const auto& [kind, suffix] : {std::pair{"ITEM", "_POWER]"}, std::pair{"SPELL", "_DESC]"},

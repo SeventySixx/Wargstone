@@ -768,8 +768,13 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
         widest = std::max(widest, graphics.Width("font_small", line));
     }
     const int width = widest + 12;  // HelpBox va a capo a `width - 12`
+    // [Letto] 0x00117938: «Ricarica: N turni» fra il nome e la descrizione.
+    const Spell* spell = spells_.Find(code);
+    const std::string warning = spell && spell->cooldown > 0 && game_.texts
+                                    ? game_.texts->FormatInt(spell->cooldown == 1 ? "[COOLDOWN_N1]" : "[COOLDOWN_N2]", spell->cooldown)
+                                    : std::string();
     graphics.HelpBox(static_cast<float>(right ? 1024 - 60 - width : 60), 364 + 50.0f * static_cast<float>(selected_slot_),
-                     static_cast<float>(width), SpellName(code), help, 2, 32, 26);
+                     static_cast<float>(width), SpellName(code), help, 2, 32, 26, nullptr, warning);
 }
 
 // «Vince il giocatore N» con i guadagni dei due ([Verificato] in gioco: la stessa finestra della vittoria).
