@@ -84,6 +84,8 @@ public:
 private:
     bool HeroTurn() const { return !battle_.Over() && (battle_.Current() == 0 || battle_.Duel()); }
     void Cast(int slot);
+    void Handle(Pad button);
+    void Prompt(Mode before);  // il testo sotto il tabellone dopo un cambio di stato
     void Play(const Action& action);
     void Refresh();
 

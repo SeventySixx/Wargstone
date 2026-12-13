@@ -62,7 +62,19 @@ void cGameMenu::Cast(int slot) {
 
 // [Letto] 0x00112970: con una gemma scelta o con una lista aperta, Annulla, L1 e R1 tornano al tabellone (anche il
 // tasto della lista opposta); in Gem anche la conferma, e nella scelta del bersaglio ogni tasto diverso da essa.
+void cGameMenu::Prompt(Mode before) {
+    // [Verificato in gioco] mirando, al posto del turno: «Seleziona bersaglio» ([Letto] cGameMenu::vf03).
+    if (mode_ == Mode::Target) SetText("str_turn", Game().Text("[RCLICKCANCELSPELL_GP]"));
+    else if (before == Mode::Target) Refresh();
+}
+
 void cGameMenu::Button(Pad button) {
+    const Mode before = mode_;
+    Handle(button);
+    if (before != mode_ && !done_) Prompt(before);
+}
+
+void cGameMenu::Handle(Pad button) {
     const bool shoulder = button == Pad::HeroSpells || button == Pad::EnemySpells;
     if (shoulder && mode_ != Mode::Grid) {
         mode_ = Mode::Grid;
@@ -124,7 +136,9 @@ void cGameMenu::OnCommand(int id) {
             stack.Close("GameMenu");
         }));
     } else if (id >= 40 && id <= 46) {
+        const Mode before = mode_;
         Cast(id - 40);  // gli incantesimi dell'eroe toccati col puntatore
+        if (before != mode_ && !done_) Prompt(before);
     }
 }
 

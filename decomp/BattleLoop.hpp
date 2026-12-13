@@ -39,6 +39,7 @@ enum class BattleStep {
 struct LineGain {
     std::vector<std::pair<int, int>> cells;
     std::array<int, 7> shown{};
+    bool wildcard = false;  // il tiro fortunato ha lasciato un jolly: scritta «Jolly!»
 };
 
 class BattleLoop {
@@ -64,6 +65,7 @@ public:
     cGridManager& grid() { return grid_; }
     // Le linee dell'ultimo passo Cleared.
     const std::vector<LineGain>& gains() const { return gains_; }
+    int resisted_element() const { return resisted_element_; }  // dell'ultimo incantesimo contrastato, 1..4
 
     // Il giocatore di turno può lanciare lo slot adesso?
     bool CanCast(int slot);
@@ -123,6 +125,7 @@ private:
     Battle battle_;
     int consecutive_ = 0;  // +0x3ac
     std::vector<LineGain> gains_;
+    int resisted_element_ = 0;
     int shown_life_[2] = {0, 0};
     std::function<void(const std::string&)> log_;
     void Step(BattleStep step) {

@@ -117,8 +117,11 @@ private:
         std::vector<PendingBolt> bolts;
         std::vector<LineGain> gains;
         std::vector<std::pair<int, int>> items;  // lato e posto degli oggetti attivati
+        int missed[2] = {};  // turni da saltare
+        int resisted = 0;    // elemento (1..4) che ha contrastato l'incantesimo
     };
     void ShowItems(const Frame& frame);
+    void DrawResisted(Graphics& graphics) const;
     void RewardTexts(const Frame& frame);
     Battle(const MenuGame& game, std::uint32_t seed);
     // Il banner dei compagni che si attivano (0x00107c00, 0x00108030, 0x001082a8).
@@ -182,6 +185,12 @@ private:
     double time_left_ = 0;
     double wait_ = 0, banner_time_ = 0, clock_ = 0;
     std::vector<Banner> banners_;
+    struct Resisted {
+        int element = 0, side = 0;
+        double age = 0;
+    };
+    std::vector<Resisted> resisted_;
+    int resisted_frame_ = 0;  // da mettere nel prossimo passo
     double intro_ = 0;
     double shown_life_[2] = {};  // la barra insegue il valore vero
     std::vector<std::pair<int, int>> pending_items_;
