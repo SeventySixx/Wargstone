@@ -58,6 +58,10 @@ void cCityMenu::Refresh() {
         const Building building = offered_[static_cast<std::size_t>(i)];
         SetText("butt_build" + number, Game().Text(Info(building).name));
         Enable("butt_build" + number, CanBuild(hero, building));
+        // [Letta] 0x001067d0 (tabella a 0x002c01b0): la seconda colonna del pulsante è il costo.
+        if (Widget* button = Layout().Find("butt_build" + number)) {
+            button->attributes["text2"] = std::to_string(Info(building).cost);
+        }
     }
     Describe();
     bool previous_linked = false;

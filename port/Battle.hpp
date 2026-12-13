@@ -37,12 +37,19 @@ class Battle : public BattleControl {
 public:
     // Come si costruisce l'avversario (mostro qualunque, di missione, difensori di una città).
     using Opponent = std::function<std::optional<Combatant>(BattleSetup&)>;
+    // Le funzioni di battaglia di una missione (QUEST_BATTLE_CUSTOM), col suo script.
+    struct Lesson {
+        BattleScript script;
+        std::string file;
+        bool tutorials = false;  // TUTORIAL_ACTIVE
+    };
     // nullptr se i dati dei combattenti non si caricano.
     // `monster` è il codice per nome, ritratto e conteggi; `name` sostituisce il nome se non è vuoto.
     static std::unique_ptr<Battle> Create(const std::filesystem::path& data, const MenuGame& game,
                                           const SaveHero& hero, const std::string& monster, const Opponent& opponent,
                                           const std::string& name, std::uint32_t seed,
-                                          const SaveHero* handicap = nullptr);  // sfida a due con «Handicap»
+                                          const SaveHero* handicap = nullptr,  // sfida a due con «Handicap»
+                                          const Lesson* lesson = nullptr);
 
     bool Over() const override { return loop_->Over(); }
     int Current() const override { return loop_->Current(); }
@@ -57,6 +64,14 @@ public:
 
     void Update(double seconds);
     bool Starting() const { return intro_ > 0; }  // «Avvio della partita...»
+    // I suggerimenti chiesti dallo script, a mosse finite di mostrare (`NOME arg,arg,...`).
+    std::vector<std::string> TakeTutorialCalls() {
+        if (Busy() || scripts_.tutorial_calls().empty()) return {};
+        shown_.grid = loop_->grid();  // lo script può averla scritta dopo l'ultimo passo
+        std::vector<std::string> calls = scripts_.tutorial_calls();
+        scripts_.ClearTutorialCalls();
+        return calls;
+    }
     void FillLife() {  // le barre subito al loro valore, coi bonus di partenza (assedio)
         const Combatant* now[2] = {&*hero_, &*monster_};
         for (int side = 0; side < 2; ++side) {

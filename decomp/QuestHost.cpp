@@ -112,6 +112,20 @@ int BattleCustom(lua_State* L) {
     return 0;
 }
 
+int TutorialActive(lua_State* L) {
+    lua_pushnumber(L, Host(L).context().tutorials ? 1.0f : 0.0f);
+    return 1;
+}
+
+// Il suggerimento si apre dopo le schermate già chieste.
+int TutorialOpen(lua_State* L) {
+    QuestRequest request;
+    request.kind = QuestRequestKind::Tutorial;
+    request.text = Str(L, 1);
+    Host(L).requests().push_back(request);
+    return 0;
+}
+
 template <QuestRequestKind kind>
 int Screen(lua_State* L) {
     QuestRequest request;
@@ -295,8 +309,8 @@ QuestHost::QuestHost(SaveHero& hero, const QuestContext& context)
         {"IS_MENU_OPEN", Zero},
         {"IS_SPELL_CASTABLE", Zero},
         {"GET_NUM_SPELLS", Zero},
-        {"TUTORIAL_ACTIVE", Zero},
-        {"TUTORIAL_OPEN", Nothing},
+        {"TUTORIAL_ACTIVE", TutorialActive},
+        {"TUTORIAL_OPEN", TutorialOpen},
         {"TUTORIAL_GLOW_WIDGET", Nothing},
         {"TUTORIAL_GAME_SET_GEMS", Nothing},
         {"TUTORIAL_OPPTUTE_SWAP", Nothing},
@@ -503,7 +517,7 @@ void QuestHost::Abandon(const std::string& code) {
 void QuestHost::AddAward(const std::string& code) {
     if (HasAward(hero_, code)) return;
     hero_.awards.push_back(code);
-    reward_awards_.push_back(code);
+    rewards_.push_back({QuestReward::Kind::Award, code});
     if (!context_.script_dir.empty() && RunFile(context_.script_dir + "/Awards/" + code + ".lua", code)) {
         CallObject(code, "OnAddAward");
     }
@@ -566,8 +580,16 @@ int QuestHost::ModifyReward(const char* function, int value) {
 
 // [Letta] 0x001403f0: la schermata mostra il valore dello script, l'eroe riceve quello modificato e sale subito di
 // livello.
+void QuestHost::Listed(QuestReward::Kind kind) {
+    for (const QuestReward& reward : rewards_) {
+        if (reward.kind == kind) return;
+    }
+    rewards_.push_back({kind, ""});
+}
+
 void QuestHost::RewardXp(int value) {
     reward_xp_ += value;
+    Listed(QuestReward::Kind::Experience);
     hero_.xp = std::min(hero_.xp + ModifyReward("OnReceiveXP", value), kCap);
     if (context_.profession) levels_gained_ += hero_.LevelUp(*context_.profession);
 }
@@ -575,6 +597,7 @@ void QuestHost::RewardXp(int value) {
 // [Letta] 0x0013fec8
 void QuestHost::RewardGold(int value) {
     reward_gold_ += value;
+    Listed(QuestReward::Kind::Gold);
     hero_.gold = std::min(hero_.gold + ModifyReward("OnReceiveGold", value), kCap);
 }
 

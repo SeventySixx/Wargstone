@@ -1,5 +1,7 @@
 #include "cCreateHeroMenu.hpp"
 
+#include <algorithm>
+
 #include "cMainMenu.hpp"
 #include "cMessageMenu.hpp"
 
@@ -183,6 +185,12 @@ void cCreateHeroMenu::OnCommand(int id) {
             hero.max_life = hero.life = start.base_life;
             hero.class_spells = start.spells;
             hero.location = profession.start_city;
+            // [Letta] 0x001888c0 → 0x0018c1c0: la città di partenza entra fra i luoghi dell'eroe, sua (+4), non ribelle
+            // (+5), capitale (+6) e con +7 a 1.
+            SaveBytes<12> home{};
+            std::copy_n(hero.location.begin(), std::min<std::size_t>(hero.location.size(), 4), home.begin());
+            home[4] = home[6] = home[7] = 1;
+            hero.places.push_back(home);
             game.heroes.push_back(hero);
             game.last_hero = name_;
             stack.Ask({MenuRequest::Kind::SaveHeroes, static_cast<int>(game.heroes.size()) - 1});

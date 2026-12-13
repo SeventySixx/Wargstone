@@ -44,6 +44,10 @@ public:
         std::function<void(int hero, const std::string& monster, std::function<void(bool)> done)> capture;
         std::function<void(const std::string& file)> voice;  // voce di una scena
         std::function<void(const std::string& tag)> sound;
+        // Le funzioni di battaglia della missione (le lezioni) per il prossimo `fight`.
+        std::function<void(const BattleScript& script, const std::string& file)> lesson;
+        std::function<bool(const std::string& name)> tutorial;  // apre il suggerimento; falso se non compare
+        std::function<bool()> tutorial_visible;                 // la missione aspetta che si chiuda
     };
 
     explicit Campaign(Program program);
@@ -62,6 +66,7 @@ public:
     void ToggleEncounter(const std::string& code);
     void Stop();           // uscita verso i menu
     void Resume();         // dopo una battaglia, di nuovo sulla mappa
+    void CompleteQuest(const std::string& code);  // QUEST_COMPLETE dei suggerimenti
 
     // Le richieste delle schermate che riguardano la campagna; falso se non è sua.
     bool Handle(const MenuRequest& request);
@@ -146,6 +151,7 @@ private:
     void ShowArrows(int focus);
     std::unique_ptr<Scene> slides_;
     std::unique_ptr<cConversation> scene_;  // copia per sfondo e ritratti
+    std::string scene_place_;               // il luogo scritto in alto
 };
 
 }  // namespace wargstone::port

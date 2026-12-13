@@ -52,6 +52,20 @@ void Campaign::Start(int hero) {
     if (hero < 0 || hero >= static_cast<int>(program_.game.heroes.size())) return;
     hero_ = hero;
     if (!program_.map.places.count(Hero().location)) Hero().location = "CBAR";  // [Ipotesi] eroe senza posizione
+    // Gli eroi creati prima che il porting registrasse la città di partenza la ricevono qui (0x001888c0 → 0x0018c1c0).
+    const auto profession = program_.game.professions.find(Hero().profession);
+    if (profession != program_.game.professions.end()) {
+        const std::string& city = profession->second.start_city;
+        SaveBytes<12> home{};
+        std::copy_n(city.begin(), std::min<std::size_t>(city.size(), 4), home.begin());
+        auto& places = Hero().places;
+        if (!city.empty() && std::none_of(places.begin(), places.end(), [&](const SaveBytes<12>& place) {
+                return std::equal(home.begin(), home.begin() + 4, place.begin());
+            })) {
+            home[4] = home[6] = home[7] = 1;
+            places.push_back(home);
+        }
+    }
     order_ = ActiveQuests(Hero());
     UpdateProgress();
     pointed_ = Hero().location;
@@ -95,6 +109,7 @@ QuestContext Campaign::Context(int hero) const {
     const SaveHero& saved = program_.game.heroes.at(static_cast<std::size_t>(hero));
     QuestContext context;
     context.texts = &program_.texts;
+    context.tutorials = program_.game.tutorials;
     context.script_dir = (program_.data / "lua_src/Assets").generic_string();
     context.encounters = encounters_;
     context.items = items_;
@@ -481,6 +496,7 @@ void Campaign::Converse(const QuestRequest& request) {
     const auto profession = program_.game.professions.find(Hero().profession);
     if (profession != program_.game.professions.end()) female = profession->second.Female(Hero().portrait_variant);
     scene_ = std::make_unique<cConversation>(*conversation);
+    scene_place_ = request.location.empty() ? Hero().location : request.location;
     stack_.Open(std::make_unique<cConversationMenu>(
         *conversation, !female, true,
         [this](const std::string&, const std::string& function) {
@@ -512,24 +528,29 @@ void Campaign::Serve(const QuestRequest& request) {
                 StoreState(*quest_, quest_code_);
                 UpdateProgress();
             };
+            const std::string name = battle.name_tag.empty() ? "" : program_.game.Text(battle.name_tag);
+            const auto opponent = [battle, level, scale](BattleSetup& setup) {
+                return QuestOpponent(setup, battle, level, scale);
+            };
+            // [Verificato in gioco] la battaglia scritta di una lezione parte subito, senza la scheda del nemico.
+            if (!request.script.table.empty()) {
+                program_.lesson(request.script, (program_.data / "lua_src/Assets/Quests" / (quest_code_ + ".lua")).generic_string());
+                program_.fight(hero_, battle.monster, opponent, name, finish, title);
+                break;
+            }
             // [Verificato in gioco] prima dello scontro c'è la scheda del nemico (0x00139358); «Annulla» chiama
             // OnCancelAction (0x00139740). [Ipotesi] lo stemma prima della scheda, come per gli incontri.
-            Intro([this, battle, level, scale, capturable, title, finish] {
+            Intro([this, battle, level, capturable, title, finish, opponent, name] {
                 stack_.Open(std::make_unique<cMonsterInfoMenu>(
                     hero_,
                     cMonsterInfoMenu::Setup{cMonsterInfoMenu::Source::Quest, battle.monster, "", capturable, level,
                                             battle.name_tag},
-                    [this, battle, level, scale, title, finish](cMonsterInfoMenu::Choice choice) {
+                    [this, battle, title, finish, opponent, name](cMonsterInfoMenu::Choice choice) {
                         using Choice = cMonsterInfoMenu::Choice;
                         if (choice == Choice::Capture) {
                             program_.capture(hero_, battle.monster, finish);  // [Ipotesi] come una vittoria
                         } else if (choice == Choice::Fight) {
-                            program_.fight(
-                                hero_, battle.monster,
-                                [battle, level, scale](BattleSetup& setup) {
-                                    return QuestOpponent(setup, battle, level, scale);
-                                },
-                                battle.name_tag.empty() ? "" : program_.game.Text(battle.name_tag), finish, title);
+                            program_.fight(hero_, battle.monster, opponent, name, finish, title);
                         } else if (quest_) {
                             quest_->CancelAction(location_);
                         }
@@ -551,13 +572,17 @@ void Campaign::Serve(const QuestRequest& request) {
             };
             std::vector<RewardRow> rows;
             using Kind = RewardRow::Kind;
-            if (quest_->reward_gold() > 0) rows.push_back({Kind::Gold, "", plus("[PLUSNGOLD]", quest_->reward_gold())});
-            if (quest_->reward_xp() > 0) rows.push_back({Kind::Experience, "", plus("[PLUSNXP]", quest_->reward_xp())});
-            for (const std::string& code : quest_->reward_awards()) {
-                rows.push_back({Kind::Award, code, program_.game.Text("[AWARD_" + code + "_NAME]")});
-            }
-            for (const std::string& code : quest_->reward_items()) {
-                rows.push_back({Kind::Item, code, program_.game.Text("[ITEM_" + code + "_NAME]")});
+            for (const QuestReward& reward : quest_->rewards()) {
+                const std::string& code = reward.code;
+                if (reward.kind == QuestReward::Kind::Gold && quest_->reward_gold() > 0) {
+                    rows.push_back({Kind::Gold, "", plus("[PLUSNGOLD]", quest_->reward_gold())});
+                } else if (reward.kind == QuestReward::Kind::Experience && quest_->reward_xp() > 0) {
+                    rows.push_back({Kind::Experience, "", plus("[PLUSNXP]", quest_->reward_xp())});
+                } else if (reward.kind == QuestReward::Kind::Award) {
+                    rows.push_back({Kind::Award, code, program_.game.Text("[AWARD_" + code + "_NAME]")});
+                } else if (reward.kind == QuestReward::Kind::Item) {
+                    rows.push_back({Kind::Item, code, program_.game.Text("[ITEM_" + code + "_NAME]")});
+                }
             }
             stack_.Open(std::make_unique<cQuestRewardMenu>(
                 request.title, request.text, rows, [call, function = request.callback] { call(function); }));
@@ -574,11 +599,23 @@ void Campaign::Serve(const QuestRequest& request) {
             view_.Open(program_.map, pointed_);
             break;
         case QuestRequestKind::Cutscene: PlayScene(request.file); break;
+        case QuestRequestKind::Tutorial:
+            // Le lezioni (`Quest_T1b`, `Quest_T2b`) concludono la missione quando si chiudono: se il suggerimento non
+            // compare più, si conclude subito.
+            if (!program_.tutorial(request.text) && (request.text == "Quest_T1b" || request.text == "Quest_T2b")) {
+                quest_->Complete(quest_code_);
+            }
+            break;
         case QuestRequestKind::Credits: stack_.Open(std::make_unique<cCreditsMenu>(true)); break;
     }
 }
 
+void Campaign::CompleteQuest(const std::string& code) {
+    if (quest_ && code == quest_code_) quest_->Complete(code);
+}
+
 void Campaign::Pump() {
+    if (program_.tutorial_visible()) return;
     if (quest_) {
         if (!quest_->requests().empty()) {
             const QuestRequest request = quest_->requests().front();
@@ -944,23 +981,26 @@ void Campaign::DrawOverlay(Graphics& graphics) {
     // Il file dei dialoghi nomina un .png, ma nel disco i fondi sono .jpg.
     std::string backdrop = Slashes(scene_->Backdrop());
     if (const std::size_t dot = backdrop.rfind(".png"); dot != std::string::npos) backdrop.replace(dot, 4, ".jpg");
+    // [Letto] ConversationMenu.xml e 0x0010b0c8; [Verificato in gioco]: fasce nere sopra e sotto, il fondo alto 512,
+    // ritratti di 256 (il destro specchiato), il fumetto di SpeechBubble.png a (144 o 400, 294) con la punta verso chi
+    // parla, il luogo in alto e in basso «Continua» e «Ignora».
     graphics.Fill({0, 0, kScreenWidth, kScreenHeight}, {0, 0, 0, 255});
-    graphics.Cover(backdrop, {0, 0, kScreenWidth, kScreenHeight});
+    graphics.Cover(backdrop, {0, 128, kScreenWidth, 512});
     for (int side = 0; side < 2; ++side) {
         const ConversationCharacter& character = scene_->Characters()[static_cast<std::size_t>(side)];
         if (!character.present) continue;
         const std::string portrait = character.player ? Utf8(Hero().portrait) : character.portrait;
-        const float size = 384;
-        graphics.Sheet(Slashes(portrait), {0, 0, 256, 256}, {side ? kScreenWidth - size : 0, kScreenHeight - size, size, size},
-                       side == 1);
+        graphics.Sheet(Slashes(portrait), {0, 0, 256, 256}, {side ? kScreenWidth - 256.0f : 0.0f, 384, 256, 256}, side == 1);
     }
-    const ConversationCharacter& speaker = scene_->Characters()[static_cast<std::size_t>(talk->Speaker() == 1)];
-    const std::string name = speaker.player ? Utf8(Hero().name) : program_.game.Text(speaker.name);
-    graphics.Fill({192, 200, 640, 200}, {240, 232, 210, 240});
-    graphics.Frame({192, 200, 640, 200}, {90, 60, 30, 255});
-    graphics.Text("font_button", name, talk->Speaker() == 1 ? 812 : 212, 204,
-                  talk->Speaker() == 1 ? kTextRight : kTextLeft);
-    graphics.Draw(DrawText{"font_speech", talk->Line(), 212, 244, 600, 150, kTextLeft});
+    const bool right = talk->Speaker() == 1;
+    const float x = right ? 400.0f : 144.0f;
+    graphics.Sheet("Assets/Graphics/SpeechBubble.png", {0, 0, 480, 128}, {x, 294, 480, 128}, right);
+    graphics.Draw(DrawText{"font_speech", talk->Line(), static_cast<int>(x) + 20, 304, 440, 96, kTextLeft});
+    graphics.Text("font_button", PlaceName(scene_place_), 512, 80, kTextCenter);
+    graphics.Draw(DrawImage{"img_gamepad_a", 496, 650, 32, 32});
+    graphics.Text("font_system", program_.game.Text("[PRESSCONT]"), 512, 682, kTextCenter);
+    graphics.Draw(DrawImage{"img_gamepad_b", 770, 658, 30, 30});
+    graphics.Text("font_button", program_.game.Text("[SKIP]"), 806, 658);
 }
 
 }  // namespace wargstone::port

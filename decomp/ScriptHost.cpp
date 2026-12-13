@@ -401,7 +401,11 @@ int TutorialUi(lua_State* L) {
 
 // [Letta] 0x001cd5e8: cerca il menu per nome (0x00212e80) e restituisce il byte +0x0a, [Ipotesi] come booleano
 // (0x0024aee0 = lua_pushboolean). Senza interfaccia nessun menu è aperto.
-int IsMenuOpen(lua_State* L) { lua_pushboolean(L, 0); return 1; }
+int IsMenuOpen(lua_State* L) {
+    const std::string& open = Host(L).open_menu();
+    lua_pushboolean(L, !open.empty() && lua_isstring(L, 1) && open == lua_tostring(L, 1));
+    return 1;
+}
 
 int Ignore(lua_State*) { return 0; }
 // [Letto] 0x00114688: un oggetto che si attiva si fa sentire ([Ipotesi] il collegamento con questa funzione).
@@ -757,8 +761,11 @@ void ScriptHost::SetBattleScript(const BattleScript& script) {
         if (function.empty()) return;
         hooks.push_back({kind, [this, table = script.table, function, kind](int value, int, Combatant& owner,
                                                                          Combatant& other) {
-                             // StartTurn passa (personaggio, turno); gli altri solo il personaggio.
-                             CallBattleFunction(table, function, owner.index, value, kind == HookKind::StartTurn,
+                             // StartTurn passa (personaggio, turno); gli altri solo il personaggio. [Verificato in
+                             // gioco] la lezione scritta per il turno 1 compare al primo turno dell'eroe, anche quando
+                             // inizia lui: il turno 0 vale 1 ([Ipotesi] il punto in cui l'originale lo fa).
+                             const int turn = kind == HookKind::StartTurn ? std::max(value, 1) : value;
+                             CallBattleFunction(table, function, owner.index, turn, kind == HookKind::StartTurn,
                                                 false, &owner, &other);
                              return value;
                          }});

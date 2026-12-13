@@ -7,6 +7,8 @@
 #include <fstream>
 
 #include "BinaryXml.hpp"
+#include "HeroPanel.hpp"
+#include "Quests.hpp"
 
 extern "C" {
 #include "lauxlib.h"
@@ -17,10 +19,6 @@ extern "C" {
 namespace wargstone::port {
 namespace {
 
-int False(lua_State* L) {
-    lua_pushboolean(L, 0);
-    return 1;
-}
 int True(lua_State* L) {
     lua_pushboolean(L, 1);
     return 1;
@@ -55,10 +53,10 @@ Tutorial::Tutorial(const std::filesystem::path& data, const MenuGame& game) : ga
     lua_pushlightuserdata(state_, this);
     lua_rawset(state_, LUA_REGISTRYINDEX);
     const std::pair<const char*, lua_CFunction> functions[] = {
-        {"TUTORIAL_OPEN", Open},          {"TUTORIAL_CLOSE", Close},         {"TUTORIAL_GET_INV_MODE", InventoryTab},
+        {"TUTORIAL_OPEN", OpenFromLua},   {"TUTORIAL_CLOSE", Close},         {"TUTORIAL_GET_INV_MODE", InventoryTab},
         {"TUTORIAL_GET_HERO", HeroIndex}, {"TUTORIAL_GLOW_WIDGET", Nothing}, {"SET_GAMEPAD_OBJECT", Nothing},
-        {"IS_GAMEPAD_MODE", True},        {"GET_PLATFORM", Platform},        {"QUEST_IS_ACTIVE", False},
-        {"QUEST_COMPLETE", Nothing},      {"QUEST_COUNT_DONE", Nothing},     {"QUEST_GET_CURRENT_LOCATION", Nothing},
+        {"IS_GAMEPAD_MODE", True},        {"GET_PLATFORM", Platform},        {"QUEST_IS_ACTIVE", QuestActive},
+        {"QUEST_COMPLETE", Complete},     {"QUEST_COUNT_DONE", QuestCount},  {"QUEST_GET_CURRENT_LOCATION", Location},
     };
     for (const auto& [name, function] : functions) lua_register(state_, name, function);
     lua_pushnumber(state_, 5);
@@ -120,22 +118,63 @@ const Tutorial::Definition* Tutorial::Find(const std::string& name) const {
     return nullptr;
 }
 
-void Tutorial::Show(const std::string& name) {
+bool Tutorial::Show(const std::string& name) {
     const Definition* definition = Find(name);
-    if (!definition || !game_.tutorials) return;
+    if (!definition || !game_.tutorials) return false;
     const std::string key = definition->per_hero ? name + "@" + hero_ : name;
-    if (seen_[key] >= definition->appearances) return;
+    if (seen_[key] >= definition->appearances) return false;
     ++seen_[key];
     current_ = name;
     SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "suggerimento %s", name.c_str());
-    if (record_.empty()) return;
+    if (record_.empty()) return true;
     std::error_code error;
     std::filesystem::create_directories(record_.parent_path(), error);
     std::ofstream out(record_);
     for (const auto& [entry, count] : seen_) out << entry << '\t' << count << '\n';
+    return true;
 }
 
-int Tutorial::Open(lua_State* L) {
+bool Tutorial::Open(const std::string& name) {
+    const bool shown = Show(name);
+    if (shown) {
+        displayed_ = current_;
+        Event("OnDisplayed", current_);
+    }
+    return shown;
+}
+
+int Tutorial::Complete(lua_State* L) {
+    Tutorial& self = Self(L);
+    if (lua_isstring(L, 1) && self.complete_) self.complete_(lua_tostring(L, 1));
+    return 0;
+}
+
+int Tutorial::QuestCount(lua_State* L) {
+    const SaveHero* hero = CurrentHero(Self(L).game_);
+    lua_pushnumber(L, static_cast<lua_Number>(hero && lua_isstring(L, 1) ? QuestDone(*hero, lua_tostring(L, 1)) : 0));
+    return 1;
+}
+
+int Tutorial::QuestActive(lua_State* L) {
+    int active = 0;
+    const SaveHero* hero = CurrentHero(Self(L).game_);
+    if (hero && lua_isstring(L, 1)) {
+        const std::string code = lua_tostring(L, 1);
+        for (const SaveBytes<8>& entry : hero->active_quests) {
+            active += code == std::string(entry.begin(), entry.begin() + 4);
+        }
+    }
+    lua_pushnumber(L, static_cast<lua_Number>(active));
+    return 1;
+}
+
+int Tutorial::Location(lua_State* L) {
+    const SaveHero* hero = CurrentHero(Self(L).game_);
+    lua_pushstring(L, hero ? hero->location.c_str() : "");
+    return 1;
+}
+
+int Tutorial::OpenFromLua(lua_State* L) {
     if (lua_isstring(L, 1)) Self(L).Show(lua_tostring(L, 1));
     return 0;
 }

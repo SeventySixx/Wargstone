@@ -89,7 +89,7 @@ Battle::Battle(const MenuGame& game, std::uint32_t seed) : game_(game), dice_(se
 
 std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const MenuGame& game, const SaveHero& hero,
                                        const std::string& monster, const Opponent& opponent, const std::string& name,
-                                       std::uint32_t seed, const SaveHero* handicap) {
+                                       std::uint32_t seed, const SaveHero* handicap, const Lesson* lesson) {
     std::unique_ptr<Battle> battle(new Battle(game, seed));
     const std::filesystem::path assets = data / "pak/Assets";
     BattleSetup setup(battle->scripts_, battle->spells_, assets.generic_string(),
@@ -162,6 +162,15 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
             self->resisted_frame_ = self->loop_->resisted_element();
         }
     });
+    if (lesson) {
+        if (battle->scripts_.LoadFile(lesson->script.table, lesson->file)) {
+            battle->scripts_.SetTutorialActive(lesson->tutorials);
+            battle->scripts_.SetOpenMenu("GameMenu");
+            battle->scripts_.SetBattleScript(lesson->script);
+        } else {
+            SDL_Log("lezione non letta: %s", lesson->file.c_str());
+        }
+    }
     // Prima del tabellone iniziale si vedono i combattenti.
     self->shown_.fighters[0] = *self->hero_;
     self->shown_.fighters[1] = *self->monster_;
