@@ -253,6 +253,7 @@ bool BattleLoop::Play(const Action& action) {
             const int damage = ApplyIllegalMovePenalty(Active(), battle_.flags);
             Log("Mossa illecita: -" + std::to_string(damage));
             Report();
+            Step(BattleStep::Refused);
         }
         // [Verificata] dopo lo scambio c'è sempre un giro di caduta (0x001aa438), che anche senza nulla da far cadere
         // rigenera la coda.

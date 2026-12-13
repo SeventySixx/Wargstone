@@ -14,6 +14,10 @@
 
 namespace wargstone {
 
+// I passi di una mossa nei giochi senza avversario, per chi la vuole mostrare: scambio, linee tolte, caduta.
+enum class BoardStep { Swapped, Cleared, Fallen };
+using BoardObserver = std::function<void(BoardStep)>;
+
 enum class Gem : std::int32_t {
     Empty = 0,
     Earth = 1,

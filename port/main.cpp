@@ -35,6 +35,7 @@
 #include "menus/cLevelUpMenu.hpp"
 #include "menus/cHeroDetailsMenu.hpp"
 #include "menus/cMessageMenu.hpp"
+#include "menus/cPauseMenu.hpp"
 #include "menus/cSelectMenu.hpp"
 #include "menus/cTavernMenu.hpp"
 #include "menus/cNoticeMenus.hpp"
@@ -241,7 +242,8 @@ void PressInBattle(cGameMenu& menu, const std::string& key) {
 void Press(cMenuStack& stack, const std::string& key) {
     if (key == "up" || key == "down" || key == "left" || key == "right") {
         stack.Move(key);
-    } else if (!stack.Button(key) && key == "a") {
+    } else if (!stack.Button(key) && key == "a" && !dynamic_cast<cSelectRuneMenu*>(stack.Top())) {
+        // [Verificato in gioco dall'utente] le rune si scelgono solo con quadrato: croce non preme le righe.
         stack.Activate();
     }
 }
@@ -681,7 +683,22 @@ int main(int argc, char** argv) {
                 }
                 close_all();
                 puzzle = std::move(made);
-                stack.Open(puzzle->Menu([&, done = std::move(done)](bool won) {
+                // Ritratti e regole della schermata: il file indica immagini fisse che il gioco sostituisce.
+                const int owner = puzzle->hero_index();
+                if (owner >= 0 && owner < static_cast<int>(data->game.heroes.size())) {
+                    const std::u16string& portrait = data->game.heroes[static_cast<std::size_t>(owner)].portrait;
+                    graphics.SetBitmap("bmp_portraits", std::string(portrait.begin(), portrait.end()));  // ASCII
+                }
+                if (puzzle->capture()) {
+                    graphics.SetBitmap("bmp_enemyportrait",
+                                       port::MonsterPortrait(data_folder / "pak/Assets", puzzle->code()));
+                } else {
+                    graphics.SetBitmap("bmp_rules", puzzle->forge() ? "English\\Rules_ItemGame.png"
+                                                                    : "English\\Rules_SpellGame.png");
+                }
+                const std::string key = puzzle->text_key();
+                puzzle->SetUp(data_folder, [&](const std::string& tag) { audio.Play(tag); });
+                auto screen = puzzle->Menu([&, done = std::move(done)](bool won) {
                     if (back_to_map && back_to_map->active()) {
                         open.clear();
                         back_to_map->Resume();
@@ -693,7 +710,15 @@ int main(int argc, char** argv) {
                     if (done) done(won);
                     data->Save();
                     Track(stack, open);
-                }));
+                });
+                // Chi esce dalla pausa non vede gli avvisi di fine prova.
+                screen->OnAbandon([&] { puzzle->SetAbandoned(); });
+                stack.Open(std::move(screen));
+                // [Verificato in gioco] la forgia si apre con il riquadro dell'obiettivo; [Ipotesi] anche le altre due.
+                // [Verificato in gioco] nello studio il riquadro non ha il titolo.
+                const std::string title = key == "SPELLGAME" ? std::string() : "[" + key + "]";
+                stack.Open(std::make_unique<cMessageMenu>(title, "[" + key + "_HELP]",
+                                                          std::function<void()>{}, "SmallMessageMenu"));
                 Track(stack, open);
             };
             const auto note = [&](const std::string& title, const std::string& text) {
@@ -710,7 +735,7 @@ int main(int argc, char** argv) {
                                      (data_folder / "pak/Assets/Monsters" / (monster + ".xml")).string());
                                  if (won && found) saved_hero(index).AddCaptured(*found);
                                  if (done) done(won);
-                                 if (!won) note("[CAPTURE]", "[CAPTURE_FAIL]");
+                                 if (!won && !puzzle->abandoned()) note("[CAPTURE]", "[CAPTURE_FAIL]");
                              });
             };
             port::Campaign campaign({stack, data->game, data_folder, data->map, data->texts,
@@ -790,6 +815,8 @@ int main(int argc, char** argv) {
                     // [Verificato in gioco] tornando al giocatore singolo è scelto il pulsante da cui si era partiti.
                     if (request.kind == Kind::InstantBattle) single_focus = "butt_instantaction";
                     else if (request.kind == Kind::ChosenBattle) single_focus = "butt_chooseopponent";
+                    // [Verificato in gioco] uscendo dalla pausa di un addestramento si va alla mappa.
+                    if (request.kind == Kind::AbandonBattle) citadel = -1;
                     if (request.kind == Kind::AbandonBattle && session.done) {
                         close_all();
                         resume(false);
@@ -804,8 +831,9 @@ int main(int argc, char** argv) {
                         citadel = request.hero;
                         const std::string code = request.screen;
                         const int index = request.hero;
-                        begin_puzzle(port::Puzzle::Study(data_folder, saved_hero(index), code, seed++),
-                                     [&, code, index](bool won) {
+                        auto study = port::Puzzle::Study(data_folder, saved_hero(index), code, seed++);
+                        if (study) study->SetHero(index);
+                        begin_puzzle(std::move(study), [&, code, index](bool won) {
                                          if (!won) return;
                                          saved_hero(index).Learn(code);
                                          note("[SPELLGAME]", "[SPELL_" + code + "_NAME]");
@@ -838,9 +866,13 @@ int main(int argc, char** argv) {
                         for (Uint32 c = SDL_StepUTF8(&next, nullptr); c; c = SDL_StepUTF8(&next, nullptr)) {
                             name += static_cast<char16_t>(c);
                         }
-                        begin_puzzle(port::Puzzle::Forge(name, difficulty, seed++), [&, code, index](bool won) {
+                        const std::string power = data->game.Text("[ITEM_" + code + "_POWER]");
+                        begin_puzzle(port::Puzzle::Forge(index, name, power, difficulty, seed++), [&, code, index](bool won) {
                             if (won) saved_hero(index).AddItem(code);
-                            note("[FORGEITEMS]", won ? "[FORGEITEMS_SUCCESS]" : "[FORGEITEMS_FAIL]");
+                            // Uscendo dalla pausa non compare l'avviso ([Verificato in gioco]).
+                            if (!puzzle->abandoned()) {
+                                note("[FORGEITEMS]", won ? "[FORGEITEMS_SUCCESS]" : "[FORGEITEMS_FAIL]");
+                            }
                         });
                     } else if (request.kind == Kind::TrainMount) {
                         citadel = request.hero;
@@ -1034,6 +1066,8 @@ int main(int argc, char** argv) {
                 if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) {
                     // Durante le animazioni si può solo mettere in pausa.
                     if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
+                } else if (dynamic_cast<cPuzzleMenu*>(stack.Top()) && key == "start") {
+                    stack.Open(std::make_unique<cPauseMenu>());  // [Verificato in gioco]
                 } else if (auto* game_of = dynamic_cast<cPuzzleMenu*>(stack.Top())) {
                     stack.Run([&](cSageMenu&) {
                         if (key == "up") game_of->Move(0, -1);
@@ -1041,8 +1075,6 @@ int main(int argc, char** argv) {
                         else if (key == "left") game_of->Move(-1, 0);
                         else if (key == "right") game_of->Move(1, 0);
                         else if (key == "a" || (key == "b" && game_of->selected())) game_of->Confirm();
-                        // Il file non ha un pulsante: START chiede di abbandonare. [Ipotesi]
-                        else if (key == "start") game_of->OnCommand(100);
                     });
                 } else if (!session.battle && campaign.Key(key)) {
                 } else if ((key == "up" || key == "down") && stack.Top() &&
@@ -1059,6 +1091,13 @@ int main(int argc, char** argv) {
                 if (!shot.empty()) hear(seconds);
                 monster_shown = stack.Top() && stack.Top()->Name() == "MonsterInfoMenu" ? monster_shown + seconds : 0;
                 if (!session.battle) {
+                    // I giochi senza avversario: animazioni, poi l'eventuale chiusura.
+                    if (puzzle) {
+                        if (auto* solo = dynamic_cast<cPuzzleMenu*>(stack.Top())) {
+                            puzzle->Update(seconds, *solo);
+                            stack.Run([solo](cSageMenu&) { solo->Tick(); });
+                        }
+                    }
                     campaign.Update(seconds);
                     Track(stack, open);
                     serve();
@@ -1148,8 +1187,11 @@ int main(int argc, char** argv) {
                 } else if (std::any_of(open.begin(), open.end(), [&](const std::string& name) {
                                return dynamic_cast<const cPuzzleMenu*>(stack.Find(name)) != nullptr;
                            })) {
-                    // [Verificato in gioco dall'utente] cattura, studio e forgia hanno il fondo della battaglia.
-                    graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, kWidth, kHeight});
+                    // [Verificato in gioco] forgia: fondo con un ritratto; [Ipotesi] lo stesso per lo studio, e quello
+                    // con due ritratti (Skin_Backdrop_Capture) per la cattura.
+                    graphics.Cover(puzzle && puzzle->capture() ? "Assets/Skin/Skin_Backdrop_Capture.png"
+                                                               : "Assets/Skin/Skin_Backdrop_Minigame.png",
+                                   {0, 0, kWidth, kHeight});
                 } else {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
@@ -1178,7 +1220,25 @@ int main(int argc, char** argv) {
                 std::istringstream list(keys);
                 // Dopo ogni tasto si aspettano le animazioni e il turno del mostro; `wait` lascia passare un secondo,
                 // `auto` muove l'eroe con la mossa suggerita (`auto*N` per N volte).
+                // Nei minigiochi si porta il cursore sulla mossa suggerita e la si esegue.
+                const auto solve = [&] {
+                    int x1, y1, x2, y2;
+                    auto* solo = dynamic_cast<cPuzzleMenu*>(stack.Top());
+                    if (!solo || !puzzle || !puzzle->Suggest(x1, y1, x2, y2)) return;
+                    stack.Run([&](cSageMenu&) {
+                        if (solo->selected()) solo->Confirm();
+                        solo->Move(x1 - solo->x(), y1 - solo->y());
+                        solo->Confirm();
+                        solo->Move(x2 - x1, y2 - y1);
+                    });
+                    Track(stack, open);
+                    serve();
+                };
                 const auto settle = [&] {
+                    for (int i = 0; i < 2000 && puzzle && puzzle->Busy() &&
+                                    dynamic_cast<cPuzzleMenu*>(stack.Top()); ++i) {
+                        update(0.02);
+                    }
                     for (int i = 0; i < 200 && !session.battle && campaign.active(); ++i) update(0.02);
                     for (int i = 0; i < 20000 && session.battle; ++i) {
                         const bool idle = !session.battle->Busy() &&
@@ -1196,6 +1256,7 @@ int main(int argc, char** argv) {
                     if (key.rfind("move:", 0) == 0) {
                         // La mossa suggerita, fotografata dopo N cinquantesimi senza aspettare la fine.
                         if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) game->PlayHero();
+                        solve();
                         for (int i = std::atoi(key.c_str() + 5); i > 0; --i) update(0.02);
                         continue;
                     }
@@ -1203,19 +1264,7 @@ int main(int argc, char** argv) {
                         const int times = key.size() > 5 ? std::atoi(key.c_str() + 5) : 1;
                         for (int i = 0; i < times; ++i) {
                             if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) game->PlayHero();
-                            // Nei minigiochi si porta il cursore sulla mossa e la si esegue.
-                            int x1, y1, x2, y2;
-                            auto* solo = dynamic_cast<cPuzzleMenu*>(stack.Top());
-                            if (solo && puzzle && puzzle->Suggest(x1, y1, x2, y2)) {
-                                stack.Run([&](cSageMenu&) {
-                                    if (solo->selected()) solo->Confirm();
-                                    solo->Move(x1 - solo->x(), y1 - solo->y());
-                                    solo->Confirm();
-                                    solo->Move(x2 - x1, y2 - y1);
-                                });
-                                Track(stack, open);
-                                serve();
-                            }
+                            solve();
                             settle();
                         }
                         continue;

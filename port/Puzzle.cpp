@@ -1,5 +1,7 @@
 #include "Puzzle.hpp"
 
+#include <SDL3/SDL.h>
+
 #include "Battle.hpp"
 
 namespace wargstone::port {
@@ -31,17 +33,177 @@ std::unique_ptr<Puzzle> Puzzle::Study(const std::filesystem::path& data, const S
     return puzzle;
 }
 
-std::unique_ptr<Puzzle> Puzzle::Forge(const std::u16string& item_name, int difficulty, unsigned seed) {
+std::unique_ptr<Puzzle> Puzzle::Forge(int hero, const std::u16string& item_name, const std::string& description,
+                                      int difficulty, unsigned seed) {
     std::unique_ptr<Puzzle> puzzle(new Puzzle);
     puzzle->forge_ = std::make_unique<ForgePuzzle>(ForgeTarget(difficulty), seed);
     puzzle->item_name_ = item_name;
+    puzzle->description_ = description;
+    puzzle->hero_index_ = hero;
     return puzzle;
 }
 
+void Puzzle::SetUp(const std::filesystem::path& data, std::function<void(const std::string&)> sound) {
+    sound_ = std::move(sound);
+    effects_ = std::make_unique<Effects>(data);
+    shown_ = Grid();
+    const auto record = [this](BoardStep step) {
+        Frame frame;
+        frame.step = step;
+        frame.grid = Grid();
+        if (study_) frame.progress = study_->progress();
+        frame.from = swap_from_;
+        frame.to = swap_to_;
+        frames_.push_back(std::move(frame));
+    };
+    if (capture_) capture_->Watch(record);
+    else if (study_) study_->Watch(record);
+    else forge_->Watch(record);
+}
+
 std::unique_ptr<cPuzzleMenu> Puzzle::Menu(Finished finished) {
-    if (capture_) return std::make_unique<cCaptureMenu>(hero_index_, name_, *capture_, std::move(finished));
-    if (study_) return std::make_unique<cSpellGameMenu>(name_, *study_, std::move(finished));
-    return std::make_unique<cItemGameMenu>(item_name_, *forge_, std::move(finished));
+    std::unique_ptr<cPuzzleMenu> menu;
+    // La schermata dice quali celle sta per scambiare attraverso `play`: qui le si ricorda per l'animazione.
+    if (capture_) menu = std::make_unique<cCaptureMenu>(hero_index_, name_, *capture_, std::move(finished));
+    else if (study_) menu = std::make_unique<cSpellGameMenu>(name_, *study_, std::move(finished), hero_index_);
+    else menu = std::make_unique<cItemGameMenu>(item_name_, *forge_, std::move(finished), description_, hero_index_);
+    cPuzzleMenu* screen = menu.get();
+    menu->Animate([this] { return Busy(); },
+                  [this, screen](int x1, int y1, int x2, int y2) {
+                      Frame frame;
+                      frame.grid = Grid();
+                      frame.progress = shown_progress_;
+                      frame.from = {x1, y1};
+                      frame.to = {x2, y2};
+                      frame.refused = true;
+                      frames_.push_back(std::move(frame));
+                  });
+    return menu;
+}
+
+void Puzzle::CellEffect(const std::string& name, int x, int y) {
+    effects_->Start(name, 312 + x * 50 + 25, 196 + (y - 1) * 50 + 25);
+}
+
+// [Verificato in gioco] nello studio ogni colore abbinato mostra «+N» sulle gemme e manda una scia al suo obiettivo.
+// [Ipotesi] nomi e tempi delle scie, presi dalla battaglia (0x001a97a8, 0x001ac2d8).
+void Puzzle::Gains(const Frame& frame) {
+    static const char* const kFonts[5] = {"font_msg_green", "font_msg_red", "font_msg_yellow", "font_msg_cyan",
+                                          "font_msg_white"};
+    static const char* const kTrails[5] = {"MessageGreen", "MessageRed", "MessageYellow", "MessageCyan",
+                                           "MessageOrange"};
+    for (int target = 0; target < 5; ++target) {
+        const Gem gem = target == 4 ? Gem::Scroll : static_cast<Gem>(target + 1);
+        const int amount = frame.progress[target] - shown_progress_[target];
+        float sum_x = 0, sum_y = 0;
+        int cells = 0;
+        for (int x = 0; x < cGridManager::kWidth; ++x) {
+            for (int y = 1; y < cGridManager::kRows; ++y) {
+                if (shown_.at(x, y) != gem || frame.grid.at(x, y) == gem) continue;
+                const float cx = 312 + (static_cast<float>(x) + 0.5f) * 50, cy = 196 + (static_cast<float>(y) - 0.5f) * 50;
+                sum_x += cx, sum_y += cy, ++cells;
+                // Il centro del simbolo dell'obiettivo (SpellGameMenu.xml, icon_target0..4).
+                if (amount > 0) effects_->Trail(kTrails[target], cx, cy, 763, 386 + 72.0f * static_cast<float>(target), 0.5);
+            }
+        }
+        if (amount > 0 && cells) {
+            floating_.push_back({"+" + std::to_string(amount), kFonts[target], sum_x / static_cast<float>(cells),
+                                 sum_y / static_cast<float>(cells) - 20, 0});
+        }
+    }
+}
+
+void Puzzle::Show(const Frame& frame) {
+    if (frame.refused) {
+        // [Letto] 0x001a8dd8: le gemme vanno una verso l'altra e tornano.
+        Sound("snd_illegal");
+        movements_.AddIllegal(frame.from.first, frame.from.second, frame.to.first, frame.to.second);
+        movements_.AddIllegal(frame.to.first, frame.to.second, frame.from.first, frame.from.second);
+        return;
+    }
+    if (frame.step == BoardStep::Swapped) {
+        // Le celle scambiate sono quelle che differiscono dal tabellone mostrato.
+        std::pair<int, int> cells[2];
+        int found = 0;
+        for (int x = 0; x < cGridManager::kWidth; ++x) {
+            for (int y = 1; y < cGridManager::kRows; ++y) {
+                if (shown_.at(x, y) != frame.grid.at(x, y) && found < 2) cells[found++] = {x, y};
+            }
+        }
+        if (found == 2) {
+            for (const auto& [x, y] : cells) CellEffect("SwapGem", x, y);
+            movements_.AddSwap(cells[0].first, cells[0].second, cells[1].first, cells[1].second, true);
+            movements_.AddSwap(cells[1].first, cells[1].second, cells[0].first, cells[0].second, false);
+            return;  // il tabellone cambia quando lo scambio arriva
+        }
+    }
+    if (frame.step == BoardStep::Cleared) {
+        // [Letto] 0x001a97a8: su ogni gemma tolta la scintilla del suo colore. [Verificato in gioco] nella forgia.
+        bool heard[7] = {};
+        for (int x = 0; x < cGridManager::kWidth; ++x) {
+            for (int y = 1; y < cGridManager::kRows; ++y) {
+                const Gem gem = shown_.at(x, y);
+                if (gem == Gem::Empty || frame.grid.at(x, y) != Gem::Empty) continue;
+                static const std::pair<Gem, const char*> kSparks[6] = {
+                    {Gem::Earth, "GreenSparkle"}, {Gem::Fire, "RedSparkle"},    {Gem::Air, "YellowSparkle"},
+                    {Gem::Water, "CyanSparkle"},  {Gem::Gold, "OrangeSparkle"}, {Gem::Star, "PurpleSparkle"}};
+                static const char* const kSounds[6] = {"snd_earth", "snd_fire", "snd_air",
+                                                       "snd_water", "snd_gold", "snd_xp"};
+                const char* spark = "WhiteSparkle";
+                for (std::size_t i = 0; i < 6; ++i) {
+                    if (kSparks[i].first != gem) continue;
+                    spark = kSparks[i].second;
+                    if (!heard[i]) Sound(kSounds[i]), heard[i] = true;
+                }
+                CellEffect(spark, x, y);
+            }
+        }
+        if (study_) Gains(frame);
+        wait_ = 0.3;
+    }
+    if (frame.step == BoardStep::Fallen) {
+        AddFalls(movements_, shown_, frame.grid);
+        wait_ = 0.05;
+    }
+    shown_ = frame.grid;
+    shown_progress_ = frame.progress;
+}
+
+void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
+    if (!effects_) return;
+    clock_ += seconds;
+    landing_ -= seconds;
+    // [Letto] 0x00112970: l'anello che si allarga quando si sceglie o si lascia una gemma.
+    if (menu.selected() != was_selected_) {
+        if (menu.selected()) {
+            selected_x_ = menu.x(), selected_y_ = menu.y();
+            CellEffect("SpellSelectGem0", selected_x_, selected_y_);
+        } else if (!Busy()) {
+            CellEffect("SpellDeselectGem", selected_x_, selected_y_);
+        }
+        was_selected_ = menu.selected();
+    }
+    effects_->Update(seconds);
+    for (Floating& text : floating_) text.age += seconds;
+    std::erase_if(floating_, [](const Floating& text) { return text.age > 2.6; });
+    for (const GemEvent& event : movements_.Update(static_cast<float>(seconds))) {
+        // [Letto] 0x001a73b0: un tonfo a caso, non più di uno ogni 50 ms.
+        if (event.kind == GemEventKind::Landed && landing_ <= 0) {
+            Sound("snd_stopgem" + std::to_string(SDL_rand(4)));
+            landing_ = 0.05;
+        }
+        if (event.kind == GemEventKind::Swap) shown_.Swap(event.column, event.row, event.other_column, event.other_row);
+    }
+    if (movements_.Busy()) return;
+    if (wait_ > 0) {
+        wait_ -= seconds;
+        return;
+    }
+    if (!frames_.empty()) {
+        const Frame frame = std::move(frames_.front());
+        frames_.pop_front();
+        Show(frame);
+    }
 }
 
 const cGridManager& Puzzle::Grid() const {
@@ -61,20 +223,23 @@ bool Puzzle::Suggest(int& x1, int& y1, int& x2, int& y2) const {
     return false;
 }
 
-void Puzzle::Draw(Graphics& graphics, const SDL_FRect& area, const cPuzzleMenu& menu) const {
-    const cGridManager& grid = Grid();
-    for (int x = 0; x < cGridManager::kWidth; ++x) {
-        for (int y = 1; y < cGridManager::kRows; ++y) DrawGem(graphics, grid.at(x, y), area.x + x * 50, area.y + (y - 1) * 50);
+void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMenu& menu) {
+    DrawGems(graphics, shown_, movements_);
+    if (!Busy()) DrawRing(graphics, menu.x() + 1, menu.y(), menu.selected(), false, clock_);
+    if (effects_) effects_->Draw(graphics);
+    // [Letto] 0x001acd38: il «+N» scende di 80 punti in 2,6 s e svanisce nella seconda metà.
+    for (const Floating& text : floating_) {
+        const float life = static_cast<float>(text.age / 2.6);
+        graphics.Text(text.font, text.text, static_cast<int>(text.x), static_cast<int>(text.y + 80 * life), kTextCenter,
+                      life > 0.5f ? std::max(0.0f, 2 - 2 * life) : 1.0f);
     }
-    const SDL_FRect cell{area.x + (menu.x()) * 50, area.y + (menu.y() - 1) * 50, 50, 50};
-    graphics.Frame(cell, menu.selected() ? SDL_Color{120, 220, 255, 255} : SDL_Color{255, 255, 255, 255});
-    // [Ipotesi] posizione dei conteggi dello studio: accanto alle gemme obiettivo della schermata.
+    // [Verificato in gioco] i conteggi, al centro di str_target0..4.
     if (study_) {
-        static const int kRows[5] = {374, 446, 519, 591, 664};
+        static const int kRows[5] = {374, 446, 518, 590, 662};
         for (std::size_t i = 0; i < 5; ++i) {
             graphics.Text("font_system",
-                          std::to_string(study_->progress()[i]) + "/" + std::to_string(study_->targets()[i]), 806,
-                          kRows[i], kTextLeft);
+                          std::to_string(shown_progress_[i]) + " / " + std::to_string(study_->targets()[i]), 890, kRows[i],
+                          kTextCenter);
         }
     }
 }

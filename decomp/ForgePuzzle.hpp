@@ -29,6 +29,7 @@ public:
     // Riuscito, oppure senza più mosse (fallito).
     bool Over() const { return Forged() || !grid_.HasLegalMove(); }
     const cGridManager& grid() const { return grid_; }
+    void Watch(BoardObserver watch) { watch_ = std::move(watch); }
     int score() const { return score_; }
     int target() const { return target_; }
 
@@ -42,6 +43,10 @@ private:
     int target_, score_ = 0;
     cDice dice_;
     cGridManager grid_;
+    BoardObserver watch_;
+    void Step(BoardStep step) const {
+        if (watch_) watch_(step);
+    }
     IncomingGems queue_{};
 };
 

@@ -129,16 +129,26 @@ void cSelectMountMenu::Confirm() {
         return;
     }
     const int chosen = hero_;
+    // [Verificato in gioco] il livello dell'avversario e i secondi per turno, «No» (Cittadella) o «Sì» (battaglia).
+    int base = 1;
+    if (Game().monsters) {
+        for (const MonsterData& monster : *Game().monsters) {
+            if (monster.code == row.code) base = monster.base_level;
+        }
+    }
+    const int level = TrainingOpponentLevel(base, row.value);
     Close();
-    stack.Close("CityMenu");
-    // [Letta] un avviso con i secondi per turno, poi la battaglia.
-    stack.Open(std::make_unique<cMessageMenu>("[TRAINMOUNTS]", "[TRAINMOUNTS_DETAIL]", [&stack, chosen, row] {
+    stack.Open(std::make_unique<cYesNoMenu>("[TRAINMOUNTS]", "[TRAINMOUNTS_DETAIL]", [&stack, chosen, row](bool yes) {
+        if (!yes) return;
+        stack.Close("CityMenu");
         stack.Ask({MenuRequest::Kind::TrainMount, chosen, row.code});
     }));
     if (cSageMenu* message = stack.Top()) {
         if (Widget* text = message->Layout().Find("str_message")) {
-            const std::size_t at = text->text.find("%d");
-            if (at != std::string::npos) text->text.replace(at, 2, std::to_string(TrainingTurnSeconds(row.value)));
+            for (const int value : {level, TrainingTurnSeconds(row.value)}) {
+                const std::size_t at = text->text.find("%d");
+                if (at != std::string::npos) text->text.replace(at, 2, std::to_string(value));
+            }
         }
     }
 }

@@ -34,6 +34,7 @@ bool ForgePuzzle::Play(int x1, int y1, int x2, int y2) {
     if (Over() || !inside(x1, y1) || !inside(x2, y2) || std::abs(x1 - x2) + std::abs(y1 - y2) != 1) return false;
     if (!grid_.IsLegalMove(x1, y1, x2, y2)) return false;
     grid_.Swap(x1, y1, x2, y2);
+    Step(BoardStep::Swapped);
     Resolve();
     return true;
 }
@@ -55,7 +56,9 @@ void ForgePuzzle::Resolve() {
             } while (grid_.at(x, y) == kHammer);
             grid_.set(x, y, kHammer);
         }
+        Step(BoardStep::Cleared);
         grid_.Settle(queue_);
+        Step(BoardStep::Fallen);
         queue_ = MakeIncomingGems(dice_, true);
     }
 }
