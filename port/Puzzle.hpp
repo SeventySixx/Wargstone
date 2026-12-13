@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "Banner.hpp"
 #include "BattleSetup.hpp"
 #include "Effects.hpp"
 #include "Graphics.hpp"
@@ -60,11 +61,6 @@ private:
         std::pair<int, int> from, to;   // lo scambio (x 0..7, y 1..8)
         bool refused = false;
         std::vector<BoardNote> notes;
-    };
-    // Una fascia di `Messages*.png` che scorre da un punto all'altro.
-    struct Banner {
-        float row, x1, y1, x2, y2;
-        double age = 0, life = 2;
     };
     void Announce(const BoardNote& note);
     const std::vector<BoardNote>& Notes() const;

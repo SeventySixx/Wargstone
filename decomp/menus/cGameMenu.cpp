@@ -9,6 +9,11 @@ namespace wargstone {
 
 void cGameMenu::OnOpen() { Refresh(); }
 
+void cGameMenu::SetStarting(bool starting) {
+    if (starting) SetText("str_turn", Game().Text("[STARTINGGAME]"));
+    else Refresh();
+}
+
 void cGameMenu::Refresh() { SetText("str_turn", Format("[TURNN]", battle_.Turn())); }
 
 void cGameMenu::Play(const Action& action) {

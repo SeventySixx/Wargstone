@@ -271,6 +271,27 @@ std::string KeyName(SDL_Keycode key) {
 }
 
 // [Letta] 0x00134050: la leva analogica (in millesimi) in unità di spinta; la croce ne vale sei.
+// La vibrazione ([Letto] 0x0022d988: forza da 0 a 1 e millisecondi) che accompagna i suoni del tabellone: gemme che
+// atterrano (0x001a73b0), premi di una linea (0x001acd38) e mana prosciugato (0x001a9e78).
+void Feel(const std::string& tag) {
+    float strength = 0;
+    Uint32 milliseconds = 500;
+    if (tag.starts_with("snd_stopgem")) strength = 0.25f, milliseconds = 300;
+    else if (tag == "snd_manadrain") strength = 1.0f;
+    else if (tag == "snd_earth" || tag == "snd_fire" || tag == "snd_air" || tag == "snd_water" || tag == "snd_gold" ||
+             tag == "snd_xp" || tag == "snd_damage") {
+        strength = 0.3f;
+    }
+    if (strength <= 0) return;
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    const auto power = static_cast<Uint16>(strength * 65535);
+    for (int i = 0; ids && i < count; ++i) {
+        if (SDL_Gamepad* pad = SDL_GetGamepadFromID(ids[i])) SDL_RumbleGamepad(pad, power, power, milliseconds);
+    }
+    SDL_free(ids);
+}
+
 float StickUnits(Sint16 axis) {
     const int value = axis * 1000 / 32767;
     static constexpr int kSteps[] = {250, 350, 450, 550, 650, 800};
@@ -654,7 +675,10 @@ int main(int argc, char** argv) {
                     open_single();
                     return;
                 }
-                session.battle->SetSound([&audio](const std::string& tag) { audio.Play(tag); });
+                session.battle->SetSound([&](const std::string& tag) {
+                    audio.Play(tag);
+                    if (data->game.options.rumble) Feel(tag);
+                });
                 session.battle->SetTitle(data->game.Text(title));
                 audio.Play("snd_battle");
                 for (const MonsterData& found : data->monsters) {
@@ -707,7 +731,10 @@ int main(int argc, char** argv) {
                                                                     : "English\\Rules_SpellGame.png");
                 }
                 const std::string key = puzzle->text_key();
-                puzzle->SetUp(data_folder, [&](const std::string& tag) { audio.Play(tag); });
+                puzzle->SetUp(data_folder, [&](const std::string& tag) {
+                    audio.Play(tag);
+                    if (data->game.options.rumble) Feel(tag);
+                });
                 auto screen = puzzle->Menu([&, done = std::move(done)](bool won) {
                     if (back_to_map && back_to_map->active()) {
                         open.clear();
@@ -1175,6 +1202,7 @@ int main(int argc, char** argv) {
                 auto* game = dynamic_cast<cGameMenu*>(stack.Top());
                 if (!game && !session.menu_done) return;  // pausa
                 session.battle->Update(seconds);
+                if (game) game->SetStarting(session.battle->Starting());
                 if (game && session.battle->CountDown(seconds)) {
                     stack.Run([game](cSageMenu&) { game->Button(cGameMenu::Pad::Cancel); });
                 }
@@ -1283,6 +1311,7 @@ int main(int argc, char** argv) {
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget);
                 // Le fasce dei minigiochi passano sopra ritratti e regole.
                 if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
+                if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) session.battle->DrawBanners(graphics);
                 if (info && stack.Top()) port::DrawInfo(graphics, *stack.Top(), data->game);
                 sync_tutorial();
                 if (!session.battle && campaign.active()) campaign.DrawOverlay(graphics);
