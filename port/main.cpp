@@ -354,7 +354,7 @@ std::filesystem::path FindData() {
 // Disegna le schermate dalla prima aperta all'ultima; il widget col fuoco è evidenziato.
 void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graphics& graphics,
             cSageMenu*& drawing, const std::filesystem::path& assets, const std::vector<SaveHero>& heroes,
-            const std::string& open_list) {
+            const std::string& open_list, const std::function<void(cSageMenu&)>& above = {}) {
     for (const std::string& name : open) {
         cSageMenu* menu = stack.Find(name);
         if (!menu) continue;
@@ -445,6 +445,7 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
             }
         }
         port::DrawScrollbar(graphics, *menu);
+        if (above) above(*menu);
     }
 }
 
@@ -1087,6 +1088,7 @@ int main(int argc, char** argv) {
                     info = false;
                     return;
                 }
+                if (shop && key == "b") info = false;  // uscendo dalla bottega
                 if (info && !shop && !(abilities && (key == "up" || key == "down")) &&
                     !(stack.Top() && stack.Top()->Name() == "YesNoMenu")) {
                     info = false;
@@ -1308,11 +1310,17 @@ int main(int argc, char** argv) {
                         if (Widget* found = head->Layout().Find(widget)) found->visible = false;
                     }
                 }
-                Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget);
+                // Il riquadro della bottega sta sopra di lei, anche sotto la domanda di conferma.
+                Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget,
+                       [&](cSageMenu& menu) {
+                           if (info && dynamic_cast<cShopMenu*>(&menu)) port::DrawInfo(graphics, menu, data->game);
+                       });
                 // Le fasce dei minigiochi passano sopra ritratti e regole.
                 if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) session.battle->DrawBanners(graphics);
-                if (info && stack.Top()) port::DrawInfo(graphics, *stack.Top(), data->game);
+                if (info && stack.Top() && !dynamic_cast<cShopMenu*>(stack.Top())) {
+                    port::DrawInfo(graphics, *stack.Top(), data->game);
+                }
                 sync_tutorial();
                 if (!session.battle && campaign.active()) campaign.DrawOverlay(graphics);
                 if (!drop.widget.empty() && stack.Top()) {
