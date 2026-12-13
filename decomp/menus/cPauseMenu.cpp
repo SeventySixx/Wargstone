@@ -16,7 +16,8 @@ bool cPauseMenu::InBattle() {
 
 void cPauseMenu::OnOpen() {
     SetText("butt_quit", Game().Text(InBattle() ? "[EXITBATTLE]" : "[EXITGAME]"));
-    // [Verificato in gioco] si apre su «Riprendi gioco», come indica il file (`butt_resume`).
+    // [Verificato in gioco] sulla mappa il menu si apre sull'uscita, benché il file indichi `butt_resume`.
+    if (!InBattle()) SetFocus("butt_quit");
 }
 
 void cPauseMenu::OnCommand(int id) {

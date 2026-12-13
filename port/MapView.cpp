@@ -113,8 +113,10 @@ void MapView::Open(const WorldMap& map, const std::string& place) {
     if (found == map.places.end()) return;
     cursor_x_ = static_cast<float>(found->second.x);
     cursor_y_ = static_cast<float>(found->second.y);
-    camera_x_ = cursor_x_ - 512;
-    camera_y_ = cursor_y_ - 325;  // [Letta] 0x00133630: il luogo va in (512, 325), non a metà schermo
+    // [Verificato in gioco] 0x00133630: telecamera a (512, 325) dal luogo. La mappa (`icon_map`) è disegnata 117 punti
+    // più in basso, dentro un menu spostato di -102: sullo schermo il luogo cade in (410, 442).
+    camera_x_ = cursor_x_ - 410;
+    camera_y_ = cursor_y_ - 442;
     ClampCamera();
 }
 
