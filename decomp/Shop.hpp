@@ -15,9 +15,11 @@ struct ShopItem {
     int cost = 0, rarity = 0;
     int restriction = 0;  // 0 nessuna, 1 livello, 2 abilità
     int skill = 0, minimum = 0;
+    int icon = 0;  // casella di bmp_items
 };
 // La tabella degli oggetti nell'ordine del gioco: posizione, costo, codice. [Verificato] in memoria su PCSX2.
 using ItemTable = std::vector<ShopItem>;
+constexpr int kRunicCost = 4;  // [Letta] 0x00199628: il costo di un oggetto forgiato
 // Legge tutti gli .xml della cartella (Assets/Items).
 ItemTable LoadItemTable(const std::string& directory);
 const ShopItem* FindItem(const ItemTable& table, const std::string& code);

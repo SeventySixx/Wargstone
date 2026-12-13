@@ -31,6 +31,7 @@ struct QuestData {
     std::string not_companion, item, not_item, award, not_award;
     bool can_abandon = false;
     bool important = false;       // +0x15: in testa all'elenco della città
+    int icon = 0;                 // `Data icon`: img_qbutt0..2 nell'elenco della città
     std::string description_tag;  // chiave del testo
     std::vector<QuestBattle> battles;  // nell'ordine dell'indice di QUEST_BATTLE
 };

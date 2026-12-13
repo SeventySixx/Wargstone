@@ -12,6 +12,7 @@ public:
     explicit cLevelUpMenu(int hero) : cSageMenu("LevelUpMenu"), hero_(hero) {}
     void OnOpen() override;           // 0x0012fe68
     void OnCommand(int id) override;  // 0x00130030
+    int hero() const { return hero_; }
 
 private:
     void Refresh();  // 0x001307c8
@@ -25,6 +26,7 @@ public:
     explicit cBuyStatsMenu(int hero) : cSageMenu("BuyStatsMenu"), hero_(hero) {}
     void OnOpen() override;           // 0x001002b8
     void OnCommand(int id) override;  // 0x001003b8
+    int hero() const { return hero_; }
 
 private:
     void Refresh();  // 0x00100838

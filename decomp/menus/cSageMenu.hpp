@@ -74,6 +74,8 @@ struct MenuGame {
     std::u16string last_hero;       // impostazione «Last Hero»
     int time_limit = 0;             // «Time Limit», 0..4
     int difficulty = 1;             // «Difficulty», 0..2
+    // Il premio di ogni codice (script Awards/*.lua, QUEST_ADD_SKILL): abilità 0..6 e punti.
+    std::map<std::string, std::pair<int, int>> awards;
 
     std::string Text(const std::string& key) const { return texts ? texts->Get(key) : key; }
 };
@@ -89,6 +91,7 @@ public:
 
     const std::string& Name() const { return name_; }  // nome del file in Screens/
     cMenu& Layout() { return layout_; }
+    void HideTwinButtons();  // toglie i TextButton che ripetono un pulsante del pad
     const std::string& Focus() const { return focus_; }
     void SetFocus(const std::string& widget) { focus_ = widget; }
 
@@ -96,6 +99,7 @@ public:
     virtual void OnCommand(int /*id*/) {}          // vf11: pulsante premuto
     virtual void OnSelect(int /*id*/, int /*index*/) {}  // vf18: voce di una tendina
     virtual void OnFocusBack() {}                  // torna in cima alla pila
+    virtual void OnFocusMoved() {}                 // il pad ha scelto un altro pulsante
     virtual bool HasLayout() const { return true; }  // falso: la schermata non ha un file
 
 protected:
@@ -129,6 +133,11 @@ public:
     void Close(const std::string& name);  // [Letta] 0x00213c98
     cSageMenu* Top() { return menus_.empty() ? nullptr : menus_.back().get(); }
     cSageMenu* Find(const std::string& name);
+    std::vector<std::string> Names() const {  // dalla più in basso a quella in cima
+        std::vector<std::string> names;
+        for (const auto& menu : menus_) names.push_back(menu->Name());
+        return names;
+    }
     std::size_t size() const { return menus_.size(); }
 
     // Pad: sposta il fuoco (`up`, `down`, `left`, `right`), preme il widget col fuoco, o ne preme uno per nome.

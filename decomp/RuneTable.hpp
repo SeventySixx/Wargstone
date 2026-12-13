@@ -4,6 +4,7 @@
 // 0x001c6d60: parola = c0 | c1<<8 | c2<<16 | c3<<24). Tutti gli oggetti 'J' usano la tabella Lua `JXXX`.
 #pragma once
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -17,6 +18,7 @@ public:
         int data = 0;
         std::string id;
         float diff_add = 0, diff_mult = 1;
+        int location = 0;  // 0 testa, 1 corpo, 2 arma, 3 varie
     };
     struct Modifier {
         char code = 0;
@@ -30,6 +32,19 @@ public:
         std::string id;
         float diff_add = 0, diff_mult = 1;
     };
+    // Un oggetto forgiabile: il codice, le tre rune e l'icona della coppia base-modifica (<BaseModifier>).
+    struct Forged {
+        std::string code, base, modifier, power;
+        int location = 0, icon = 0;
+    };
+    std::vector<Forged> AllForged() const;
+    // Il numero di una runa da sola, per la sua descrizione (basi e potenze; 0 per le modifiche).
+    int DataOf(const std::string& id) const {
+        for (const Base& rune : bases_) if (rune.id == id) return rune.data;
+        for (const Power& rune : powers_) if (rune.id == id) return rune.data;
+        return 0;
+    }
+
     struct Recipe {
         std::string item;  // codice dell'oggetto: 'J' e i caratteri delle tre rune
         int difficulty = 0;
@@ -70,6 +85,7 @@ private:
     std::vector<Base> bases_;
     std::vector<Modifier> modifiers_;
     std::vector<Power> powers_;
+    std::map<std::string, int> icons_;  // identificativi di base e modifica -> icona
 };
 
 }  // namespace wargstone

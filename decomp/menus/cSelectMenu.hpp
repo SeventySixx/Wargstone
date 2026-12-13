@@ -17,6 +17,7 @@ public:
     struct Row {
         std::string code, label;
         int value = 0;  // difficoltà (incantesimi), livello (cavalcature), tipo (rune)
+        std::string detail;  // seconda colonna
     };
 
     void OnOpen() override;
@@ -33,6 +34,7 @@ protected:
     SaveHero& Hero() { return Game().heroes.at(static_cast<std::size_t>(hero_)); }
     virtual std::vector<Row> Fill() = 0;
     virtual void Pick(int row);
+    virtual void Preselect() { Pick(0); }  // la scelta all'apertura
     virtual bool Ready() const { return selected_ >= 0; }
     virtual void Confirm() = 0;
     void Refresh();
@@ -62,14 +64,18 @@ private:
 
 class cSelectRuneMenu : public cSelectMenu {
 public:
-    explicit cSelectRuneMenu(int hero) : cSelectMenu("SelectRuneMenu", hero, 8) {}
+    explicit cSelectRuneMenu(int hero) : cSelectMenu("SelectRuneMenu", hero, 7) {}
+    void OnCommand(int id) override;  // 2: «Scegli Runa» (quadrato)
 
     const std::optional<RuneTable::Recipe>& Recipe() const { return recipe_; }
     bool Chosen(int row) const { return row == chosen_[0] || row == chosen_[1] || row == chosen_[2]; }
+    // Le intestazioni dei tre tipi non hanno codice.
+    bool Heading(int row) const { return rows_[static_cast<std::size_t>(row)].code.empty(); }
 
 private:
     std::vector<Row> Fill() override;  // base, modifica, potenza in fila
     void Pick(int row) override;
+    void Preselect() override;
     bool Ready() const override { return recipe_.has_value(); }
     void Confirm() override;  // 0x00146830
 

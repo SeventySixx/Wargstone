@@ -26,6 +26,7 @@ struct Spell {
     SpellInput input = SpellInput::None;
     int cooldown = 0;
     int score = 0;  // Learn/score, +0x1c: difficoltà dello studio
+    int masks = 0, keys = 0;  // Learn/masks e keys, +0x20 e +0x24
 };
 
 class SpellTable {

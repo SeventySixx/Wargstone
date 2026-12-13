@@ -23,6 +23,9 @@ public:
     // larghezza) e `%%`; il resto resta com'è (il gioco passerebbe tutto alla sua libreria C).
     std::string FormatInt(const std::string& key, int value) const;
 
+    // Aggiunge un testo composto dal programma (nomi e descrizioni degli oggetti forgiati).
+    void Add(const std::string& key, const std::string& value) { texts_.emplace(key, value); }
+
     std::size_t size() const { return texts_.size(); }
 
 private:

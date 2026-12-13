@@ -91,6 +91,9 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     battle->portraits_[1] = MonsterPortrait(assets, monster);
     battle->item_icons_ = LoadIcons(assets / "Items");
     battle->effect_icons_ = LoadIcons(assets / "StatusEffects");
+    // [Verificato in gioco] il pannello mostra l'oro e l'esperienza dell'eroe, non solo quelli presi ora.
+    battle->hero_->gold = hero.gold;
+    battle->hero_->xp = hero.xp;
     battle->start_gold_ = battle->hero_->gold;
     battle->start_xp_ = battle->hero_->xp;
     battle->loop_ = std::make_unique<BattleLoop>(battle->scripts_, battle->spells_, *battle->hero_, *battle->monster_,
@@ -108,6 +111,10 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
 
 void Battle::SetDuel(const SaveHero& other, const std::string& class_name) {
     duel_ = true;
+    monster_->gold = other.gold;
+    monster_->xp = other.xp;
+    shown_.fighters[1].gold = other.gold;
+    shown_.fighters[1].xp = other.xp;
     rival_gold_ = monster_->gold;
     rival_xp_ = monster_->xp;
     names_[1] = Utf8(other.name);
@@ -453,9 +460,19 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     const Combatant& owner = shown_.fighters[selected_side_];
     if (selected_slot_ >= static_cast<int>(owner.spells.size())) return;
     const std::string& code = owner.spells[static_cast<std::size_t>(selected_slot_)];
-    // [Letto] 0x00119858 (img_help_gm), rettangolo [Verificato] in gioco: largo 247, sopra la riga scelta.
-    graphics.HelpBox(right ? 1024 - 60 - 247 : 60, 364 + 50.0f * static_cast<float>(selected_slot_), 247, SpellName(code),
-                     game_.Text("[SPELL_" + code + "_DESC]"), 2, 32, 26);
+    // [Letto] 0x00119858 (img_help_gm), sopra la riga scelta; [Letto] 0x0011f2c8: descrizione e dettaglio vanno a capo
+    // a due terzi della più lunga delle due (almeno 200, al più mezzo schermo); il riquadro è la riga più lunga più 10.
+    const std::string desc = game_.Text("[SPELL_" + code + "_DESC]"), detail = game_.Text("[SPELL_" + code + "_DETL]");
+    const int wrap = std::clamp(
+        std::max(graphics.Width("font_small", desc), graphics.Width("font_small", detail)) * 2 / 3, 200, 512);
+    const std::string help = desc + "\n" + detail;
+    int widest = graphics.Width("font_system_dark", SpellName(code));
+    for (const std::string& line : graphics.Wrap("font_small", help, wrap)) {
+        widest = std::max(widest, graphics.Width("font_small", line));
+    }
+    const int width = widest + 12;  // HelpBox va a capo a `width - 12`
+    graphics.HelpBox(static_cast<float>(right ? 1024 - 60 - width : 60), 364 + 50.0f * static_cast<float>(selected_slot_),
+                     static_cast<float>(width), SpellName(code), help, 2, 32, 26);
 }
 
 // «Vince il giocatore N» con i guadagni dei due ([Verificato] in gioco: la stessa finestra della vittoria).
@@ -472,6 +489,25 @@ BattleSummary Battle::DuelSummary() const {
     return summary;
 }
 
+namespace {
+
+// Una battaglia in più, anche contro quel mostro: battaglie nei 16 bit bassi della voce, vittorie negli alti.
+void Count(SaveHero& hero, const std::string& monster, bool won) {
+    ++hero.battles;
+    if (won) ++hero.wins;
+    const std::uint32_t added = 1u + (won ? 0x10000u : 0u);
+    for (SaveEntry& entry : hero.monster_record) {
+        if (entry.code != monster) continue;
+        entry.value += added;
+        return;
+    }
+    hero.monster_record.push_back({monster, added});
+}
+
+}  // namespace
+
+void Battle::Abandon(SaveHero& hero) const { Count(hero, monster_code_, false); }
+
 BattleSummary Battle::Apply(SaveHero& hero, const ProfessionData* profession) const {
     const bool won = hero_->life > 0;
     BattleSummary summary;
@@ -486,15 +522,7 @@ BattleSummary Battle::Apply(SaveHero& hero, const ProfessionData* profession) co
     summary.cunning = hero_->skills[5];
     hero.gold += hero_->gold - start_gold_;
     hero.xp = std::min(hero.xp + hero_->xp - start_xp_, 99999);
-    ++hero.battles;
-    if (won) ++hero.wins;
-    // Voce del mostro: battaglie nei 16 bit bassi, vittorie negli alti.
-    const std::uint32_t added = 1u + (won ? 0x10000u : 0u);
-    bool found = false;
-    for (SaveEntry& entry : hero.monster_record) {
-        if (entry.code == monster_code_) entry.value += added, found = true;
-    }
-    if (!found) hero.monster_record.push_back({monster_code_, added});
+    Count(hero, monster_code_, won);
     if (profession) summary.level_up = hero.LevelUp(*profession) > 0;
     return summary;
 }

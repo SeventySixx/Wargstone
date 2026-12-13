@@ -17,6 +17,10 @@ public:
         bool heading = false;
         std::string code, label;
         bool checked = false, enabled = true;
+        int location = -1;  // oggetti: posizione 0..3, 4 runa
+        std::string value;               // seconda colonna
+        std::vector<std::string> marks;  // simboli dopo il valore (grafiche di Assets.xml)
+        std::string tail;                // testo dopo i simboli
     };
 
     explicit cHeroDetailsMenu(int hero) : cSageMenu("HeroDetailsMenu"), hero_(hero) {}
@@ -32,7 +36,8 @@ public:
 private:
     SaveHero& Hero() { return Game().heroes.at(static_cast<std::size_t>(hero_)); }
     void Fill();     // 0x00122760
-    void Refresh();  // 0x0012b5f0
+    void Refresh();
+    void FocusFirstRow();  // 0x0012b5f0
     void Toggle(Row& row);
 
     int hero_, first_ = 0;

@@ -66,7 +66,9 @@ void cHiScoreMenu::OnOpen() {
     SetText("str_title1", Game().Text("[HISCORES1]"));
     // `str_rec<tabella><riga><colonna>`: posto, punti, eroe, professione, livello, avversario, data.
     for (int table = 0; table < 2; ++table) {
-        const cHiScoreTable* records = Game().records[table];
+        // [Letta] 0x0015b3e8 scrive in 0x002fd2d0 (la prima tabella), che la schermata mostra nelle caselle
+        // `str_rec1..`, le sole presenti nel file PS2.
+        const cHiScoreTable* records = Game().records[1 - table];
         for (int row = 0; row < static_cast<int>(cHiScoreTable::kEntries); ++row) {
             const std::string base = "str_rec" + std::to_string(table) + std::to_string(row);
             const HiScoreEntry* entry =

@@ -597,7 +597,9 @@ void Campaign::DrawMap(Graphics& graphics) {
     if (cSageMenu* map = stack_.Find("MapMenu")) {
         for (std::size_t i = 0; i < 4; ++i) {
             if (Widget* button = map->Layout().Find("butt_quest" + std::to_string(i))) {
-                button->visible = pointed_ == hero.location && i < hero.active_quests.size();
+                // Gli slot senza missione restano in vista, spenti (calice grigio).
+                button->visible = pointed_ == hero.location;
+                button->enabled = i < hero.active_quests.size();
             }
         }
     }
@@ -633,7 +635,29 @@ void Campaign::DrawMap(Graphics& graphics) {
                [this](const std::string& code) { return PlaceName(code); });
 }
 
-// [Letta] 0x001366b0 (posizioni). [Pianificato] la data composta come nel gioco: qui solo il numero del giorno.
+std::string Campaign::DateText(int date) const {
+    // [Letta] 0x00187968: mesi di 30 giorni, settimane di 7 con i giorni 29 e 30 a parte, 12 mesi, anno 3900.
+    const int day = date % 30;
+    const int weekday = day < 28 ? day % 7 : day - 21;
+    const auto name = [this](const char* kind, int index) {
+        char tag[32];
+        std::snprintf(tag, sizeof tag, "[%s_%02d]", kind, index);
+        return program_.game.Text(tag);
+    };
+    const std::string values[] = {name("WEEKDAY", weekday), name("DAY", day), name("MONTH", date % 360 / 30),
+                                  std::to_string(date / 360 + 3900)};
+    std::string text = program_.game.Text("[DATE_FORMAT]");
+    std::size_t at = 0;
+    for (const std::string& value : values) {
+        at = text.find('%', at);
+        if (at == std::string::npos) break;
+        text.replace(at, 2, value);
+        at += value.size();
+    }
+    return text;
+}
+
+// [Letta] 0x001366b0 (posizioni).
 void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
     if (!active()) return;
     const SaveHero& hero = Hero();
@@ -643,7 +667,7 @@ void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
         return;
     }
     const int x = static_cast<int>(area.x), y = static_cast<int>(area.y);
-    graphics.Text("font_system_blue", "Giorno " + std::to_string(hero.date), x + 250, y - 10, kTextCenter);
+    graphics.Text("font_system_blue", DateText(hero.date), x + 250, y - 10, kTextCenter);
     const std::vector<std::string> codes = ActiveQuests(hero);
     for (int row = 0; row < 4; ++row) {
         const int top = y + row * 25 + 19;
@@ -660,6 +684,35 @@ void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
     }
 }
 
+// [Letto] 0x00101fc8: cornice di 15 punti sopra e sotto, voci di 30 con la loro icona, separatore di 5 prima di
+// «Annulla», larga 256 e centrata sul luogo ([Verificato] sul luogo dell'eroe; i limiti ai bordi sono [Ipotesi]).
+void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
+    const auto place = program_.map.places.find(Hero().location);
+    if (place == program_.map.places.end()) return;
+    const SDL_FPoint at = view_.Screen(static_cast<float>(place->second.x), static_cast<float>(place->second.y));
+    const auto& entries = popup.Entries();
+    const float height = 15 + 30.0f * entries.size() + 5 + 15;
+    const float x = std::floor(std::clamp(at.x - 128, 0.0f, kScreenWidth - 256.0f));
+    float y = std::floor(std::clamp(at.y - height / 2, 0.0f, kScreenHeight - height));
+    const auto bar = [&graphics, x, &y](float top, float tall, float target) {
+        graphics.Blit("bmp_skin_buttmisc", {256, top, 256, tall}, {x, y, 256, target});
+        y += target;
+    };
+    bar(396, 15, 15);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const auto& entry = entries[i];
+        if (entry.cancel) bar(428, 5, 5);
+        // [Letta] 0x00101a28: il codice della voce sceglie anche l'icona.
+        const int kind = entry.cancel ? 7 : entry.action == PlaceAction::SeekRune ? 8 : static_cast<int>(entry.action);
+        const float row = y;
+        bar(static_cast<int>(i) == popup_choice_ ? 461 : 434, 26, 30);
+        const float icon = kind == 0 ? 256.0f : 281.0f + 25.0f * (kind - 1);
+        graphics.Blit("bmp_skin_buttmisc", {icon, 488, 24, 24}, {x + 12, row + 2, 24, 24});
+        graphics.Text("font_button", entry.label, static_cast<int>(x) + 40, static_cast<int>(row) - 1);
+    }
+    bar(412, 15, 15);
+}
+
 void Campaign::DrawOverlay(Graphics& graphics) {
     if (slides_) {
         slides_->Draw(graphics);
@@ -668,14 +721,7 @@ void Campaign::DrawOverlay(Graphics& graphics) {
     cSageMenu* top = stack_.Top();
     if (top && top->Name() == "MapMenu") view_.DrawCursor(graphics);
     if (const auto* popup = dynamic_cast<const cCampaignPopupMenu*>(top)) {
-        const float height = 34.0f * popup->Entries().size() + 24, x = 312, y = 384 - height / 2;
-        graphics.Fill({x, y, 400, height}, {20, 14, 10, 235});
-        graphics.Frame({x, y, 400, height}, {200, 170, 110, 255});
-        for (std::size_t i = 0; i < popup->Entries().size(); ++i) {
-            const float row = y + 12 + 34.0f * i;
-            if (static_cast<int>(i) == popup_choice_) graphics.Fill({x + 6, row, 388, 32}, {150, 40, 30, 255});
-            graphics.Text("font_button", popup->Entries()[i].label, 512, static_cast<int>(row), kTextCenter);
-        }
+        DrawPopup(graphics, *popup);
         return;
     }
     const auto* talk = dynamic_cast<const cConversationMenu*>(top);

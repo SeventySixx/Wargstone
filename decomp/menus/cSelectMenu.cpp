@@ -16,21 +16,27 @@ void cSelectMenu::OnOpen() {
     Show("butt_okay", false);
     Show("butt_cancel", false);
     Show("butt_help", false);
-    if (!rows_.empty()) Pick(0);
+    if (!rows_.empty()) Preselect();
     Refresh();
-    if (!rows_.empty()) SetFocus("butt_list0");
+    for (std::size_t i = 0; i < rows_.size() && static_cast<int>(i) < visible_; ++i) {
+        if (rows_[i].code.empty()) continue;
+        SetFocus("butt_list" + std::to_string(i));
+        break;
+    }
 }
 
 void cSelectMenu::Pick(int row) { selected_ = row; }
 
 void cSelectMenu::Refresh() {
     first_ = std::clamp(first_, 0, std::max(0, static_cast<int>(rows_.size()) - visible_));
-    Show("sbar_list", static_cast<int>(rows_.size()) > visible_);
+    Show("sbar_list", true);  // [Verificato in gioco] resta anche quando non scorre
     for (int i = 0; i < visible_; ++i) {
         const std::string button = "butt_list" + std::to_string(i);
         const std::size_t row = static_cast<std::size_t>(first_ + i);
         Show(button, row < rows_.size());
-        if (row < rows_.size()) SetText(button, rows_[row].label);
+        if (row >= rows_.size()) continue;
+        SetText(button, rows_[row].label);
+        Enable(button, !rows_[row].code.empty());
     }
     Show("gp_okay", Ready());
 }
@@ -71,19 +77,27 @@ std::vector<cSelectMenu::Row> cSelectSpellMenu::Fill() {
             if (monster.code == captured.code) prisoners.push_back(monster);
         }
     }
+    // [Verificato in gioco] una riga per ogni prigioniero che insegna l'incantesimo, anche ripetuto; a destra il
+    // nome del prigioniero con la difficoltà.
     std::vector<Row> rows;
-    for (const std::string& code : Hero().Studiable(prisoners)) {
-        const Spell* spell = Game().spells ? Game().spells->Find(code) : nullptr;
-        const int score = spell ? spell->score : 0;
-        // [Ipotesi] le soglie 250, 500 e 800 si applicano al punteggio di studio dell'incantesimo.
-        const int difficulty = score < 250 ? 0 : score < 500 ? 1 : score < 800 ? 2 : 3;
-        // Il testo della difficoltà contiene il nome: "%s (moderata)".
-        const std::string name = Game().Text("[SPELL_" + code + "_NAME]");
-        std::string label = Game().Text("[SPELLDIFF" + std::to_string(difficulty) + "]");
-        const std::size_t at = label.find("%s");
-        if (at != std::string::npos) label.replace(at, 2, name);
-        else label = name + " - " + label;
-        rows.push_back({code, label, difficulty});
+    for (const MonsterData& monster : prisoners) {
+        for (const std::string& code : monster.teaches) {
+            const auto& known = Hero().class_spells;
+            if (std::any_of(known.begin(), known.end(), [&](const ClassSpell& spell) { return spell.code == code; })) {
+                continue;
+            }
+            const Spell* spell = Game().spells ? Game().spells->Find(code) : nullptr;
+            // [Letta] 0x001482c0: punteggio meno 5 per ogni maschera e chiave, soglie 250, 500 e 800.
+            const int score = spell ? spell->score - 5 * (spell->masks + spell->keys) : 0;
+            const int difficulty = score < 250 ? 0 : score < 500 ? 1 : score < 800 ? 2 : 3;
+            // Il testo della difficoltà contiene il nome: "%s (moderata)".
+            const std::string name = Game().Text("[MONSTER_" + monster.code + "_NAME]");
+            std::string detail = Game().Text("[SPELLDIFF" + std::to_string(difficulty) + "]");
+            const std::size_t at = detail.find("%s");
+            if (at != std::string::npos) detail.replace(at, 2, name);
+            else detail = name + " - " + detail;
+            rows.push_back({code, Game().Text("[SPELL_" + code + "_NAME]"), difficulty, detail});
+        }
     }
     return rows;
 }
@@ -101,9 +115,8 @@ std::vector<cSelectMenu::Row> cSelectMountMenu::Fill() {
     std::vector<Row> rows;
     for (const SaveEntry& mount : Hero().mounts) {
         const int level = static_cast<int>(mount.value & 0xffff);
-        rows.push_back({mount.code, Game().Text("[MONSTER_" + mount.code + "_NAME]") + " " +
-                                        Format("[LEVELN]", level),
-                        level});
+        rows.push_back({mount.code, Game().Text("[MONSTER_" + mount.code + "_NAME]"), level,
+                        Format("[LEVELN]", level)});
     }
     return rows;
 }
@@ -135,7 +148,9 @@ std::vector<cSelectMenu::Row> cSelectRuneMenu::Fill() {
     chosen_ = {-1, -1, -1};
     recipe_.reset();
     if (!Game().runes) return rows;
+    static const char* const kHeadings[3] = {"[BASERUNE_HDR]", "[MODIFIERRUNE_HDR]", "[POWERRUNE_HDR]"};
     for (int kind = 0; kind < 3; ++kind) {
+        rows.push_back({"", Game().Text(kHeadings[kind]), kind});
         for (const std::string& rune : Hero().runes) {
             if (Game().runes->KindOf(rune) != kind) continue;
             rows.push_back({rune, Game().Text("[RUNE_" + rune + "_NAME]"), kind});
@@ -144,14 +159,24 @@ std::vector<cSelectMenu::Row> cSelectRuneMenu::Fill() {
     return rows;
 }
 
-// [Letta] ogni scelta vale per il suo tipo; la prima volta si prende la prima runa di ciascuno.
-void cSelectRuneMenu::Pick(int row) {
-    if (selected_ < 0) {
-        for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
-            int& slot = chosen_[static_cast<std::size_t>(rows_[static_cast<std::size_t>(i)].value)];
-            if (slot < 0) slot = i;
-        }
+// [Verificato in gioco] all'apertura non è scelta nessuna runa; la difficoltà mostrata è la più bassa.
+void cSelectRuneMenu::Preselect() { SetText("str_target", Game().Text("[FORGEITEMS_TARGET0]")); }
+
+void cSelectRuneMenu::OnCommand(int id) {
+    if (id != 2) {
+        cSelectMenu::OnCommand(id);
+        return;
     }
+    if (Focus().rfind("butt_list", 0) != 0) return;
+    const int row = first_ + std::stoi(Focus().substr(9));
+    if (row >= static_cast<int>(rows_.size())) return;
+    Pick(row);
+    Refresh();
+}
+
+// [Letta] ogni scelta vale per il suo tipo.
+void cSelectRuneMenu::Pick(int row) {
+    if (rows_[static_cast<std::size_t>(row)].code.empty()) return;
     selected_ = row;
     chosen_[static_cast<std::size_t>(rows_[static_cast<std::size_t>(row)].value)] = row;
     recipe_.reset();
@@ -161,7 +186,7 @@ void cSelectRuneMenu::Pick(int row) {
     }
     SetText("str_target", recipe_ ? Game().Text("[FORGEITEMS_TARGET" +
                                                 std::to_string(ForgeDifficultyLabel(recipe_->difficulty)) + "]")
-                                  : "");
+                                  : Game().Text("[FORGEITEMS_TARGET0]"));
 }
 
 void cSelectRuneMenu::Confirm() {

@@ -5,6 +5,20 @@
 
 namespace wargstone {
 
+namespace {
+
+constexpr std::size_t kMaxName = 8;  // `maxchars` di edit_name
+
+// [Letta] le lettere che su e giù fanno scorrere (`0x002ea9e8`).
+const std::u16string kLetters =
+    u" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz1234567890"
+    u"\u00c4\u00c5\u00c6\u00c9\u00d1\u00d6\u00dc\u00e0\u00e1\u00e2\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb"
+    u"\u00ec\u00ed\u00ef\u00ee\u00f1\u00f2\u00f3\u00f4\u00f6\u00f9\u00fa\u00fc\u00fb\u0192\u00df";
+
+const char* const kHelp[] = {"icon_hlp0", "str_hlp0", "icon_hlp1", "str_hlp1", "icon_hlp2", "str_hlp2"};
+
+}  // namespace
+
 const ProfessionData& cCreateHeroMenu::Profession() const {
     return const_cast<cCreateHeroMenu*>(this)->Game().professions.at(codes_.at(static_cast<std::size_t>(profession_)));
 }
@@ -18,8 +32,14 @@ void cCreateHeroMenu::OnOpen() {
     }
     if (codes_.empty()) return;
     SetItems("drop_profession", names, 0);
-    Show("butt_okay", false);
-    Show("butt_cancel", false);
+    SetItems("gp_profession", names, 0);
+    // [Verificato in gioco] col pad: tendina col quadrato, L1 e R1 per i ritratti; gli aiuti solo mentre si scrive.
+    for (const char* hidden : {"drop_profession", "butt_portraitprev", "butt_portraitnext", "butt_okay",
+                               "butt_cancel"}) {
+        Show(hidden, false);
+    }
+    for (const char* help : kHelp) Show(help, false);
+    buffer_.clear();
     profession_ = portrait_ = 0;
     named_ = false;
     Refresh();
@@ -59,13 +79,62 @@ void cCreateHeroMenu::SetName(const std::u16string& name) {
     Show("gp_okay", !name_.empty());
 }
 
+void cCreateHeroMenu::ShowEditor() {
+    for (const char* help : kHelp) Show(help, editing());
+    SetText("edit_name", Utf8(editing() ? buffer_ : name_));
+}
+
+void cCreateHeroMenu::BeginEdit() {
+    before_ = name_;
+    buffer_ = name_.substr(0, kMaxName - 1) + u' ';
+    ShowEditor();
+}
+
+void cCreateHeroMenu::StepLetter(int direction) {
+    if (!editing()) return;
+    const std::size_t found = kLetters.find(buffer_.back()), count = kLetters.size();
+    const std::size_t at = found == std::u16string::npos ? 0 : found;
+    buffer_.back() = kLetters[(at + (direction < 0 ? count - 1 : 1)) % count];
+    ShowEditor();
+}
+
+void cCreateHeroMenu::Advance() {
+    if (!editing() || buffer_.size() >= kMaxName) return;
+    buffer_ += buffer_.back() == u' ' ? u' ' : u'A';  // [Letta] la cella nuova
+    ShowEditor();
+}
+
+void cCreateHeroMenu::Erase() {
+    if (!editing() || buffer_.size() <= 1) return;
+    buffer_.pop_back();
+    ShowEditor();
+}
+
+void cCreateHeroMenu::Type(char16_t letter) {
+    if (!editing()) return;
+    buffer_.back() = letter;
+    if (buffer_.size() < kMaxName) buffer_ += u' ';
+    ShowEditor();
+}
+
+void cCreateHeroMenu::EndEdit(bool accept) {
+    if (!editing()) return;
+    std::u16string name = accept ? buffer_ : before_;
+    while (!name.empty() && name.back() == u' ') name.pop_back();
+    buffer_.clear();
+    SetName(name);
+    ShowEditor();
+}
+
 void cCreateHeroMenu::OnSelect(int id, int index) {
     if (id != 20 || index < 0 || index >= static_cast<int>(codes_.size())) return;
     profession_ = index;
     portrait_ = 0;
-    if (Widget* drop = Layout().Find("drop_profession")) {
-        drop->selection = index;
-        drop->text = drop->items[static_cast<std::size_t>(index)];
+    for (const char* list : {"drop_profession", "gp_profession"}) {
+        if (Widget* drop = Layout().Find(list)) {
+            drop->selection = index;
+            drop->text = drop->items[static_cast<std::size_t>(index)];
+        }
     }
     Refresh();
 }

@@ -21,10 +21,14 @@ SaveHero& cCityMenu::Hero() { return Game().heroes.at(static_cast<std::size_t>(h
 
 void cCityMenu::OnOpen() { Refresh(); }
 
+void cCityMenu::OnFocusBack() {
+    if (offered_.empty()) SetFocus("butt_forge");  // con edifici da erigere non è verificato
+    Refresh();
+}
+
 void cCityMenu::Refresh() {
     const SaveHero& hero = Hero();
     offered_ = Unbuilt(hero);
-    SetText("str_help", Game().Text(offered_.empty() ? "[BLDHELP_1]" : "[BLDHELP_0]"));
     // [Ipotesi] il file non indica il pulsante iniziale (e con tutto costruito il primo è nascosto).
     if (Focus().empty() || (offered_.empty() && Focus().rfind("butt_build", 0) == 0)) {
         SetFocus(offered_.empty() ? "butt_forge" : "butt_build0");
@@ -45,6 +49,7 @@ void cCityMenu::Refresh() {
         SetText("butt_build" + number, Game().Text(Info(building).name));
         Enable("butt_build" + number, CanBuild(hero, building));
     }
+    Describe();
     bool previous_linked = false;
     for (std::size_t i = 0; i < offered_.size(); ++i) {
         const int required = Info(offered_[i]).requires_building;
@@ -60,6 +65,30 @@ void cCityMenu::Refresh() {
     Enable("butt_research", IsBuilt(hero, Building::MageTower) && !hero.captured.empty());
     Enable("butt_train", IsBuilt(hero, Building::Stable) && !hero.mounts.empty());
     Enable("butt_improve", IsBuilt(hero, Building::Temple));
+}
+
+// [Verificato in gioco] sopra la descrizione del pulsante scelto e sotto l'oro. [Ipotesi] le voci HELP0 (edificio
+// mancante) e le descrizioni degli edifici da erigere: nella partita provata è tutto costruito.
+void cCityMenu::Describe() {
+    static const struct {
+        const char* button;
+        const char* key;
+        Building needed;
+    } kActivities[] = {{"butt_forge", "[FORGEITEMS_HELP", Building::Forge},
+                       {"butt_research", "[RESEARCHSPELLS_HELP", Building::MageTower},
+                       {"butt_train", "[TRAINMOUNTS_HELP", Building::Stable},
+                       {"butt_improve", "[IMPROVESTATS_HELP", Building::Temple}};
+    std::string text = Game().Text(offered_.empty() ? "[BLDHELP_1]" : "[BLDHELP_0]");
+    for (const auto& activity : kActivities) {
+        if (Focus() == activity.button) {
+            text = Game().Text(activity.key + std::string(IsBuilt(Hero(), activity.needed) ? "1]" : "0]"));
+        }
+    }
+    for (std::size_t i = 0; i < offered_.size(); ++i) {
+        if (Focus() == "butt_build" + std::to_string(i)) text = Game().Text(Info(offered_[i]).help);
+    }
+    SetText("str_help", text);
+    SetText("str_gold", Format("[YOUHAVEGOLD]", Hero().gold));
 }
 
 void cCityMenu::OnCommand(int id) {

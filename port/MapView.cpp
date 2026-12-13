@@ -112,7 +112,7 @@ void MapView::Open(const WorldMap& map, const std::string& place) {
     cursor_x_ = static_cast<float>(found->second.x);
     cursor_y_ = static_cast<float>(found->second.y);
     camera_x_ = cursor_x_ - 512;
-    camera_y_ = cursor_y_ - 384;
+    camera_y_ = cursor_y_ - 325;  // [Letta] 0x00133630: il luogo va in (512, 325), non a metà schermo
     ClampCamera();
 }
 
@@ -310,7 +310,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
             // [Letta] 0x001db890: la bandierina ha quattro fotogrammi di 140 ms.
             const int frame = (ms / 140) % 4;
             piece(static_cast<float>(waypoint_types_[code] * 112 + frame * 28), 484, 28, 28, area.x, area.y);
-            if (code == hovered) label("font_quest_small", code, x, y + (code == hero.location ? 24 : 12));
+            if (code == hovered && code != hero.location) label("font_quest_small", code, x, y + 12);
         }
     }
 

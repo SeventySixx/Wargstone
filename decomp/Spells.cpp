@@ -64,7 +64,12 @@ bool SpellTable::LoadXml(const std::string& bytes) {
     const auto data = std::find(tokens.begin(), tokens.end(), "Data");
     if (data != tokens.end()) spell.cooldown = std::atoi(ValueAfter(tokens, "cooldown", data - tokens.begin()).c_str());
     const auto learn = std::find(tokens.begin(), tokens.end(), "Learn");
-    if (learn != tokens.end()) spell.score = std::atoi(ValueAfter(tokens, "score", learn - tokens.begin()).c_str());
+    if (learn != tokens.end()) {
+        const auto from = learn - tokens.begin();
+        spell.score = std::atoi(ValueAfter(tokens, "score", from).c_str());
+        spell.masks = std::atoi(ValueAfter(tokens, "masks", from).c_str());
+        spell.keys = std::atoi(ValueAfter(tokens, "keys", from).c_str());
+    }
     Add(std::move(spell));
     return true;
 }

@@ -49,12 +49,23 @@ bool RuneTable::LoadFromBytes(const std::string& bytes) {
     bases_.clear();
     modifiers_.clear();
     powers_.clear();
+    icons_.clear();
     int roots = 0;
     for (std::size_t i = 0; i + 1 < tokens.size() && roots < 2;) {
         const std::string& name = tokens[i];
         if (name == "Runes") {
             if (++roots == 2) break;
             ++i;
+            continue;
+        }
+        if (name == "BaseModifier") {
+            std::map<std::string, std::string> fields;
+            for (i += 1; i + 1 < tokens.size() && !tokens[i].empty() && tokens[i] != "Base" && tokens[i] != "Power" &&
+                         tokens[i] != "Modifier" && tokens[i] != "BaseModifier";
+                 i += 2) {
+                fields[tokens[i]] = tokens[i + 1];
+            }
+            icons_[fields["base"] + fields["modifier"]] = IntOf(fields, "icon");
             continue;
         }
         const bool element = name == "Base" || name == "Power" || name == "Modifier";
@@ -69,8 +80,10 @@ bool RuneTable::LoadFromBytes(const std::string& bytes) {
             fields[tokens[i]] = tokens[i + 1];
         }
         if (name == "Base") {
+            const std::string& where = fields["position"];
             bases_.push_back({CodeOf(fields), IntOf(fields, "data"), fields["id"], FloatOf(fields, "diff_add", 0),
-                              FloatOf(fields, "diff_mult", 1)});
+                              FloatOf(fields, "diff_mult", 1),
+                              where == "head" ? 0 : where == "body" ? 1 : where == "weapon" ? 2 : 3});
         } else if (name == "Power") {
             powers_.push_back({CodeOf(fields), IntOf(fields, "data"), fields["id"], FloatOf(fields, "diff_add", 0),
                                FloatOf(fields, "diff_mult", 1)});
@@ -97,6 +110,20 @@ std::optional<RuneTable::Recipe> RuneTable::Craft(const std::string& base, const
     if (!b || !m || !p) return std::nullopt;
     const float difficulty = (b->diff_add + m->diff_add + p->diff_add) * b->diff_mult * m->diff_mult * p->diff_mult;
     return Recipe{{'J', b->code, m->code, p->code}, static_cast<int>(difficulty + 0.5f)};
+}
+
+std::vector<RuneTable::Forged> RuneTable::AllForged() const {
+    std::vector<Forged> all;
+    for (const Base& base : bases_) {
+        for (const Modifier& modifier : modifiers_) {
+            const auto icon = icons_.find(base.id + modifier.id);
+            for (const Power& power : powers_) {
+                all.push_back({{'J', base.code, modifier.code, power.code}, base.id, modifier.id, power.id,
+                               base.location, icon == icons_.end() ? 0 : icon->second});
+            }
+        }
+    }
+    return all;
 }
 
 const RuneTable::Base& RuneTable::FindBase(char code) const {

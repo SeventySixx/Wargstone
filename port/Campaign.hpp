@@ -21,6 +21,10 @@
 #include "cConversation.hpp"
 #include "menus/cSageMenu.hpp"
 
+namespace wargstone {
+class cCampaignPopupMenu;
+}
+
 namespace wargstone::port {
 
 class Campaign {
@@ -67,6 +71,7 @@ public:
     void DrawOverlay(Graphics& graphics);
     // `img_questpic`: la data e le missioni in corso.
     void DrawQuests(Graphics& graphics, const SDL_FRect& area);
+    void DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup);  // il menu del luogo
 
     QuestStatus Status(int hero, const std::string& quest);
     std::string QuestAction(int hero, const std::string& place);
@@ -91,6 +96,7 @@ private:
     void Point(const std::string& place);
     void Mark();  // ricalcola segnali e mete di missione
     std::string PlaceName(const std::string& code) const;
+    std::string DateText(int date) const;  // «Di del sole, 1° di Stella ardente, 3900»
 
     Program program_;
     cMenuStack& stack_;

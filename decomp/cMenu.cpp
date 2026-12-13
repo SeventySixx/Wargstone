@@ -229,15 +229,30 @@ void cMenu::DrawWidget(const Widget& w, std::vector<DrawCommand>& commands) cons
         case WidgetKind::Droplist:
         case WidgetKind::GamepadDroplist:  // [Letta] 0x00227868, lista chiusa
             image(Asset(w.graphic, kStateNames[state]), x, y, w.width, w.height);
-            text(w.font, w.text, x + w.Number("leftedge"), y + w.Number("topedge"),
-                 w.width - 2 * w.Number("leftedge"), w.height - 2 * w.Number("topedge"),
-                 kTextVCenter | kTextSingleLine);
+            {
+                // Con il pad il testo si sposta dopo l'icona.
+                const int shift =
+                    w.kind == WidgetKind::GamepadDroplist ? w.Number("buttonx") + w.Number("buttonwidth") : 0;
+                text(w.font, w.text, x + shift + w.Number("leftedge"), y + w.Number("topedge"),
+                     w.width - 2 * w.Number("leftedge"), w.height - 2 * w.Number("topedge"),
+                     kTextVCenter | kTextSingleLine);
+            }
+            // [Letta] 0x0021ee30: con il pad l'icona del pulsante a (buttonx, buttony).
+            if (w.kind == WidgetKind::GamepadDroplist && w.enabled) {
+                image(w.Attribute("graphic_button"), x + w.Number("buttonx"), y + w.Number("buttony"),
+                      w.Number("buttonwidth"), w.Number("buttonheight"));
+            }
             break;
-        case WidgetKind::Editor:  // [Letta] 0x002285a8, senza il cursore
+        case WidgetKind::Editor: {  // [Letta] 0x002285a8; il cursore lo disegna il programma
             image(w.graphic, x, y, w.width, w.height);
-            text(w.font, w.text, x + w.Number("textx"), y + w.Number("texty"), w.width - 2 * w.Number("textx"),
-                 w.height - 2 * w.Number("texty"), kTextSingleLine);
+            // Col pad l'icona del cerchio sposta il testo.
+            image(w.Attribute("graphic_button"), x + w.Number("buttonx"), y + w.Number("buttony"),
+                  w.Number("buttonwidth"), w.Number("buttonheight"));
+            const int shift = 2 * w.Number("buttonx") + w.Number("buttonwidth");  // [Verificato in gioco]
+            text(w.font, w.text, x + shift + w.Number("textx"), y + w.Number("texty"), w.width - 2 * w.Number("textx"),
+                 w.height - 2 * w.Number("texty"), kTextSingleLine | kTextVCenter);
             break;
+        }
         default: break;  // Scrollbar, Listbox e Pad: li disegna o li usa il programma
     }
 }

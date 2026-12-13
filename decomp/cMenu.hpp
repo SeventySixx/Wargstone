@@ -87,6 +87,7 @@ public:
     bool Modal() const { return modal_; }
     // Nell'ordine di disegno: l'inverso dell'ordine nel file.
     const std::vector<Widget>& Widgets() const { return widgets_; }
+    std::vector<Widget>& Widgets() { return widgets_; }
     Widget* Find(const std::string& name);
     // Widget scelto all'apertura (`gp_entry`), o vuoto.
     const std::string& Entry() const { return entry_; }
@@ -94,11 +95,11 @@ public:
     // se non c'è ([Ipotesi] il salto dei nascosti).
     std::string Neighbour(const std::string& from, const std::string& direction) const;
     std::vector<DrawCommand> Draw() const;
+    // Grafica di un <Button> o <Drop> di <Assets>, altrimenti il nome stesso.
+    std::string Asset(const std::string& name, const std::string& key) const;
 
 private:
     void DrawWidget(const Widget& widget, std::vector<DrawCommand>& commands) const;
-    // Grafica di un <Button> o <Drop> di <Assets>, altrimenti il nome stesso.
-    std::string Asset(const std::string& name, const std::string& key) const;
 
     int x_ = 0, y_ = 0, width_ = 0, height_ = 0;
     bool modal_ = false;

@@ -167,22 +167,30 @@ void Graphics::Glow(const std::string& path, const SDL_FRect& target, const std:
     SDL_SetTextureAlphaMod(texture->handle, 255);
 }
 
+std::vector<std::string> Graphics::Wrap(const std::string& font, const std::string& text, int width) const {
+    std::vector<std::string> lines;
+    std::istringstream paragraphs(text);
+    for (std::string paragraph; std::getline(paragraphs, paragraph);) {
+        std::istringstream words(paragraph);
+        for (std::string word, line;;) {
+            const bool more = static_cast<bool>(words >> word);
+            const std::string joined = line.empty() ? word : line + " " + word;
+            if (more && (line.empty() || Width(font, joined) <= width)) {
+                line = joined;
+                continue;
+            }
+            if (!line.empty()) lines.push_back(line);
+            if (!more) break;
+            line = word;
+        }
+    }
+    return lines;
+}
+
 // [Letto] 0x00119858 e 0x00143ab0: ritaglio (462,0,50,50) di bmp_skin_buttmisc all'80%, bordo di 0x0023cec0.
 void Graphics::HelpBox(float x, float bottom, float width, const std::string& title, const std::string& text,
                        int title_y, int first, int step) {
-    std::vector<std::string> lines;
-    std::istringstream words(text);
-    for (std::string word, line;;) {
-        const bool more = static_cast<bool>(words >> word);
-        const std::string joined = line.empty() ? word : line + " " + word;
-        if (more && (line.empty() || Width("font_small", joined) <= static_cast<int>(width) - 12)) {
-            line = joined;
-            continue;
-        }
-        if (!line.empty()) lines.push_back(line);
-        if (!more) break;
-        line = word;
-    }
+    const std::vector<std::string> lines = Wrap("font_small", text, static_cast<int>(width) - 12);
     const float height = static_cast<float>(first + 30 + step * (static_cast<int>(lines.size()) - 1));
     const float y = std::max(0.0f, bottom - height);
     Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, 230}, 0);
@@ -273,11 +281,14 @@ bool Graphics::LoadFonts(const std::filesystem::path& file) {
         font.colour = {static_cast<Uint8>(Number(*node, "r")), static_cast<Uint8>(Number(*node, "g")),
                        static_cast<Uint8>(Number(*node, "b")), 255};
         font.y_offset = Number(*node, "yoffset");
+        // [Verificato in memoria] il passo fra le righe è quello di Font.xml, non l'altezza dei glifi.
+        const int spacing = Number(*node, "lineheight");
         for (const std::string folder : {"Assets/Fonts/ps2", "Assets/Fonts"}) {
             const auto description = LoadBinaryXml((data_ / "pak" / folder / (font.file + ".xml")).string());
             if (!description) continue;
             for (const XmlElement* data : All(*description, "FontData")) {
                 if (!data->Attribute("height").empty()) font.line_height = Number(*data, "height");
+                if (spacing > 0) font.line_height = spacing;
             }
             int right = 0;
             for (const XmlElement* glyph : All(*description, "Glyph")) {
@@ -303,6 +314,20 @@ const Graphics::Glyph* Graphics::FindGlyph(const Font& font, char32_t code) cons
 }
 
 // [Letta] 0x0022cb10: il primo e l'ultimo segno sono contati a parte.
+int Graphics::Advance(const std::string& font, const std::string& text) const {
+    const auto found = fonts_.find(font);
+    if (found == fonts_.end()) return 0;
+    int pen = 0;
+    bool first = true;
+    for (const char32_t code : Decode(text)) {
+        const Glyph* glyph = FindGlyph(found->second, code);
+        if (!glyph) continue;
+        pen += glyph->trailing + (first ? glyph->leading : 0);
+        first = false;
+    }
+    return pen;
+}
+
 int Graphics::Width(const std::string& font, const std::string& text) const {
     const auto found = fonts_.find(font);
     if (found == fonts_.end()) return 0;

@@ -59,7 +59,11 @@ public:
     void SetUserDraw(UserDraw draw) { user_draw_ = std::move(draw); }
 
     int Width(const std::string& font, const std::string& text) const override;
+    // Le parole di `text` disposte in righe non più larghe di `width`.
+    std::vector<std::string> Wrap(const std::string& font, const std::string& text, int width) const;
     int LineHeight(const std::string& font) const override;
+    // Dove arriva la penna dopo `text` (per il cursore di scrittura).
+    int Advance(const std::string& font, const std::string& text) const;
 
 private:
     struct Texture {
