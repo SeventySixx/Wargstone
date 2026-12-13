@@ -54,6 +54,7 @@ void cSinglePlayerMenu::Select(int hero) {
     const auto profession = Game().professions.find(chosen.profession);
     if (profession != Game().professions.end()) chosen.LevelUp(profession->second);
     const bool points = chosen.skill_points >= 1;
+    Show("butt_levelup", points);  // [Verificato in gioco] il «+» verde nel bagliore
     Show("gp_levelup", points);
     Show("icon_levelup", points);
 }

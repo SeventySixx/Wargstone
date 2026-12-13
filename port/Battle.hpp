@@ -57,6 +57,14 @@ public:
 
     void Update(double seconds);
     bool Starting() const { return intro_ > 0; }  // «Avvio della partita...»
+    void FillLife() {  // le barre subito al loro valore, coi bonus di partenza (assedio)
+        const Combatant* now[2] = {&*hero_, &*monster_};
+        for (int side = 0; side < 2; ++side) {
+            shown_.fighters[side].life = now[side]->life;
+            shown_.fighters[side].max_life = now[side]->max_life;
+            shown_life_[side] = std::max(now[side]->life, 0);
+        }
+    }
     void DrawBanners(Graphics& graphics) const;   // sopra la schermata
     // Suona un tag del registro (`snd_...`).
     void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }

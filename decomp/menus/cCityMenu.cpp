@@ -29,7 +29,11 @@ void cCityMenu::OnOpen() { Refresh(); }
 
 void cCityMenu::OnFocusBack() {
     if (offered_.empty()) SetFocus("butt_forge");  // con edifici da erigere non è verificato
+    // [Verificato in gioco] la riga di aiuto resta quella della schermata appena chiusa.
+    const Widget* help = Layout().Find("str_help");
+    const std::string before = help ? help->text : std::string();
     Refresh();
+    if (!before.empty()) SetText("str_help", before);
 }
 
 void cCityMenu::Refresh() {

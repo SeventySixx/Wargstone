@@ -40,6 +40,7 @@ void cLevelUpMenu::OnOpen() {
     Show("butt_done", false);
     Show("butt_help", false);
     Refresh();
+    SetFocus("butt_skill0");  // [Verificato in gioco] «Altre info» risponde subito
     if (advise) Stack().Open(std::make_unique<cMessageMenu>("[NOITEMS0]", "[NOITEMS1]"));
 }
 

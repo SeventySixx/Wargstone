@@ -34,6 +34,7 @@ public:
         PlaceAction action = PlaceAction::Inventory;
         bool cancel = false;
         std::string label;
+        std::string quest;  // QuestStep
     };
     cCampaignPopupMenu(int hero, std::string place)
         : cSageMenu("CampaignPopupMenu"), hero_(hero), place_(std::move(place)) {}
@@ -45,7 +46,7 @@ public:
 
 private:
     int hero_;
-    std::string place_, quest_action_;
+    std::string place_;
     std::vector<Entry> entries_;
 };
 

@@ -558,9 +558,38 @@ int main(int argc, char** argv) {
                     tag == "img_conversationbg") {
                     return true;
                 }
-                // Il rotolo dei messaggi delle missioni ([Ipotesi] fermo e a misura fissa).
+                // Il rotolo dei messaggi delle missioni ([Ipotesi] fermo, senza l'apertura animata).
                 if (tag == "img_openingscroll") {
-                    graphics.Sheet("Assets/Graphics/Scroll.png", {2, 127, 218, 232}, {192, 130, 640, 540});
+                    // [Letto] 0x0013f258: a rotolo aperto un pezzo solo, al centro dello schermo.
+                    graphics.Sheet("Assets/Graphics/Scroll.png", {0, 0, 176.5f, 128}, {256, 229, 512, 371});  // immagine a metà
+                    return true;
+                }
+                if (tag == "img_questreward") {
+                    // [Letto] 0x00142028 e 0x00141828: righe ogni 28 punti, centrate; fondo e icona di 24 punti.
+                    const auto* reward = dynamic_cast<const cQuestRewardMenu*>(drawing);
+                    if (!reward) return true;
+                    const char* const sheet = "Assets/Skin/Skin_Dialogs_Character.png";
+                    int widest = 0;
+                    for (const RewardRow& row : reward->Rows()) {
+                        widest = std::max(widest, graphics.Width("font_system", row.text) + 34);
+                    }
+                    const float x = target.x + static_cast<float>(130 - widest / 2);
+                    float y = target.y + 2;
+                    for (const RewardRow& row : reward->Rows()) {
+                        const SDL_FRect area{x, y, 24, 24};
+                        graphics.Sheet(sheet, {469, 193, 24, 24}, area);
+                        const auto icon = item_icons.find(row.code);
+                        if (row.kind == RewardRow::Kind::Item && icon != item_icons.end()) {
+                            graphics.Sheet("Assets/Graphics/Items.png",
+                                           {icon->second % 10 * 50.f, icon->second / 10 * 50.f, 50, 50}, area);
+                        } else if (row.kind != RewardRow::Kind::Item) {
+                            const float top = row.kind == RewardRow::Kind::Gold ? 218.f
+                                              : row.kind == RewardRow::Kind::Experience ? 243.f : 268.f;
+                            graphics.Sheet(sheet, {469, top, 24, 24}, area);
+                        }
+                        graphics.Text("font_system", row.text, static_cast<int>(x) + 34, static_cast<int>(y) - 2);
+                        y += 28;
+                    }
                     return true;
                 }
                 if (tag == "img_mimpics") {
@@ -699,6 +728,8 @@ int main(int argc, char** argv) {
                     }
                 }
                 // [Letto] 0x0010fa60: l'assedio e il custode di una runa si aprono con la loro spiegazione.
+                // Sotto l'avviso la battaglia è ferma: le barre della vita si vedono già piene.
+                if (title == "[SIEGE]" || name == data->game.Text("[RUNEKEEPER]")) session.battle->FillLife();
                 if (title == "[SIEGE]") {
                     stack.Open(std::make_unique<cMessageMenu>("[SIEGE]", "[SIEGE_HELP]"));
                 } else if (name == data->game.Text("[RUNEKEEPER]")) {
@@ -820,8 +851,8 @@ int main(int argc, char** argv) {
             data->game.quest_status = [&campaign](int hero, const std::string& quest) {
                 return campaign.Status(hero, quest);
             };
-            data->game.quest_action = [&campaign](int hero, const std::string& place) {
-                return campaign.QuestAction(hero, place);
+            data->game.quest_actions = [&campaign](int hero, const std::string& place) {
+                return campaign.QuestActions(hero, place);
             };
             // Finita la battaglia della campagna si torna alla mappa.
             const auto resume = [&](bool won) {
@@ -897,7 +928,8 @@ int main(int argc, char** argv) {
                         campaign.Stop();
                         citadel = -1;
                         close_all();
-                        open_single();
+                        // [Verificato in gioco] «Esci dal gioco» porta al menu principale.
+                        stack.Open(std::make_unique<cMainMenu>());
                     } else if (request.kind == Kind::CaptureBattle) {
                         capture(request.hero, request.screen, {});
                     } else if (request.kind == Kind::StudySpell) {
@@ -1036,6 +1068,14 @@ int main(int argc, char** argv) {
                     const int hero = level->hero();
                     stack.Close(stack.Top()->Name());
                     resume(session.won);
+                    stack.Open(std::make_unique<cLevelUpMenu>(hero));
+                    Track(stack, open);
+                } else if (const auto* solo_level = dynamic_cast<const cLevelUpMenu*>(stack.Top());
+                           solo_level && session.reported && !session.done && session.battle) {
+                    // [Verificato in gioco] anche dopo un'azione rapida dietro c'è già il menu.
+                    const int hero = solo_level->hero();
+                    stack.Close(stack.Top()->Name());
+                    open_single();
                     stack.Open(std::make_unique<cLevelUpMenu>(hero));
                     Track(stack, open);
                 } else if (!stack.Top() && session.reported) {

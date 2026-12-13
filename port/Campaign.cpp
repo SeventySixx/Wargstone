@@ -53,6 +53,7 @@ void Campaign::Start(int hero) {
     hero_ = hero;
     if (!program_.map.places.count(Hero().location)) Hero().location = "CBAR";  // [Ipotesi] eroe senza posizione
     order_ = ActiveQuests(Hero());
+    UpdateProgress();
     pointed_ = Hero().location;
     view_.Open(program_.map, pointed_);
     marked_ = false;
@@ -72,6 +73,7 @@ void Campaign::Resume() {
     if (!active()) return;
     ShowArrows(-1);
     order_ = ActiveQuests(Hero());
+    UpdateProgress();
     marked_ = false;
     stack_.Open(std::make_unique<cMapMenu>(hero_));
     Point(pointed_);
@@ -159,18 +161,32 @@ QuestStatus Campaign::Status(int hero, const std::string& quest) {
     if (auto host = Host(quest, hero)) {
         status.progress = program_.game.Text(host->ProgressText());
         status.percentage = host->Percentage();
+        status.difficulty = host->Difficulty();
     }
     return status;
 }
 
-std::string Campaign::QuestAction(int hero, const std::string& place) {
+std::vector<PlaceQuest> Campaign::QuestActions(int hero, const std::string& place) {
+    std::vector<PlaceQuest> found;
     for (const std::string& code : ActiveQuests(program_.game.heroes.at(static_cast<std::size_t>(hero)))) {
         if (auto host = Host(code, hero)) {
             const std::string action = host->Action(place);
-            if (!action.empty()) return action;
+            if (!action.empty()) found.push_back({code, action});
         }
     }
-    return "";
+    return found;
+}
+
+// [Letta] 0x00193610: dopo ogni evento le percentuali di OnQueryPercentage tornano nella scheda (16 bit).
+void Campaign::UpdateProgress() {
+    const std::vector<std::string> codes = ActiveQuests(Hero());
+    for (std::size_t i = 0; i < codes.size(); ++i) {
+        auto host = Host(codes[i], hero_);
+        if (!host) continue;
+        const int percentage = host->Percentage();
+        Hero().active_quests[i][4] = static_cast<std::uint8_t>(percentage & 0xff);
+        Hero().active_quests[i][5] = static_cast<std::uint8_t>(percentage >> 8 & 0xff);
+    }
 }
 
 // [Letta] 0x001d9550: il segnale di una città, con la sua precedenza, e i luoghi con un passo di missione.
@@ -236,12 +252,7 @@ bool Campaign::Handle(const MenuRequest& request) {
         }
         case Kind::QuestAbandoned: DropState(request.screen); program_.save(); marked_ = false; return true;
         case Kind::QuestStep:
-            for (const std::string& code : ActiveQuests(Hero())) {
-                auto host = Host(code, hero_);
-                if (!host || host->Action(request.screen).empty()) continue;
-                Run(code, [&request](QuestHost& found) { found.Execute(request.screen); });
-                break;
-            }
+            Run(request.quest, [&request](QuestHost& found) { found.Execute(request.screen); });
             return true;
         default: return false;
     }
@@ -490,13 +501,40 @@ void Campaign::Serve(const QuestRequest& request) {
             const QuestBattle battle = quest->second.battles[static_cast<std::size_t>(request.battle)];
             const int level = Hero().level;
             const bool scale = request.scale;
-            program_.fight(
-                hero_, battle.monster,
-                [battle, level, scale](BattleSetup& setup) { return QuestOpponent(setup, battle, level, scale); },
-                battle.name_tag.empty() ? "" : program_.game.Text(battle.name_tag), [this](bool won) {
-                    if (quest_) quest_->CompleteAction(location_, won);
-                },
-                "[BATTLE]");  // [Ipotesi] le missioni nel gioco usano un nome proprio, non ricostruito
+            const auto monster = LoadMonsterData(
+                (program_.data / "pak/Assets/Monsters" / (battle.monster + ".xml")).string());
+            const bool capturable = request.capture && monster && Hero().CanCapture(*monster);
+            const std::string title = quest->second.name_tag;  // [Verificato in gioco] sotto il tabellone
+            const auto finish = [this](bool won) {
+                if (!quest_) return;
+                quest_->CompleteAction(location_, won);
+                // [Verificato in gioco] la percentuale è già aggiornata sotto il messaggio che segue.
+                StoreState(*quest_, quest_code_);
+                UpdateProgress();
+            };
+            // [Verificato in gioco] prima dello scontro c'è la scheda del nemico (0x00139358); «Annulla» chiama
+            // OnCancelAction (0x00139740). [Ipotesi] lo stemma prima della scheda, come per gli incontri.
+            Intro([this, battle, level, scale, capturable, title, finish] {
+                stack_.Open(std::make_unique<cMonsterInfoMenu>(
+                    hero_,
+                    cMonsterInfoMenu::Setup{cMonsterInfoMenu::Source::Quest, battle.monster, "", capturable, level,
+                                            battle.name_tag},
+                    [this, battle, level, scale, title, finish](cMonsterInfoMenu::Choice choice) {
+                        using Choice = cMonsterInfoMenu::Choice;
+                        if (choice == Choice::Capture) {
+                            program_.capture(hero_, battle.monster, finish);  // [Ipotesi] come una vittoria
+                        } else if (choice == Choice::Fight) {
+                            program_.fight(
+                                hero_, battle.monster,
+                                [battle, level, scale](BattleSetup& setup) {
+                                    return QuestOpponent(setup, battle, level, scale);
+                                },
+                                battle.name_tag.empty() ? "" : program_.game.Text(battle.name_tag), finish, title);
+                        } else if (quest_) {
+                            quest_->CancelAction(location_);
+                        }
+                    }));
+            });
             break;
         }
         case QuestRequestKind::Message:
@@ -505,15 +543,24 @@ void Campaign::Serve(const QuestRequest& request) {
                 "QuestMessageMenu"));
             break;
         case QuestRequestKind::RewardMenu: {
-            // [Letto] 0x00141828: `[PLUSNXP]` e `[PLUSNGOLD]` nella lingua del gioco.
+            // [Letto] 0x00141828: una riga per oro, esperienza, premi e oggetti, nella lingua del gioco.
             const auto plus = [this](const char* key, int value) {
                 std::string text = program_.game.Text(key);
                 if (const std::size_t at = text.find("%d"); at != std::string::npos) text.replace(at, 2, std::to_string(value));
                 return text;
             };
-            const std::string reward = plus("[PLUSNXP]", quest_->reward_xp()) + "   " + plus("[PLUSNGOLD]", quest_->reward_gold());
+            std::vector<RewardRow> rows;
+            using Kind = RewardRow::Kind;
+            if (quest_->reward_gold() > 0) rows.push_back({Kind::Gold, "", plus("[PLUSNGOLD]", quest_->reward_gold())});
+            if (quest_->reward_xp() > 0) rows.push_back({Kind::Experience, "", plus("[PLUSNXP]", quest_->reward_xp())});
+            for (const std::string& code : quest_->reward_awards()) {
+                rows.push_back({Kind::Award, code, program_.game.Text("[AWARD_" + code + "_NAME]")});
+            }
+            for (const std::string& code : quest_->reward_items()) {
+                rows.push_back({Kind::Item, code, program_.game.Text("[ITEM_" + code + "_NAME]")});
+            }
             stack_.Open(std::make_unique<cQuestRewardMenu>(
-                request.title, request.text, reward, [call, function = request.callback] { call(function); }));
+                request.title, request.text, rows, [call, function = request.callback] { call(function); }));
             break;
         }
         case QuestRequestKind::CompanionMessage:
@@ -545,6 +592,7 @@ void Campaign::Pump() {
         if (quest_->completed() && program_.sound) program_.sound("snd_voice_questcomplete");
         StoreState(*quest_, quest_code_);
         quest_.reset();
+        UpdateProgress();
         marked_ = false;
         program_.save();
         return;
