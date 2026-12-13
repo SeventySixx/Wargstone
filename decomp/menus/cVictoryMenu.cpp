@@ -4,6 +4,7 @@
 
 #include "cLevelUpMenu.hpp"
 #include "cMainMenu.hpp"
+#include "cMessageMenu.hpp"
 
 namespace wargstone {
 
@@ -55,7 +56,16 @@ void cVictoryMenu::OnCommand(int id) {
     const bool level_up = summary_.level_up;
     if (id == 0) {
         Close();
-        if (level_up) stack.Open(std::make_unique<cLevelUpMenu>(hero));
+        if (!level_up) return;
+        // [Letto] 0x0015b670: il livello che porta il settimo incantesimo di classe lo dice subito.
+        const SaveHero& grown = stack.Game().heroes.at(static_cast<std::size_t>(hero));
+        const auto profession = stack.Game().professions.find(grown.profession);
+        bool seventh = false;
+        if (grown.class_spells.size() == 7 && profession != stack.Game().professions.end()) {
+            for (const auto& spell : profession->second.spells) seventh |= spell.first == grown.level;
+        }
+        stack.Open(std::make_unique<cLevelUpMenu>(hero));
+        if (seventh) stack.Open(std::make_unique<cMessageMenu>("[TOOMANYSPELLS0]", "[TOOMANYSPELLS1]"));
     } else if (id == 1) {
         Close();
         stack.Open(std::make_unique<cHiScoreMenu>());

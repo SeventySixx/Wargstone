@@ -249,6 +249,18 @@ bool Campaign::Handle(const MenuRequest& request) {
 
 void Campaign::Travel(const std::string& destination) {
     if (journey_) return;
+    // [Letto] 0x00135690: una città non propria oltre il livello dell'eroe è rifiutata con un avviso.
+    const auto target = program_.map.places.find(destination);
+    if (target != program_.map.places.end() && target->second.kind == PlaceKind::City &&
+        Hero().level < target->second.level) {
+        const bool owned = std::any_of(Hero().places.begin(), Hero().places.end(), [&destination](const auto& entry) {
+            return entry[4] != 0 && std::string(entry.begin(), entry.begin() + 4) == destination;
+        });
+        if (!owned) {
+            stack_.Open(std::make_unique<cMessageMenu>("[CITY_" + destination + "_NAME]", "[CITYTOOHIGH]"));
+            return;
+        }
+    }
     road_ = std::make_unique<QuestHost>(Hero(), Context(hero_));
     int speed = 0;
     const SaveHero& hero = Hero();
@@ -493,8 +505,13 @@ void Campaign::Serve(const QuestRequest& request) {
                 "QuestMessageMenu"));
             break;
         case QuestRequestKind::RewardMenu: {
-            std::string reward = "+" + std::to_string(quest_->reward_xp()) + " XP   +" +
-                                 std::to_string(quest_->reward_gold()) + " oro";
+            // [Letto] 0x00141828: `[PLUSNXP]` e `[PLUSNGOLD]` nella lingua del gioco.
+            const auto plus = [this](const char* key, int value) {
+                std::string text = program_.game.Text(key);
+                if (const std::size_t at = text.find("%d"); at != std::string::npos) text.replace(at, 2, std::to_string(value));
+                return text;
+            };
+            const std::string reward = plus("[PLUSNXP]", quest_->reward_xp()) + "   " + plus("[PLUSNGOLD]", quest_->reward_gold());
             stack_.Open(std::make_unique<cQuestRewardMenu>(
                 request.title, request.text, reward, [call, function = request.callback] { call(function); }));
             break;

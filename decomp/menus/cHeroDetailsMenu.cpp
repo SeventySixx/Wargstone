@@ -96,6 +96,9 @@ void cHeroDetailsMenu::Fill() {
             }
             break;
         case HeroTab::Pets:
+            if (hero.captured.empty()) {
+                for (const char* key : {"[CAPTURE_LISTHELP0]", "[CAPTURE_LISTHELP1]", "[CAPTURE_LISTHELP2]"}) add("", key);
+            }
             for (const SaveEntry& pet : hero.captured) {
                 add(pet.code, Named("MONSTER", pet.code));
                 if (!Game().monsters) continue;
@@ -111,6 +114,10 @@ void cHeroDetailsMenu::Fill() {
             }
             break;
         case HeroTab::Mounts:
+            // [Letto] 0x00125f80: con l'elenco vuoto le righe spiegano come si cattura.
+            if (hero.mounts.empty()) {
+                for (const char* key : {"[CAPTURE_LISTHELP0m]", "[CAPTURE_LISTHELP1m]", "[CAPTURE_LISTHELP2m]"}) add("", key);
+            }
             for (std::size_t i = 0; i < hero.mounts.size(); ++i) {
                 add(hero.mounts[i].code, Named("MONSTER", hero.mounts[i].code), static_cast<int>(i) == hero.mount);
                 rows_.back().value = Format("[LEVELN]", static_cast<int>(hero.mounts[i].value & 0xffff));
@@ -121,7 +128,10 @@ void cHeroDetailsMenu::Fill() {
                 const std::string code(place.begin(), place.begin() + 4);
                 if (!place[4] || code[0] != 'C') continue;
                 add(code, Named("CITY", code), true);
-                if (code == "CBAR") {  // [Ipotesi] la capitale è la città di partenza
+                // [Letto] 0x00128e18: ribellata «Sotto assedio!»; stato 1 la capitale.
+                if (place[5]) {
+                    rows_.back().value = Game().Text("[BESIEGED]");
+                } else if (place[6] == 1 || code == "CBAR") {
                     rows_.back().value = Game().Text("[HOMECITY]");
                 } else if (Game().map && Game().map->places.count(code)) {
                     int income = Game().map->places.at(code).income;
@@ -202,6 +212,7 @@ void cHeroDetailsMenu::Refresh() {
 
 void cHeroDetailsMenu::Toggle(Row& row) {
     SaveHero& hero = Hero();
+    if (row.code.empty()) return;  // le righe di spiegazione
     const bool wanted = !row.checked;
     switch (tab_) {
         case HeroTab::Items: {
