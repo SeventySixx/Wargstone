@@ -94,6 +94,7 @@ struct Data {
     MenuGame game;
     std::vector<std::uint8_t> save_source;  // il file letto, per conservarne le impostazioni
     std::filesystem::path save_target;      // dove scrivere; vuoto = non si scrive
+    mutable double save_icon = 0;           // secondi per cui resta il simbolo del salvataggio
 
     // Scrive gli eroi nella copia del programma, passando da un file temporaneo.
     void Save() const {
@@ -110,6 +111,7 @@ struct Data {
             .write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
         std::filesystem::rename(temporary, save_target, error);
         if (error) SDL_Log("salvataggio non scritto: %s", error.message().c_str());
+        else save_icon = 3;
     }
 
     bool Load(const std::filesystem::path& pak) {
@@ -1318,6 +1320,7 @@ int main(int argc, char** argv) {
                 if (release > 0 && (release -= seconds) <= 0) audio.Play("snd_buttup");
                 monster_shown = stack.Top() && stack.Top()->Name() == "MonsterInfoMenu" ? monster_shown + seconds : 0;
                 if (!session.battle) bubble.reset();
+                data->save_icon = std::max(0.0, data->save_icon - seconds);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) {
                     const std::vector<std::string> calls = session.battle->TakeTutorialCalls();
                     // Prima le schermate già aperte: un loro evento chiuderebbe il suggerimento della lezione.
@@ -1479,6 +1482,9 @@ int main(int argc, char** argv) {
                     if (bubble) DrawBubble(graphics, *bubble);
                 }
                 tutorial.Draw(graphics);
+                // Aggiunta del porting: il simbolo che gira in basso a destra nei caricamenti della PS2 dice invece che
+                // si è appena salvato.
+                if (data->save_icon > 0) graphics.SaveIcon({920, 670, 48, 48});
             };
             stack.Open(std::make_unique<cMainMenu>());
             Track(stack, open);
