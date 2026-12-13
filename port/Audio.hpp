@@ -31,6 +31,8 @@ public:
     void PlayFile(const std::string& path);
     // Da chiamare a ogni fotogramma: avvia la musica che la situazione richiede e gestisce dissolvenza e fine brano.
     void Update(const MusicSituation& situation, double seconds);
+    // [Letta] 0x0013a8a0: i ritratti dei due interlocutori scelgono il tema del dialogo che si apre.
+    void SetConversation(const std::vector<std::string>& portraits);
     // Musica chiesta da una schermata (vittoria, sconfitta).
     void RequestMusic(MusicState state);
     // Livelli 0..5 delle impostazioni.
@@ -54,7 +56,8 @@ private:
     std::array<SDL_AudioStream*, 24> voices_{};  // [Letto] 24 voci per gli effetti
     SDL_AudioStream* music_ = nullptr;
     std::map<std::string, Sound> sounds_;
-    std::string next_;  // brano che aspetta la fine della dissolvenza
+    std::string next_;   // brano che aspetta la fine della dissolvenza
+    std::string theme_;  // il file del tema di conversazione
     bool playing_ = false;
     float fade_ = 0, music_gain_ = 0.8f, effects_gain_ = 0.8f;
 };
