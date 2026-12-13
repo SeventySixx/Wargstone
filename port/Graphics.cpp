@@ -189,9 +189,11 @@ std::vector<std::string> Graphics::Wrap(const std::string& font, const std::stri
 
 // [Letto] 0x00119858 e 0x00143ab0: ritaglio (462,0,50,50) di bmp_skin_buttmisc all'80%, bordo di 0x0023cec0.
 void Graphics::HelpBox(float x, float bottom, float width, const std::string& title, const std::string& text,
-                       int title_y, int first, int step) {
+                       int title_y, int first, int step, const std::array<int, 4>* costs, const std::string& warning) {
     const std::vector<std::string> lines = Wrap("font_small", text, static_cast<int>(width) - 12);
-    const float height = static_cast<float>(first + 30 + step * (static_cast<int>(lines.size()) - 1));
+    // [Verificato in gioco] incantesimi: sotto il nome i costi e, in rosso, la ricarica.
+    const int extra = (costs ? 20 : 0) + (warning.empty() ? 0 : 20);
+    const float height = static_cast<float>(first + 30 + step * (static_cast<int>(lines.size()) - 1) + extra);
     const float y = std::max(0.0f, bottom - height);
     Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, 230}, 0);
     for (const SDL_FRect& edge : {SDL_FRect{x + 1, y + 1, width - 3, 2}, SDL_FRect{x + 1, y + height - 2, width - 3, 2},
@@ -200,8 +202,26 @@ void Graphics::HelpBox(float x, float bottom, float width, const std::string& ti
     }
     const int middle = static_cast<int>(x + width / 2);
     Text("font_system_dark", title, middle, static_cast<int>(y) + title_y, kTextCenter);
+    int top = static_cast<int>(y) + first;
+    if (costs) {
+        std::vector<std::pair<int, int>> paid;  // elemento, punti
+        for (int element = 0; element < 4; ++element) {
+            if ((*costs)[static_cast<std::size_t>(element)] > 0) paid.emplace_back(element, (*costs)[static_cast<std::size_t>(element)]);
+        }
+        float left = x + width / 2 - 25.0f * static_cast<float>(paid.size()) - 25.0f * static_cast<float>(std::max<int>(0, static_cast<int>(paid.size()) - 1));
+        for (const auto& [element, amount] : paid) {
+            Sheet("Assets/Skin/Skin_Dialogs_Character.png", {494, 193 + 19.0f * element, 18, 18}, {left + 8, static_cast<float>(top) + 3, 17, 17});
+            Text("font_small", std::to_string(amount), static_cast<int>(left) + 28, top);
+            left += 100;
+        }
+        top += 20;
+    }
+    if (!warning.empty()) {
+        Text("font_small_red", warning, middle, top, kTextCenter);
+        top += 20;
+    }
     for (std::size_t i = 0; i < lines.size(); ++i) {
-        Text("font_small", lines[i], middle, static_cast<int>(y) + first + step * static_cast<int>(i), kTextCenter);
+        Text("font_small", lines[i], middle, top + step * static_cast<int>(i), kTextCenter);
     }
 }
 

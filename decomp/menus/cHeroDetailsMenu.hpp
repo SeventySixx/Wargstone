@@ -30,6 +30,7 @@ public:
     void OnFocusBack() override { Fill(); }
 
     HeroTab Tab() const { return tab_; }
+    int hero() const { return hero_; }
     const std::vector<Row>& Rows() const { return rows_; }
     int First() const { return first_; }  // prima riga mostrata
 

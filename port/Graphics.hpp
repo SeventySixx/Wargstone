@@ -47,7 +47,7 @@ public:
     // Il riquadro di aiuto del gioco (fondo scuro, bordo azzurro, titolo e righe centrate): largo `width`, con la base
     // a `bottom`. `first` è la prima riga sotto la cima, `step` il passo fra le righe.
     void HelpBox(float x, float bottom, float width, const std::string& title, const std::string& text, int title_y,
-                 int first, int step);
+                 int first, int step, const std::array<int, 4>* costs = nullptr, const std::string& warning = {});
     void Fill(const SDL_FRect& area, SDL_Color colour);
     void Line(float x1, float y1, float x2, float y2, SDL_Color colour, float width = 3);
     // Riga singola con il punto di allineamento in (x, y); `flags` sono quelli di TextFlag.
