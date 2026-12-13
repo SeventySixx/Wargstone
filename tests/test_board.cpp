@@ -142,6 +142,9 @@ int main() {
         CHECK(!loop.Over() && loop.grid().HasLegalMove() && loop.grid().FindMatches().empty());
         CHECK(!loop.Play(Action{-1, 1, 1, 3, 1}));  // celle non adiacenti
         CHECK(!loop.Play(Action{0}));               // nessun incantesimo
+        const Combatant& slow = loop.Current() == 0 ? hero : monster;
+        loop.Pass();
+        CHECK(slow.life == 25);  // 0x00110060: il tempo scaduto costa 5 punti vita
         int moves = 0;
         while (!loop.Over() && moves < 500) {
             CHECK(loop.Play(loop.Suggest()));
