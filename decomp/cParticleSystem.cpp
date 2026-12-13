@@ -70,9 +70,12 @@ bool cParticleSystem::Add(const std::string& name, const XmlElement& document) {
     d.name = name;
     d.texture = root->Attribute("texture");
     d.lifetime = Real(root, "lifetime") / 1000.0f;
-    d.max = Integer(number, "max");
-    d.release = Integer(number, "release");
-    d.total = Integer(number, "total");
+    // [Verificato in memoria] la versione PS2 tiene un quarto delle particelle del file (almeno una se non zero):
+    // le 51 definizioni caricate dal gioco hanno tutte max, release e total divisi per 4.
+    const auto quarter = [](int value) { return value > 0 ? std::max(1, value / 4) : 0; };
+    d.max = quarter(Integer(number, "max"));
+    d.release = quarter(Integer(number, "release"));
+    d.total = quarter(Integer(number, "total"));
     d.interval = Real(number, "interval");
     d.life = Real(number, "life");
     d.additive = !Is(graphics, "blend", "alpha");

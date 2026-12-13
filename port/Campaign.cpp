@@ -1,5 +1,5 @@
-// La mappa segue `tools/map_draw.py` (ritagli di Sites.png); cursore a scatti, movimento del segnalino, menu del
-// luogo e finestra di dialogo sono semplificati ([Ipotesi] o [Pianificato] dove detto).
+// La mappa è disegnata da MapView; menu del luogo e finestra di dialogo sono semplificati ([Ipotesi] o
+// [Pianificato] dove detto).
 #include "Campaign.hpp"
 
 #include <algorithm>
@@ -12,50 +12,26 @@
 #include "menus/cMapMenu.hpp"
 #include "menus/cMessageMenu.hpp"
 #include "menus/cNoticeMenus.hpp"
+#include "Quests.hpp"
 
 namespace wargstone::port {
 
 namespace {
 
-constexpr float kMapSide = 2048, kScreenWidth = 1024, kScreenHeight = 768;
-constexpr double kWalkSeconds = 0.5;  // per tratta, nostro
-const char* const kSites = "Assets/Graphics/Sites.png";
+constexpr float kScreenWidth = 1024, kScreenHeight = 768;
+constexpr double kWalkSpeed = 120;  // punti al secondo ([Letta] 0x0016c4c8)
 
 std::string Slashes(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
     return path;
 }
 
-const XmlElement* Root(const std::optional<XmlElement>& document) {
-    return document && !document->children.empty() ? &document->children.front() : nullptr;
-}
-
-int Number(const XmlElement* element, const std::string& key) {
-    return element ? std::atoi(element->Attribute(key).c_str()) : 0;
-}
-
 }  // namespace
 
-Campaign::Campaign(Program program) : program_(std::move(program)), stack_(program_.stack) {
+Campaign::Campaign(Program program) : program_(std::move(program)), stack_(program_.stack), view_(program_.data) {
     const std::filesystem::path assets = program_.data / "pak/Assets";
     std::error_code error;
-    for (const auto& entry : std::filesystem::directory_iterator(assets / "Cities", error)) {
-        const auto document = LoadBinaryXml(entry.path().string());
-        const XmlElement* root = Root(document);
-        if (!root) continue;
-        if (root->name == "City") cities_[root->Attribute("id")] = {Number(root->Child("Graphics"), "type")};
-        if (root->name == "Waypoints") {
-            for (const XmlElement& point : root->children) {
-                waypoints_[point.Attribute("id")] = std::atoi(point.Attribute("type").c_str());
-            }
-        }
-    }
-    for (const auto& entry : std::filesystem::directory_iterator(assets / "Ruins", error)) {
-        const auto document = LoadBinaryXml(entry.path().string());
-        if (const XmlElement* root = Root(document)) {
-            ruins_[root->Attribute("id")] = {Number(root->Child("Graphics"), "icon"), ""};
-        }
-    }
+    rumors_ = LoadRumors((assets / "Rumors").string());
     for (const auto& entry : std::filesystem::directory_iterator(assets / "Quests", error)) {
         if (entry.path().extension() != ".xml") continue;
         if (auto quest = LoadQuestData(entry.path().string())) quests_[quest->code] = *quest;
@@ -76,6 +52,9 @@ void Campaign::Start(int hero) {
     if (!program_.map.places.count(Hero().location)) Hero().location = "CBAR";  // [Ipotesi] eroe senza posizione
     order_ = ActiveQuests(Hero());
     pointed_ = Hero().location;
+    view_.Open(program_.map, pointed_);
+    marked_ = false;
+    angle_ = 3.14159265f;
     quest_.reset();
     journey_.reset();
     road_.reset();
@@ -90,6 +69,7 @@ void Campaign::Start(int hero) {
 void Campaign::Resume() {
     if (!active()) return;
     order_ = ActiveQuests(Hero());
+    marked_ = false;
     stack_.Open(std::make_unique<cMapMenu>(hero_));
     Point(pointed_);
 }
@@ -188,6 +168,44 @@ std::string Campaign::QuestAction(int hero, const std::string& place) {
     return "";
 }
 
+// [Letta] 0x001d9550: il segnale di una città, con la sua precedenza, e i luoghi con un passo di missione.
+void Campaign::Mark() {
+    marked_ = true;
+    marks_ = {};
+    const SaveHero& hero = Hero();
+    for (const auto& [code, place] : program_.map.places) {
+        if (place.kind != PlaceKind::City || !PlaceVisible(hero, program_.map, code)) continue;
+        bool closed = false;
+        for (const SaveBytes<12>& entry : hero.places) {
+            if (std::string(entry.begin(), entry.begin() + 4) == code) closed = entry[6] == 3;
+        }
+        if (closed) continue;
+        MapMarker marker = MapMarker::None;
+        for (const auto& [quest_code, quest] : quests_) {
+            if (!QuestAvailable(quest, hero, code, true)) continue;
+            if (hero.level < quest.min_level) {
+                if (marker == MapMarker::None) marker = MapMarker::Locked;
+            } else if (QuestDone(hero, quest_code) > 0) {
+                if (marker == MapMarker::None || marker == MapMarker::Locked) marker = MapMarker::Again;
+            } else if (quest.important) {
+                marker = MapMarker::Main;
+                break;
+            } else {
+                marker = MapMarker::Side;
+            }
+        }
+        if (marker == MapMarker::None && !RumorsAt(hero, rumors_, program_.map, code).empty()) marker = MapMarker::Rumor;
+        marks_.cities[code] = marker;
+    }
+    for (const std::string& code : ActiveQuests(hero)) {
+        auto host = Host(code, hero_);
+        if (!host) continue;
+        for (const auto& [place, data] : program_.map.places) {
+            if (PlaceVisible(hero, program_.map, place) && !host->Action(place).empty()) marks_.targets.insert(place);
+        }
+    }
+}
+
 bool Campaign::Handle(const MenuRequest& request) {
     using Kind = MenuRequest::Kind;
     if (request.kind == Kind::StartQuest) {
@@ -207,10 +225,11 @@ bool Campaign::Handle(const MenuRequest& request) {
             values.push_back(0);
             WriteQuestState(Hero(), values);
             order_.push_back(request.screen);
+            marked_ = false;
             Run(request.screen, [](QuestHost& host) { host.Begin(); });
             return true;
         }
-        case Kind::QuestAbandoned: DropState(request.screen); program_.save(); return true;
+        case Kind::QuestAbandoned: DropState(request.screen); program_.save(); marked_ = false; return true;
         case Kind::QuestStep:
             for (const std::string& code : ActiveQuests(Hero())) {
                 auto host = Host(code, hero_);
@@ -247,6 +266,14 @@ void Campaign::Travel(const std::string& destination) {
     walk_ = 1;
 }
 
+// Orientamento (orario, da nord) e durata della tratta appena iniziata.
+void Campaign::Head() {
+    const float dx = x1_ - x0_, dy = y1_ - y0_;
+    if (dx != 0 || dy != 0) angle_ = std::atan2(dx, -dy);
+    if (angle_ < 0) angle_ += 6.2831853f;
+    leg_seconds_ = std::max(0.02, std::hypot(dx, dy) / kWalkSpeed);
+}
+
 // La prossima tappa: o metà tratta con un incontro, o l'arrivo a un luogo.
 void Campaign::Walk() {
     const std::size_t before = Hero().active_quests.size();
@@ -259,6 +286,9 @@ void Campaign::Walk() {
         journey_.reset();
         road_.reset();
         pointed_ = Hero().location;
+        angle_ = 3.14159265f;
+        view_.Open(program_.map, pointed_);
+        marked_ = false;
         program_.save();
         return;
     }
@@ -272,12 +302,13 @@ void Campaign::Walk() {
         x1_ = (x0_ + static_cast<float>(to.x)) / 2;
         y1_ = (y0_ + static_cast<float>(to.y)) / 2;
         meeting_ = true;
+        Head();
         return;
     }
     const MapPlace& to = program_.map.places.at(step.place);
     x1_ = static_cast<float>(to.x);
     y1_ = static_cast<float>(to.y);
-    pointed_ = step.place;
+    Head();
     for (const std::string& code : ActiveQuests(Hero())) entered_.push_back(code);
     if (before && !step.revolt.empty()) SDL_Log("ribellione a %s", step.revolt.c_str());
     if (!step.revolt.empty()) {
@@ -344,6 +375,8 @@ void Campaign::Teleport(const std::string& place) {
     x0_ = x1_ = static_cast<float>(found->second.x);
     y0_ = y1_ = static_cast<float>(found->second.y);
     walk_ = 1;
+    view_.Open(program_.map, place);
+    marked_ = false;
     Point(place);
 }
 
@@ -431,6 +464,7 @@ void Campaign::Serve(const QuestRequest& request) {
         case QuestRequestKind::Move:
             Hero().location = request.location;
             pointed_ = request.location;
+            view_.Open(program_.map, pointed_);
             break;
         case QuestRequestKind::Cutscene: PlayScene(request.file); break;
         case QuestRequestKind::Credits: stack_.Open(std::make_unique<cCreditsMenu>(true)); break;
@@ -449,6 +483,7 @@ void Campaign::Pump() {
         if (!quest_->error().empty()) SDL_Log("missione %s: %s", quest_code_.c_str(), quest_->error().c_str());
         StoreState(*quest_, quest_code_);
         quest_.reset();
+        marked_ = false;
         program_.save();
         return;
     }
@@ -466,7 +501,6 @@ void Campaign::Pump() {
 }
 
 void Campaign::Update(double seconds) {
-    clock_ += seconds;
     if (!active()) return;
     if (slides_) {
         slides_->Update(seconds);
@@ -475,12 +509,23 @@ void Campaign::Update(double seconds) {
         if (slides_->Finished()) slides_.reset();
         return;
     }
+    if (!marked_) Mark();
+    view_.Advance(seconds, Hero(), program_.map, marks_);
+    cSageMenu* top = stack_.Top();
+    const bool on_map = top && top->Name() == "MapMenu";
+    if (journey_) {
+        view_.Follow(x0_ + (x1_ - x0_) * static_cast<float>(walk_), y0_ + (y1_ - y0_) * static_cast<float>(walk_));
+    } else if (on_map && !quest_) {
+        view_.Steer(seconds, steer_x_, steer_y_, Hero(), program_.map);
+        const std::string hovered = view_.Hovered(Hero(), program_.map);
+        const std::string& pointed = hovered.empty() ? Hero().location : hovered;
+        if (pointed != pointed_) Point(std::string(pointed));
+    }
     if (walk_ < 1) {
-        walk_ = std::min(1.0, walk_ + seconds / kWalkSeconds);
+        walk_ = std::min(1.0, walk_ + seconds / leg_seconds_);
         return;
     }
-    cSageMenu* top = stack_.Top();
-    if (top && top->Name() == "MapMenu") Pump();
+    if (on_map) Pump();
 }
 
 std::string Campaign::PlaceName(const std::string& code) const {
@@ -493,24 +538,6 @@ void Campaign::Point(const std::string& place) {
     stack_.Run([&place](cSageMenu& menu) {
         if (auto* map = dynamic_cast<cMapMenu*>(&menu)) map->Point(place);
     });
-}
-
-// Il luogo visibile più vicino in quella direzione, preferendo quelli allineati.
-void Campaign::MoveCursor(int dx, int dy) {
-    const auto current = program_.map.places.find(pointed_);
-    if (current == program_.map.places.end()) return;
-    std::string best;
-    float best_score = 1e9f;
-    for (const auto& [code, place] : program_.map.places) {
-        if (code == pointed_ || !PlaceVisible(Hero(), program_.map, code)) continue;
-        const float along = static_cast<float>((place.x - current->second.x) * dx + (place.y - current->second.y) * dy);
-        const float across = std::abs(static_cast<float>((place.x - current->second.x) * dy -
-                                                         (place.y - current->second.y) * dx));
-        if (along <= 0 || across > along * 2) continue;
-        const float score = along + 2 * across;
-        if (score < best_score) best = code, best_score = score;
-    }
-    if (!best.empty()) Point(best);
 }
 
 bool Campaign::Key(const std::string& key) {
@@ -542,14 +569,14 @@ bool Campaign::Key(const std::string& key) {
     }
     if (dynamic_cast<cMapMenu*>(top)) {
         if (journey_ || quest_ || walk_ < 1) return key != "start";  // in viaggio si può solo mettere in pausa
-        if (key == "left") MoveCursor(-1, 0);
-        else if (key == "right") MoveCursor(1, 0);
-        else if (key == "up") MoveCursor(0, -1);
-        else if (key == "down") MoveCursor(0, 1);
-        else if (key == "a") {
+        if (key == "left" || key == "right" || key == "up" || key == "down") {
+            // Il cursore si muove con la spinta tenuta (Steer), non a scatti.
+        } else if (key == "a") {
             popup_choice_ = 0;
-            const std::string place = pointed_;
-            stack_.Run([&place](cSageMenu& menu) { static_cast<cMapMenu&>(menu).Choose(place); });
+            const std::string place = view_.Hovered(Hero(), program_.map);
+            if (!place.empty()) {
+                stack_.Run([&place](cSageMenu& menu) { static_cast<cMapMenu&>(menu).Choose(place); });
+            }
         } else {
             return false;
         }
@@ -566,94 +593,55 @@ void Campaign::DrawMap(Graphics& graphics) {
             if (Widget* found = map->Layout().Find(text)) found->text.clear();
         }
     }
-    const auto centre = program_.map.places.find(pointed_);
-    float want_x = x0_ + (x1_ - x0_) * static_cast<float>(walk_), want_y = y0_ + (y1_ - y0_) * static_cast<float>(walk_);
-    if (!journey_ && centre != program_.map.places.end()) {
-        want_x = static_cast<float>(centre->second.x);
-        want_y = static_cast<float>(centre->second.y);
-    }
-    camera_x_ = std::floor(std::clamp(want_x - kScreenWidth / 2, 0.0f, kMapSide - kScreenWidth));
-    camera_y_ = std::floor(std::clamp(want_y - kScreenHeight / 2, 0.0f, kMapSide - kScreenHeight));
-    for (int row = 0; row < 4; ++row) {
-        for (int column = 0; column < 4; ++column) {
-            const SDL_FRect tile{column * 512 - camera_x_, row * 512 - camera_y_, 512, 512};
-            if (tile.x >= kScreenWidth || tile.y >= kScreenHeight || tile.x + 512 <= 0 || tile.y + 512 <= 0) continue;
-            graphics.Cover("Assets/Graphics/Map" + std::to_string(row) + std::to_string(column) + ".jpg", tile);
-        }
-    }
-    const auto visible = [&](const std::string& code) { return PlaceVisible(hero, program_.map, code); };
-    for (const auto& [from, to] : program_.map.roads) {
-        if (!visible(from) || !visible(to)) continue;
-        const MapPlace &a = program_.map.places.at(from), &b = program_.map.places.at(to);
-        graphics.Line(a.x - camera_x_, a.y - camera_y_, b.x - camera_x_, b.y - camera_y_, {70, 40, 20, 200});
-    }
-    const auto piece = [&](float sx, float sy, float side, float x, float y) {
-        graphics.Sheet(kSites, {sx, sy, side, side}, {x - side / 2, y - side / 2, side, side});
-    };
-    for (const auto& [code, place] : program_.map.places) {
-        if (!visible(code)) continue;
-        const float x = place.x - camera_x_, y = place.y - camera_y_;
-        if (x < -100 || y < -100 || x > kScreenWidth + 100 || y > kScreenHeight + 100) continue;
-        if (place.kind == PlaceKind::City) {
-            // Grigio o teschio secondo il tipo; con la bandiera che sventola se conquistata.
-            const float line = 100 + 64.0f * cities_[code].type;
-            bool held = false;
-            for (const SaveBytes<12>& entry : hero.places) {
-                if (std::string(entry.begin(), entry.begin() + 4) == code) held = entry[4] != 0;
-            }
-            const float frame = held ? 128 + 64.0f * (static_cast<int>(clock_ * 8) % 4) : 64;
-            piece(frame, line, 64, x, y);
-            graphics.Text("font_quest_large", PlaceName(code), static_cast<int>(x), static_cast<int>(y) + 14,
-                          kTextCenter);
-        } else if (place.kind == PlaceKind::Ruin) {
-            const int icon = ruins_[code].first;
-            piece((icon % 4) * 128.0f, (icon / 4) * 64.0f + 228, 64, x, y);
-            graphics.Text("font_quest_medium", PlaceName(code), static_cast<int>(x), static_cast<int>(y) - 50,
-                          kTextCenter);
-        } else {
-            piece(waypoints_[code] * 112.0f, 484, 28, x, y);
-            if (code == pointed_) {
-                graphics.Text("font_quest_small", PlaceName(code), static_cast<int>(x), static_cast<int>(y) + 12,
-                              kTextCenter);
+    // [Letta] 0x00135928: indicando un altro luogo spariscono anche i pulsanti delle missioni.
+    if (cSageMenu* map = stack_.Find("MapMenu")) {
+        for (std::size_t i = 0; i < 4; ++i) {
+            if (Widget* button = map->Layout().Find("butt_quest" + std::to_string(i))) {
+                button->visible = pointed_ == hero.location && i < hero.active_quests.size();
             }
         }
     }
-    // [Ipotesi] un incontro è un segnale a metà della sua strada (nel gioco cammina il mostro).
-    for (const auto& [code, encounter] : encounters_) {
-        const bool present = std::any_of(hero.encounters.begin(), hero.encounters.end(), [&](const auto& entry) {
-            return std::string(entry.begin(), entry.begin() + 4) == code;
-        });
-        const auto a = program_.map.places.find(encounter.start), b = program_.map.places.find(encounter.end);
-        if (!present || a == program_.map.places.end() || b == program_.map.places.end()) continue;
-        piece(448, 100, 18, (a->second.x + b->second.x) / 2.0f - camera_x_,
-              (a->second.y + b->second.y) / 2.0f - camera_y_);
+    // Il cursore lo disegna MapView, dove si trova; il widget fermo del menu si spegne.
+    if (cSageMenu* map = stack_.Find("MapMenu")) {
+        if (Widget* cursor = map->Layout().Find("icon_gpcursor")) cursor->visible = false;
     }
-    // Il cursore e l'eroe ([Pianificato] le figure animate: qui il ritratto).
-    if (centre != program_.map.places.end() && !journey_) {
-        const float pulse = 3 * static_cast<float>(std::sin(clock_ * 5));
-        graphics.Frame({centre->second.x - camera_x_ - 26 - pulse, centre->second.y - camera_y_ - 26 - pulse,
-                        52 + 2 * pulse, 52 + 2 * pulse},
-                       {255, 255, 255, 255});
-    }
-    float x = 0, y = 0;
+    MapView::Walker walker;
+    std::vector<std::string> route;
     if (journey_) {
-        x = x0_ + (x1_ - x0_) * static_cast<float>(walk_);
-        y = y0_ + (y1_ - y0_) * static_cast<float>(walk_);
+        walker.x = x0_ + (x1_ - x0_) * static_cast<float>(walk_);
+        walker.y = y0_ + (y1_ - y0_) * static_cast<float>(walk_);
+        walker.angle = angle_;
+        const auto& path = journey_->path();
+        const auto here = std::find(path.begin(), path.end(), hero.location);
+        if (here == path.end()) route.push_back(hero.location);
+        route.insert(route.end(), here == path.end() ? path.begin() : here, path.end());
     } else {
         const MapPlace& here = program_.map.places.at(hero.location);
-        x = static_cast<float>(here.x);
-        y = static_cast<float>(here.y);
+        walker.x = static_cast<float>(here.x);
+        walker.y = static_cast<float>(here.y);
+        if (pointed_ != hero.location) {
+            const auto path = FindPath(hero, program_.map, hero.location, pointed_);
+            if (!path.empty()) {
+                route.push_back(hero.location);
+                for (const std::string& place : path) {
+                    if (place != route.back()) route.push_back(place);
+                }
+            }
+        }
     }
-    const SDL_FRect marker{x - camera_x_ - 22, y - camera_y_ - 60, 44, 44};
-    graphics.Sheet(Utf8(hero.portrait), {0, 0, 256, 256}, marker);
-    graphics.Frame(marker, {255, 210, 60, 255});
+    view_.Draw(graphics, hero, program_.map, marks_, walker, route, journey_ != nullptr, pointed_,
+               [this](const std::string& code) { return PlaceName(code); });
 }
 
 // [Letta] 0x001366b0 (posizioni). [Pianificato] la data composta come nel gioco: qui solo il numero del giorno.
 void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
     if (!active()) return;
     const SaveHero& hero = Hero();
-    if (pointed_ != hero.location) return;  // altrove il riquadro descrive il luogo indicato
+    // Altrove il riquadro descrive il luogo indicato, con la sua figurina.
+    if (pointed_ != hero.location) {
+        view_.DrawPicture(graphics, pointed_, area.x, area.y);
+        return;
+    }
     const int x = static_cast<int>(area.x), y = static_cast<int>(area.y);
     graphics.Text("font_system_blue", "Giorno " + std::to_string(hero.date), x + 250, y - 10, kTextCenter);
     const std::vector<std::string> codes = ActiveQuests(hero);
@@ -678,6 +666,7 @@ void Campaign::DrawOverlay(Graphics& graphics) {
         return;
     }
     cSageMenu* top = stack_.Top();
+    if (top && top->Name() == "MapMenu") view_.DrawCursor(graphics);
     if (const auto* popup = dynamic_cast<const cCampaignPopupMenu*>(top)) {
         const float height = 34.0f * popup->Entries().size() + 24, x = 312, y = 384 - height / 2;
         graphics.Fill({x, y, 400, height}, {20, 14, 10, 235});

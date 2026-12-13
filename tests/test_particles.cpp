@@ -27,7 +27,8 @@ bool Near(float a, float b) { return a - b < 0.001f && b - a < 0.001f; }
 int main() {
     cParticleSystem system([](float low, float high) { return (low + high) / 2 + 1e-3f; });
     CHECK(system.Add("t", Node("", {}, {Node("Particle", {{"texture", "Star"}, {"lifetime", "1000"}}, {
-        Node("Number", {{"max", "3"}, {"release", "2"}, {"interval", "0.05"}, {"life", "0.25"}, {"total", "0"}}),
+        // Nel gioco un quarto: 3 e 2.
+        Node("Number", {{"max", "12"}, {"release", "8"}, {"interval", "0.05"}, {"life", "0.25"}, {"total", "0"}}),
         Node("Graphics", {{"size", "1"}, {"r", "1"}, {"a", "1"}}),
         Node("Animation", {{"size", "0"}, {"a", "0"}, {"start", "0"}}),
         Node("Velocity", {{"x", "1"}}), Node("Forces", {{"airresistance", "off"}})})})));

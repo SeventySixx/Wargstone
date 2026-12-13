@@ -12,7 +12,9 @@
 
 #include "Audio.hpp"
 #include "Battle.hpp"
+#include "CityMenu.hpp"
 #include "Graphics.hpp"
+#include "MapView.hpp"
 #include "QuestHost.hpp"
 #include "Scene.hpp"
 #include "WorldMap.hpp"
@@ -57,6 +59,8 @@ public:
     bool Handle(const MenuRequest& request);
     // Tasti sulla mappa, sul menu del luogo e nei dialoghi; falso se vanno alle schermate.
     bool Key(const std::string& key);
+    // La spinta di croce e leva sulla mappa, finché tenuta (6 = la croce a fondo).
+    void Steer(float x, float y) { steer_x_ = x, steer_y_ = y; }
     void Update(double seconds);
     // Disegno sotto le schermate (mappa) e sopra (menu del luogo, dialogo).
     void DrawMap(Graphics& graphics);
@@ -68,10 +72,6 @@ public:
     std::string QuestAction(int hero, const std::string& place);
 
 private:
-    struct City {
-        int type = 0;
-    };
-
     SaveHero& Hero() { return program_.game.heroes.at(static_cast<std::size_t>(hero_)); }
     std::unique_ptr<QuestHost> Host(const std::string& code, int hero);  // caricato e con il suo stato
     QuestContext Context(int hero) const;
@@ -87,20 +87,21 @@ private:
     void Converse(const QuestRequest& request);
     void Travel(const std::string& destination);
     void Walk();
+    void Head();
     void Point(const std::string& place);
-    void MoveCursor(int dx, int dy);
+    void Mark();  // ricalcola segnali e mete di missione
     std::string PlaceName(const std::string& code) const;
 
     Program program_;
     cMenuStack& stack_;
     int hero_ = -1;
     std::string pointed_;
-    float camera_x_ = 0, camera_y_ = 0;
-    double clock_ = 0;
-
-    std::map<std::string, City> cities_;
-    std::map<std::string, std::pair<int, std::string>> ruins_;  // codice -> icona
-    std::map<std::string, int> waypoints_;                      // codice -> tipo
+    MapView view_;
+    MapMarks marks_;
+    bool marked_ = false;
+    std::vector<Rumor> rumors_;
+    float steer_x_ = 0, steer_y_ = 0;
+    float angle_ = 3.14159265f;  // dell'eroe in cammino
     std::map<std::string, QuestData> quests_;
     EncounterTable encounters_;
     ItemTable items_;
@@ -115,6 +116,7 @@ private:
     std::unique_ptr<Journey> journey_;
     float x0_ = 0, y0_ = 0, x1_ = 0, y1_ = 0;
     double walk_ = 1;  // 0..1
+    double leg_seconds_ = 0.5;
     bool meeting_ = false;  // arrivati a metà tratta c'è un incontro
     std::deque<std::string> entered_;  // missioni da avvisare dell'arrivo
 
