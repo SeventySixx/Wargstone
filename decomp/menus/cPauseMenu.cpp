@@ -2,6 +2,7 @@
 
 #include "cMessageMenu.hpp"
 #include "cOptionsMenu.hpp"
+#include "cPuzzleMenus.hpp"
 
 namespace wargstone {
 
@@ -34,8 +35,21 @@ void cPauseMenu::OnCommand(int id) {
         stack.Open(std::make_unique<cYesNoMenu>(title, text, [this](bool yes) {
             if (!yes) return;
             cMenuStack& menus = Stack();
+            const bool fighting = menus.Find("GameMenu") != nullptr;
+            cPuzzleMenu* solo = nullptr;
+            for (const char* name : {"CaptureMenu", "SpellGameMenu", "ItemGameMenu"}) {
+                if (auto* found = dynamic_cast<cPuzzleMenu*>(menus.Find(name))) solo = found;
+            }
             Close();
-            menus.Ask({MenuRequest::Kind::LeaveGame});
+            // [Verificato in gioco] uscire da una prova riporta da dove si era partiti, non al menu principale.
+            if (solo) {
+                solo->Abandon();
+            } else if (fighting) {
+                menus.Close("GameMenu");
+                menus.Ask({MenuRequest::Kind::AbandonBattle});
+            } else {
+                menus.Ask({MenuRequest::Kind::LeaveGame});
+            }
         }));
     }
 }

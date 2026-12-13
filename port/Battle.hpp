@@ -24,6 +24,13 @@ namespace wargstone::port {
 
 // Una gemma nella cella con l'angolo in (x, y); le celle vuote non disegnano nulla.
 void DrawGem(Graphics& graphics, Gem gem, float x, float y);
+// Il tabellone (angolo 312,196, caselle di 50) con gli scostamenti delle gemme in movimento.
+void DrawGems(Graphics& graphics, const cGridManager& grid, const cGemMovementManager& movements);
+// Le cadute che portano da un tabellone al successivo.
+void AddFalls(cGemMovementManager& movements, const cGridManager& before, const cGridManager& after);
+// [Letta] 0x001ad920: l'anello del cursore sulla casella (x, y da 1), che gira; con la gemma scelta gira al doppio e
+// cambia colore; `waiting` nel turno del mostro.
+void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, double clock);
 
 class Battle : public BattleControl {
 public:

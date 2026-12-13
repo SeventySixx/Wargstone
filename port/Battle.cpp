@@ -37,6 +37,54 @@ void DrawGem(Graphics& graphics, Gem gem, float x, float y) {
     if (GemRect(gem, source, drawn, inset)) graphics.Sheet(kGems, source, {x + inset, y + inset, drawn, drawn});
 }
 
+void DrawGems(Graphics& graphics, const cGridManager& grid, const cGemMovementManager& movements) {
+    for (int x = 0; x < cGridManager::kWidth; ++x) {
+        for (int y = 1; y < cGridManager::kRows; ++y) {
+            SDL_FRect source;
+            float drawn, inset;
+            if (!GemRect(grid.at(x, y), source, drawn, inset)) continue;
+            const GemOffset offset = movements.Offset(x, y);
+            const float left = kGridX + x * kCell + inset + offset.x, top = kGridY + (y - 1) * kCell + inset + offset.y;
+            if (top < kGridY - kCell) continue;  // le gemme in arrivo restano sopra il tabellone
+            graphics.Sheet(kGems, source, {left, top, drawn, drawn});
+        }
+    }
+}
+
+void AddFalls(cGemMovementManager& movements, const cGridManager& before, const cGridManager& after) {
+    for (int x = 0; x < cGridManager::kWidth; ++x) {
+        int source = cGridManager::kRows - 1, incoming = 0;
+        for (int y = cGridManager::kRows - 1; y >= 1; --y) {
+            if (after.at(x, y) == Gem::Empty) continue;
+            while (source >= 1 && before.at(x, source) == Gem::Empty) --source;
+            const int from = source >= 1 ? source-- : incoming--;
+            if (from != y) movements.AddGravity(x, from, y, SDL_randf());
+        }
+    }
+}
+
+void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, double clock) {
+    const float cx = kGridX + (static_cast<float>(x) - 1) * kCell + 1, cy = kGridY + (static_cast<float>(y) - 1) * kCell + 1;
+    SDL_Color tint{255, 255, 255, 255};
+    if (waiting) {
+        tint = {128, 128, 128, 102};  // [Letta] grigio e trasparente nel turno del mostro
+    } else if (picking) {
+        // [Letta] rosso, verde e blu che moltiplicano l'anello, rimbalzando fra 50 e 240 a ogni fotogramma
+        // ([Ipotesi] 50 al secondo).
+        int values[3] = {145, 60, 230}, steps[3] = {-2, 5, -5};
+        for (int frame = static_cast<int>(clock * 50) % 380; frame >= 0; --frame) {
+            for (int c = 0; c < 3; ++c) {
+                values[c] += steps[c];
+                if (values[c] < 50 || values[c] > 240) steps[c] = -steps[c];
+            }
+        }
+        tint = {static_cast<Uint8>(std::clamp(values[0], 0, 255)), static_cast<Uint8>(std::clamp(values[1], 0, 255)),
+                static_cast<Uint8>(std::clamp(values[2], 0, 255)), 255};
+    }
+    graphics.Tinted("bmp_skin_battlemisc", {220, 74, 128, 128}, {cx - 19, cy - 19, 88, 88}, tint,
+                    -clock * (picking ? 120 : 60));
+}
+
 Battle::Battle(const MenuGame& game, std::uint32_t seed) : game_(game), dice_(seed + 4), scripts_(dice_) {}
 
 std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const MenuGame& game, const SaveHero& hero,
@@ -300,17 +348,14 @@ void Battle::Show(const Frame& frame) {
         movements_.AddSwap(a.x2 - 1, a.y2, a.x1 - 1, a.y1, false);
         return;  // il tabellone cambia quando lo scambio arriva
     }
-    if (frame.step == BattleStep::Fallen) {
-        for (int x = 0; x < cGridManager::kWidth; ++x) {
-            int source = cGridManager::kRows - 1, incoming = 0;
-            for (int y = cGridManager::kRows - 1; y >= 1; --y) {
-                if (frame.grid.at(x, y) == Gem::Empty) continue;
-                while (source >= 1 && shown_.grid.at(x, source) == Gem::Empty) --source;
-                const int from = source >= 1 ? source-- : incoming--;
-                if (from != y) movements_.AddGravity(x, from, y, SDL_randf());
-            }
-        }
+    if (frame.step == BattleStep::Refused) {
+        const Action& a = frame.action;
+        // [Letto] 0x001a8dd8: le gemme vanno una verso l'altra e tornano, con `snd_illegal`.
+        Sound("snd_illegal");
+        movements_.AddIllegal(a.x1 - 1, a.y1, a.x2 - 1, a.y2);
+        movements_.AddIllegal(a.x2 - 1, a.y2, a.x1 - 1, a.y1);
     }
+    if (frame.step == BattleStep::Fallen) AddFalls(movements_, shown_.grid, frame.grid);
     shown_ = frame;
     wait_ = frame.step == BattleStep::Cleared ? 0.3 : frame.step == BattleStep::Cast ? 0.9 : 0.05;
 }
@@ -460,17 +505,7 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
 }
 
 void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
-    for (int x = 0; x < cGridManager::kWidth; ++x) {
-        for (int y = 1; y < cGridManager::kRows; ++y) {
-            SDL_FRect source;
-            float drawn, inset;
-            if (!GemRect(shown_.grid.at(x, y), source, drawn, inset)) continue;
-            const GemOffset offset = movements_.Offset(x, y);
-            const float left = kGridX + x * kCell + inset + offset.x, top = kGridY + (y - 1) * kCell + inset + offset.y;
-            if (top < kGridY - kCell) continue;  // le gemme in arrivo restano sopra il tabellone
-            graphics.Sheet(kGems, source, {left, top, drawn, drawn});
-        }
-    }
+    DrawGems(graphics, shown_.grid, movements_);
     if (menu) DrawCursor(graphics, *menu);
 }
 
@@ -502,27 +537,7 @@ void Battle::DrawCursor(Graphics& graphics, const cGameMenu& menu) {
     }
     const bool mine = shown_.current == 0 || duel_;
     if (mine && Busy()) return;
-    // [Letta] 0x001ad920: l'anello sulla cella, che gira di 1,05 radianti al secondo (al doppio con la gemma scelta).
-    const float cx = kGridX + (menu.x() - 1) * kCell + 1, cy = kGridY + (menu.y() - 1) * kCell + 1;
-    const bool picking = menu.mode() == Mode::Gem || menu.mode() == Mode::Target;
-    SDL_Color tint{255, 255, 255, 255};
-    if (!mine) {
-        tint = {128, 128, 128, 102};  // [Letta] grigio e trasparente nel turno del mostro
-    } else if (picking) {
-        // [Letta] rosso, verde e blu che moltiplicano l'anello, rimbalzando fra 50 e 240 a ogni fotogramma
-        // ([Ipotesi] 50 al secondo).
-        int values[3] = {145, 60, 230}, steps[3] = {-2, 5, -5};
-        for (int frame = static_cast<int>(clock_ * 50) % 380; frame >= 0; --frame) {
-            for (int c = 0; c < 3; ++c) {
-                values[c] += steps[c];
-                if (values[c] < 50 || values[c] > 240) steps[c] = -steps[c];
-            }
-        }
-        tint = {static_cast<Uint8>(std::clamp(values[0], 0, 255)), static_cast<Uint8>(std::clamp(values[1], 0, 255)),
-                static_cast<Uint8>(std::clamp(values[2], 0, 255)), 255};
-    }
-    graphics.Tinted("bmp_skin_battlemisc", {220, 74, 128, 128}, {cx - 19, cy - 19, 88, 88}, tint,
-                    -clock_ * (picking ? 120 : 60));
+    DrawRing(graphics, menu.x(), menu.y(), menu.mode() == Mode::Gem || menu.mode() == Mode::Target, !mine, clock_);
 }
 
 // [Letta] 0x001082a8 e 0x00108030: dissolvenza di mezzo secondo, fermo fino a 3 s, spento a 5 s.

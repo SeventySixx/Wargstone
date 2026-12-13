@@ -31,7 +31,8 @@ enum class BattleStep {
     Cast,     // incantesimo eseguito, prima della caduta
     Cleared,  // linee tolte e premi dati
     Fallen,   // gemme cadute e nuove entrate (anche il tabellone iniziale o rifatto)
-    Settled   // mossa finita: turno passato
+    Settled,  // mossa finita: turno passato
+    Refused   // scambio che non forma linee: le gemme tornano al loro posto
 };
 
 // I premi di una linea, per chi li vuole mostrare: le sue celle (x, y) e i «+N».

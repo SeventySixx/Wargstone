@@ -41,6 +41,7 @@ bool SpellStudy::Play(int x1, int y1, int x2, int y2) {
     if (Over() || !inside(x1, y1) || !inside(x2, y2) || std::abs(x1 - x2) + std::abs(y1 - y2) != 1) return false;
     if (!grid_.IsLegalMove(x1, y1, x2, y2)) return false;
     grid_.Swap(x1, y1, x2, y2);
+    Step(BoardStep::Swapped);
     Resolve();
     return true;
 }
@@ -54,11 +55,16 @@ void SpellStudy::Resolve() {
         for (const Match& match : matches) grid_.ClearLine(match, grid_dice_, false);
         for (const Match& match : matches) {
             ResolveLine(match, matches);
-            if (Learned()) return;
+            if (Learned()) {
+                Step(BoardStep::Cleared);
+                return;
+            }
         }
         // [Letta] 0x001ab6d8 e 0x00153708: alla quinta cascata di fila spariscono teschi, stelle e oro.
         if (++cascades == 5) ClearUseless();
+        Step(BoardStep::Cleared);
         grid_.Settle(queue_);
+        Step(BoardStep::Fallen);
         queue_ = MakeIncomingGems(grid_dice_);
     }
 }

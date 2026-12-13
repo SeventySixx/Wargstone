@@ -88,7 +88,7 @@ private:
     BattleControl& battle_;
     std::function<void()> finished_;
     Mode mode_ = Mode::Grid;
-    int x_ = 4, y_ = 4, slot_ = 0;
+    int x_ = 5, y_ = 4, slot_ = 0;  // [Verificato in gioco] si parte dalla quinta colonna
     std::optional<Action> enemy_;  // la mossa del mostro già scelta
     bool help_ = false, done_ = false;
 };

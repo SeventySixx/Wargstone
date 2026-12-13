@@ -25,6 +25,7 @@ bool CapturePuzzle::Play(int x1, int y1, int x2, int y2) {
     if (!inside(x1, y1) || !inside(x2, y2) || std::abs(x1 - x2) + std::abs(y1 - y2) != 1) return false;
     if (!grid_.IsLegalMove(x1, y1, x2, y2)) return false;
     grid_.Swap(x1, y1, x2, y2);
+    Step(BoardStep::Swapped);
     cDice unused(0);  // senza linee lunghe non si estrae nulla
     IncomingGems nothing{};
     for (auto matches = grid_.FindMatches(); !matches.empty(); matches = grid_.FindMatches()) {
@@ -32,7 +33,9 @@ bool CapturePuzzle::Play(int x1, int y1, int x2, int y2) {
             grid_.ClearLine(match, unused, false);
             Explode(grid_, match.line.red_skulls, matches);
         }
+        Step(BoardStep::Cleared);
         grid_.Settle(nothing);
+        Step(BoardStep::Fallen);
     }
     return true;
 }

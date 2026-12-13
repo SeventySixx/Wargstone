@@ -308,8 +308,8 @@ void CitadelChoices(const std::string& folder) {
 
     stack.Open(std::make_unique<cSelectMountMenu>(0));
     stack.Press("gp_okay");
-    CHECK(stack.Top()->Name() == "MessageMenu");
-    stack.Press("gp_okay");
+    CHECK(stack.Top()->Name() == "YesNoMenu");
+    stack.Press("gp_yes");
     requests = stack.TakeRequests();
     CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::TrainMount && requests[0].screen == "MAAA");
 }
@@ -467,7 +467,7 @@ void BattleScreen(const std::string& folder) {
     auto* screen = dynamic_cast<cGameMenu*>(stack.Top());
     screen->Button(cGameMenu::Pad::Confirm);
     screen->Move(1, 0);
-    CHECK(battle.played.size() == 1 && battle.played[0].x1 == 4 && battle.played[0].x2 == 5);
+    CHECK(battle.played.size() == 1 && battle.played[0].x1 == 5 && battle.played[0].x2 == 6);
     screen->Button(cGameMenu::Pad::HeroSpells);
     screen->Button(cGameMenu::Pad::Confirm);  // il primo non è pronto
     CHECK(screen->mode() == cGameMenu::Mode::Spells);
@@ -492,7 +492,7 @@ void Puzzles(const std::string& folder) {
     auto* screen = dynamic_cast<cItemGameMenu*>(stack.Top());
     CHECK(screen);
     screen->Move(1, 0);
-    CHECK(screen->x() == 4 && !screen->selected());
+    CHECK(screen->x() == 5 && !screen->selected());
     screen->OnCommand(100);
     stack.Press("gp_no");
     CHECK(stack.Top() == screen && result == -1);

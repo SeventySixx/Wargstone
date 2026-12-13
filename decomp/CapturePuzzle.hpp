@@ -19,9 +19,14 @@ public:
     bool Over() const { return !grid_.HasLegalMove(); }
     bool Captured() const;
     const cGridManager& grid() const { return grid_; }
+    void Watch(BoardObserver watch) { watch_ = std::move(watch); }
 
 private:
     cGridManager grid_;
+    BoardObserver watch_;
+    void Step(BoardStep step) const {
+        if (watch_) watch_(step);
+    }
 };
 
 }  // namespace wargstone

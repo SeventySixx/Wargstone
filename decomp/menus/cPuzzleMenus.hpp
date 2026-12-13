@@ -22,6 +22,13 @@ public:
     void OnCommand(int id) override;  // 100: abbandona
     void Confirm();                   // sceglie o lascia la gemma sotto il cursore
     void Move(int dx, int dy);
+    // Chi disegna le animazioni: finché `busy` non si scambia e la prova non si chiude; `refused` mostra lo scambio
+    // che non forma linee.
+    void Animate(std::function<bool()> busy, std::function<void(int x1, int y1, int x2, int y2)> refused);
+    // Ad animazioni finite: aggiorna i punti e, se la prova è conclusa, chiude la schermata.
+    void Tick();
+    void Abandon();  // uscita dalla pausa: la prova è persa
+    void OnAbandon(std::function<void()> told) { abandon_ = std::move(told); }
 
     int x() const { return x_; }
     int y() const { return y_; }
@@ -35,9 +42,14 @@ protected:
 private:
     void Finish(bool won);
 
+    bool Busy() const { return busy_ && busy_(); }
+
     Puzzle puzzle_;
+    std::function<bool()> busy_;
+    std::function<void()> abandon_;
+    std::function<void(int, int, int, int)> refused_;
     std::function<void(bool)> finished_;
-    int x_ = 3, y_ = 4;
+    int x_ = 4, y_ = 4;  // [Verificato in gioco] nello studio il cursore parte dalla quinta colonna
     bool selected_ = false, done_ = false;
 };
 
@@ -53,21 +65,25 @@ private:
 
 class cSpellGameMenu : public cPuzzleMenu {
 public:
-    cSpellGameMenu(std::string spell, SpellStudy& study, std::function<void(bool)> finished);
+    cSpellGameMenu(std::string spell, SpellStudy& study, std::function<void(bool)> finished, int hero = -1);
 
 private:
     void Refresh() override;
     std::string spell_;
+    int hero_;  // di cui scrivere il nome; -1 nessuno
 };
 
 class cItemGameMenu : public cPuzzleMenu {
 public:
-    cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::function<void(bool)> finished);
+    cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::function<void(bool)> finished,
+                  std::string description = {}, int hero = -1);
 
 private:
     void Refresh() override;
     std::u16string item_name_;
     ForgePuzzle& forge_;
+    std::string description_;
+    int hero_;
 };
 
 }  // namespace wargstone

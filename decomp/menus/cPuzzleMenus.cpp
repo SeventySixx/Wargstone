@@ -6,7 +6,10 @@
 
 namespace wargstone {
 
-void cPuzzleMenu::OnOpen() { Refresh(); }
+void cPuzzleMenu::OnOpen() {
+    Show("icon_hint", false);  // [Ipotesi] la freccia del suggerimento, che il file mette in un punto fisso
+    Refresh();
+}
 
 void cPuzzleMenu::Finish(bool won) {
     if (done_) return;
@@ -16,7 +19,25 @@ void cPuzzleMenu::Finish(bool won) {
     if (finished) finished(won);
 }
 
-void cPuzzleMenu::Confirm() { selected_ = !selected_; }
+void cPuzzleMenu::Confirm() {
+    if (!Busy()) selected_ = !selected_;
+}
+
+void cPuzzleMenu::Animate(std::function<bool()> busy, std::function<void(int, int, int, int)> refused) {
+    busy_ = std::move(busy);
+    refused_ = std::move(refused);
+}
+
+void cPuzzleMenu::Abandon() {
+    if (abandon_) abandon_();
+    Finish(false);
+}
+
+void cPuzzleMenu::Tick() {
+    if (done_ || Busy()) return;
+    Refresh();
+    if (puzzle_.over()) Finish(puzzle_.won());
+}
 
 void cPuzzleMenu::Move(int dx, int dy) {
     const int x = std::clamp(x_ + dx, 0, 7), y = std::clamp(y_ + dy, 1, 8);
@@ -27,9 +48,11 @@ void cPuzzleMenu::Move(int dx, int dy) {
     }
     if (x == x_ && y == y_) return;
     selected_ = false;
-    if (!puzzle_.play(x_, y_, x, y)) return;
-    Refresh();
-    if (puzzle_.over()) Finish(puzzle_.won());
+    if (!puzzle_.play(x_, y_, x, y)) {
+        if (refused_) refused_(x_, y_, x, y);
+        return;
+    }
+    Tick();
 }
 
 void cPuzzleMenu::OnCommand(int id) {
@@ -54,27 +77,34 @@ void cCaptureMenu::Refresh() {
     SetText("str_name1", Game().Text("[MONSTER_" + monster_ + "_NAME]"));
 }
 
-cSpellGameMenu::cSpellGameMenu(std::string spell, SpellStudy& study, std::function<void(bool)> finished)
+cSpellGameMenu::cSpellGameMenu(std::string spell, SpellStudy& study, std::function<void(bool)> finished, int hero)
     : cPuzzleMenu("SpellGameMenu",
                   {[&study](int a, int b, int c, int d) { return study.Play(a, b, c, d); },
                    [&study] { return study.Over(); }, [&study] { return study.Learned(); }},
                   std::move(finished)),
-      spell_(std::move(spell)) {}
+      spell_(std::move(spell)), hero_(hero) {}
 
 void cSpellGameMenu::Refresh() {
+    // [Ipotesi] il nome dell'eroe sopra il ritratto, come nella forgia.
+    if (hero_ >= 0) SetText("str_name0", Utf8(Game().heroes.at(static_cast<std::size_t>(hero_)).name));
     SetText("str_name1", Game().Text("[SPELL_" + spell_ + "_NAME]"));
-    SetText("str_desc1", Game().Text("[SPELL_" + spell_ + "_DESC]"));
+    // [Verificato in gioco] descrizione e dettaglio.
+    SetText("str_desc1", Game().Text("[SPELL_" + spell_ + "_DESC]") + "\n" + Game().Text("[SPELL_" + spell_ + "_DETL]"));
 }
 
-cItemGameMenu::cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::function<void(bool)> finished)
+cItemGameMenu::cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::function<void(bool)> finished,
+                             std::string description, int hero)
     : cPuzzleMenu("ItemGameMenu",
                   {[&forge](int a, int b, int c, int d) { return forge.Play(a, b, c, d); },
                    [&forge] { return forge.Over(); }, [&forge] { return forge.Forged(); }},
                   std::move(finished)),
-      item_name_(std::move(item_name)), forge_(forge) {}
+      item_name_(std::move(item_name)), forge_(forge), description_(std::move(description)), hero_(hero) {}
 
 void cItemGameMenu::Refresh() {
+    // [Verificato in gioco] nome dell'eroe a sinistra; nome e poteri dell'oggetto a destra.
+    if (hero_ >= 0) SetText("str_name0", Utf8(Game().heroes.at(static_cast<std::size_t>(hero_)).name));
     SetText("str_name1", Utf8(item_name_));
+    SetText("str_desc1", description_);
     // [Ipotesi] un'incudine per punto da fare, accesa quando è fatto.
     for (int i = 0; i < 21; ++i) {
         const std::string name = "icon_point" + std::to_string(i);
