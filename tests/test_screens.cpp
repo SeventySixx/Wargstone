@@ -208,10 +208,9 @@ void CityScreens(const std::string& folder) {
     stack.Press("gp_done");
 
     stack.Open(std::make_unique<cGetQuestMenu>(0, "CBAR"));
-    auto* list = dynamic_cast<cGetQuestMenu*>(stack.Top());
+    auto* list = dynamic_cast<cGetQuestMenu*>(stack.Find("GetQuestMenu"));
     CHECK(list && list->Rows().size() == 3 && list->Rows()[0].quest->code == "Q003" && list->Rows()[2].locked);
-    stack.Press("gp_okay");
-    CHECK(stack.Top()->Name() == "GetQuestConfirmMenu");
+    CHECK(stack.Top()->Name() == "GetQuestConfirmMenu");  // la scheda della prima si apre da sé
     stack.Press("gp_okay");
     CHECK(stack.size() == 0 && QuestActive(game.heroes[0], "Q003"));
 
@@ -427,7 +426,8 @@ void Notices(const std::string& folder) {
     CHECK(chosen == static_cast<int>(cMonsterInfoMenu::Choice::Avoid) && stack.size() == 0);
 
     bool continued = false;
-    stack.Open(std::make_unique<cQuestRewardMenu>("t", "m", "+10", [&] { continued = true; }));
+    stack.Open(std::make_unique<cQuestRewardMenu>("t", "m", std::vector<RewardRow>{{RewardRow::Kind::Gold, "", "+10"}},
+                                                  [&] { continued = true; }));
     CHECK(stack.Press("gp_done") && continued);
     stack.Open(std::make_unique<cTutorialMenu>());
     CHECK(stack.Press("gp_button_a") && stack.size() == 0);
@@ -462,6 +462,20 @@ void Map(const std::string& folder) {
     CHECK(popup && popup->Entries().back().cancel && popup->Entries().size() >= 2);
     popup->OnCommand(static_cast<int>(popup->Entries().size()) - 1);
     CHECK(stack.Top() == screen);
+    // Due missioni con un'azione nello stesso luogo: due voci, ognuna con la sua missione.
+    game.quest_actions = [](int, const std::string&) {
+        return std::vector<PlaceQuest>{{"QAAA", "[FIRST]"}, {"QBBB", "[SECOND]"}};
+    };
+    screen->Choose("CBAR");
+    popup = dynamic_cast<cCampaignPopupMenu*>(stack.Top());
+    const auto& entries = popup->Entries();
+    const auto second = std::find_if(entries.begin(), entries.end(),
+                                     [](const auto& entry) { return entry.quest == "QBBB"; });
+    CHECK(second != entries.end() && second->label == "[SECOND]" && (second - 1)->quest == "QAAA");
+    popup->OnCommand(static_cast<int>(second - entries.begin()));
+    requests = stack.TakeRequests();
+    CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::QuestStep && requests[0].quest == "QBBB" &&
+          requests[0].screen == "CBAR");
     stack.Press("gp_menu");
     CHECK(stack.Top()->Name() == "PauseMenu");
     stack.Press("butt_quit");

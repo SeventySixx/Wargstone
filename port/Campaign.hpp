@@ -78,7 +78,7 @@ public:
     void DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup);  // il menu del luogo
 
     QuestStatus Status(int hero, const std::string& quest);
-    std::string QuestAction(int hero, const std::string& place);
+    std::vector<PlaceQuest> QuestActions(int hero, const std::string& place);
 
 private:
     SaveHero& Hero() { return program_.game.heroes.at(static_cast<std::size_t>(hero_)); }
@@ -99,6 +99,7 @@ private:
     void Head();
     void Point(const std::string& place);
     void Mark();  // ricalcola segnali e mete di missione
+    void UpdateProgress();  // la percentuale salvata di ogni missione in corso
     std::string PlaceName(const std::string& code) const;
     std::string DateText(int date) const;  // «Di del sole, 1° di Stella ardente, 3900»
 

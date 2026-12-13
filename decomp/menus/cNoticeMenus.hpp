@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "cSageMenu.hpp"
 
@@ -19,6 +20,7 @@ public:
         std::string speech;   // chiave: la frase dell'incontro (str_message2)
         bool capturable = false;
         int level = 0;        // del nemico, per «Evita»
+        std::string name;     // chiave: il nome che la missione dà al nemico
     };
     cMonsterInfoMenu(int hero, Setup setup, std::function<void(Choice)> chosen)
         : cSageMenu("MonsterInfoMenu"), hero_(hero), setup_(std::move(setup)), chosen_(std::move(chosen)) {}
@@ -32,17 +34,25 @@ private:
     std::function<void(Choice)> chosen_;
 };
 
+struct RewardRow {
+    enum class Kind { Gold, Experience, Award, Item };
+    Kind kind = Kind::Gold;
+    std::string code, text;  // premio o oggetto; la riga scritta
+};
+
 // La ricompensa di una missione; alla chiusura lo script continua (0x0013faf8).
 class cQuestRewardMenu : public cSageMenu {
 public:
-    cQuestRewardMenu(std::string title, std::string text, std::string reward, std::function<void()> done)
+    cQuestRewardMenu(std::string title, std::string text, std::vector<RewardRow> rows, std::function<void()> done)
         : cSageMenu("QuestRewardMenu"), title_(std::move(title)), text_(std::move(text)),
-          reward_(std::move(reward)), done_(std::move(done)) {}
+          rows_(std::move(rows)), done_(std::move(done)) {}
     void OnOpen() override;
     void OnCommand(int id) override;
+    const std::vector<RewardRow>& Rows() const { return rows_; }
 
 private:
-    std::string title_, text_, reward_;
+    std::string title_, text_;
+    std::vector<RewardRow> rows_;
     std::function<void()> done_;
 };
 

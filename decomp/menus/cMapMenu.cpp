@@ -82,11 +82,12 @@ void cCampaignPopupMenu::OnOpen() {
     static const std::vector<RuneSite> kNoSites;
     static const WorldMap kNoMap;
     const SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
-    quest_action_ = Game().quest_action ? Game().quest_action(hero_, place_) : "";
+    const std::vector<PlaceQuest> quests =
+        Game().quest_actions ? Game().quest_actions(hero_, place_) : std::vector<PlaceQuest>{};
     const auto actions = PlaceActions(hero, Game().map ? *Game().map : kNoMap,
                                       Game().rumors ? *Game().rumors : kNoRumors,
                                       Game().rune_sites ? *Game().rune_sites : kNoSites, place_,
-                                      !quest_action_.empty());
+                                      !quests.empty());
     entries_.clear();
     for (const PlaceAction action : actions) {
         const char* key = "";
@@ -97,12 +98,17 @@ void cCampaignPopupMenu::OnOpen() {
             case PlaceAction::Tavern: key = "[TAVERN]"; break;
             case PlaceAction::Shop: key = "[SHOP]"; break;
             case PlaceAction::Inventory: key = "[HEROINVENTORY]"; break;
-            case PlaceAction::QuestStep: break;
+            case PlaceAction::QuestStep: break;  // sotto
             case PlaceAction::SeekRune: key = "[SEARCHFORRUNES]"; break;
         }
-        entries_.push_back({action, false, Game().Text(action == PlaceAction::QuestStep ? quest_action_ : key)});
+        // [Letta] 0x00172e28: una voce per ogni missione in corso che qui ha qualcosa da fare.
+        if (action == PlaceAction::QuestStep) {
+            for (const PlaceQuest& found : quests) entries_.push_back({action, false, Game().Text(found.label), found.quest});
+        } else {
+            entries_.push_back({action, false, Game().Text(key), {}});
+        }
     }
-    entries_.push_back({PlaceAction::Inventory, true, Game().Text("[CANCEL]")});
+    entries_.push_back({PlaceAction::Inventory, true, Game().Text("[CANCEL]"), {}});
 }
 
 void cCampaignPopupMenu::OnCommand(int index) {
@@ -120,7 +126,9 @@ void cCampaignPopupMenu::OnCommand(int index) {
         case PlaceAction::Tavern: stack.Open(std::make_unique<cTavernMenu>(hero, place)); break;
         case PlaceAction::Shop: stack.Open(std::make_unique<cShopMenu>(hero)); break;
         case PlaceAction::Inventory: stack.Open(std::make_unique<cHeroDetailsMenu>(hero)); break;
-        case PlaceAction::QuestStep: stack.Ask({MenuRequest::Kind::QuestStep, hero, place}); break;
+        case PlaceAction::QuestStep:
+            stack.Ask({MenuRequest::Kind::QuestStep, hero, place, false, -1, entry.quest});
+            break;
         case PlaceAction::SeekRune: stack.Ask({MenuRequest::Kind::SeekRune, hero, place}); break;
     }
 }

@@ -18,6 +18,7 @@ void cTavernMenu::OnOpen() {
     Show("butt_done", false);
     Show("butt_help", false);
     Refresh();
+    if (!rows_.empty()) SetFocus("butt_buy0");  // [Verificato in gioco] la scelta parte dalla prima voce
 }
 
 void cTavernMenu::Refresh() {
@@ -29,7 +30,7 @@ void cTavernMenu::Refresh() {
     SetText("str_gold", Format("[YOUHAVEGOLD]", hero.gold));
     SetText("str_norumors", Game().Text("[NORUMORS]"));
     Show("str_norumors", rows_.empty());
-    Show("sbar_list", static_cast<int>(rows_.size()) > kRows);
+    Show("sbar_list", true);  // [Verificato in gioco] c'è anche con poche voci
     for (int i = 0; i < kRows; ++i) {
         const std::string button = "butt_buy" + std::to_string(i);
         const std::size_t row = static_cast<std::size_t>(first_ + i);
@@ -59,6 +60,7 @@ void cTavernMenu::OnCommand(int id) {
     Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
     const std::string code = rumor.code;
     Refresh();
+    if (!rows_.empty()) SetFocus("butt_buy0");  // [Letta] 0x00158ac0
     Stack().Open(std::make_unique<cMessageMenu>("[RUMOR_" + code + "_NAME]", "[RUMOR_" + code + "_DESC]",
                                                 std::function<void()>{}, "QuestMessageMenu"));
 }

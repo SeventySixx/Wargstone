@@ -7,7 +7,7 @@ namespace wargstone {
 void cMonsterInfoMenu::OnOpen() {
     const SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
     const std::string& code = setup_.monster;
-    SetText("str_title", Game().Text("[MONSTER_" + code + "_NAME]"));
+    SetText("str_title", Game().Text(setup_.name.empty() ? "[MONSTER_" + code + "_NAME]" : setup_.name));
     SetText("str_message1", Game().Text("[MONSTER_" + code + "_DESC]"));
     SetText("str_message2", Game().Text(setup_.source == Source::RuneKeeper ? "[RUNEKEEPER_HELP]" : setup_.speech));
     for (const char* button : {"butt_okay", "butt_cancel", "butt_capture", "butt_avoid"}) Show(button, false);
@@ -29,9 +29,8 @@ void cMonsterInfoMenu::OnCommand(int id) {
 
 void cQuestRewardMenu::OnOpen() {
     SetText("str_title", Game().Text(title_));
-    SetText("str_titlebig", Game().Text(title_));
+    // [Verificato in gioco] il titolo grande e «Hai ricevuto:» restano quelli del file.
     SetText("str_message", Game().Text(text_));
-    SetText("str_reward", reward_);
     Show("butt_done", false);
 }
 

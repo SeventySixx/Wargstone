@@ -140,6 +140,11 @@ int GiveItem(lua_State* L) {
     AcquireItem(Host(L).hero(), Str(L, 1), Host(L).context().items);
     return 0;
 }
+int GiveReward(lua_State* L) {
+    GiveItem(L);
+    Host(L).RewardItem(Str(L, 1));
+    return 0;
+}
 int TakeItem(lua_State* L) {
     RemoveItem(Host(L).hero(), Str(L, 1));
     return 0;
@@ -318,8 +323,8 @@ QuestHost::QuestHost(SaveHero& hero, const QuestContext& context)
         {"QUEST_UPDATE_MAP", Nothing},
         {"QUEST_REWARD_XP", wargstone::RewardXp},
         {"QUEST_REWARD_GOLD", wargstone::RewardGold},
-        {"QUEST_REWARD_ITEM", GiveItem},
-        {"QUEST_REWARD_ITEM_WITH_TEXT", GiveItem},
+        {"QUEST_REWARD_ITEM", GiveReward},
+        {"QUEST_REWARD_ITEM_WITH_TEXT", GiveReward},
         {"QUEST_ADD_ITEM", GiveItem},
         {"QUEST_REMOVE_ITEM", TakeItem},
         {"QUEST_HERO_HAS_ITEM", HeroHasItem},
@@ -452,6 +457,13 @@ int QuestHost::Percentage() {
     return Num(state_, -1);
 }
 
+int QuestHost::Difficulty() {
+    Call("OnQueryDifficulty", {}, std::nullopt, 1);
+    return Num(state_, -1);
+}
+
+void QuestHost::CancelAction(const std::string& location) { Call("OnCancelAction", {location}, std::nullopt, 0); }
+
 void QuestHost::Callback(const std::string& function) { Call(function.c_str(), {}, std::nullopt, 0); }
 
 void QuestHost::EnterLocation(const std::string& location) { Call("OnEnterLocation", {location}, std::nullopt, 0); }
@@ -491,6 +503,7 @@ void QuestHost::Abandon(const std::string& code) {
 void QuestHost::AddAward(const std::string& code) {
     if (HasAward(hero_, code)) return;
     hero_.awards.push_back(code);
+    reward_awards_.push_back(code);
     if (!context_.script_dir.empty() && RunFile(context_.script_dir + "/Awards/" + code + ".lua", code)) {
         CallObject(code, "OnAddAward");
     }

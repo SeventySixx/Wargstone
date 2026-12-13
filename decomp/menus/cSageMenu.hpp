@@ -38,6 +38,7 @@ struct MenuRequest {
     std::string screen{};  // schermata, missione o mostro
     bool scale = false;   // avversario al livello dell'eroe
     int opponent = -1;    // StartDuel: l'eroe del secondo giocatore
+    std::string quest{};  // QuestStep: la missione della voce scelta
 };
 
 // Quello che lo script di una missione sa dire di sé.
@@ -45,6 +46,11 @@ struct QuestStatus {
     std::string progress;  // OnQueryProgress
     int percentage = 0;    // OnQueryPercentage
     int difficulty = 0;    // 0..4
+};
+
+// L'azione che una missione in corso ha in un luogo.
+struct PlaceQuest {
+    std::string quest, label;
 };
 
 // Stato comune a tutte le schermate.
@@ -66,9 +72,9 @@ struct MenuGame {
     cDice dice{1};
     int hero_tab = 0;  // [Verificato in gioco] l'inventario si riapre sull'ultima scheda vista
     const std::vector<RuneSite>* rune_sites = nullptr;
-    // Chiesti agli script: lo stato di una missione in corso e l'azione che ha in un luogo (vuota: nessuna).
+    // Chiesti agli script: lo stato di una missione in corso e l'azione che ha in un luogo (una voce per missione).
     std::function<QuestStatus(int hero, const std::string& quest)> quest_status;
-    std::function<std::string(int hero, const std::string& place)> quest_action;
+    std::function<std::vector<PlaceQuest>(int hero, const std::string& place)> quest_actions;
     std::vector<bool> damaged;  // cHero+0x1f1: file rovinato; vuoto = nessuno
     cOptionsManager options;
     bool tutorials = true;  // cTutorialMgr +0x10
