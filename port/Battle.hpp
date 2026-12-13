@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "Banner.hpp"
 #include "BattleLoop.hpp"
 #include "BattleSetup.hpp"
 #include "Effects.hpp"
@@ -55,6 +56,8 @@ public:
     bool Play(const Action& action) override;
 
     void Update(double seconds);
+    bool Starting() const { return intro_ > 0; }  // «Avvio della partita...»
+    void DrawBanners(Graphics& graphics) const;   // sopra la schermata
     // Suona un tag del registro (`snd_...`).
     void SetSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     // Sfida a due: l'avversario è un eroe mosso dal secondo giocatore, con nome e ritratto suoi.
@@ -77,7 +80,7 @@ public:
         return static_cast<float>(c.life) / static_cast<float>(std::max(c.max_life, 1));
     }
     // Vero finché ci sono passi da mostrare.
-    bool Busy() const { return !frames_.empty() || movements_.Busy() || wait_ > 0; }
+    bool Busy() const { return !frames_.empty() || movements_.Busy() || wait_ > 0 || intro_ > 0; }
     void Draw(Graphics& graphics, const cGameMenu* menu);
     // [Verificato in gioco] uscire dalla battaglia la conta fra quelle combattute.
     void Abandon(SaveHero& hero) const;
@@ -113,7 +116,9 @@ private:
         std::vector<Floating> messages;
         std::vector<PendingBolt> bolts;
         std::vector<LineGain> gains;
+        std::vector<std::pair<int, int>> items;  // lato e posto degli oggetti attivati
     };
+    void ShowItems(const Frame& frame);
     void RewardTexts(const Frame& frame);
     Battle(const MenuGame& game, std::uint32_t seed);
     // Il banner dei compagni che si attivano (0x00107c00, 0x00108030, 0x001082a8).
@@ -176,6 +181,10 @@ private:
     int turn_seconds_ = 0;
     double time_left_ = 0;
     double wait_ = 0, banner_time_ = 0, clock_ = 0;
+    std::vector<Banner> banners_;
+    double intro_ = 0;
+    double shown_life_[2] = {};  // la barra insegue il valore vero
+    std::vector<std::pair<int, int>> pending_items_;
 };
 
 }  // namespace wargstone::port

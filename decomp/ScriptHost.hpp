@@ -164,6 +164,10 @@ public:
     // Errori di caricamento o di esecuzione, per esempio funzioni del gioco non ancora fornite.
     const std::vector<std::string>& errors() const { return errors_; }
 
+    // Chi vuole mostrare l'attivazione di un oggetto: lato 0 o 1 e posto 0..3 (testa, corpo, arma, vario).
+    void SetItemActivated(std::function<void(int, int)> shown) { item_shown_ = std::move(shown); }
+    void ItemActivated();
+
     // Usati dalle funzioni esposte a Lua.
     Combatant* Find(int index) const;
     cDice& sync_dice() { return sync_dice_; }
@@ -182,6 +186,8 @@ private:
     RuneTable runes_;
     std::vector<std::string> items_;  // pila degli oggetti in esecuzione ([Letta] +0x3c..+0x40 del gestore oggetti)
     std::string empty_;
+    std::vector<const Combatant*> owners_;  // chi porta ciascuno di `items_`
+    std::function<void(int, int)> item_shown_;
     std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
     std::vector<std::string> errors_;
     const SpellTable* spell_table_ = nullptr;

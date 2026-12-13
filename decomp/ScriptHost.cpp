@@ -405,8 +405,8 @@ int IsMenuOpen(lua_State* L) { lua_pushboolean(L, 0); return 1; }
 
 int Ignore(lua_State*) { return 0; }
 // [Letto] 0x00114688: un oggetto che si attiva si fa sentire ([Ipotesi] il collegamento con questa funzione).
-int ItemActivated(lua_State* L) {
-    Host(L).PlaySound("snd_useitem");
+int NotifyItem(lua_State* L) {
+    Host(L).ItemActivated();
     return 0;
 }
 int Zero(lua_State* L) { Push(L, 0); return 1; }
@@ -630,7 +630,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_ENEMY", GetEnemy}, {"ADD_TEMP_SKILL", TempSkill}, {"ADD_TEMP_RESISTANCE", TempResistance}, {"GET_CHARACTER_ID", CharacterId},
         {"GET_CURRENT_RUNE_CODE", RuneCode}, {"GET_CURRENT_RUNE_BASEDATA", RuneBaseData},
         {"GET_CURRENT_RUNE_POWERDATA", RunePowerData},
-        {"NOTIFY_OF_ACTIVATED_ITEM", ItemActivated}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", CharacterParticles},
+        {"NOTIFY_OF_ACTIVATED_ITEM", NotifyItem}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", CharacterParticles},
         {"ADD_EFFECT_TO_GRID", GridParticles}, {"ADD_ANIMEFFECT_TO_CHARACTER", CharacterAnimation}, {"ADD_LIGHTNING", Lightning},
         {"ADD_TEXT_MESSAGE2", CentreMessage}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", CharacterMessage},
         {"GET_CHARACTER_X", CharacterX}, {"GET_CHARACTER_Y", CharacterY},
@@ -801,6 +801,15 @@ std::vector<Hook> ScriptHost::Hooks(const std::string& code) {
     return hooks;
 }
 
+void ScriptHost::ItemActivated() {
+    PlaySound("snd_useitem");
+    if (!item_shown_ || owners_.empty()) return;
+    const Combatant& owner = *owners_.back();
+    for (int slot = 0; slot < 4; ++slot) {
+        if (owner.items[static_cast<std::size_t>(slot)] == current_item()) item_shown_(owner.index, slot);
+    }
+}
+
 int ScriptHost::Call(const std::string& code, HookKind kind, int value, int element, Combatant& owner,
                      Combatant& other) {
     const auto previous = combatants_;
@@ -808,6 +817,7 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
     combatants_[other.index] = &other;
     const int top = lua_gettop(state_);
     items_.push_back(code);
+    owners_.push_back(&owner);
 
     lua_pushstring(state_, (code.size() == 4 && code[0] == 'J' ? "JXXX" : code.c_str()));
     lua_gettable(state_, LUA_GLOBALSINDEX);
@@ -849,6 +859,7 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
     }
     lua_settop(state_, top);
     items_.pop_back();
+    owners_.pop_back();
     combatants_ = previous;
     return result;
 }

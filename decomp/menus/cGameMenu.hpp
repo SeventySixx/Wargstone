@@ -64,6 +64,8 @@ public:
     void OnFocusBack() override { Refresh(); }
 
     void Button(Pad button);
+    // Sotto il tabellone, prima del primo turno, «Avvio della partita...» ([Letto] cGameMenu::vf03).
+    void SetStarting(bool starting);
     // Croce direzionale: muove il cursore, scambia la gemma scelta o scorre la lista. y cresce verso il basso.
     void Move(int dx, int dy);
     // Il turno del mostro, chiamato dal programma quando le animazioni sono finite: prima la scelta, mostrata sul

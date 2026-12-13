@@ -222,8 +222,7 @@ void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
     effects_->Update(seconds);
     for (Floating& text : floating_) text.age += seconds;
     std::erase_if(floating_, [](const Floating& text) { return text.age > 2.6; });
-    for (Banner& banner : banners_) banner.age += seconds;
-    std::erase_if(banners_, [](const Banner& banner) { return banner.age > banner.life; });
+    UpdateBanners(banners_, seconds);
     for (const GemEvent& event : movements_.Update(static_cast<float>(seconds))) {
         // [Letto] 0x001a73b0: un tonfo a caso, non più di uno ogni 50 ms.
         if (event.kind == GemEventKind::Landed && landing_ <= 0) {
@@ -300,12 +299,7 @@ void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMe
 void Puzzle::DrawBanners(Graphics& graphics) const {
     // [Letto] i fogli delle fasce: studio e forgia ne hanno uno proprio.
     const char* sheet = study_ ? "English/Messages_Spell.png" : "English/Messages_Item.png";
-    for (const Banner& banner : banners_) {
-        const float life = static_cast<float>(banner.age / banner.life);
-        const float x = banner.x1 + (banner.x2 - banner.x1) * life, y = banner.y1 + (banner.y2 - banner.y1) * life;
-        graphics.Sheet(sheet, {0, banner.row, 512, 100}, {x - 256, y - 50, 512, 100}, false,
-                       life > 0.5f ? std::max(0.0f, 2 - 2 * life) : 1.0f);
-    }
+    DrawBannerList(graphics, sheet, banners_);
 }
 
 }  // namespace wargstone::port

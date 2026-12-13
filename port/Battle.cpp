@@ -152,6 +152,7 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     battle->loop_ = std::make_unique<BattleLoop>(battle->scripts_, battle->spells_, *battle->hero_, *battle->monster_,
                                                  seed, game.difficulty);
     battle->loop_->SetWatcher([self](BattleStep step) { self->Record(step); });
+    battle->scripts_.SetItemActivated([self](int side, int slot) { self->pending_items_.emplace_back(side, slot); });
     battle->loop_->SetLog([self](const std::string& text) {
         if (text == "Turno extra") self->pending_banner_ = "[EXTRATURN]";
         // [Letto] 0x001a9e78 e 0x00113a28.
@@ -162,6 +163,11 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     self->shown_.fighters[0] = *self->hero_;
     self->shown_.fighters[1] = *self->monster_;
     self->loop_->Start();
+    // [Verificato in gioco] la partita si apre con «Avvio della partita...» e la fascia di chi comincia
+    // ([Letto] 0x00166268, tipi 4 e 5; [Ipotesi] la durata dell'avvio).
+    self->intro_ = 1.5;
+    const bool mine = self->loop_->Current() == 0;
+    self->banners_.push_back({300, 512, 384, 512, 512, 0, 2.2, mine ? 0.0f : 244.0f, mine ? 244.0f : 268.0f});
     return battle;
 }
 
@@ -216,6 +222,8 @@ void Battle::Record(BattleStep step) {
     pending_bolts_.clear();
     pending_messages_.clear();
     if (step == BattleStep::Cleared) frame.gains = loop_->gains();
+    frame.items = std::move(pending_items_);
+    pending_items_.clear();
     frame.effects = std::move(pending_effects_);
     pending_effects_.clear();
     frames_.push_back(std::move(frame));
@@ -248,6 +256,15 @@ void Battle::SoundsFor(const Frame& frame) {
         if (wildcard) Sound("snd_wildcard");
         // [Letto] 0x001ab6d8: un suono per cascata dalla seconda; alla quinta lo sforzo eroico.
         if (++cascade_ >= 2) Sound("snd_cascade" + std::to_string(std::min(cascade_ - 1, 6)));
+        // [Letto] 0x001ac2d8 e 0x001ab6d8: le fasce delle linee da 4 e 5 e dello sforzo eroico.
+        for (const LineGain& gain : frame.gains) {
+            if (gain.cells.size() < 4) continue;
+            const auto [column, row] = gain.cells[(gain.cells.size() - 1) / 2];
+            const float x = 312 + (static_cast<float>(column) + 0.5f) * 50;
+            const float y = 196 + (static_cast<float>(row) - 0.5f) * 50;
+            banners_.push_back({gain.cells.size() >= 5 ? 200.0f : 100.0f, x, y - 20, x, y - 40});
+        }
+        if (cascade_ == 5) banners_.push_back({400, 512, 384, 512, 512});
         if (cascade_ == 5 && (frame.current == 0 || duel_)) {
             Sound("snd_heroiceffort");
             Sound("snd_voice_heroiceffort");
@@ -265,7 +282,10 @@ void Battle::SoundsFor(const Frame& frame) {
     if (frame.banner == "[EXTRATURN]") Sound("snd_extraturn");
     if (frame.step == BattleStep::Cast && frame.current == 1) Sound("snd_aispell");
     if (frame.step == BattleStep::Settled && frame.current != turn_owner_) {
-        if (turn_owner_ >= 0) Sound(frame.current == 0 ? "snd_newturn" : "snd_enemyturn");
+        if (turn_owner_ >= 0) {
+            Sound(frame.current == 0 ? "snd_newturn" : "snd_enemyturn");
+            effects_->Start("NewTurn", frame.current == 0 ? 459 : 572, 121);  // [Letto] 0x00114000
+        }
         turn_owner_ = frame.current;
     }
 }
@@ -347,6 +367,11 @@ void Battle::ShowEnemyMove(const Action& action) {
 // Passa al fotogramma: avvia i movimenti fra il tabellone mostrato e il nuovo, e le scritte dei cambiamenti.
 void Battle::Show(const Frame& frame) {
     SoundsFor(frame);
+    // [Letto] 0x001a9e78: senza mosse, la fascia «Prosciuga-Mana» per 5 s.
+    if (std::find(frame.sounds.begin(), frame.sounds.end(), "snd_manadrain") != frame.sounds.end()) {
+        banners_.push_back({0, 512, 384, 512, 512, 0, 5});
+    }
+    ShowItems(frame);
     floating_.insert(floating_.end(), frame.messages.begin(), frame.messages.end());
     for (const auto& bolt : frame.bolts) {
         effects_->Lightning(bolt.from.first, bolt.from.second, bolt.to.first, bolt.to.second, bolt.seconds);
@@ -390,6 +415,18 @@ void Battle::Show(const Frame& frame) {
     wait_ = frame.step == BattleStep::Cleared ? 0.3 : frame.step == BattleStep::Cast ? 0.9 : 0.05;
 }
 
+// [Letto] 0x00114688: sull'icona dell'oggetto la particella ItemSparkle, che scorre fino a 80 punti a destra in 1 s.
+void Battle::ShowItems(const Frame& frame) {
+    for (const auto& [side, slot] : frame.items) {
+        const float x = (side == 0 ? 120.0f : 794.0f) + 62.0f * static_cast<float>(slot % 2);
+        const float y = 227.0f + 62.0f * static_cast<float>(slot / 2);
+        effects_->Start("ItemSparkle", static_cast<int>(x) + 10, static_cast<int>(y));
+        effects_->Trail("ItemSparkle", x + 10, y, x + 80, y, 1.0);
+    }
+}
+
+void Battle::DrawBanners(Graphics& graphics) const { DrawBannerList(graphics, "English/Messages.png", banners_); }
+
 bool Battle::CountDown(double seconds) {
     if (turn_seconds_ <= 0) return false;
     // Durante le animazioni e il turno del mostro il conto è fermo, e riparte da capo al turno successivo.
@@ -422,6 +459,14 @@ void Battle::Update(double seconds) {
         if (before < start && companion_time_ >= start) Sound("snd_activatecompanion");
     }
     effects_->Update(seconds);
+    UpdateBanners(banners_, seconds);
+    intro_ = std::max(0.0, intro_ - seconds);
+    // [Verificato in gioco] le barre della vita si riempiono ([Ipotesi] il passo: almeno 60 punti al secondo).
+    for (int side = 0; side < 2; ++side) {
+        const Combatant& c = shown_.fighters[side];
+        const double step = std::max(60, c.max_life) * seconds, target = std::max(c.life, 0);
+        shown_life_[side] += std::clamp(target - shown_life_[side], -step, step);
+    }
     banner_time_ = std::max(0.0, banner_time_ - seconds);
     for (Floating& text : floating_) text.age += seconds;
     std::erase_if(floating_, [](const Floating& text) { return text.age > text.life; });
@@ -479,10 +524,11 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
         ++shown;
     }
 
-    const int max_life = std::max(c.max_life, 1), life = std::clamp(c.life, 0, max_life);
+    const int max_life = std::max(c.max_life, 1);
+    const int life = std::clamp(static_cast<int>(shown_life_[side] + 0.5), 0, max_life);
     graphics.Sheet(kBattleMisc, {0, 59, static_cast<float>(life * 172 / max_life), 15},
                    {x + 5, y, static_cast<float>(life * 242 / max_life), 19});
-    text(std::to_string(c.life) + " di " + std::to_string(c.max_life), x + 127, y - 4);
+    text(std::to_string(life) + " di " + std::to_string(c.max_life), x + 127, y - 4);
 
     // Quattro colonne di mana: capienza e contenuto, in scala sulla capienza più alta.
     const int top = std::max(1, *std::max_element(c.max_mana.begin(), c.max_mana.end()));
