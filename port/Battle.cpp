@@ -164,6 +164,7 @@ void Battle::Record(BattleStep step) {
     frame.bolts = std::move(pending_bolts_);
     pending_bolts_.clear();
     pending_messages_.clear();
+    if (step == BattleStep::Cleared) frame.gains = loop_->gains();
     frame.effects = std::move(pending_effects_);
     pending_effects_.clear();
     frames_.push_back(std::move(frame));
@@ -192,12 +193,13 @@ void Battle::SoundsFor(const Frame& frame) {
     }
 }
 
-// [Letto] 0x001a97a8: per ogni gemma abbinata la particella <Colore>Sparkle e una scia verso la barra del suo colore,
-// l'oro o l'esperienza di chi muove; dai teschi parte una saetta verso il ritratto avversario (arrivi 0x001152d0).
-// [Ipotesi] i punti di arrivo, la durata della scia (mezzo secondo) e la scintilla bianca dei teschi.
+// [Letto] 0x001a97a8: per ogni gemma abbinata la particella <Colore>Sparkle e una scia di mezzo secondo verso la barra
+// del suo colore, l'oro o l'esperienza di chi muove; dai teschi parte una saetta verso il ritratto avversario.
+// Arrivi di 0x001152d0, dall'angolo di icon_gamechar0/1. [Ipotesi] la scintilla bianca dei teschi.
 void Battle::SparkCleared(const Frame& frame) {
     const int side = frame.current == 1 ? 1 : 0;
-    const float panel = side == 0 ? 50.0f : 724.0f, numbers = side == 0 ? 335.0f + 20 : 686.0f - 20;
+    const float panel = side == 0 ? 50.0f : 724.0f, top = 50.0f;
+    const float numbers = panel + (side == 0 ? 268.0f : -18.0f);
     for (int x = 0; x < cGridManager::kWidth; ++x) {
         for (int y = 1; y < cGridManager::kRows; ++y) {
             const Gem gem = shown_.grid.at(x, y);
@@ -209,23 +211,60 @@ void Battle::SparkCleared(const Frame& frame) {
                 effects_->Start(sparkle, ix, iy);
                 effects_->Trail(trail, cx, cy, tx, ty, 0.5);
             };
-            const auto bar = [panel](int element) { return panel + 144 + 30.0f * static_cast<float>(element); };
+            const auto bar = [&](float offset, const char* sparkle, const char* trail) {
+                go(sparkle, trail, panel + offset, top + 106);
+            };
             switch (gem) {
-                case Gem::Earth: go("GreenSparkle", "MessageGreen", bar(0), 120); break;
-                case Gem::Fire: go("RedSparkle", "MessageRed", bar(1), 120); break;
-                case Gem::Air: go("YellowSparkle", "MessageYellow", bar(2), 120); break;
-                case Gem::Water: go("CyanSparkle", "MessageCyan", bar(3), 120); break;
-                case Gem::Gold: go("OrangeSparkle", "MessageOrange", numbers, 137); break;
-                case Gem::Star: go("PurpleSparkle", "MessagePurple", numbers, 166); break;
+                case Gem::Earth: bar(142, "GreenSparkle", "MessageGreen"); break;
+                case Gem::Fire: bar(172, "RedSparkle", "MessageRed"); break;
+                case Gem::Air: bar(202, "YellowSparkle", "MessageYellow"); break;
+                case Gem::Water: bar(232, "CyanSparkle", "MessageCyan"); break;
+                case Gem::Gold: go("OrangeSparkle", "MessageOrange", numbers, top + 94); break;
+                case Gem::Star: go("PurpleSparkle", "MessagePurple", numbers, top + 120); break;
                 case Gem::Skull:
                 case Gem::RedSkull:
                     effects_->Start("WhiteSparkle", ix, iy);
-                    effects_->Lightning(ix, iy, side == 0 ? 790 : 116, 131, 0.5f);
+                    effects_->Lightning(ix, iy, (side == 0 ? 724 : 50) + 61, static_cast<int>(top) + 80, 0.5f);
                     break;
                 default: effects_->Start("WhiteSparkle", ix, iy); break;
             }
         }
     }
+}
+
+// [Letto] 0x001ac2d8 e 0x001acd38: per ogni linea un «+N» per premio, nel colore della voce, dal centro delle gemme
+// (20 punti sopra, ognuno 32 più su del precedente); scende di 80 punti in 2,6 s e svanisce nella seconda metà.
+void Battle::RewardTexts(const Frame& frame) {
+    static const std::pair<int, const char*> kOrder[7] = {
+        {0, "font_msg_green"}, {1, "font_msg_red"},    {2, "font_msg_yellow"}, {3, "font_msg_cyan"},
+        {5, "font_msg_orange"}, {6, "font_msg_purple"}, {4, "font_msg_white"}};
+    for (const LineGain& gain : frame.gains) {
+        if (gain.cells.empty()) continue;
+        float x = 0, y = 0;
+        for (const auto& [column, row] : gain.cells) {
+            x += kGridX + (static_cast<float>(column) + 0.5f) * kCell;
+            y += kGridY + (static_cast<float>(row) - 0.5f) * kCell;
+        }
+        x /= static_cast<float>(gain.cells.size());
+        y = y / static_cast<float>(gain.cells.size()) - 20;
+        for (const auto& [kind, font] : kOrder) {
+            const int value = gain.shown[static_cast<std::size_t>(kind)];
+            if (value <= 0) continue;
+            floating_.push_back({"+" + std::to_string(value), font, x, y, 0, 80 / 2.6f, 2.6, true});
+            y -= 32;
+        }
+    }
+}
+
+void Battle::CellEffect(const std::string& name, int x, int y) {
+    effects_->Start(name, static_cast<int>(kGridX + (static_cast<float>(x) - 0.5f) * kCell),
+                    static_cast<int>(kGridY + (static_cast<float>(y) - 0.5f) * kCell));
+}
+
+// [Letto] 0x001aa1d8: le due celle che il mostro sta per scambiare, con l'anello rosso.
+void Battle::ShowEnemyMove(const Action& action) {
+    CellEffect("MoveGemAI_0", action.x1, action.y1);
+    CellEffect("MoveGemAI_1", action.x2, action.y2);
 }
 
 // Passa al fotogramma: avvia i movimenti fra il tabellone mostrato e il nuovo, e le scritte dei cambiamenti.
@@ -236,7 +275,10 @@ void Battle::Show(const Frame& frame) {
         effects_->Lightning(bolt.from.first, bolt.from.second, bolt.to.first, bolt.to.second, bolt.seconds);
     }
     for (const auto& [name, at] : frame.effects) effects_->Start(name, at.first, at.second);
-    if (frame.step == BattleStep::Cleared) SparkCleared(frame);
+    if (frame.step == BattleStep::Cleared) {
+        SparkCleared(frame);
+        RewardTexts(frame);
+    }
     for (int side = 0; side < 2; ++side) {
         const int change = frame.fighters[side].life - shown_.fighters[side].life;
         if (change != 0) {
@@ -250,6 +292,10 @@ void Battle::Show(const Frame& frame) {
     }
     if (frame.step == BattleStep::Swapped) {
         const Action& a = frame.action;
+        // [Letto] 0x001a8dd8: a ogni scambio valido un anello si allarga sulle due gemme, verde o rosso per il mostro.
+        const char* ring = frame.current == 1 && !duel_ ? "SwapGemAI" : "SwapGem";
+        CellEffect(ring, a.x1, a.y1);
+        CellEffect(ring, a.x2, a.y2);
         movements_.AddSwap(a.x1 - 1, a.y1, a.x2 - 1, a.y2, true);
         movements_.AddSwap(a.x2 - 1, a.y2, a.x1 - 1, a.y1, false);
         return;  // il tabellone cambia quando lo scambio arriva
@@ -296,7 +342,7 @@ void Battle::Update(double seconds) {
     effects_->Update(seconds);
     banner_time_ = std::max(0.0, banner_time_ - seconds);
     for (Floating& text : floating_) text.age += seconds;
-    std::erase_if(floating_, [](const Floating& text) { return text.age > 1.6; });
+    std::erase_if(floating_, [](const Floating& text) { return text.age > text.life; });
     landing_ -= seconds;
     for (const GemEvent& event : movements_.Update(static_cast<float>(seconds))) {
         // [Letto] 0x001a73b0: un tonfo a caso, non più di uno ogni 50 ms.
@@ -425,17 +471,58 @@ void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
             graphics.Sheet(kGems, source, {left, top, drawn, drawn});
         }
     }
-    if (!menu || Busy() || (shown_.current != 0 && !duel_)) return;
+    if (menu) DrawCursor(graphics, *menu);
+}
+
+void Battle::FollowCursor(const cGameMenu& menu) {
     using Mode = cGameMenu::Mode;
-    if (menu->mode() == Mode::Spells || menu->mode() == Mode::EnemySpells) {
+    const auto before = static_cast<Mode>(cursor_mode_);
+    const Mode now = menu.mode();
+    // [Letto] 0x00112970: scelta, annullamento e conferma del bersaglio. Uno scambio riporta lo stato a griglia senza
+    // effetti suoi (li avvia lo scambio): lo si riconosce perché ci sono passi da mostrare.
+    if (before == Mode::Grid && now == Mode::Gem) CellEffect("SpellSelectGem0", menu.x(), menu.y());
+    if (before == Mode::Gem && now == Mode::Grid && !Busy()) CellEffect("SpellDeselectGem", cursor_x_, cursor_y_);
+    if (before == Mode::Target && now == Mode::Grid) {
+        if (Busy()) {
+            CellEffect("SpellSelectGem0", cursor_x_, cursor_y_);
+            CellEffect("SpellSelectGem1", cursor_x_, cursor_y_);
+        } else {
+            CellEffect("SpellDeselectGem", cursor_x_, cursor_y_);
+        }
+    }
+    cursor_mode_ = static_cast<int>(now);
+    cursor_x_ = menu.x();
+    cursor_y_ = menu.y();
+}
+
+void Battle::DrawCursor(Graphics& graphics, const cGameMenu& menu) {
+    using Mode = cGameMenu::Mode;
+    if (menu.mode() == Mode::Spells || menu.mode() == Mode::EnemySpells) {
         return;  // la riga scelta è illuminata da DrawPanel
     }
-    // [Letta] 0x001ad920: l'anello che gira sulla cella; più veloce con la gemma scelta.
-    const float cx = kGridX + (menu->x() - 1) * kCell + 1, cy = kGridY + (menu->y() - 1) * kCell + 1;
-    const bool picking = menu->mode() == Mode::Gem || menu->mode() == Mode::Target;
-    graphics.Sheet(kBattleMisc, {220, 74, 128, 128}, {cx - 19, cy - 19, 88, 88}, false, 1,
-                   -clock_ * (picking ? 120 : 60));
-    if (picking) graphics.Frame({cx, cy, 48, 48}, {120, 220, 255, 255});
+    const bool mine = shown_.current == 0 || duel_;
+    if (mine && Busy()) return;
+    // [Letta] 0x001ad920: l'anello sulla cella, che gira di 1,05 radianti al secondo (al doppio con la gemma scelta).
+    const float cx = kGridX + (menu.x() - 1) * kCell + 1, cy = kGridY + (menu.y() - 1) * kCell + 1;
+    const bool picking = menu.mode() == Mode::Gem || menu.mode() == Mode::Target;
+    SDL_Color tint{255, 255, 255, 255};
+    if (!mine) {
+        tint = {128, 128, 128, 102};  // [Letta] grigio e trasparente nel turno del mostro
+    } else if (picking) {
+        // [Letta] rosso, verde e blu che moltiplicano l'anello, rimbalzando fra 50 e 240 a ogni fotogramma
+        // ([Ipotesi] 50 al secondo).
+        int values[3] = {145, 60, 230}, steps[3] = {-2, 5, -5};
+        for (int frame = static_cast<int>(clock_ * 50) % 380; frame >= 0; --frame) {
+            for (int c = 0; c < 3; ++c) {
+                values[c] += steps[c];
+                if (values[c] < 50 || values[c] > 240) steps[c] = -steps[c];
+            }
+        }
+        tint = {static_cast<Uint8>(std::clamp(values[0], 0, 255)), static_cast<Uint8>(std::clamp(values[1], 0, 255)),
+                static_cast<Uint8>(std::clamp(values[2], 0, 255)), 255};
+    }
+    graphics.Tinted("bmp_skin_battlemisc", {220, 74, 128, 128}, {cx - 19, cy - 19, 88, 88}, tint,
+                    -clock_ * (picking ? 120 : 60));
 }
 
 // [Letta] 0x001082a8 e 0x00108030: dissolvenza di mezzo secondo, fermo fino a 3 s, spento a 5 s.
@@ -484,6 +571,7 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
                          (menu->mode() == Mode::Spells || menu->mode() == Mode::EnemySpells);
     selected_side_ = !listing ? -1 : menu->mode() == Mode::Spells ? MoverSide() : 1 - MoverSide();
     selected_slot_ = listing ? menu->slot() : -1;
+    if (menu) FollowCursor(*menu);
     DrawBoard(graphics, menu);
     for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
     effects_->Draw(graphics);
@@ -498,8 +586,9 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
                    {left + 48, 120, 32, 32});
     graphics.Text("font_button", title_.empty() ? game_.Text("[BATTLE]") : title_, 512, 618, kTextCenter);
     for (const Floating& text : floating_) {
-        graphics.Text(text.font, text.text, static_cast<int>(text.x), static_cast<int>(text.y + 50 * text.age),
-                      kTextCenter);
+        const float left = static_cast<float>(text.age / text.life);
+        graphics.Text(text.font, text.text, static_cast<int>(text.x), static_cast<int>(text.y + text.rise * text.age),
+                      kTextCenter, text.fades && left > 0.5f ? std::max(0.0f, 2 - 2 * left) : 1.0f);
     }
     if (banner_time_ > 0) graphics.Text("font_msg_yellow", banner_, 512, 370, kTextCenter);
     if (!listing) return;

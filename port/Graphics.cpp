@@ -243,8 +243,10 @@ void Graphics::Frame(const SDL_FRect& area, SDL_Color colour) {
     SDL_RenderRect(renderer_, &inner);
 }
 
-void Graphics::Text(const std::string& font, const std::string& text, int x, int y, int flags) {
+void Graphics::Text(const std::string& font, const std::string& text, int x, int y, int flags, float alpha) {
+    text_alpha_ = alpha;
     Draw(DrawText{font, text, x, y, 0, 0, flags | kTextSingleLine});
+    text_alpha_ = 1;
 }
 
 bool Graphics::Load() {
@@ -263,8 +265,18 @@ bool Graphics::Load() {
     for (const XmlElement* node : All(*document, "Animation")) {
         const auto frames = All(*node, "Frame");
         if (frames.empty()) continue;
-        const auto frame = images_.find(frames.front()->Attribute("image"));
-        if (frame != images_.end()) images_[node->Attribute("tag")] = frame->second;
+        // I `Frame` stanno nel file nell'ordine di `sequence`.
+        Animation animation;
+        for (const XmlElement* frame : frames) {
+            const auto found = images_.find(frame->Attribute("image"));
+            const int time = Number(*frame, "time");
+            if (found == images_.end() || time <= 0) continue;
+            animation.frames.emplace_back(found->second, time);
+            animation.duration += time;
+        }
+        if (animation.frames.empty()) continue;
+        images_[node->Attribute("tag")] = animation.frames.front().first;
+        animations_[node->Attribute("tag")] = std::move(animation);
     }
     // StartupFont dopo: i suoi caratteri restano quelli caricati all'avvio.
     return LoadFonts(data_ / "pak/Italian/ps2/Font.xml") && LoadFonts(data_ / "pak/Italian/StartupFont.xml");
@@ -401,7 +413,16 @@ void Graphics::Draw(const DrawImage& command) {
         if (tag != "img_blank" && !(user_draw_ && user_draw_(tag, target))) Missing(tag);
         return;
     }
-    Blit(image->second.bitmap, image->second.source, target);
+    const Image* shown = &image->second;
+    // [Ipotesi] tutte le animazioni seguono l'orologio comune: non si sa se ripartono quando il pulsante è scelto.
+    if (const auto animation = animations_.find(tag); animation != animations_.end()) {
+        int left = static_cast<int>(now_ % static_cast<Uint64>(animation->second.duration));
+        for (const auto& [frame, time] : animation->second.frames) {
+            shown = &frame;
+            if ((left -= time) < 0) break;
+        }
+    }
+    Blit(shown->bitmap, shown->source, target);
 }
 
 // [Letta] 0x0022ce78: le lettere non sono scalate; dopo la prima si arretra di `leading` e si avanza di `trailing`.
@@ -412,6 +433,7 @@ void Graphics::Draw(const DrawText& command) {
     DrawText text = command;
     text.text = Unescape(text.text);
     SDL_SetTextureColorMod(font.texture->handle, font.colour.r, font.colour.g, font.colour.b);
+    SDL_SetTextureAlphaModFloat(font.texture->handle, text_alpha_);
     for (const TextLine& line : LayoutText(text, *this)) {
         int pen = line.x;
         const int width = Width(command.font, line.text);

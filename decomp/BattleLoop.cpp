@@ -267,11 +267,17 @@ bool BattleLoop::Play(const Action& action) {
 void BattleLoop::ResolveMatches(const std::vector<Match>& matches) {
     Combatant& active = Active();
     Combatant& other = Other();
+    gains_.clear();
     for (const Match& match : matches) {
         grid_.ClearLine(match, grid_dice_, battle_.flags.long_lines);
         const bool pending = battle_.extra_turn;
         const RewardResult reward =
             ApplyLineRewards(match.line, active, other, chance_dice_, battle_.flags, pending);
+        LineGain gain{{}, reward.shown};
+        for (int i = 0; i < match.line.length; ++i) {
+            gain.cells.emplace_back(match.x + (match.horizontal ? i : 0), match.y + (match.horizontal ? 0 : i));
+        }
+        gains_.push_back(std::move(gain));
         if (reward.extra_turn && !pending) {
             Log("Turno extra");
             battle_.extra_turn = true;

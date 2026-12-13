@@ -128,7 +128,10 @@ RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatan
             const float factor = (BonusCurve(Skill(active, kind)) + 100.0f) / 100.0f;
             if (factor != 1.0f) value = static_cast<int>(factor * static_cast<float>(value) + 0.99f);
         }
+        const int life = enemy.life;
         Give(kind, value, active, enemy);
+        // [Ipotesi] per i teschi: la vita tolta all'avversario (il gioco mostra il valore dato da +0x44).
+        result.shown[static_cast<std::size_t>(kind)] = kind == kSkulls ? life - enemy.life : value;
         // Due tiri per ogni tipo premiato: turno extra, poi jolly (solo linee sotto 5).
         const float base = ChanceCurve(Skill(active, kind));
         // [Letta] 0x001ad228..0x001ad308: con l'indicatore spento il dado non viene tirato.
