@@ -373,6 +373,9 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
     }
 
     // [Letta] 0x001da518: prima la cavalcatura, poi l'eroe in sella.
+    // [Verificato in memoria] su una città la figura sta 32 punti sotto il luogo (Vespaio: 737 -> 769); [Ipotesi] lo
+    // stesso scarto su rovine, nodi e in viaggio (l'utente la vede sotto le strade e i luoghi).
+    constexpr float kHeroDrop = 32;
     const auto figures = hero_sprites_.find(hero.profession);
     if (figures != hero_sprites_.end() && !figures->second.empty()) {
         const std::size_t variant = static_cast<std::size_t>(std::max(0, static_cast<int>(hero.portrait_variant)));
@@ -380,10 +383,10 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
         const bool mounted = hero.mount >= 0 && hero.mount < static_cast<int>(hero.mounts.size());
         if (mounted) {
             Figure(graphics, MonsterSprite(hero.mounts[static_cast<std::size_t>(hero.mount)].code),
-                   SpriteAnimationType::Walk, walker.x - cx, walker.y - cy, walker.angle);
+                   SpriteAnimationType::Walk, walker.x - cx, walker.y + kHeroDrop - cy, walker.angle);
         }
         Figure(graphics, figure, mounted ? SpriteAnimationType::Ride : SpriteAnimationType::Walk, walker.x - cx,
-               walker.y - cy, walker.angle);
+               walker.y + kHeroDrop - cy, walker.angle);
     }
 
     // [Letta] 0x001d9550: i segnali oscillano di 20 punti, uno ogni 25 ms.
