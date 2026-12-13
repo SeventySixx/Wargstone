@@ -54,6 +54,7 @@ std::string Unescape(std::string text) {
 
 Graphics::~Graphics() {
     for (auto& [path, texture] : textures_) SDL_DestroyTexture(texture.handle);
+    SDL_DestroyTexture(save_icon_);
 }
 
 void Graphics::Missing(const std::string& what) {
@@ -73,6 +74,43 @@ const Graphics::Texture* Graphics::LoadTexture(const std::filesystem::path& file
     if (!texture.handle) return nullptr;
     SDL_SetTextureBlendMode(texture.handle, SDL_BLENDMODE_BLEND);
     return &textures_.emplace(file, texture).first->second;
+}
+
+// Il file è tutto pieno, con fondo nero dentro la cornice: qui il nero diventa trasparente e le gocce restano del loro
+// colore, tanto più opache quanto più erano chiare (aggiunta del porting).
+void Graphics::SaveIcon(const SDL_FRect& target) {
+    if (!save_icon_tried_) {
+        save_icon_tried_ = true;
+        const auto file = data_ / "png/Assets/ps2/CDIcon.tga.png";
+        SDL_Surface* loaded = SDL_LoadPNG(file.string().c_str());
+        SDL_Surface* surface = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32) : nullptr;
+        SDL_DestroySurface(loaded);
+        if (surface) {
+            for (int y = 0; y < surface->h; ++y) {
+                Uint8* pixel = static_cast<Uint8*>(surface->pixels) + y * surface->pitch;
+                for (int x = 0; x < surface->w; ++x, pixel += 4) {
+                    const int border = x % 16, row = y % 16;
+                    if (border == 0 || border == 15 || row == 0 || row == 15) continue;  // la cornice
+                    const int light = std::max({pixel[0], pixel[1], pixel[2]});
+                    if (light < 12) {
+                        pixel[3] = 0;
+                        continue;
+                    }
+                    for (int c = 0; c < 3; ++c) pixel[c] = static_cast<Uint8>(pixel[c] * 255 / light);
+                    pixel[3] = static_cast<Uint8>(light);
+                }
+            }
+            save_icon_ = SDL_CreateTextureFromSurface(renderer_, surface);
+            SDL_DestroySurface(surface);
+        }
+        if (save_icon_) SDL_SetTextureScaleMode(save_icon_, SDL_SCALEMODE_NEAREST);
+        else Missing("Assets/ps2/CDIcon.tga");
+    }
+    if (!save_icon_) return;
+    // [Ipotesi] un fotogramma ogni 60 ms (il gioco ne avanza uno a ogni giro del filo di caricamento, 0x001e6a30).
+    const int frame = static_cast<int>(now_ / 60 % 16);
+    const SDL_FRect source{static_cast<float>(frame % 4 * 16), static_cast<float>(frame / 4 * 16), 16, 16};
+    SDL_RenderTexture(renderer_, save_icon_, &source, &target);
 }
 
 const Graphics::Texture* Graphics::GameFile(std::string path) {

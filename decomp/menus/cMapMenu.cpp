@@ -37,6 +37,13 @@ void cMapMenu::Refresh() {
     for (std::size_t i = 0; i < kActiveQuests; ++i) {
         const std::string button = "butt_quest" + std::to_string(i);
         Show(button, i < hero.active_quests.size());
+        // [Verificato in gioco] l'icona della riga è quella del tipo di missione (`Data icon`), non quella fissa del file.
+        if (i >= hero.active_quests.size() || !Game().quests) continue;
+        const std::string code(hero.active_quests[i].begin(), hero.active_quests[i].begin() + 4);
+        for (const QuestData& quest : *Game().quests) {
+            if (quest.code != code) continue;
+            if (Widget* widget = Layout().Find(button)) widget->graphic = "asset_qbutt" + std::to_string(quest.icon);
+        }
     }
 }
 
