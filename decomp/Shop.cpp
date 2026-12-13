@@ -128,6 +128,23 @@ void AcquireItem(SaveHero& hero, const std::string& code, const ItemTable& table
     hero.inventory.push_back({code, wear ? 1u : 0u});
 }
 
+void EquipItem(SaveHero& hero, const std::string& code, const ItemTable& table) {
+    const ShopItem* chosen = FindItem(table, code);
+    if (!chosen) return;
+    for (SaveEntry& item : hero.inventory) {
+        const ShopItem* data = FindItem(table, item.code);
+        if (item.code == code) item.value = 1;
+        else if (data && data->location == chosen->location) item.value = 0;
+    }
+}
+
+bool Wearing(const SaveHero& hero, const std::string& code) {
+    for (const SaveEntry& item : hero.inventory) {
+        if (item.code == code && (item.value & 0xff) != 0) return true;
+    }
+    return false;
+}
+
 std::vector<ShopRow> ShopStock(const SaveHero& hero, const ItemTable& table) {
     const std::uint32_t initial = hero.name.empty() ? 0 : hero.name.front();
     cDice dice(initial | static_cast<std::uint32_t>(hero.battles) << 8 | static_cast<std::uint32_t>(hero.wins) << 16);

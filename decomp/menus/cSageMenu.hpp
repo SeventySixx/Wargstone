@@ -64,6 +64,7 @@ struct MenuGame {
     // [Pianificato] il generatore di nomi (0x001a4428, file `.nam`) non è ricostruito.
     std::function<std::u16string(bool female)> random_name;
     cDice dice{1};
+    int hero_tab = 0;  // [Verificato in gioco] l'inventario si riapre sull'ultima scheda vista
     const std::vector<RuneSite>* rune_sites = nullptr;
     // Chiesti agli script: lo stato di una missione in corso e l'azione che ha in un luogo (vuota: nessuna).
     std::function<QuestStatus(int hero, const std::string& quest)> quest_status;

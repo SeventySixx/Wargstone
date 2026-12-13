@@ -29,6 +29,10 @@ bool CanUse(const SaveHero& hero, const ShopItem& item);  // 0x0018bed0
 // [Letta] 0x0018b518: l'oggetto entra una volta sola, e subito indossato se la posizione è libera e l'eroe può
 // usarlo. Un codice fuori tabella (oggetti runici) entra non indossato.
 void AcquireItem(SaveHero& hero, const std::string& code, const ItemTable& table);
+// [Letto] 0x0018bbb0 / 0x00149fd0: indossa l'oggetto, togliendo quello nella stessa posizione.
+void EquipItem(SaveHero& hero, const std::string& code, const ItemTable& table);
+// [Letto] 0x0018b4c0.
+bool Wearing(const SaveHero& hero, const std::string& code);
 
 struct ShopRow {
     bool heading = false;
