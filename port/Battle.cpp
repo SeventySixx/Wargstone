@@ -708,7 +708,7 @@ void Battle::DrawResisted(Graphics& graphics) const {
         graphics.Tinted("bmp_resistspell", {256.f * (k % 2), 256.f * (k / 2), 256, 256},
                         {x - side / 2, y - side / 2, side, side},
                         {255, 255, 255, static_cast<Uint8>(255 * alpha)}, -alpha * 57.3);
-        graphics.Text(kFonts[k], game_.Text("[SPELLRESISTED]"), static_cast<int>(x), static_cast<int>(y) - 30, kTextCenter,
+        graphics.Text(kFonts[k], game_.Text("[SPELLRESISTED]"), static_cast<int>(x), static_cast<int>(y) - 20, kTextCenter,
                       alpha);
     }
 }
