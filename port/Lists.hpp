@@ -19,6 +19,7 @@ using ItemIcons = std::map<std::string, int>;
 ItemIcons LoadIcons(const std::filesystem::path& folder);
 // Il percorso del ritratto di un mostro (`<Portrait file>`).
 std::string MonsterPortrait(const std::filesystem::path& assets, const std::string& code);
+std::string CompanionPortrait(const std::filesystem::path& assets, const std::string& code);
 
 // Disegna `tag` con i dati della schermata; falso se non è uno degli elenchi.
 bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area, cSageMenu& menu,

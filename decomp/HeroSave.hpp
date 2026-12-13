@@ -91,7 +91,12 @@ std::uint32_t Crc32(const std::uint8_t* data, std::size_t size);
 // (primo blocco) vengono da `original`; con `original` vuoto o non valido restano a zero. nullopt se gli eroi sono più
 // di dieci o un record non entra nel blocco. [Ipotesi] il nome del blocco è il nome dell'eroe.
 std::optional<std::vector<std::uint8_t>> BuildSaveFile(const std::vector<std::uint8_t>& original,
-                                                       const std::vector<SaveHero>& heroes);
+                                                       const std::vector<SaveHero>& heroes,
+                                                       const std::vector<std::uint8_t>& records = {});
+
+// [Verificato] la tabella dei record del giocatore singolo sta nel primo blocco, qui: 4720 byte (cHiScoreTable).
+// Con `records` di altra lunghezza BuildSaveFile lascia quella che c'era.
+constexpr std::size_t kSaveRecordsAt = 228, kSaveRecordsSize = 4720;
 
 // I record (grezzi) degli eroi presenti nel file; nullopt se intestazione o CRC non tornano.
 // [Verificato] intestazione: 0x3f3, CRC-32 e lunghezza di ciò che segue; poi 11 blocchi (byte usati, nome di 32

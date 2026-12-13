@@ -41,6 +41,9 @@ public:
     SDL_FPoint Screen(float x, float y) const { return {x - camera_x_, y - camera_y_}; }
     void Follow(float x, float y);
 
+    // I suoni degli effetti partiti (`snd_...`), da suonare.
+    std::vector<std::string> TakeSounds() { return std::exchange(sounds_, {}); }
+
     // Il luogo sotto il cursore, o vuoto.
     std::string Hovered(const SaveHero& hero, const WorldMap& map) const;
 
@@ -52,6 +55,8 @@ public:
               const Walker& walker, const std::vector<std::string>& route, bool travelling,
               const std::string& hovered, const std::function<std::string(const std::string&)>& name);
     void DrawCursor(Graphics& graphics) const;
+    // Le frecce della missione scelta, attorno al luogo (x, y) dell'eroe.
+    void DrawArrows(Graphics& graphics, float x, float y, const std::vector<float>& angles) const;
     // La figurina del luogo indicato, per la scheda in alto a destra.
     void DrawPicture(Graphics& graphics, const std::string& code, float x, float y) const;
 
@@ -65,6 +70,7 @@ private:
     void Figure(Graphics& graphics, const std::string& id, SpriteAnimationType type, float x, float y, float angle);
     std::string MonsterSprite(const std::string& monster);
     void ClampCamera();
+    void Announce(const SaveHero& hero, const WorldMap& map, int now);
 
     std::filesystem::path assets_;
     std::map<std::string, cSpriteData> sprites_;
@@ -75,6 +81,10 @@ private:
     std::mt19937 random_{7};
     cParticleSystem particles_;
     std::map<std::string, int> emitters_;  // chiave (luogo e posto) -> emettitore acceso
+    // Mostri e rovine già visti, per accorgersi di chi compare o sparisce.
+    std::u16string announced_hero_;
+    std::set<std::string> announced_monsters_, announced_ruins_;
+    std::vector<std::string> sounds_;
     double time_ = 0;
     float camera_x_ = 0, camera_y_ = 0;  // punto della mappa nell'angolo dello schermo
     float cursor_x_ = 0, cursor_y_ = 0;  // punto della mappa

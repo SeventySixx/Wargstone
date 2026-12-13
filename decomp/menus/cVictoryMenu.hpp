@@ -20,6 +20,7 @@ struct BattleSummary {
     bool level_up = false;
     std::optional<int> score;
     bool new_record = false;
+    bool ranked = false;  // la battaglia va in classifica: si offre il pulsante «Record»
 };
 
 class cVictoryMenu : public cSageMenu {

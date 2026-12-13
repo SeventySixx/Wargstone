@@ -43,6 +43,7 @@ public:
         // La prova di cattura; alla fine si torna alla mappa e arriva `done`.
         std::function<void(int hero, const std::string& monster, std::function<void(bool)> done)> capture;
         std::function<void(const std::string& file)> voice;  // voce di una scena
+        std::function<void(const std::string& tag)> sound;
     };
 
     explicit Campaign(Program program);
@@ -56,6 +57,9 @@ public:
     void Teleport(const std::string& place);
     // L'incontro su strada con un dato nemico; senza viaggio in corso serve per le prove.
     void Meet(const std::string& monster, bool scale);
+    // Per le prove senza finestra: fa comparire o sparire il mostro `code` sulla sua strada.
+    void SetExperience(int value);  // prove: un passo dal livello successivo
+    void ToggleEncounter(const std::string& code);
     void Stop();           // uscita verso i menu
     void Resume();         // dopo una battaglia, di nuovo sulla mappa
 
@@ -124,10 +128,19 @@ private:
     double walk_ = 1;  // 0..1
     double leg_seconds_ = 0.5;
     bool meeting_ = false;  // arrivati a metà tratta c'è un incontro
+    // Lo stemma che precede uno scontro: scorre per 2,4 secondi, poi `intro_then_` apre la scheda del nemico.
+    std::function<void()> intro_then_;
+    double intro_time_ = 0;
+    void Intro(std::function<void()> then);
+    void DrawIntro(Graphics& graphics);
     std::deque<std::string> entered_;  // missioni da avvisare dell'arrivo
 
     // Menu del luogo e dialogo.
     int popup_choice_ = 0;
+    // Modalità missioni della mappa (R1): riga scelta, o -1; `arrows_` sono le direzioni da indicare.
+    int quest_focus_ = -1;
+    std::vector<float> arrows_;
+    void ShowArrows(int focus);
     std::unique_ptr<Scene> slides_;
     std::unique_ptr<cConversation> scene_;  // copia per sfondo e ritratti
 };

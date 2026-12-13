@@ -3,6 +3,7 @@
 #include "Campaign.hpp"
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 
 #include "BinaryXml.hpp"
@@ -47,6 +48,7 @@ std::vector<std::string> Campaign::ActiveQuests(const SaveHero& hero) const {
 }
 
 void Campaign::Start(int hero) {
+    quest_focus_ = -1;
     if (hero < 0 || hero >= static_cast<int>(program_.game.heroes.size())) return;
     hero_ = hero;
     if (!program_.map.places.count(Hero().location)) Hero().location = "CBAR";  // [Ipotesi] eroe senza posizione
@@ -68,6 +70,7 @@ void Campaign::Start(int hero) {
 
 void Campaign::Resume() {
     if (!active()) return;
+    ShowArrows(-1);
     order_ = ActiveQuests(Hero());
     marked_ = false;
     stack_.Open(std::make_unique<cMapMenu>(hero_));
@@ -76,6 +79,8 @@ void Campaign::Resume() {
 
 void Campaign::Stop() {
     hero_ = -1;
+    intro_then_ = nullptr;
+    quest_focus_ = -1;
     quest_.reset();
     journey_.reset();
     road_.reset();
@@ -321,6 +326,22 @@ void Campaign::Meet() {
     Meet(road_->encounter_monster(), road_->encounter_scale());
 }
 
+void Campaign::SetExperience(int value) {
+    if (active()) Hero().xp = value;
+}
+
+void Campaign::ToggleEncounter(const std::string& code) {
+    if (!active() || code.size() != 4) return;
+    auto& list = Hero().encounters;
+    const auto found = std::find_if(list.begin(), list.end(),
+                                    [&code](const auto& entry) { return std::equal(code.begin(), code.end(), entry.begin()); });
+    if (found != list.end()) {
+        RemoveEncounter(Hero(), code);
+    } else {
+        AddEncounter(Hero(), code);
+    }
+}
+
 void Campaign::Meet(const std::string& monster, bool scale) {
     const auto data = LoadMonsterData((program_.data / "pak/Assets/Monsters" / (monster + ".xml")).string());
     if (!data) {
@@ -328,8 +349,9 @@ void Campaign::Meet(const std::string& monster, bool scale) {
         return;
     }
     const int level = scale ? std::max(data->base_level, Hero().level) : data->base_level;
-    stack_.Open(std::make_unique<cMonsterInfoMenu>(
-        hero_, cMonsterInfoMenu::Setup{cMonsterInfoMenu::Source::Encounter, monster, "", Hero().CanCapture(*data), level},
+    const bool capturable = Hero().CanCapture(*data);
+    Intro([this, monster, level, capturable] { stack_.Open(std::make_unique<cMonsterInfoMenu>(
+        hero_, cMonsterInfoMenu::Setup{cMonsterInfoMenu::Source::Encounter, monster, "", capturable, level},
         [this, monster, level](cMonsterInfoMenu::Choice choice) {
             using Choice = cMonsterInfoMenu::Choice;
             if (choice == Choice::Capture) {
@@ -349,7 +371,7 @@ void Campaign::Meet(const std::string& monster, bool scale) {
             } else if (journey_) {
                 journey_->Resolve(false);
             }
-        }));
+        })); });
 }
 
 void Campaign::Siege(const std::string& city) {
@@ -385,7 +407,7 @@ void Campaign::SeekRune(const std::string& place) {
     const RuneSite* site = RuneToSeek(Hero(), *program_.game.rune_sites, place);
     if (!site) return;
     const RuneSite found = *site;
-    stack_.Open(std::make_unique<cMonsterInfoMenu>(
+    Intro([this, found] { stack_.Open(std::make_unique<cMonsterInfoMenu>(
         hero_, cMonsterInfoMenu::Setup{cMonsterInfoMenu::Source::RuneKeeper, found.guard, "", false, found.level},
         [this, found](cMonsterInfoMenu::Choice choice) {
             if (choice != cMonsterInfoMenu::Choice::Fight) return;
@@ -398,7 +420,7 @@ void Campaign::SeekRune(const std::string& place) {
                     stack_.Open(std::make_unique<cMessageMenu>("[CAPTURERUNE]", "[RUNE_SUCCESS]"));
                 },
                 "[CAPTURERUNE]");
-        }));
+        })); });
 }
 
 void Campaign::Converse(const QuestRequest& request) {
@@ -511,11 +533,19 @@ void Campaign::Update(double seconds) {
     }
     if (!marked_) Mark();
     view_.Advance(seconds, Hero(), program_.map, marks_);
+    for (const std::string& tag : view_.TakeSounds()) {
+        if (program_.sound) program_.sound(tag);
+    }
+    if (intro_then_) {
+        intro_time_ += seconds;
+        if (intro_time_ < 2.4) return;
+        std::exchange(intro_then_, nullptr)();
+    }
     cSageMenu* top = stack_.Top();
     const bool on_map = top && top->Name() == "MapMenu";
     if (journey_) {
         view_.Follow(x0_ + (x1_ - x0_) * static_cast<float>(walk_), y0_ + (y1_ - y0_) * static_cast<float>(walk_));
-    } else if (on_map && !quest_) {
+    } else if (on_map && !quest_ && quest_focus_ < 0) {
         view_.Steer(seconds, steer_x_, steer_y_, Hero(), program_.map);
         const std::string hovered = view_.Hovered(Hero(), program_.map);
         const std::string& pointed = hovered.empty() ? Hero().location : hovered;
@@ -543,6 +573,7 @@ void Campaign::Point(const std::string& place) {
 bool Campaign::Key(const std::string& key) {
     cSageMenu* top = stack_.Top();
     if (!active() || !top) return false;
+    if (intro_then_) return true;  // lo stemma non si salta [Ipotesi]
     if (slides_) {
         if (key == "a" || key == "b" || key == "start") slides_.reset();
         return true;
@@ -569,7 +600,20 @@ bool Campaign::Key(const std::string& key) {
     }
     if (dynamic_cast<cMapMenu*>(top)) {
         if (journey_ || quest_ || walk_ < 1) return key != "start";  // in viaggio si può solo mettere in pausa
-        if (key == "left" || key == "right" || key == "up" || key == "down") {
+        // [Letta] 0x001337f0: R1 accende e spegne la modalità missioni (cursore fermo e frecce).
+        if (key == "right_bumper") {
+            ShowArrows(quest_focus_ < 0 ? 0 : -1);
+        } else if (quest_focus_ >= 0 && (key == "up" || key == "down")) {
+            // [Ipotesi] su e giù scelgono la missione (provato nel gioco solo con una).
+            const int count = static_cast<int>(Hero().active_quests.size());
+            if (count > 0) ShowArrows((quest_focus_ + (key == "up" ? count - 1 : 1)) % count);
+        } else if (quest_focus_ >= 0 && key == "a") {
+            const int slot = quest_focus_;
+            ShowArrows(-1);
+            stack_.Run([slot](cSageMenu& menu) { menu.OnCommand(20 + slot); });
+        } else if (quest_focus_ >= 0 && key == "b") {
+            ShowArrows(-1);  // [Ipotesi]
+        } else if (key == "left" || key == "right" || key == "up" || key == "down") {
             // Il cursore si muove con la spinta tenuta (Steer), non a scatti.
         } else if (key == "a") {
             popup_choice_ = 0;
@@ -585,10 +629,67 @@ bool Campaign::Key(const std::string& key) {
     return false;
 }
 
+// [Letta] 0x00137b60: un angolo (dal nord, in senso orario) per ogni meta della missione lontana più di 40 punti.
+void Campaign::ShowArrows(int focus) {
+    quest_focus_ = focus;
+    arrows_.clear();
+    if (focus < 0) return;
+    const std::vector<std::string> codes = ActiveQuests(Hero());
+    if (focus >= static_cast<int>(codes.size())) return;
+    auto host = Host(codes[static_cast<std::size_t>(focus)], hero_);
+    const auto here = program_.map.places.find(Hero().location);
+    if (!host || here == program_.map.places.end()) return;
+    for (const auto& [code, place] : program_.map.places) {
+        const int dx = place.x - here->second.x, dy = place.y - here->second.y;
+        if (std::max(std::abs(dx), std::abs(dy)) <= 40 || host->Action(code).empty()) continue;
+        arrows_.push_back(std::atan2(static_cast<float>(dx), static_cast<float>(-dy)));
+    }
+}
+
+void Campaign::Intro(std::function<void()> then) {
+    intro_then_ = std::move(then);
+    intro_time_ = 0;
+    if (program_.sound) program_.sound("snd_battle");  // [Letto] 0x001ae330
+}
+
+// [Letta] 0x001aef90 e 0x001af740: lo scudo sale, le due asce arrivano ruotando, il teschio scende; ritagli di
+// CombatEffectBits attorno alla figura dell'eroe.
+void Campaign::DrawIntro(Graphics& graphics) {
+    if (!intro_then_) return;
+    const auto place = program_.map.places.find(Hero().location);
+    if (place == program_.map.places.end()) return;
+    const SDL_FPoint at = journey_ ? view_.Screen(x0_ + (x1_ - x0_) * static_cast<float>(walk_),
+                                                  y0_ + (y1_ - y0_) * static_cast<float>(walk_))
+                                   : view_.Screen(static_cast<float>(place->second.x),
+                                                  static_cast<float>(place->second.y));
+    const float ms = static_cast<float>(intro_time_ * 1000);
+    const auto part = [ms](float start, float length) { return std::clamp((ms - start) / length, 0.0f, 1.0f); };
+    const auto curve = [](float a, float b, float c, float t) {
+        return (1 - t) * (1 - t) * a + 2 * (1 - t) * t * b + t * t * c;
+    };
+    const auto draw = [&](SDL_FRect source, float x, float y, float alpha, float angle) {
+        graphics.Sheet("Assets/Graphics/CombatEffectBits.png", source, {at.x + x, at.y + y, source.w, source.h}, false,
+                       alpha, angle * 180.0 / 3.14159265);
+    };
+    const float shield = part(0, 400);
+    draw({320, 116, 150, 210}, -75, -56 - 50 * shield, shield, 0);
+    // L'angolo del gioco è antiorario.
+    for (int side = 0; side < 2 && ms >= 400 + 400 * side; ++side) {
+        const float t = part(400 + 400.0f * side, 400), mirror = side ? -1.0f : 1.0f;
+        const float x = side ? curve(-400, -161, -75, t) : curve(250, 11, -75, t);
+        const float angle = curve(-mirror * 0.785398f, mirror * 0.523599f, mirror * 0.785398f, t);
+        draw({150.0f * side, 116, 150, 396}, x, curve(-233, -300, -208, t), t, -angle);
+    }
+    if (ms >= 1200) {
+        const float t = part(1200, 500);
+        draw({0, 0, 512, 116}, -247, -320 + 127 * t, t, 0);
+    }
+}
+
 void Campaign::DrawMap(Graphics& graphics) {
     const SaveHero& hero = Hero();
     // Sul luogo dell'eroe il riquadro mostra le missioni (DrawQuests), non nome e descrizione.
-    if (cSageMenu* map = stack_.Find("MapMenu"); map && pointed_ == hero.location) {
+    if (cSageMenu* map = stack_.Find("MapMenu"); map && (pointed_ == hero.location || quest_focus_ >= 0)) {
         for (const char* text : {"str_name", "str_description"}) {
             if (Widget* found = map->Layout().Find(text)) found->text.clear();
         }
@@ -598,7 +699,7 @@ void Campaign::DrawMap(Graphics& graphics) {
         for (std::size_t i = 0; i < 4; ++i) {
             if (Widget* button = map->Layout().Find("butt_quest" + std::to_string(i))) {
                 // Gli slot senza missione restano in vista, spenti (calice grigio).
-                button->visible = pointed_ == hero.location;
+                button->visible = pointed_ == hero.location || quest_focus_ >= 0;
                 button->enabled = i < hero.active_quests.size();
             }
         }
@@ -633,6 +734,7 @@ void Campaign::DrawMap(Graphics& graphics) {
     }
     view_.Draw(graphics, hero, program_.map, marks_, walker, route, journey_ != nullptr, pointed_,
                [this](const std::string& code) { return PlaceName(code); });
+    if (quest_focus_ >= 0) view_.DrawArrows(graphics, walker.x, walker.y, arrows_);
 }
 
 std::string Campaign::DateText(int date) const {
@@ -662,7 +764,7 @@ void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
     if (!active()) return;
     const SaveHero& hero = Hero();
     // Altrove il riquadro descrive il luogo indicato, con la sua figurina.
-    if (pointed_ != hero.location) {
+    if (pointed_ != hero.location && quest_focus_ < 0) {
         view_.DrawPicture(graphics, pointed_, area.x, area.y);
         return;
     }
@@ -675,6 +777,10 @@ void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
             graphics.Text("font_system", row == 0 ? program_.game.Text("[NOQUESTS0]") : "-", x + 29, top);
             continue;
         }
+        if (row == quest_focus_) {
+            graphics.Sheet("Assets/Skin/Skin_Battle_Misc.png", {0, 206, 200, 50},
+                           {area.x + 25, area.y + static_cast<float>(row * 25 + 17), 420, 26}, false, 0.6f);
+        }
         const std::string& code = codes[static_cast<std::size_t>(row)];
         const auto quest = quests_.find(code);
         if (quest == quests_.end()) continue;
@@ -685,17 +791,27 @@ void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
 }
 
 // [Letto] 0x00101fc8: cornice di 15 punti sopra e sotto, voci di 30 con la loro icona, separatore di 5 prima di
-// «Annulla», larga 256 e centrata sul luogo ([Verificato] sul luogo dell'eroe; i limiti ai bordi sono [Ipotesi]).
+// «Annulla», centrata sul luogo ([Verificato] sul luogo dell'eroe; i limiti ai bordi sono [Ipotesi]). Larga 256, più
+// 64 finché la voce più lunga non ci sta con 48 punti di margine (0x00173858).
 void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
     const auto place = program_.map.places.find(Hero().location);
     if (place == program_.map.places.end()) return;
     const SDL_FPoint at = view_.Screen(static_cast<float>(place->second.x), static_cast<float>(place->second.y));
     const auto& entries = popup.Entries();
     const float height = 15 + 30.0f * entries.size() + 5 + 15;
-    const float x = std::floor(std::clamp(at.x - 128, 0.0f, kScreenWidth - 256.0f));
+    float width = 256;
+    for (const auto& entry : entries) {
+        while (width < static_cast<float>(graphics.Width("font_button", entry.label) + 48)) width += 64;
+    }
+    const float x = std::floor(std::clamp(at.x - width / 2, 0.0f, kScreenWidth - width));
     float y = std::floor(std::clamp(at.y - height / 2, 0.0f, kScreenHeight - height));
-    const auto bar = [&graphics, x, &y](float top, float tall, float target) {
-        graphics.Blit("bmp_skin_buttmisc", {256, top, 256, tall}, {x, y, 256, target});
+    // La barra è fatta di un capo di 128, tasselli di 64 e un capo di 64.
+    const auto bar = [&graphics, x, &y, width](float top, float tall, float target) {
+        graphics.Blit("bmp_skin_buttmisc", {256, top, 128, tall}, {x, y, 128, target});
+        for (float left = 128; left < width - 64; left += 64) {
+            graphics.Blit("bmp_skin_buttmisc", {384, top, 64, tall}, {x + left, y, 64, target});
+        }
+        graphics.Blit("bmp_skin_buttmisc", {448, top, 64, tall}, {x + width - 64, y, 64, target});
         y += target;
     };
     bar(396, 15, 15);
@@ -714,6 +830,7 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
 }
 
 void Campaign::DrawOverlay(Graphics& graphics) {
+    DrawIntro(graphics);
     if (slides_) {
         slides_->Draw(graphics);
         return;

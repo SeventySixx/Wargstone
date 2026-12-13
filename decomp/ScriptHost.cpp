@@ -405,6 +405,10 @@ int IsMenuOpen(lua_State* L) { lua_pushboolean(L, 0); return 1; }
 
 int Ignore(lua_State*) { return 0; }
 int Zero(lua_State* L) { Push(L, 0); return 1; }
+int CompanionActivated(lua_State* L) {
+    if (lua_isstring(L, 1)) Host(L).ActivateCompanion(lua_tostring(L, 1));
+    return 0;
+}
 int PlaySoundTag(lua_State* L) {
     if (lua_isstring(L, 1)) Host(L).PlaySound(lua_tostring(L, 1));
     return 0;
@@ -631,8 +635,8 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_NUM_STATUS_EFFECTS", GetNumEffects}, {"GET_GOLD", GetGold}, {"SUBTRACT_GOLD", SubtractGold},
         {"DELETE_GEM", DeleteGem}, {"HANDLE_SPELL_COST", HandleSpellCost}, {"NOTIFY_OF_FREE_SPELL", FreeSpell},
         {"GET_INPUT_DATA", LuaGetInputData}, {"SET_INPUT_DATA", LuaSetInputData},
-        // Solo interfaccia. ACTIVATE_COMPANION (0x001bbf60) chiama 0x00161370: [Ipotesi] segnala il compagno a video.
-        {"ACTIVATE_COMPANION", Ignore}, {"ADD_TEXT_MESSAGE", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER2", Ignore},
+        // Solo interfaccia.
+        {"ACTIVATE_COMPANION", CompanionActivated}, {"ADD_TEXT_MESSAGE", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER2", Ignore},
         {"ADD_ANIMEFFECT_TO_GRID", GridAnimation}, {"GET_GRID_X", GridPointX}, {"GET_GRID_Y", GridPointY},
         {"GET_ITEM", GetItem}, {"SET_ITEM", SetItem}};
     for (const auto& [name, function] : functions) Register(state_, this, name, function, 0);

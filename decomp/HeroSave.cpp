@@ -177,7 +177,8 @@ std::uint32_t Crc32(const std::uint8_t* data, std::size_t size) {
 }
 
 std::optional<std::vector<std::uint8_t>> BuildSaveFile(const std::vector<std::uint8_t>& original,
-                                                       const std::vector<SaveHero>& heroes) {
+                                                       const std::vector<SaveHero>& heroes,
+                                                       const std::vector<std::uint8_t>& records) {
     constexpr std::size_t kSize = 12 + kBlocks * kBlock;
     if (heroes.size() > kBlocks - 1) return std::nullopt;
     std::vector<std::uint8_t> file = original.size() == kSize ? original : std::vector<std::uint8_t>(kSize, 0);
@@ -191,6 +192,9 @@ std::optional<std::vector<std::uint8_t>> BuildSaveFile(const std::vector<std::ui
         std::memcpy(file.data() + at, &used, 4);
         if (name) std::memcpy(file.data() + at + 4, heroes[i].name.data(), name);
         std::memcpy(file.data() + at + 4 + kBlockName, record.data(), record.size());
+    }
+    if (records.size() == kSaveRecordsSize) {
+        std::copy(records.begin(), records.end(), file.begin() + static_cast<std::ptrdiff_t>(kSaveRecordsAt));
     }
     const std::uint32_t header[3] = {0x3f3, Crc32(file.data() + 12, file.size() - 12),
                                      static_cast<std::uint32_t>(file.size() - 12)};
