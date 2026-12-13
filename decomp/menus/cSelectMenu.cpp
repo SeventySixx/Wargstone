@@ -201,13 +201,19 @@ void cSelectRuneMenu::Pick(int row) {
 
 void cSelectRuneMenu::Confirm() {
     cMenuStack& stack = Stack();
-    for (const SaveEntry& item : Hero().inventory) {
-        if (item.code == recipe_->item) {
-            stack.Open(std::make_unique<cMessageMenu>("[RUNEDUP_HEADING]", "[RUNEDUP_TEXT]"));
-            return;
-        }
-    }
     const MenuRequest request{MenuRequest::Kind::ForgeItem, hero_, recipe_->item};
+    for (const SaveEntry& item : Hero().inventory) {
+        if (item.code != recipe_->item) continue;
+        // [Letto] 0x00146830: l'oggetto c'è già; con «Sì» si gioca lo stesso, senza avere un secondo oggetto.
+        stack.Open(std::make_unique<cYesNoMenu>("[RUNEDUP_HEADING]", "[RUNEDUP_TEXT]",
+                                                [this, &stack, request](bool yes) {
+            if (!yes) return;
+            Close();
+            stack.Close("CityMenu");
+            stack.Ask(request);
+        }));
+        return;
+    }
     Close();
     stack.Close("CityMenu");
     stack.Ask(request);

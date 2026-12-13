@@ -676,6 +676,8 @@ int main(int argc, char** argv) {
                 Track(stack, open);
             };
             // Il gioco senza avversario prende il posto delle schermate; poi si torna da dove si era venuti.
+            // Come rifare l'ultima prova («Riprova»): si esegue al giro successivo, fuori dalla finestra che lo chiede.
+            std::function<void()> retry, pending_retry;
             const auto begin_puzzle = [&](std::unique_ptr<port::Puzzle> made, std::function<void(bool)> done) {
                 if (!made) {
                     SDL_Log("prova non preparata");
@@ -713,6 +715,29 @@ int main(int argc, char** argv) {
                 });
                 // Chi esce dalla pausa non vede gli avvisi di fine prova.
                 screen->OnAbandon([&] { puzzle->SetAbandoned(); });
+                // [Letto] 0x0012c9c0, 0x00152e68, 0x00102a68: «Vittoria!» con il suo messaggio, oppure «Sconfitta!» con
+                // «Riprova» (croce) o «Fatto» (triangolo).
+                cPuzzleMenu* shown = screen.get();
+                shown->OnOver([&, shown](bool won) {
+                    audio.Play(won ? "snd_victory" : "snd_defeat");
+                    audio.Play(won ? "snd_voice_victory" : "snd_voice_defeat");
+                    const std::string fail = puzzle->capture() ? "[CAPTURE_FAIL]"
+                                             : puzzle->forge() ? "[FORGEITEMS_FAIL]"
+                                                               : "[RESEARCHSPELLS_FAIL]";
+                    // [Ipotesi] nella cattura riuscita il messaggio è il nome della creatura.
+                    const std::string success = puzzle->capture() ? "[MONSTER_" + puzzle->code() + "_NAME]"
+                                                : puzzle->forge() ? "[FORGEITEMS_SUCCESS]"
+                                                                  : "[RESEARCHSPELLS_SUCCESS]";
+                    if (won) {
+                        stack.Open(std::make_unique<cMessageMenu>("[VICTORY]", success, [shown] { shown->Finish(true); }));
+                    } else {
+                        stack.Open(std::make_unique<cYesNoMenu>("[DEFEAT]", fail, [&, shown](bool again) {
+                            if (again) pending_retry = retry;
+                            else shown->Finish(false);
+                        }, "[TRYAGAIN]", "[DONE]"));
+                    }
+                    Track(stack, open);
+                });
                 stack.Open(std::move(screen));
                 // [Verificato in gioco] la forgia si apre con il riquadro dell'obiettivo; [Ipotesi] anche le altre due.
                 // [Verificato in gioco] nello studio il riquadro non ha il titolo.
@@ -728,15 +753,19 @@ int main(int argc, char** argv) {
             const auto saved_hero = [&](int index) -> SaveHero& {
                 return data->game.heroes.at(static_cast<std::size_t>(index));
             };
-            const auto capture = [&](int index, const std::string& monster, std::function<void(bool)> done) {
+            std::function<void(int, std::string, std::function<void(bool)>)> capture_game;
+            capture_game = [&](int index, std::string monster, std::function<void(bool)> done) {
+                retry = [&, index, monster, done] { capture_game(index, monster, done); };
                 begin_puzzle(port::Puzzle::Capture(data_folder, index, monster),
-                             [&, index, monster, done = std::move(done)](bool won) {
+                             [&, index, monster, done](bool won) {
                                  const auto found = LoadMonsterData(
                                      (data_folder / "pak/Assets/Monsters" / (monster + ".xml")).string());
                                  if (won && found) saved_hero(index).AddCaptured(*found);
                                  if (done) done(won);
-                                 if (!won && !puzzle->abandoned()) note("[CAPTURE]", "[CAPTURE_FAIL]");
                              });
+            };
+            const auto capture = [&](int index, const std::string& monster, std::function<void(bool)> done) {
+                capture_game(index, monster, std::move(done));
             };
             port::Campaign campaign({stack, data->game, data_folder, data->map, data->texts,
                                      [&] { data->Save(); }, begin_fight, capture,
@@ -831,13 +860,14 @@ int main(int argc, char** argv) {
                         citadel = request.hero;
                         const std::string code = request.screen;
                         const int index = request.hero;
-                        auto study = port::Puzzle::Study(data_folder, saved_hero(index), code, seed++);
-                        if (study) study->SetHero(index);
-                        begin_puzzle(std::move(study), [&, code, index](bool won) {
-                                         if (!won) return;
-                                         saved_hero(index).Learn(code);
-                                         note("[SPELLGAME]", "[SPELL_" + code + "_NAME]");
-                                     });
+                        retry = [&, code, index] {
+                            auto study = port::Puzzle::Study(data_folder, saved_hero(index), code, seed++);
+                            if (study) study->SetHero(index);
+                            begin_puzzle(std::move(study), [&, code, index](bool won) {
+                                if (won) saved_hero(index).Learn(code);
+                            });
+                        };
+                        retry();
                     } else if (request.kind == Kind::ForgeItem) {
                         citadel = request.hero;
                         // La difficoltà si ritrova fra le combinazioni delle rune possedute.
@@ -867,13 +897,18 @@ int main(int argc, char** argv) {
                             name += static_cast<char16_t>(c);
                         }
                         const std::string power = data->game.Text("[ITEM_" + code + "_POWER]");
-                        begin_puzzle(port::Puzzle::Forge(index, name, power, difficulty, seed++), [&, code, index](bool won) {
-                            if (won) saved_hero(index).AddItem(code);
-                            // Uscendo dalla pausa non compare l'avviso ([Verificato in gioco]).
-                            if (!puzzle->abandoned()) {
-                                note("[FORGEITEMS]", won ? "[FORGEITEMS_SUCCESS]" : "[FORGEITEMS_FAIL]");
-                            }
-                        });
+                        retry = [&, code, index, name, power, difficulty] {
+                            begin_puzzle(port::Puzzle::Forge(index, name, power, difficulty, seed++),
+                                         [&, code, index](bool won) {
+                                             // Chi l'aveva già non ne riceve un altro.
+                                             bool owned = false;
+                                             for (const SaveEntry& item : saved_hero(index).inventory) {
+                                                 owned = owned || item.code == code;
+                                             }
+                                             if (won && !owned) saved_hero(index).AddItem(code);
+                                         });
+                        };
+                        retry();
                     } else if (request.kind == Kind::TrainMount) {
                         citadel = request.hero;
                         // [Ipotesi] si combatte contro il mostro della cavalcatura al livello raggiunto; vincendo sale
@@ -1098,6 +1133,7 @@ int main(int argc, char** argv) {
                             stack.Run([solo](cSageMenu&) { solo->Tick(); });
                         }
                     }
+                    if (pending_retry) std::exchange(pending_retry, {})();
                     campaign.Update(seconds);
                     Track(stack, open);
                     serve();
@@ -1204,6 +1240,8 @@ int main(int argc, char** argv) {
                     }
                 }
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget);
+                // Le fasce dei minigiochi passano sopra ritratti e regole.
+                if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
                 if (info && stack.Top()) port::DrawInfo(graphics, *stack.Top(), data->game);
                 sync_tutorial();
                 if (!session.battle && campaign.active()) campaign.DrawOverlay(graphics);

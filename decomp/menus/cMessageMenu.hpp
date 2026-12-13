@@ -21,13 +21,16 @@ private:
 
 class cYesNoMenu : public cSageMenu {
 public:
-    cYesNoMenu(std::string title, std::string text, std::function<void(bool)> answer);
+    // `yes` e `no`: chiavi delle scritte dei pulsanti.
+    cYesNoMenu(std::string title, std::string text, std::function<void(bool)> answer, std::string yes = "[YES]",
+               std::string no = "[NO]");
     void OnOpen() override;
     void OnCommand(int id) override;  // [Letta] 0x0015bb20: 0 no, 1 sì
 
 private:
     std::string title_, text_;
     std::function<void(bool)> answer_;
+    std::string yes_, no_;
 };
 
 }  // namespace wargstone

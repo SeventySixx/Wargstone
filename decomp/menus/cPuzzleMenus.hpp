@@ -27,6 +27,9 @@ public:
     void Animate(std::function<bool()> busy, std::function<void(int x1, int y1, int x2, int y2)> refused);
     // Ad animazioni finite: aggiorna i punti e, se la prova è conclusa, chiude la schermata.
     void Tick();
+    // Se c'è, a prova finita viene chiamata al posto della chiusura: poi serve `Finish`.
+    void OnOver(std::function<void(bool won)> announce) { over_ = std::move(announce); }
+    void Finish(bool won);  // chiude la schermata
     void Abandon();  // uscita dalla pausa: la prova è persa
     void OnAbandon(std::function<void()> told) { abandon_ = std::move(told); }
 
@@ -40,13 +43,14 @@ protected:
     virtual void Refresh() {}
 
 private:
-    void Finish(bool won);
 
     bool Busy() const { return busy_ && busy_(); }
 
     Puzzle puzzle_;
     std::function<bool()> busy_;
     std::function<void()> abandon_;
+    std::function<void(bool)> over_;
+    bool announced_ = false;
     std::function<void(int, int, int, int)> refused_;
     std::function<void(bool)> finished_;
     int x_ = 4, y_ = 4;  // [Verificato in gioco] nello studio il cursore parte dalla quinta colonna

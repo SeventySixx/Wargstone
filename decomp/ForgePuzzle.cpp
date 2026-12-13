@@ -46,7 +46,14 @@ void ForgePuzzle::Resolve() {
         if (matches.empty()) break;
         // Prima si svuotano tutte le linee, poi se ne applicano gli effetti.
         for (const Match& match : matches) grid_.ClearLine(match, dice_, false);
-        for (const Match& match : matches) ResolveLine(match, matches);
+        for (const Match& match : matches) {
+            const int length = match.line.length, middle = (length - 1) / 2;
+            if (length >= 4) {
+                notes_.push_back({BoardNote::Kind::LongLine, match.x + (match.horizontal ? middle : 0),
+                                  match.y + (match.horizontal ? 0 : middle), length});
+            }
+            ResolveLine(match, matches);
+        }
         // [Letta] 0x001ab6d8 e 0x0012d1a8: alla quinta cascata di fila compare un martello.
         if (++cascades == 5 && !Forged()) {
             int x = 0, y = 0;
@@ -55,6 +62,7 @@ void ForgePuzzle::Resolve() {
                 y = dice_.Roll(1, 8);
             } while (grid_.at(x, y) == kHammer);
             grid_.set(x, y, kHammer);
+            notes_.push_back({BoardNote::Kind::HeroicEffort});
         }
         Step(BoardStep::Cleared);
         grid_.Settle(queue_);
@@ -114,6 +122,7 @@ void ForgePuzzle::Score(int hammers) {
     if (hammers < 1) return;
     score_ = std::min(score_ + hammers, target_);
     if (Forged()) return;
+    notes_.push_back({BoardNote::Kind::Hammer});
     for (int x = 0; x < cGridManager::kWidth; ++x) {
         for (int y = 1; y < cGridManager::kRows; ++y) grid_.set(x, y, Gem::Empty);
     }

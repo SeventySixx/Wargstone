@@ -54,11 +54,43 @@ void Puzzle::SetUp(const std::filesystem::path& data, std::function<void(const s
         if (study_) frame.progress = study_->progress();
         frame.from = swap_from_;
         frame.to = swap_to_;
+        frame.notes = Notes();
         frames_.push_back(std::move(frame));
     };
     if (capture_) capture_->Watch(record);
     else if (study_) study_->Watch(record);
     else forge_->Watch(record);
+}
+
+const std::vector<BoardNote>& Puzzle::Notes() const {
+    return capture_ ? capture_->notes() : study_ ? study_->notes() : forge_->notes();
+}
+
+// [Letto] 0x00116498 e i suoi chiamanti: la fascia (100 punti d'altezza) scorre e svanisce nella seconda metà. Le
+// linee lunghe partono 20 punti sopra le gemme e salgono di altri 20 in 2 s; le altre vanno da (512, 384) a (512, 512).
+void Puzzle::Announce(const BoardNote& note) {
+    switch (note.kind) {
+        case BoardNote::Kind::LongLine: {
+            const float x = 312 + (static_cast<float>(note.x) + 0.5f) * 50;
+            const float y = 196 + (static_cast<float>(note.y) - 0.5f) * 50;
+            banners_.push_back({note.length >= 5 ? 200.0f : 100.0f, x, y - 20, x, y - 40, 0, 2});
+            Sound("snd_extraturn");
+            break;
+        }
+        case BoardNote::Kind::HeroicEffort:
+            banners_.push_back({400, 512, 384, 512, 512, 0, 2});
+            Sound("snd_heroiceffort");
+            Sound("snd_voice_heroiceffort");
+            break;
+        case BoardNote::Kind::Category:
+            banners_.push_back({300, 512, 384, 512, 512, 0, 5});
+            Sound("snd_spellcategory");
+            break;
+        case BoardNote::Kind::Hammer:
+            banners_.push_back({300, 512, 384, 512, 512, 0, 5});
+            Sound("snd_damage");
+            break;
+    }
 }
 
 std::unique_ptr<cPuzzleMenu> Puzzle::Menu(Finished finished) {
@@ -122,6 +154,7 @@ void Puzzle::Show(const Frame& frame) {
         return;
     }
     if (frame.step == BoardStep::Swapped) {
+        cascade_ = 0;
         // Le celle scambiate sono quelle che differiscono dal tabellone mostrato.
         std::pair<int, int> cells[2];
         int found = 0;
@@ -159,6 +192,9 @@ void Puzzle::Show(const Frame& frame) {
             }
         }
         if (study_) Gains(frame);
+        for (const BoardNote& note : frame.notes) Announce(note);
+        // [Letto] 0x001ab6d8: dalla seconda cascata un suono per ognuna.
+        if (++cascade_ >= 2) Sound("snd_cascade" + std::to_string(std::min(cascade_ - 1, 6)));
         wait_ = 0.3;
     }
     if (frame.step == BoardStep::Fallen) {
@@ -186,6 +222,8 @@ void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
     effects_->Update(seconds);
     for (Floating& text : floating_) text.age += seconds;
     std::erase_if(floating_, [](const Floating& text) { return text.age > 2.6; });
+    for (Banner& banner : banners_) banner.age += seconds;
+    std::erase_if(banners_, [](const Banner& banner) { return banner.age > banner.life; });
     for (const GemEvent& event : movements_.Update(static_cast<float>(seconds))) {
         // [Letto] 0x001a73b0: un tonfo a caso, non più di uno ogni 50 ms.
         if (event.kind == GemEventKind::Landed && landing_ <= 0) {
@@ -197,6 +235,16 @@ void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
     if (movements_.Busy()) return;
     if (wait_ > 0) {
         wait_ -= seconds;
+        return;
+    }
+    // Senza più mosse compare «Game Over», poi l'esito ([Ipotesi] l'attesa di 2,5 s).
+    const bool lost = study_ ? study_->Over() && !study_->Learned()
+                      : forge_ ? forge_->Over() && !forge_->Forged()
+                               : capture_->Over() && !capture_->Captured();
+    if (frames_.empty() && lost && !ended_ && !capture_) {
+        ended_ = true;
+        banners_.push_back({0, 512, 384, 512, 512, 0, 5});
+        wait_ = 2.5;
         return;
     }
     if (!frames_.empty()) {
@@ -240,7 +288,22 @@ void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMe
             graphics.Text("font_system",
                           std::to_string(shown_progress_[i]) + " / " + std::to_string(study_->targets()[i]), 890, kRows[i],
                           kTextCenter);
+            // [Letto] 0x00154a98: l'obiettivo completato ha la spunta (icon_done0..4).
+            if (shown_progress_[i] >= study_->targets()[i]) {
+                graphics.Draw(DrawImage{"img_button_act", 940, 370 + 72 * static_cast<int>(i), 32, 32});
+            }
         }
+    }
+}
+
+void Puzzle::DrawBanners(Graphics& graphics) const {
+    // [Letto] i fogli delle fasce: studio e forgia ne hanno uno proprio.
+    const char* sheet = study_ ? "English/Messages_Spell.png" : "English/Messages_Item.png";
+    for (const Banner& banner : banners_) {
+        const float life = static_cast<float>(banner.age / banner.life);
+        const float x = banner.x1 + (banner.x2 - banner.x1) * life, y = banner.y1 + (banner.y2 - banner.y1) * life;
+        graphics.Sheet(sheet, {0, banner.row, 512, 100}, {x - 256, y - 50, 512, 100}, false,
+                       life > 0.5f ? std::max(0.0f, 2 - 2 * life) : 1.0f);
     }
 }
 
