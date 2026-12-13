@@ -586,13 +586,14 @@ bool Campaign::Key(const std::string& key) {
         }
         return true;
     }
+    // [Verificato in gioco dall'utente] il cerchio (`y`) chiude il menu del luogo, come il triangolo (`b`).
     if (auto* popup = dynamic_cast<cCampaignPopupMenu*>(top)) {
         const int count = static_cast<int>(popup->Entries().size());
         if (count == 0) return true;
         if (key == "up") popup_choice_ = (popup_choice_ + count - 1) % count;
         if (key == "down") popup_choice_ = (popup_choice_ + 1) % count;
-        if (key == "a" || key == "b") {
-            const int chosen = key == "b" ? count - 1 : popup_choice_;
+        if (key == "a" || key == "b" || key == "y") {
+            const int chosen = key == "a" ? popup_choice_ : count - 1;
             popup_choice_ = 0;
             stack_.Run([chosen](cSageMenu& menu) { menu.OnCommand(chosen); });
         }

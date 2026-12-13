@@ -55,7 +55,14 @@ void cGameMenu::Cast(int slot) {
     }
 }
 
+// [Letto] 0x00112970: con una gemma scelta o con una lista aperta, Annulla, L1 e R1 tornano al tabellone (anche il
+// tasto della lista opposta); in Gem anche la conferma, e nella scelta del bersaglio ogni tasto diverso da essa.
 void cGameMenu::Button(Pad button) {
+    const bool shoulder = button == Pad::HeroSpells || button == Pad::EnemySpells;
+    if (shoulder && mode_ != Mode::Grid) {
+        mode_ = Mode::Grid;
+        return;
+    }
     switch (button) {
         case Pad::Pause: Stack().Open(std::make_unique<cPauseMenu>()); break;
         case Pad::Help: help_ = !help_; break;
