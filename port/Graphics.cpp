@@ -214,14 +214,18 @@ void Graphics::Fill(const SDL_FRect& area, SDL_Color colour) {
     SDL_RenderFillRect(renderer_, &area);
 }
 
-void Graphics::Line(float x1, float y1, float x2, float y2, SDL_Color colour) {
+void Graphics::Line(float x1, float y1, float x2, float y2, SDL_Color colour, float width) {
+    const float length = std::hypot(x2 - x1, y2 - y1);
+    if (length <= 0) return;
+    const float nx = (y1 - y2) / length * width / 2, ny = (x2 - x1) / length * width / 2;
+    const SDL_FColor tint{colour.r / 255.0f, colour.g / 255.0f, colour.b / 255.0f, colour.a / 255.0f};
+    const SDL_Vertex corners[4] = {{{x1 + nx, y1 + ny}, tint, {}},
+                                   {{x2 + nx, y2 + ny}, tint, {}},
+                                   {{x2 - nx, y2 - ny}, tint, {}},
+                                   {{x1 - nx, y1 - ny}, tint, {}}};
+    const int order[6] = {0, 1, 2, 0, 2, 3};
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, colour.a);
-    const bool flat = std::abs(x2 - x1) > std::abs(y2 - y1);
-    for (int offset = -1; offset <= 1; ++offset) {
-        const float dx = flat ? 0.0f : static_cast<float>(offset), dy = flat ? static_cast<float>(offset) : 0.0f;
-        SDL_RenderLine(renderer_, x1 + dx, y1 + dy, x2 + dx, y2 + dy);
-    }
+    SDL_RenderGeometry(renderer_, nullptr, corners, 4, order, 6);
 }
 
 void Graphics::Frame(const SDL_FRect& area, SDL_Color colour) {

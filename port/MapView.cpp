@@ -1,0 +1,387 @@
+#include "MapView.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "BinaryXml.hpp"
+#include "QuestWorld.hpp"
+
+namespace wargstone::port {
+
+namespace {
+
+const char* const kSites = "Assets/Graphics/Sites.png";
+// [Letta] 0x00134050 e 0x00133550: il cursore resta a questi margini dallo schermo, la mappa a questi limiti.
+constexpr float kLeft = 60, kRight = 964, kTop = 50, kBottom = 708;
+constexpr float kCameraMinX = 103, kCameraMaxX = 1022, kCameraMinY = -116, kCameraMaxY = 1278;
+constexpr float kUnit = 50;    // punti al secondo per unità di spinta (sei per la croce)
+constexpr float kSnap = 600;   // 12 punti a fotogramma
+constexpr float kBig = 1e6f;   // le particelle della mappa sono in punti mappa: nessun pavimento
+
+std::string Slashes(std::string path) {
+    std::replace(path.begin(), path.end(), '\\', '/');
+    return path;
+}
+
+std::optional<XmlElement> Read(const std::filesystem::path& file) { return LoadBinaryXml(file.string()); }
+
+const XmlElement* Root(const std::optional<XmlElement>& document) {
+    return document && !document->children.empty() ? &document->children.front() : nullptr;
+}
+
+std::vector<std::filesystem::path> Files(const std::filesystem::path& folder) {
+    std::vector<std::filesystem::path> files;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+        if (entry.path().extension() == ".xml") files.push_back(entry.path());
+    }
+    return files;
+}
+
+std::string Code(const std::uint8_t* bytes) { return std::string(bytes, bytes + 4); }
+
+}  // namespace
+
+MapView::MapView(const std::filesystem::path& data)
+    : assets_(data / "pak/Assets"),
+      particles_([this](float low, float high) { return std::uniform_real_distribution<float>(low, high)(random_); },
+                 kBig) {
+    particles_.LoadDirectory((assets_ / "Particles").string());
+    for (const auto& file : Files(assets_ / "Sprites")) {
+        const auto document = Read(file);
+        if (!document) continue;
+        if (auto sprite = LoadSprite(*document)) sprites_.emplace(sprite->id, *sprite);
+    }
+    for (const auto& file : Files(assets_ / "Cities")) {
+        const auto document = Read(file);
+        const XmlElement* root = Root(document);
+        if (!root) continue;
+        if (root->name == "City") {
+            const XmlElement* graphics = root->Child("Graphics");
+            city_types_[root->Attribute("id")] = graphics ? std::atoi(graphics->Attribute("type").c_str()) : 0;
+            if (graphics) pictures_[root->Attribute("id")] = std::atoi(graphics->Attribute("icon").c_str());
+        } else if (root->name == "Waypoints") {
+            for (const XmlElement& point : root->children) {
+                waypoint_types_[point.Attribute("id")] = std::atoi(point.Attribute("type").c_str());
+                pictures_[point.Attribute("id")] = std::atoi(point.Attribute("icon").c_str());
+            }
+        }
+    }
+    for (const auto& file : Files(assets_ / "Ruins")) {
+        const auto document = Read(file);
+        const XmlElement* root = Root(document);
+        if (!root) continue;
+        const XmlElement* graphics = root->Child("Graphics");
+        ruin_icons_[root->Attribute("id")] = graphics ? std::atoi(graphics->Attribute("icon").c_str()) : 0;
+        pictures_[root->Attribute("id")] = ruin_icons_[root->Attribute("id")];
+    }
+    for (const auto& file : Files(assets_ / "Professions")) {
+        const auto document = Read(file);
+        const XmlElement* root = Root(document);
+        const XmlElement* portraits = root ? root->Child("Portraits") : nullptr;
+        if (!portraits) continue;
+        for (const XmlElement& portrait : portraits->children) {
+            hero_sprites_[root->Attribute("id")].push_back(portrait.Attribute("sprite"));
+        }
+    }
+    for (const auto& file : Files(assets_ / "Encounters")) {
+        const auto document = Read(file);
+        const XmlElement* root = Root(document);
+        if (!root) continue;
+        const XmlElement* sprite = root->Child("Sprite");
+        const XmlElement* road = root->Child("Location");
+        if (!sprite || !road) continue;
+        encounter_sprites_[root->Attribute("id")] = sprite->Attribute("id");
+        encounter_roads_[root->Attribute("id")] = {road->Attribute("start"), road->Attribute("end")};
+    }
+}
+
+std::string MapView::MonsterSprite(const std::string& monster) {
+    const auto [found, added] = monster_sprites_.try_emplace(monster);
+    if (added) {
+        const auto document = Read(assets_ / "Monsters" / (monster + ".xml"));
+        const XmlElement* root = Root(document);
+        if (const XmlElement* sprite = root ? root->Child("Sprite") : nullptr) found->second = sprite->Attribute("id");
+    }
+    return found->second;
+}
+
+void MapView::Open(const WorldMap& map, const std::string& place) {
+    const auto found = map.places.find(place);
+    if (found == map.places.end()) return;
+    cursor_x_ = static_cast<float>(found->second.x);
+    cursor_y_ = static_cast<float>(found->second.y);
+    camera_x_ = cursor_x_ - 512;
+    camera_y_ = cursor_y_ - 384;
+    ClampCamera();
+}
+
+void MapView::ClampCamera() {
+    camera_x_ = std::clamp(camera_x_, kCameraMinX, kCameraMaxX);
+    camera_y_ = std::clamp(camera_y_, kCameraMinY, kCameraMaxY);
+}
+
+void MapView::Follow(float x, float y) {
+    camera_x_ = std::clamp(camera_x_, x - 724, x - 300);
+    camera_y_ = std::clamp(camera_y_, y - 518, y - 250);
+    ClampCamera();
+}
+
+MapView::CityLook MapView::Look(const SaveHero& hero, const WorldMap& map, const std::string& code) const {
+    CityLook look;
+    for (const SaveBytes<12>& entry : hero.places) {
+        if (Code(entry.data()) != code) continue;
+        look.state = entry[5] != 0 ? 4 : entry[4] != 0 ? 3 : 2;
+        look.castle = entry[6] == 1;
+    }
+    if (hero.level < map.places.at(code).level) look.state = 1;
+    return look;
+}
+
+// [Letta] vf03 di cFeatureCity (0x001d9c00), cFeatureRuin (0x001db350) e cFeatureWaypoint (0x001db868).
+SDL_FRect MapView::Area(const SaveHero& hero, const WorldMap& map, const std::string& code) const {
+    const MapPlace& place = map.places.at(code);
+    const float x = static_cast<float>(place.x), y = static_cast<float>(place.y);
+    if (place.kind == PlaceKind::City) {
+        if (Look(hero, map, code).castle) return {x - 49, y - 69, 100, 100};
+        return {x - 31, y - 46, 64, 64};
+    }
+    if (place.kind == PlaceKind::Ruin) return {x - 32, y - 45, 64, 64};
+    return {x - 14, y - 23, 28, 28};
+}
+
+std::string MapView::Hovered(const SaveHero& hero, const WorldMap& map) const {
+    std::string best;
+    float nearest = 1e12f;
+    for (const auto& [code, place] : map.places) {
+        if (!PlaceVisible(hero, map, code)) continue;
+        const SDL_FRect area = Area(hero, map, code);
+        if (cursor_x_ < area.x || cursor_y_ < area.y || cursor_x_ >= area.x + area.w || cursor_y_ >= area.y + area.h) {
+            continue;
+        }
+        const float dx = cursor_x_ - static_cast<float>(place.x), dy = cursor_y_ - static_cast<float>(place.y);
+        if (dx * dx + dy * dy < nearest) best = code, nearest = dx * dx + dy * dy;
+    }
+    return best;
+}
+
+// [Letta] 0x00134050: con una spinta il cursore si muove e ai margini trascina la mappa; senza, va sul luogo più
+// vicino fra quelli a schermo (0x00171628).
+void MapView::Steer(double seconds, float x, float y, const SaveHero& hero, const WorldMap& map) {
+    const float dt = static_cast<float>(seconds);
+    if (x != 0 || y != 0) {
+        cursor_x_ += x * kUnit * dt;
+        cursor_y_ += y * kUnit * dt;
+        camera_x_ += std::min(0.0f, cursor_x_ - camera_x_ - kLeft) + std::max(0.0f, cursor_x_ - camera_x_ - kRight);
+        camera_y_ += std::min(0.0f, cursor_y_ - camera_y_ - kTop) + std::max(0.0f, cursor_y_ - camera_y_ - kBottom);
+        ClampCamera();
+    } else {
+        const MapPlace* target = nullptr;
+        float nearest = 1e12f;
+        for (const auto& [code, place] : map.places) {
+            const float sx = static_cast<float>(place.x) - camera_x_, sy = static_cast<float>(place.y) - camera_y_;
+            if (sx < kLeft || sx > kRight || sy < kTop || sy > kBottom || !PlaceVisible(hero, map, code)) continue;
+            const float dx = static_cast<float>(place.x) - cursor_x_, dy = static_cast<float>(place.y) - cursor_y_;
+            if (dx * dx + dy * dy < nearest) target = &place, nearest = dx * dx + dy * dy;
+        }
+        if (target) {
+            const float step = kSnap * dt;
+            cursor_x_ += std::clamp(static_cast<float>(target->x) - cursor_x_, -step, step);
+            cursor_y_ += std::clamp(static_cast<float>(target->y) - cursor_y_, -step, step);
+        }
+    }
+    cursor_x_ = std::clamp(cursor_x_, camera_x_ + kLeft, camera_x_ + kRight);
+    cursor_y_ = std::clamp(cursor_y_, camera_y_ + kTop, camera_y_ + kBottom);
+}
+
+// Il fumo e le scintille dei luoghi ([Letti] 0x001d9550, 0x001db108, 0x001db5e8).
+void MapView::Advance(double seconds, const SaveHero& hero, const WorldMap& map, const MapMarks& marks) {
+    time_ += seconds;
+    const int now = static_cast<int>(time_ * 1000);
+    std::set<std::string> wanted;
+    const auto light = [&](const std::string& key, const char* name, int x, int y) {
+        wanted.insert(key);
+        if (!emitters_.count(key)) emitters_[key] = particles_.Create(name, x, y, now);
+    };
+    for (const auto& [code, place] : map.places) {
+        if (!PlaceVisible(hero, map, code)) continue;
+        if (place.kind == PlaceKind::City) {
+            if (Look(hero, map, code).state == 4) {
+                light(code + "s0", "SmallSmoke", place.x + 10, place.y - 15);
+                light(code + "f0", "SmallFire", place.x + 10, place.y - 5);
+                light(code + "s1", "SmallSmoke", place.x - 10, place.y - 30);
+                light(code + "f1", "SmallFire", place.x - 10, place.y - 20);
+            }
+            if (marks.targets.count(code)) light(code + "q", "RuinSparkle1", place.x, place.y);
+        } else if (place.kind == PlaceKind::Ruin) {
+            const bool done = std::any_of(hero.more_ruins.begin(), hero.more_ruins.end(),
+                                          [&code](const auto& entry) { return Code(entry.data()) == code; });
+            if (done) light(code + "d", "SmallSmoke", place.x, place.y);
+            else if (marks.targets.count(code)) light(code + "q", "RuinSparkle0", place.x, place.y);
+        } else if (marks.targets.count(code)) {
+            light(code + "q", "RuinSparkle0", place.x, place.y);
+        }
+    }
+    std::erase_if(emitters_, [&](const auto& emitter) {
+        if (wanted.count(emitter.first)) return false;
+        particles_.Stop(emitter.second);
+        return true;
+    });
+    particles_.Update(now);
+}
+
+void MapView::Figure(Graphics& graphics, const std::string& id, SpriteAnimationType type, float x, float y,
+                     float angle) {
+    const auto sprite = sprites_.find(id);
+    const cSpriteAnimation* animation = sprite == sprites_.end() ? nullptr : sprite->second.Find(type);
+    if (!animation) return;
+    const SpriteQuad quad = SpriteQuadAt(*animation, angle, static_cast<int>(time_ * 1000));
+    graphics.Sheet(Slashes(sprite->second.file),
+                   {static_cast<float>(quad.source_x), static_cast<float>(quad.source_y),
+                    static_cast<float>(quad.source_w), static_cast<float>(quad.source_h)},
+                   {x + static_cast<float>(quad.off_x), y + static_cast<float>(quad.off_y),
+                    static_cast<float>(quad.width), static_cast<float>(quad.height)});
+}
+
+void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map, const MapMarks& marks,
+                   const Walker& walker, const std::vector<std::string>& route, bool travelling,
+                   const std::string& hovered, const std::function<std::string(const std::string&)>& name) {
+    const float cx = std::floor(camera_x_), cy = std::floor(camera_y_);
+    const int ms = static_cast<int>(time_ * 1000);
+    for (int row = 0; row < 4; ++row) {
+        for (int column = 0; column < 4; ++column) {
+            const SDL_FRect tile{column * 512 - cx, row * 512 - cy, 512, 512};
+            if (tile.x >= 1024 || tile.y >= 768 || tile.x + 512 <= 0 || tile.y + 512 <= 0) continue;
+            graphics.Cover("Assets/Graphics/Map" + std::to_string(row) + std::to_string(column) + ".jpg", tile);
+        }
+    }
+
+    // [Letta] 0x001daf60: nere e sottili; il percorso indicato spesso, in viaggio rosso ([Ipotesi] quale stato).
+    const auto road = [&](const std::string& from, const std::string& to, SDL_Color colour, float width) {
+        const MapPlace &a = map.places.at(from), &b = map.places.at(to);
+        graphics.Line(a.x - cx, a.y - cy, b.x - cx, b.y - cy, colour, width);
+    };
+    for (const auto& [from, to] : map.roads) {
+        if (PlaceVisible(hero, map, from) && PlaceVisible(hero, map, to)) road(from, to, {0, 0, 0, 255}, 1.6f);
+    }
+    for (std::size_t i = 0; i + 1 < route.size(); ++i) {
+        road(route[i], route[i + 1], travelling ? SDL_Color{255, 0, 0, 255} : SDL_Color{0, 0, 0, 255}, 2.6f);
+    }
+
+    const auto piece = [&](float sx, float sy, float w, float h, float x, float y) {
+        graphics.Sheet(kSites, {sx, sy, w, h}, {x - cx, y - cy, w, h});
+    };
+    // Il nome, centrato e tenuto ad almeno 60 punti dai bordi della mappa.
+    const auto label = [&](const char* font, const std::string& code, float x, float y) {
+        const std::string text = name(code);
+        const float half = static_cast<float>(graphics.Width(font, text) / 2);
+        x = std::clamp(x, half + 60, 2048 - 60 - half);
+        graphics.Text(font, text, static_cast<int>(x - cx), static_cast<int>(y - cy), kTextCenter);
+    };
+
+    for (const auto& [code, place] : map.places) {
+        if (!PlaceVisible(hero, map, code)) continue;
+        const float x = static_cast<float>(place.x), y = static_cast<float>(place.y);
+        const SDL_FRect area = Area(hero, map, code);
+        if (area.x - cx > 1224 || area.y - cy > 968 || area.x - cx < -200 || area.y - cy < -200) continue;
+        if (place.kind == PlaceKind::City) {
+            // [Letta] 0x001d9c50; la bandiera cambia fotogramma ogni 150 ms.
+            const CityLook look = Look(hero, map, code);
+            const float flag = static_cast<float>((ms / 150) % 4);
+            const float line = 100 + 64.0f * static_cast<float>(city_types_[code]);
+            float drop = 0;
+            if (look.castle) {
+                if (look.state == 2) piece(0, 0, 100, 100, area.x, area.y);
+                if (look.state == 3) piece(100 + 100 * flag, 0, 100, 100, area.x, area.y);
+                if (look.state == 2 || look.state == 3) drop = 20;
+            } else {
+                const float column = look.state == 1 ? 0 : look.state == 2 ? 64 : look.state == 3 ? 128 + 64 * flag : 384;
+                piece(column, look.state == 4 ? 100 : line, 64, 64, area.x, area.y);
+                drop = 12;
+            }
+            label("font_quest_large", code, x, y + drop + (code == hero.location ? 12 : 0));
+        } else if (place.kind == PlaceKind::Ruin) {
+            const int icon = ruin_icons_[code];
+            const bool done = std::any_of(hero.more_ruins.begin(), hero.more_ruins.end(),
+                                          [&](const auto& entry) { return Code(entry.data()) == code; });
+            piece((icon % 4) * 128.0f + (done ? 64 : 0), (icon / 4) * 64.0f + 228, 64, 64, area.x, area.y);
+            label("font_quest_medium", code, x, y - 50);
+        } else {
+            // [Letta] 0x001db890: la bandierina ha quattro fotogrammi di 140 ms.
+            const int frame = (ms / 140) % 4;
+            piece(static_cast<float>(waypoint_types_[code] * 112 + frame * 28), 484, 28, 28, area.x, area.y);
+            if (code == hovered) label("font_quest_small", code, x, y + (code == hero.location ? 24 : 12));
+        }
+    }
+
+    // [Letta] 0x001da2b0: il mostro a metà della sua strada, con l'animazione `wait` (che pulsa).
+    for (const auto& entry : hero.encounters) {
+        const std::string code(entry.begin(), entry.begin() + 4);
+        const auto ends = encounter_roads_.find(code);
+        if (ends == encounter_roads_.end()) continue;
+        const auto a = map.places.find(ends->second.first), b = map.places.find(ends->second.second);
+        if (a == map.places.end() || b == map.places.end()) continue;
+        Figure(graphics, encounter_sprites_[code], SpriteAnimationType::Wait,
+               static_cast<float>((a->second.x + b->second.x) / 2) - cx,
+               static_cast<float>((a->second.y + b->second.y) / 2) - cy, 3.14159265f);
+    }
+
+    // [Letta] 0x001da518: prima la cavalcatura, poi l'eroe in sella.
+    const auto figures = hero_sprites_.find(hero.profession);
+    if (figures != hero_sprites_.end() && !figures->second.empty()) {
+        const std::size_t variant = static_cast<std::size_t>(std::max(0, static_cast<int>(hero.portrait_variant)));
+        const std::string& figure = figures->second[variant < figures->second.size() ? variant : 0];
+        const bool mounted = hero.mount >= 0 && hero.mount < static_cast<int>(hero.mounts.size());
+        if (mounted) {
+            Figure(graphics, MonsterSprite(hero.mounts[static_cast<std::size_t>(hero.mount)].code),
+                   SpriteAnimationType::Walk, walker.x - cx, walker.y - cy, walker.angle);
+        }
+        Figure(graphics, figure, mounted ? SpriteAnimationType::Ride : SpriteAnimationType::Walk, walker.x - cx,
+               walker.y - cy, walker.angle);
+    }
+
+    // [Letta] 0x001d9550: i segnali oscillano di 20 punti, uno ogni 25 ms.
+    const int step = (ms / 25) % 40;
+    const float bob = static_cast<float>(step <= 20 ? step : 40 - step);
+    for (const auto& [code, marker] : marks.cities) {
+        if (marker == MapMarker::None || !PlaceVisible(hero, map, code)) continue;
+        const MapPlace& place = map.places.at(code);
+        const CityLook look = Look(hero, map, code);
+        const float lift = look.castle ? (look.state == 2 || look.state == 3 ? bob - 80 : 0) : bob - 70;
+        const float x = static_cast<float>(place.x - 6), y = static_cast<float>(place.y) + lift;
+        switch (marker) {
+            case MapMarker::Main: piece(448, 100, 16, 32, x, y); break;
+            case MapMarker::Side: piece(468, 100, 16, 32, x, y); break;
+            case MapMarker::Again: piece(488, 100, 12, 24, x, y); break;
+            case MapMarker::Locked: piece(468, 135, 16, 32, x, y); break;
+            case MapMarker::Rumor: piece(448, 135, 18, 28, x, y); break;
+            case MapMarker::None: break;
+        }
+    }
+
+    for (const ParticleQuad& quad : particles_.Quads()) {
+        const float x = quad.x - cx, y = quad.y - cy;
+        if (x < -64 || y < -64 || x > 1088 || y > 832) continue;
+        graphics.Glow("Assets/Particles/" + quad.definition->texture, {x - quad.side / 2, y - quad.side / 2, quad.side, quad.side},
+                      quad.color, quad.definition->additive);
+    }
+}
+
+// [Letta] fine di 0x001366b0: cella 85x106 di Cities.jpg, disegnata 102x130 in (x-8, y-8). L'indice è l'attributo
+// `icon` di città, rovine e nodi ([Verificato in memoria] per rovine e nodi).
+void MapView::DrawPicture(Graphics& graphics, const std::string& code, float x, float y) const {
+    const auto found = pictures_.find(code);
+    if (found == pictures_.end()) return;
+    graphics.Sheet("Assets/Graphics/Cities.jpg",
+                   {static_cast<float>(found->second % 6 * 85), static_cast<float>(found->second / 6 * 106), 85, 106},
+                   {x - 8, y - 8, 102, 130});
+}
+
+// [Letta] `img_gpcursor`: otto fotogrammi di 125 ms, 64x64.
+void MapView::DrawCursor(Graphics& graphics) const {
+    const std::string frame = "img_gpcursor" + std::to_string((static_cast<int>(time_ * 1000) / 125) % 8);
+    graphics.Draw(DrawImage{frame, static_cast<int>(cursor_x_ - std::floor(camera_x_)) - 32,
+                            static_cast<int>(cursor_y_ - std::floor(camera_y_)) - 32, 64, 64});
+}
+
+}  // namespace wargstone::port

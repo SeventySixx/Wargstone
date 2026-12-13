@@ -215,6 +215,33 @@ std::string KeyName(SDL_Keycode key) {
     }
 }
 
+// [Letta] 0x00134050: la leva analogica (in millesimi) in unità di spinta; la croce ne vale sei.
+float StickUnits(Sint16 axis) {
+    const int value = axis * 1000 / 32767;
+    static constexpr int kSteps[] = {250, 350, 450, 550, 650, 800};
+    static constexpr int kUnits[] = {1, 2, 3, 5, 6, 7};
+    int units = 0;
+    for (int i = 0; i < 6; ++i) {
+        if (std::abs(value) > kSteps[i]) units = kUnits[i];
+    }
+    return static_cast<float>(value < 0 ? -units : units);
+}
+
+// La spinta tenuta ora su tastiera e pad.
+SDL_FPoint HeldDirection(const std::vector<SDL_Gamepad*>& pads) {
+    const bool* keys = SDL_GetKeyboardState(nullptr);
+    SDL_FPoint push{6.0f * (keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT]),
+                    6.0f * (keys[SDL_SCANCODE_DOWN] - keys[SDL_SCANCODE_UP])};
+    for (SDL_Gamepad* pad : pads) {
+        const auto held = [pad](SDL_GamepadButton button) { return SDL_GetGamepadButton(pad, button) ? 6.0f : 0.0f; };
+        push.x += held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - held(SDL_GAMEPAD_BUTTON_DPAD_LEFT) +
+                  StickUnits(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX));
+        push.y += held(SDL_GAMEPAD_BUTTON_DPAD_DOWN) - held(SDL_GAMEPAD_BUTTON_DPAD_UP) +
+                  StickUnits(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY));
+    }
+    return push;
+}
+
 std::string ButtonName(SDL_GamepadButton button) {
     switch (button) {
         case SDL_GAMEPAD_BUTTON_DPAD_UP: return "up";
@@ -973,6 +1000,21 @@ int main(int argc, char** argv) {
                         hints = true;
                         continue;
                     }
+                    if (key.rfind("tap:", 0) == 0) {  // il tasto senza aspettare: per fotografare il cammino
+                        handle(key.substr(4));
+                        for (int i = 0; i < 25; ++i) update(0.02);
+                        continue;
+                    }
+                    if (key.rfind("steer:", 0) == 0) {
+                        // `steer:X:Y:S`: la spinta (X, Y) tenuta per S secondi, poi rilasciata.
+                        float x = 0, y = 0, seconds = 0;
+                        if (std::sscanf(key.c_str() + 6, "%f:%f:%f", &x, &y, &seconds) == 3) {
+                            campaign.Steer(x, y);
+                            for (int i = static_cast<int>(seconds / 0.02f); i > 0; --i) update(0.02);
+                            campaign.Steer(0, 0);
+                        }
+                        continue;
+                    }
                     if (key.rfind("goto:", 0) == 0) {
                         campaign.Teleport(key.substr(5));
                         continue;
@@ -1018,8 +1060,11 @@ int main(int argc, char** argv) {
                 SDL_DestroySurface(pixels);
                 running = false;
             }
+            std::vector<SDL_Gamepad*> pads;
             Uint64 last = SDL_GetTicks();
             while (running) {
+                const SDL_FPoint push = HeldDirection(pads);
+                campaign.Steer(push.x, push.y);
                 const Uint64 now = SDL_GetTicks();
                 update(static_cast<double>(std::min<Uint64>(now - last, 50)) / 1000.0);
                 hear(static_cast<double>(now - last) / 1000.0);
@@ -1047,7 +1092,14 @@ int main(int argc, char** argv) {
                         continue;
                     }
                     if (event.type == SDL_EVENT_KEY_DOWN) handle(KeyName(event.key.key));
-                    if (event.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(event.gdevice.which);
+                    if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+                        if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which)) pads.push_back(pad);
+                    }
+                    if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+                        SDL_Gamepad* gone = SDL_GetGamepadFromID(event.gdevice.which);
+                        std::erase(pads, gone);
+                        SDL_CloseGamepad(gone);
+                    }
                     if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                         handle(ButtonName(static_cast<SDL_GamepadButton>(event.gbutton.button)));
                     }
