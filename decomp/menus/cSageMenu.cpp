@@ -120,6 +120,11 @@ bool cMenuStack::Press(const std::string& widget) {
     const Widget* found = menu->layout_.Find(widget);
     if (!found || !found->visible || !found->enabled) return false;
     const int id = found->id;
+    // [Letto] i file dei menu: <Sound name="asset_buttsound" pressed="snd_buttdown" released="snd_buttup"/>.
+    if (!found->Attribute("sound").empty()) {
+        Sound("snd_buttdown");
+        Sound("snd_buttup");
+    }
     ++depth_;
     menu->OnCommand(id);
     --depth_;

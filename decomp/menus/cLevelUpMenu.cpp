@@ -20,6 +20,16 @@ void Keep(SaveHero& hero, const HeroProgress& progress) {
 void cLevelUpMenu::OnOpen() {
     SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
     start_ = hero.skills;
+    // [Letto] cLevelUpMenu::vf19: se il nuovo livello dà un incantesimo lo annuncia la voce.
+    const auto profession = Game().professions.find(hero.profession);
+    if (hero.unknown_1a4 == 0 && profession != Game().professions.end()) {
+        for (const auto& spell : profession->second.spells) {
+            if (spell.first == hero.level) {
+                Stack().Sound("snd_voice_newspell");
+                break;
+            }
+        }
+    }
     hero.unknown_1a4 = 1;
     SetText("str_name", Utf8(hero.name));
     Show("butt_done", false);
@@ -47,12 +57,16 @@ void cLevelUpMenu::OnCommand(int id) {
     const ProfessionData& profession = Game().professions.at(hero.profession);
     if (id >= 50 && id < 57) {
         HeroProgress progress = hero.Progress();
-        if (RaiseSkill(progress, profession, id - 50)) Keep(hero, progress);
+        if (RaiseSkill(progress, profession, id - 50)) {
+            Keep(hero, progress);
+            Stack().Sound("snd_buttup");  // [Letto] cLevelUpMenu::vf23
+        }
         Refresh();
     } else if (id >= 60 && id < 67) {
         const auto skill = static_cast<std::size_t>(id - 60);
         if (hero.skills[skill] > start_[skill]) {
             --hero.skills[skill];
+            Stack().Sound("snd_buttup");
             hero.skill_points = static_cast<std::int16_t>(hero.skill_points + profession.skill_cost[skill]);
         }
         Refresh();
@@ -95,6 +109,7 @@ void cBuyStatsMenu::OnCommand(int id) {
         HeroProgress progress = hero.Progress();
         if (BuySkill(progress, Game().professions.at(hero.profession), id - 50)) {
             Keep(hero, progress);
+            Stack().Sound("snd_donategold");  // [Letto] cBuyStatsMenu::vf11
             Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
         }
         Refresh();

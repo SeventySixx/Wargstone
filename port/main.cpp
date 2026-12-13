@@ -602,6 +602,7 @@ int main(int argc, char** argv) {
             // Per le prove: SDL_AUDIO_DRIVER=dummy e SDL_LOGGING=app=debug mostrano che cosa suonerebbe.
             if ((shot.empty() || SDL_getenv("SDL_AUDIO_DRIVER")) && !audio.Open(data_folder)) SDL_Log("audio non disponibile: %s", SDL_GetError());
             // Musica secondo la situazione, con i volumi delle impostazioni.
+            bool credits = false;  // i titoli di coda erano già aperti
             const auto hear = [&](double seconds) {
                 audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume);
                 MusicSituation music;
@@ -618,6 +619,13 @@ int main(int argc, char** argv) {
                     music.battle = MusicBattle{session.battle->Boss(), session.battle->LifeFraction(0),
                                                session.battle->LifeFraction(1)};
                 }
+                // [Letto] cCreditsMenu::vf19: chiede il tema di conversazione, che senza interlocutori è il predefinito.
+                const bool rolling = dynamic_cast<cCreditsMenu*>(stack.Top()) != nullptr;
+                if (rolling && !credits) {
+                    audio.SetConversation({});
+                    audio.RequestMusic(MusicState::ConversationTheme);
+                }
+                credits = rolling;
                 audio.Update(music, seconds);
             };
             const auto close_all = [&] {
@@ -719,6 +727,8 @@ int main(int argc, char** argv) {
                 // «Riprova» (croce) o «Fatto» (triangolo).
                 cPuzzleMenu* shown = screen.get();
                 shown->OnOver([&, shown](bool won) {
+                    // [Letto] 0x00102a68, 0x0012c9c0, 0x00152e68: anche le prove chiedono il brano dell'esito.
+                    audio.RequestMusic(won ? MusicState::Victory : MusicState::Defeat);
                     audio.Play(won ? "snd_victory" : "snd_defeat");
                     audio.Play(won ? "snd_voice_victory" : "snd_voice_defeat");
                     const std::string fail = puzzle->capture() ? "[CAPTURE_FAIL]"
@@ -1100,7 +1110,10 @@ int main(int argc, char** argv) {
                 }
                 if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) {
                     // Durante le animazioni si può solo mettere in pausa.
+                    const bool aiming = game->mode() == cGameMenu::Mode::Target;
                     if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
+                    // [Letto] 0x00113a28: l'incantesimo chiede di scegliere un bersaglio.
+                    if (!aiming && game->mode() == cGameMenu::Mode::Target) audio.Play("snd_extrainput");
                 } else if (dynamic_cast<cPuzzleMenu*>(stack.Top()) && key == "start") {
                     stack.Open(std::make_unique<cPauseMenu>());  // [Verificato in gioco]
                 } else if (auto* game_of = dynamic_cast<cPuzzleMenu*>(stack.Top())) {
@@ -1114,16 +1127,29 @@ int main(int argc, char** argv) {
                 } else if (!session.battle && campaign.Key(key)) {
                 } else if ((key == "up" || key == "down") && stack.Top() &&
                            port::MoveInList(*stack.Top(), key == "up" ? -1 : 1)) {
+                    audio.Play("snd_buttup");
                 } else {
-                    if (key == "a") audio.Play("snd_buttdown");  // [Ipotesi] il suono dei pulsanti (asset_buttsound)
+                    // [Letto] vf23/vf24: scorrendo queste liste suona il rilascio di un pulsante.
+                    const std::string top_name = stack.Top() ? stack.Top()->Name() : std::string();
+                    if ((key == "up" || key == "down") &&
+                        (top_name == "LevelUpMenu" || top_name == "BuyStatsMenu" || top_name == "TavernMenu" ||
+                         top_name == "GetQuestMenu" || top_name == "HeroDetailsMenu")) {
+                        audio.Play("snd_buttup");
+                    }
                     Press(stack, key);
                 }
                 Track(stack, open);
                 serve();
             };
             // Fa avanzare la battaglia: passi da mostrare, mossa del mostro, schermata di fine.
+            double release = 0;  // il rilascio del pulsante suona un attimo dopo la pressione
             const auto update = [&](double seconds) {
                 if (!shot.empty()) hear(seconds);
+                for (const std::string& tag : stack.TakeSounds()) {
+                    if (tag == "snd_buttup") release = 0.1;
+                    else audio.Play(tag);
+                }
+                if (release > 0 && (release -= seconds) <= 0) audio.Play("snd_buttup");
                 monster_shown = stack.Top() && stack.Top()->Name() == "MonsterInfoMenu" ? monster_shown + seconds : 0;
                 if (!session.battle) {
                     // I giochi senza avversario: animazioni, poi l'eventuale chiusura.
@@ -1185,6 +1211,7 @@ int main(int argc, char** argv) {
                     };
                     if (session.battle->Duel()) {
                         // La sfida non cambia gli eroi.
+                        audio.RequestMusic(MusicState::Victory);  // [Letto] cVictoryMenu::vf19
                         audio.Play("snd_victory");
                         BattleSummary result = session.battle->DuelSummary();
                         add_score(result);

@@ -122,6 +122,8 @@ private:
     };
     void DrawCompanions(Graphics& graphics);
     void Record(BattleStep step);
+    int cascade_ = 0;
+    bool near_death_ = false;
     void Sound(const std::string& tag) const {
         if (sound_) sound_(tag);
     }

@@ -244,6 +244,7 @@ void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
     if (frames_.empty() && lost && !ended_ && !capture_) {
         ended_ = true;
         banners_.push_back({0, 512, 384, 512, 512, 0, 5});
+        Sound("snd_manadrain");  // [Letto] 0x001a9e78
         wait_ = 2.5;
         return;
     }

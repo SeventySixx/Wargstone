@@ -210,7 +210,14 @@ Journey::Step Journey::Next() {
     if (!turned_back_) {
         const bool mounted = hero.mount >= 0 && hero.mount < static_cast<std::int32_t>(hero.mounts.size());
         step.days = TravelDays(RoadDays(map_, from_, to), mounted, mount_speed_);
+        const auto pending = [&hero] {
+            long long sum = 0;
+            for (const SaveBytes<12>& e : hero.places) sum += e[8] | e[9] << 8;
+            return sum;
+        };
+        const long long owed = pending();
         step.revolt = AdvanceDays(hero, map_, step.days, host_.dice());
+        step.accrued = pending() > owed;
     }
     for (SaveBytes<12>& entry : hero.places) {  // [Letta] 0x0016bc20: la rendita si ritira passando
         const int pending = entry[8] | entry[9] << 8;

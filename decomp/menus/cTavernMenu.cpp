@@ -55,6 +55,7 @@ void cTavernMenu::OnCommand(int id) {
     if (id < 10 || id >= 10 + kRows || row >= rows_.size()) return;
     const Rumor& rumor = *rows_[row];
     if (!HearRumor(Game().heroes.at(static_cast<std::size_t>(hero_)), rumor)) return;
+    Stack().Sound("snd_buy");  // [Letto] cTavernMenu::vf11
     Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
     const std::string code = rumor.code;
     Refresh();
@@ -128,6 +129,7 @@ void cShopMenu::OnCommand(int id) {
                 SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
                 const bool done = buying_ ? Buy(hero, chosen, *Game().items) : Sell(hero, chosen);
                 if (!done) return;
+                Stack().Sound("snd_buy");  // [Letto] 0x0014bb80, 0x0014be30
                 Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
                 const int first = first_;
                 Stock();

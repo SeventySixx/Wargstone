@@ -152,6 +152,9 @@ public:
     bool Button(const std::string& button);
 
     void Ask(const MenuRequest& request) { requests_.push_back(request); }
+    // Suoni chiesti dalle schermate (tag del registro); li suona il programma.
+    void Sound(std::string tag) { sounds_.push_back(std::move(tag)); }
+    std::vector<std::string> TakeSounds() { return std::exchange(sounds_, {}); }
     std::vector<MenuRequest> TakeRequests();
     MenuGame& Game() { return game_; }
 
@@ -162,6 +165,7 @@ private:
     Loader loader_;
     std::vector<std::unique_ptr<cSageMenu>> menus_, closed_;
     std::vector<MenuRequest> requests_;
+    std::vector<std::string> sounds_;
     int depth_ = 0;
 };
 

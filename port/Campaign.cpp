@@ -315,6 +315,12 @@ void Campaign::Walk() {
     y1_ = static_cast<float>(to.y);
     Head();
     for (const std::string& code : ActiveQuests(Hero())) entered_.push_back(code);
+    // [Letto] 0x0018de18: rendita maturata e ribellione; 0x0016bc20: rendita raccolta.
+    if (program_.sound) {
+        if (step.accrued) program_.sound("snd_gold");
+        if (!step.revolt.empty()) program_.sound("snd_rebellion");
+        if (step.income > 0) program_.sound("snd_buy");
+    }
     if (before && !step.revolt.empty()) SDL_Log("ribellione a %s", step.revolt.c_str());
     if (!step.revolt.empty()) {
         stack_.Open(std::make_unique<cMessageMenu>("[CITY_" + step.revolt + "_NAME]", "[REBELLION]"));
@@ -503,6 +509,8 @@ void Campaign::Pump() {
         }
         if (quest_->ResumePart()) return;
         if (!quest_->error().empty()) SDL_Log("missione %s: %s", quest_code_.c_str(), quest_->error().c_str());
+        // [Letto] 0x00193908: la voce della missione compiuta.
+        if (quest_->completed() && program_.sound) program_.sound("snd_voice_questcomplete");
         StoreState(*quest_, quest_code_);
         quest_.reset();
         marked_ = false;
