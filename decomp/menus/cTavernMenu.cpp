@@ -114,6 +114,8 @@ void cShopMenu::OnSelect(int id, int index) {
 }
 
 void cShopMenu::OnCommand(int id) {
+    // La scritta «Compra oggetto» / «Vendi oggetto» (`gp_action`, ✕) vale per la riga scelta.
+    if (id == 30 && Focus().rfind("butt_buy", 0) == 0) id = 10 + std::stoi(Focus().substr(8));
     if (id == 0) {
         Close();
     } else if (id == 1) {

@@ -193,6 +193,12 @@ void CityScreens(const std::string& folder) {
     stack.Open(std::make_unique<cShopMenu>(0));
     auto* shop = dynamic_cast<cShopMenu*>(stack.Top());
     CHECK(shop->buying() && shop->Layout().Find("str_title")->text == "[BUYITEMS]");
+    if (!shop->Rows().empty()) {
+        // ✕ chiede conferma per la riga scelta.
+        stack.Press("gp_action");
+        CHECK(stack.Top()->Name() == "YesNoMenu");
+        stack.Press("gp_no");
+    }
     stack.Press("gp_mode");
     CHECK(!shop->buying() && shop->Layout().Find("str_noitems")->visible == shop->Rows().empty());
     stack.Press("gp_done");
