@@ -1,5 +1,7 @@
 #include "cLevelUpMenu.hpp"
 
+#include "cCityMenu.hpp"
+
 #include <string>
 
 namespace wargstone {
@@ -110,6 +112,7 @@ void cBuyStatsMenu::OnCommand(int id) {
         if (BuySkill(progress, Game().professions.at(hero.profession), id - 50)) {
             Keep(hero, progress);
             Stack().Sound("snd_donategold");  // [Letto] cBuyStatsMenu::vf11
+            if (auto* city = dynamic_cast<cCityMenu*>(Stack().Find("CityMenu"))) city->ShowGeneralHelp();
             Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
         }
         Refresh();

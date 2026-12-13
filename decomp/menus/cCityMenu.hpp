@@ -15,6 +15,7 @@ public:
     void OnCommand(int id) override;  // 0x001059c0
     void OnFocusMoved() override { Describe(); }
     void OnFocusBack() override;  // [Verificato in gioco] tornando da un'attività la scelta riparte dalla prima
+    void ShowGeneralHelp();       // la riga generica al posto di quella del pulsante scelto
 
 private:
     void Refresh();  // 0x001067d0, 0x00106680, 0x00106db8, 0x00106fb8

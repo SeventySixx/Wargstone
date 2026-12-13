@@ -17,6 +17,12 @@ const std::vector<const char*> kPictures[kBuildings] = {
 
 }  // namespace
 
+// [Verificato in gioco] dopo un acquisto al Tempio la città si ridisegna con la riga generica (0x001058b0).
+void cCityMenu::ShowGeneralHelp() {
+    SetText("str_help", Game().Text("[BLDHELP_1]"));
+    SetText("str_gold", Format("[YOUHAVEGOLD]", Hero().gold));
+}
+
 SaveHero& cCityMenu::Hero() { return Game().heroes.at(static_cast<std::size_t>(hero_)); }
 
 void cCityMenu::OnOpen() { Refresh(); }
