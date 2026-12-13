@@ -72,8 +72,10 @@ MapView::MapView(const std::filesystem::path& data)
         const XmlElement* root = Root(document);
         if (!root) continue;
         const XmlElement* graphics = root->Child("Graphics");
-        ruin_icons_[root->Attribute("id")] = graphics ? std::atoi(graphics->Attribute("icon").c_str()) : 0;
-        pictures_[root->Attribute("id")] = ruin_icons_[root->Attribute("id")];
+        // [Letto] 0x001db378: il disegno sulla mappa è scelto da `type` di `Data`; `icon` è la figurina della scheda.
+        const XmlElement* data = root->Child("Data");
+        ruin_icons_[root->Attribute("id")] = data ? std::atoi(data->Attribute("type").c_str()) : 0;
+        pictures_[root->Attribute("id")] = graphics ? std::atoi(graphics->Attribute("icon").c_str()) : 0;
     }
     for (const auto& file : Files(assets_ / "Professions")) {
         const auto document = Read(file);
