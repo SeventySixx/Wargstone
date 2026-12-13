@@ -83,6 +83,11 @@ public:
     void SetEffect(std::function<void(const std::string& name, int x, int y, bool animated)> effect) {
         effect_ = std::move(effect);
     }
+    // [Letta] ACTIVATE_COMPANION (0x001bbf60): il banner del compagno in battaglia.
+    void SetCompanion(std::function<void(const std::string& code)> companion) { companion_ = std::move(companion); }
+    void ActivateCompanion(const std::string& code) const {
+        if (companion_) companion_(code);
+    }
     void ShowEffect(const std::string& name, int x, int y, bool animated) const {
         if (effect_) effect_(name, x, y, animated);
     }
@@ -183,6 +188,7 @@ private:
     const TextLibrary* texts_ = nullptr;
     std::function<void(const std::string&)> sound_;
     std::function<void(const std::string&, int, int, bool)> effect_;
+    std::function<void(const std::string&)> companion_;
     std::function<void(const std::string&, int, int)> message_;
     std::function<Point(int, int)> grid_point_;
     std::function<Point(int)> character_point_;

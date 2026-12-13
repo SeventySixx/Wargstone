@@ -46,6 +46,7 @@ void cVictoryMenu::OnOpen() {
     if (s.score) SetText("str_score", Format(s.new_record ? "[NEWHIGHSCORE_N]" : "[SCORE_N]", *s.score));
     Show("butt_continue", false);
     Show("butt_hiscore", false);
+    Show("gp_hiscore", s.ranked);  // [Letto] 0x0015b6d8
 }
 
 void cVictoryMenu::OnCommand(int id) {

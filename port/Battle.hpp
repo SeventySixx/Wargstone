@@ -16,6 +16,7 @@
 #include "Effects.hpp"
 #include "Graphics.hpp"
 #include "cGemMovement.hpp"
+#include "cHiScoreTable.hpp"
 #include "menus/cGameMenu.hpp"
 #include "menus/cVictoryMenu.hpp"
 
@@ -74,6 +75,8 @@ public:
     void Abandon(SaveHero& hero) const;
     // A battaglia finita: applica premi e conteggi all'eroe e restituisce il riassunto.
     BattleSummary Apply(SaveHero& hero, const ProfessionData* profession) const;
+    // La voce di classifica per l'eroe (il primo giocatore), col punteggio di 0x001598c0.
+    HiScoreEntry ScoreEntry(int difficulty) const;
     BattleSummary DuelSummary() const;  // la fine della sfida a due: gli eroi non cambiano
 
 private:
@@ -100,6 +103,11 @@ private:
         std::vector<PendingBolt> bolts;
     };
     Battle(const MenuGame& game, std::uint32_t seed);
+    // Il banner dei compagni che si attivano (0x00107c00, 0x00108030, 0x001082a8).
+    struct CompanionBanner {
+        std::string name, description, speech, portrait;
+    };
+    void DrawCompanions(Graphics& graphics);
     void Record(BattleStep step);
     void Sound(const std::string& tag) const {
         if (sound_) sound_(tag);
@@ -121,6 +129,8 @@ private:
     std::map<std::string, int> item_icons_, effect_icons_;
     int start_gold_ = 0, start_xp_ = 0;
 
+    std::vector<CompanionBanner> companions_;
+    double companion_time_ = 0;
     std::deque<Frame> frames_;
     Frame shown_;
     cGemMovementManager movements_;

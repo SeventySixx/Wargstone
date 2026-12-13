@@ -9,6 +9,7 @@
 #include <SDL3/SDL_main.h>
 
 #include <algorithm>
+#include <ctime>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -94,7 +95,7 @@ struct Data {
     // Scrive gli eroi nella copia del programma, passando da un file temporaneo.
     void Save() const {
         if (save_target.empty()) return;
-        const auto bytes = BuildSaveFile(save_source, game.heroes);
+        const auto bytes = BuildSaveFile(save_source, game.heroes, records[0].Save());
         if (!bytes) {
             SDL_Log("salvataggio non preparato");
             return;
@@ -188,6 +189,10 @@ struct Data {
         if (!records) return false;
         std::ifstream in(file, std::ios::binary);
         save_source.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        if (save_source.size() >= kSaveRecordsAt + kSaveRecordsSize) {
+            const auto first = save_source.begin() + static_cast<std::ptrdiff_t>(kSaveRecordsAt);
+            this->records[0].Load({first, first + static_cast<std::ptrdiff_t>(kSaveRecordsSize)});
+        }
         for (const auto& record : *records) {
             if (auto hero = ParseHero(record)) {
                 game.heroes.push_back(std::move(*hero));
@@ -336,6 +341,10 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
         }
         if (const auto* info = dynamic_cast<const cMonsterInfoMenu*>(menu)) {
             graphics.SetBitmap("bmp_charportrait1", port::MonsterPortrait(assets, info->monster()));
+        }
+        if (const auto* level = dynamic_cast<const cLevelUpMenu*>(menu)) {
+            const std::u16string& portrait = heroes.at(static_cast<std::size_t>(level->hero())).portrait;
+            graphics.SetBitmap("bmp_levelupportraits", std::string(portrait.begin(), portrait.end()));
         }
         if (const auto* temple = dynamic_cast<const cBuyStatsMenu*>(menu)) {
             const std::u16string& portrait = heroes.at(static_cast<std::size_t>(temple->hero())).portrait;
@@ -500,6 +509,7 @@ int main(int argc, char** argv) {
             for (const ShopItem& item : data->items) item_icons.emplace(item.code, item.icon);  // anche i forgiati
             cSageMenu* drawing = nullptr;
             port::Campaign* campaign_shown = nullptr;
+            double monster_shown = 0;  // secondi da quando è aperta la scheda del mostro
             std::unique_ptr<port::Puzzle> puzzle;
             const cHeadToHeadMenu* duel_shown = nullptr;  // la scheda mostra gli eroi scelti per la sfida
             graphics.SetUserDraw([&](const std::string& tag, const SDL_FRect& target) {
@@ -525,6 +535,17 @@ int main(int argc, char** argv) {
                 // Il rotolo dei messaggi delle missioni ([Ipotesi] fermo e a misura fissa).
                 if (tag == "img_openingscroll") {
                     graphics.Sheet("Assets/Graphics/Scroll.png", {2, 127, 218, 232}, {192, 130, 640, 540});
+                    return true;
+                }
+                if (tag == "img_mimpics") {
+                    // [Verificato] 0x00139e90: il mostro due volte a 350 punti in basso, a destra specchiato; entra in
+                    // scorrimento per un secondo.
+                    const auto* info = dynamic_cast<const cMonsterInfoMenu*>(drawing);
+                    if (!info) return true;
+                    const std::string portrait = port::MonsterPortrait(data_folder / "pak/Assets", info->monster());
+                    const float offset = 350 * static_cast<float>(std::max(0.0, 1 - monster_shown));
+                    graphics.Sheet(portrait, {0, 0, 256, 256}, {-offset, kHeight - 350, 350, 350});
+                    graphics.Sheet(portrait, {0, 0, 256, 256}, {kWidth - 350 + offset, kHeight - 350, 350, 350}, true);
                     return true;
                 }
                 if (tag == "img_questpic") {
@@ -671,7 +692,8 @@ int main(int argc, char** argv) {
             };
             port::Campaign campaign({stack, data->game, data_folder, data->map, data->texts,
                                      [&] { data->Save(); }, begin_fight, capture,
-                                     [&](const std::string& file) { audio.PlayFile(file); }});
+                                     [&](const std::string& file) { audio.PlayFile(file); },
+                                     [&](const std::string& tag) { audio.Play(tag); }});
             back_to_map = &campaign;
             campaign_shown = &campaign;
             data->game.quest_status = [&campaign](int hero, const std::string& quest) {
@@ -869,6 +891,14 @@ int main(int argc, char** argv) {
                 if (!stack.Top() && !session.battle) {
                     stack.Open(std::make_unique<cMainMenu>());
                     Track(stack, open);
+                } else if (const auto* level = dynamic_cast<const cLevelUpMenu*>(stack.Top());
+                           level && session.reported && session.done) {
+                    // [Verificato] i punti abilità si spendono con la mappa già tornata sullo sfondo.
+                    const int hero = level->hero();
+                    stack.Close(stack.Top()->Name());
+                    resume(session.won);
+                    stack.Open(std::make_unique<cLevelUpMenu>(hero));
+                    Track(stack, open);
                 } else if (!stack.Top() && session.reported) {
                     if (session.done) resume(session.won);
                     else open_single();
@@ -992,6 +1022,7 @@ int main(int argc, char** argv) {
             // Fa avanzare la battaglia: passi da mostrare, mossa del mostro, schermata di fine.
             const auto update = [&](double seconds) {
                 if (!shot.empty()) hear(seconds);
+                monster_shown = stack.Top() && stack.Top()->Name() == "MonsterInfoMenu" ? monster_shown + seconds : 0;
                 if (!session.battle) {
                     campaign.Update(seconds);
                     Track(stack, open);
@@ -1026,18 +1057,36 @@ int main(int argc, char** argv) {
                 } else if (session.battle->Over() && !session.reported) {
                     session.reported = true;
                     if (game) stack.Close("GameMenu");
+                    // [Letta] 0x00159ca0 e 0x0015b3e8: il punteggio si calcola sempre; in classifica vanno solo le
+                    // sfide a due e le battaglie del giocatore singolo (non missioni, catture, addestramento).
+                    HiScoreEntry score = session.battle->ScoreEntry(data->game.difficulty);
+                    const bool ranked = session.battle->Duel() || !session.done;
+                    const auto add_score = [&](BattleSummary& result) {
+                        result.score = score.score;
+                        result.ranked = ranked;
+                        if (!ranked) return;
+                        const std::time_t now = std::time(nullptr);
+                        char date[16] = {};
+                        std::strftime(date, sizeof date, "%m-%d-%y", std::localtime(&now));
+                        score.date.assign(date, date + std::strlen(date));
+                        result.new_record = data->records[0].Add(score);
+                    };
                     if (session.battle->Duel()) {
                         // La sfida non cambia gli eroi.
                         audio.Play("snd_victory");
-                        stack.Open(std::make_unique<cVictoryMenu>(session.hero, session.battle->DuelSummary()));
+                        BattleSummary result = session.battle->DuelSummary();
+                        add_score(result);
+                        data->Save();
+                        stack.Open(std::make_unique<cVictoryMenu>(session.hero, result));
                         Track(stack, open);
                         serve();
                         return;
                     }
                     SaveHero& hero = data->game.heroes[static_cast<std::size_t>(session.hero)];
                     const auto profession = data->game.professions.find(hero.profession);
-                    const BattleSummary summary = session.battle->Apply(
+                    BattleSummary summary = session.battle->Apply(
                         hero, profession == data->game.professions.end() ? nullptr : &profession->second);
+                    add_score(summary);
                     data->Save();
                     const bool won = summary.outcome == BattleSummary::Outcome::Victory;
                     session.won = won;
@@ -1150,6 +1199,20 @@ int main(int argc, char** argv) {
                     }
                     if (key.rfind("goto:", 0) == 0) {
                         campaign.Teleport(key.substr(5));
+                        continue;
+                    }
+                    if (key.rfind("spawn:", 0) == 0) {  // senza aspettare: l'effetto va fotografato subito
+                        campaign.ToggleEncounter(key.substr(6));
+                        for (int i = 0; i < 20; ++i) update(0.02);
+                        continue;
+                    }
+                    if (key.rfind("xp:", 0) == 0) {
+                        campaign.SetExperience(std::atoi(key.c_str() + 3));
+                        continue;
+                    }
+                    if (key.rfind("intro:", 0) == 0) {  // l'incontro fotografato a metà dello stemma
+                        if (campaign.active()) campaign.Meet(key.substr(6), true);
+                        for (int i = 0; i < 80; ++i) update(0.02);
                         continue;
                     }
                     if (key.rfind("meet:", 0) == 0) {

@@ -141,6 +141,13 @@ std::string MonsterPortrait(const std::filesystem::path& assets, const std::stri
     return portrait ? portrait->Attribute("file") : "";
 }
 
+std::string CompanionPortrait(const std::filesystem::path& assets, const std::string& code) {
+    const auto document = LoadBinaryXml((assets / "Companions" / (code + ".xml")).string());
+    if (!document || document->children.empty()) return "";
+    const XmlElement* data = document->children.front().Child("Data");
+    return data ? data->Attribute("portrait") : "";
+}
+
 bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area, cSageMenu& menu,
               const MenuGame& game, const ItemIcons& icons) {
     if (tag == "img_shoplist") {

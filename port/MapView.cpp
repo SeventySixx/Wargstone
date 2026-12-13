@@ -227,7 +227,51 @@ void MapView::Advance(double seconds, const SaveHero& hero, const WorldMap& map,
         particles_.Stop(emitter.second);
         return true;
     });
+    Announce(hero, map, now);
     particles_.Update(now);
+}
+
+// [Letta] QUEST_ENCOUNTER_ADD e REMOVE (0x00172d38) e QUEST_ADD_RUIN (0x001722c8): particelle sul punto e un suono.
+// Qui si confronta l'elenco dell'eroe con quello di prima, qualunque chiamata lo abbia cambiato.
+void MapView::Announce(const SaveHero& hero, const WorldMap& map, int now) {
+    std::set<std::string> monsters, ruins;
+    for (const auto& entry : hero.encounters) monsters.insert(std::string(entry.begin(), entry.begin() + 4));
+    for (const auto& entry : hero.ruins) ruins.insert(Code(entry.data()));
+    if (announced_hero_ == hero.name) {
+        const auto play = [&](const std::string& code, const char* effect, const char* sound) {
+            const auto road = encounter_roads_.find(code);
+            if (road == encounter_roads_.end()) return;
+            const auto a = map.places.find(road->second.first), b = map.places.find(road->second.second);
+            if (a == map.places.end() || b == map.places.end()) return;
+            particles_.Create(effect, (a->second.x + b->second.x) / 2, (a->second.y + b->second.y) / 2, now);
+            sounds_.push_back(sound);
+        };
+        for (const std::string& code : monsters) {
+            if (!announced_monsters_.count(code)) play(code, "NewEncounter", "snd_addencounter");
+        }
+        for (const std::string& code : announced_monsters_) {
+            if (!monsters.count(code)) play(code, "RemoveEncounter", "snd_removeencounter");
+        }
+        for (const std::string& code : ruins) {
+            const auto place = map.places.find(code);
+            if (announced_ruins_.count(code) || place == map.places.end()) continue;
+            particles_.Create("NewRuin", place->second.x, place->second.y, now);
+            sounds_.push_back("snd_addruin");
+        }
+    }
+    announced_hero_ = hero.name;
+    announced_monsters_ = std::move(monsters);
+    announced_ruins_ = std::move(ruins);
+}
+
+// [Letta] fine di 0x001376e0: la freccia va e viene fra 40 e 73 punti dal nodo, due punti di contatore a disegno.
+void MapView::DrawArrows(Graphics& graphics, float x, float y, const std::vector<float>& angles) const {
+    const float radius = static_cast<float>((static_cast<int>(time_ * 50) * 2 % 68) / 2 + 40);
+    for (const float angle : angles) {
+        const float cx = x - camera_x_ + radius * std::sin(angle), cy = y - camera_y_ - radius * std::cos(angle);
+        graphics.Tinted("bmp_skin_battlemisc", {480, 0, 32, 32}, {cx - 12, cy - 12, 24, 24}, {255, 255, 255, 140},
+                        angle * 180.0 / 3.14159265);
+    }
 }
 
 void MapView::Figure(Graphics& graphics, const std::string& id, SpriteAnimationType type, float x, float y,

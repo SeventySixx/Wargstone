@@ -79,6 +79,11 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
                                         static_cast<int>(kGridY + (static_cast<float>(y) - 0.5f) * kCell)};
         self->pending_effects_.emplace_back(name, at);
     });
+    battle->scripts_.SetCompanion([self, &game, assets](const std::string& code) {
+        const std::string tag = "[COMP_" + code + "_";
+        self->companions_.push_back({game.Text(tag + "NAME]"), game.Text(tag + "DESC]"), game.Text(tag + "ACTV]"),
+                                     CompanionPortrait(assets, code)});
+    });
     battle->hero_ = setup.Hero(hero.Setup());
     battle->monster_ = opponent(setup);
     if (!battle->hero_ || !battle->monster_) return nullptr;
@@ -281,6 +286,13 @@ bool Battle::CountDown(double seconds) {
 
 void Battle::Update(double seconds) {
     clock_ += seconds;
+    // [Letta] 0x00107c00: il banner numero i compare dopo 500 + 2000 i ms, col suo suono.
+    const double before = companion_time_;
+    companion_time_ += seconds;
+    for (std::size_t i = 0; i < companions_.size(); ++i) {
+        const double start = 0.5 + 2.0 * static_cast<double>(i);
+        if (before < start && companion_time_ >= start) Sound("snd_activatecompanion");
+    }
     effects_->Update(seconds);
     banner_time_ = std::max(0.0, banner_time_ - seconds);
     for (Floating& text : floating_) text.age += seconds;
@@ -426,6 +438,44 @@ void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
     if (picking) graphics.Frame({cx, cy, 48, 48}, {120, 220, 255, 255});
 }
 
+// [Letta] 0x001082a8 e 0x00108030: dissolvenza di mezzo secondo, fermo fino a 3 s, spento a 5 s.
+// [Verificato] col primo compagno; i posti successivi sono letti da 0x00107c00.
+void Battle::DrawCompanions(Graphics& graphics) {
+    constexpr SDL_FPoint kPlaces[4] = {{100, 200}, {400, 400}, {300, 150}, {50, 400}};
+    for (std::size_t i = 0; i < std::min<std::size_t>(companions_.size(), 4); ++i) {
+        const double age = companion_time_ - 0.5 - 2.0 * static_cast<double>(i);
+        if (age < 0 || age >= 5) continue;
+        const float alpha = static_cast<float>(std::clamp(age < 3 ? age / 0.5 : (5 - age) / 2, 0.0, 1.0));
+        const CompanionBanner& banner = companions_[i];
+        const float x = kPlaces[i].x, y = kPlaces[i].y;
+        const auto piece = [&](const char* bitmap, SDL_FRect source, SDL_FRect target) {
+            graphics.Tinted(bitmap, source, target, {255, 255, 255, static_cast<Uint8>(255 * alpha)}, 0);
+        };
+        piece("bmp_skin_dlgmain", {320, 193, 192, 192}, {x, y, 192, 192});
+        constexpr float kStrips[4][3] = {{-4, 192, 200}, {-30, -30, 252}, {-20, -20, 232}, {-10, -10, 212}};
+        const std::vector<std::string> described = graphics.Wrap("font_system", banner.description, 200);
+        for (const auto& strip : kStrips) {
+            // Quella sotto il pannello si allunga fin dove arriva la descrizione (nel gioco è più alta di 80).
+            const float height = strip[1] > 0 ? std::max(0.4f * strip[2], 20.0f * described.size() + 8) : 0.4f * strip[2];
+            piece("bmp_skin_dlgmain", {0, 224, 50, 20}, {x + strip[0], y + strip[1], strip[2], height});
+        }
+        graphics.Sheet(banner.portrait, {0, 0, 256, 256}, {x + 17, y + 48, 128, 128}, false, alpha);
+        piece("bmp_speechbubble", {0, 0, 480, 128}, {x + 128, y + 10, 480, 128});
+        // I testi non hanno trasparenza: compaiono a metà dissolvenza.
+        if (alpha < 0.5f) continue;
+        const int left = static_cast<int>(x), top = static_cast<int>(y);
+        graphics.Text("font_button", banner.name, left + 96, top - 24, kTextCenter);
+        int line = 0;
+        for (const std::string& row : graphics.Wrap("font_speech", banner.speech, 440)) {
+            graphics.Text("font_speech", row, left + 148, top + 20 + 20 * line++);
+        }
+        line = 0;
+        for (const std::string& row : described) {
+            graphics.Text("font_system", row, left + 96, top + 192 + 20 * line++, kTextCenter);
+        }
+    }
+}
+
 void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, 1024, 768});
     // «I miei incantesimi» sono quelli di chi muove.
@@ -437,6 +487,7 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     DrawBoard(graphics, menu);
     for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
     effects_->Draw(graphics);
+    DrawCompanions(graphics);
     // [Letta] 0x00114000: il segnalino del turno, un alone (anim_shieldglow) e lo scudo verde o rosso al centro.
     const int side = shown_.current == 1 ? 1 : 0;
     const float left = side == 0 ? 393.0f : 506.0f;
@@ -505,6 +556,42 @@ void Count(SaveHero& hero, const std::string& monster, bool won) {
 }
 
 }  // namespace
+
+namespace {
+
+// I nomi dei record sono UTF-16 (solo il piano di base: bastano le lingue del gioco).
+std::u16string Utf16(const std::string& text) {
+    std::u16string wide;
+    for (std::size_t i = 0; i < text.size();) {
+        const unsigned char first = static_cast<unsigned char>(text[i++]);
+        const int more = first >= 0xe0 ? 2 : first >= 0xc0 ? 1 : 0;
+        char32_t code = more == 2 ? first & 0x0f : more == 1 ? first & 0x1f : first;
+        for (int k = 0; k < more && i < text.size(); ++k) code = code << 6 | (static_cast<unsigned char>(text[i++]) & 0x3f);
+        wide.push_back(static_cast<char16_t>(code));
+    }
+    return wide;
+}
+
+}  // namespace
+
+HiScoreEntry Battle::ScoreEntry(int difficulty) const {
+    const auto fighter = [](const Combatant& c) {
+        return ScoreFighter{c.level, c.max_life, c.life, static_cast<int>(c.spells.size())};
+    };
+    ScoreBattle battle;
+    battle.won = hero_->life > 0;
+    battle.rounds = loop_->Turn();
+    // [Da chiarire] il contatore +0x30 dei turni: nessuno scrittore trovato, resta 0.
+    battle.mode = duel_ ? 4 : 0;
+    battle.difficulty = difficulty;
+    HiScoreEntry entry;
+    entry.score = BattleScore(fighter(*hero_), {fighter(*monster_)}, battle);
+    entry.name = Utf16(names_[0]);
+    entry.profession = Utf16(class_name_);
+    entry.opponent = Utf16(names_[1]);
+    entry.level = hero_->level;
+    return entry;
+}
 
 void Battle::Abandon(SaveHero& hero) const { Count(hero, monster_code_, false); }
 
