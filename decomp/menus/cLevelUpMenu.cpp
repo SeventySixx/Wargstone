@@ -1,6 +1,7 @@
 #include "cLevelUpMenu.hpp"
 
 #include "cCityMenu.hpp"
+#include "cMessageMenu.hpp"
 
 #include <string>
 
@@ -32,11 +33,14 @@ void cLevelUpMenu::OnOpen() {
             }
         }
     }
+    // [Letto] 0x0012f958: dal livello 3, senza oggetti, al primo passaggio si consiglia la Bottega.
+    const bool advise = hero.unknown_1a4 == 0 && hero.level > 2 && hero.inventory.empty();
     hero.unknown_1a4 = 1;
     SetText("str_name", Utf8(hero.name));
     Show("butt_done", false);
     Show("butt_help", false);
     Refresh();
+    if (advise) Stack().Open(std::make_unique<cMessageMenu>("[NOITEMS0]", "[NOITEMS1]"));
 }
 
 void cLevelUpMenu::Refresh() {

@@ -698,6 +698,12 @@ int main(int argc, char** argv) {
                         if (Widget* found = menu->Layout().Find(widget)) found->visible = false;
                     }
                 }
+                // [Letto] 0x0010fa60: l'assedio e il custode di una runa si aprono con la loro spiegazione.
+                if (title == "[SIEGE]") {
+                    stack.Open(std::make_unique<cMessageMenu>("[SIEGE]", "[SIEGE_HELP]"));
+                } else if (name == data->game.Text("[RUNEKEEPER]")) {
+                    stack.Open(std::make_unique<cMessageMenu>("[RUNEKEEPER]", "[RUNE_HELP]"));
+                }
                 Track(stack, open);
             };
             port::Campaign* back_to_map = nullptr;

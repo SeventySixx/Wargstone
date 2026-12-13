@@ -132,7 +132,11 @@ void SkillScreens(const std::string& folder) {
     hero.skill_points = 3;
     game.heroes = {hero};
     cMenuStack stack(game, LoadFrom(folder));
+    // Dal livello 3 senza oggetti il passaggio di livello consiglia la Bottega, una volta sola.
     stack.Open(std::make_unique<cLevelUpMenu>(0));
+    CHECK(stack.size() == 2 && stack.Top()->Name() != "LevelUpMenu");
+    stack.Close(stack.Top()->Name());
+    CHECK(game.heroes[0].unknown_1a4 == 1);
     cMenu& layout = stack.Top()->Layout();
     CHECK(!layout.Find("butt_minus0")->enabled && layout.Find("butt_skill1")->enabled);
     stack.Press("butt_skill1");
@@ -349,6 +353,7 @@ void EndOfBattle(const std::string& folder) {
     SaveHero hero;
     hero.profession = "PDRU";
     hero.skill_points = 4;
+    hero.inventory = {{"IAAA", 1}};
     game.heroes = {hero};
     cMenuStack stack(game, LoadFrom(folder));
 
