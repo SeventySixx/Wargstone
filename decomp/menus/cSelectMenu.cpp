@@ -137,13 +137,14 @@ void cSelectMountMenu::Confirm() {
         }
     }
     const int level = TrainingOpponentLevel(base, row.value);
-    Close();
     stack.Open(std::make_unique<cYesNoMenu>("[TRAINMOUNTS]", "[TRAINMOUNTS_DETAIL]", [&stack, chosen, row](bool yes) {
         if (!yes) return;
         stack.Close("CityMenu");
         stack.Ask({MenuRequest::Kind::TrainMount, chosen, row.code});
     }));
-    if (cSageMenu* message = stack.Top()) {
+    cSageMenu* question = stack.Top();
+    Close();  // sotto la domanda: la città non riprende il fuoco e tiene la sua riga ([Verificato in gioco])
+    if (cSageMenu* message = question = stack.Top()) {
         if (Widget* text = message->Layout().Find("str_message")) {
             for (const int value : {level, TrainingTurnSeconds(row.value)}) {
                 const std::size_t at = text->text.find("%d");

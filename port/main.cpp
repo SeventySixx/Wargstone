@@ -1054,7 +1054,14 @@ int main(int argc, char** argv) {
                 // qualsiasi tasto lo chiude.
                 const bool abilities = stack.Top() && (dynamic_cast<cBuyStatsMenu*>(stack.Top()) ||
                                                        dynamic_cast<cLevelUpMenu*>(stack.Top()));
-                if (info && !(abilities && (key == "up" || key == "down"))) {
+                // [Verificato in gioco] nella bottega il riquadro resta, segue la scelta e gli altri tasti agiscono.
+                const bool shop = stack.Top() && dynamic_cast<cShopMenu*>(stack.Top());
+                if (info && shop && key == "y") {
+                    info = false;
+                    return;
+                }
+                if (info && !shop && !(abilities && (key == "up" || key == "down")) &&
+                    !(stack.Top() && stack.Top()->Name() == "YesNoMenu")) {
                     info = false;
                     return;
                 }
@@ -1172,13 +1179,20 @@ int main(int argc, char** argv) {
                     stack.Run([game](cSageMenu&) { game->Button(cGameMenu::Pad::Cancel); });
                 }
                 if (game && session.battle->turn_seconds() > 0) {
-                    const bool counting = !session.battle->Over();
-                    const int left = static_cast<int>(std::ceil(session.battle->time_left()));
-                    if (Widget* text = game->Layout().Find("str_ltime")) {
-                        text->visible = counting;
-                        text->text = std::to_string(left);
+                    // [Verificato in gioco] lo scudo sta dalla parte di chi muove, sempre con due cifre.
+                    const bool counting = !session.battle->Over(), rival = session.battle->Current() == 1;
+                    char left[8];
+                    std::snprintf(left, sizeof left, "%02d", static_cast<int>(std::ceil(session.battle->time_left())));
+                    for (const bool right : {false, true}) {
+                        const bool shown = counting && right == rival;
+                        if (Widget* text = game->Layout().Find(right ? "str_rtime" : "str_ltime")) {
+                            text->visible = shown;
+                            text->text = left;
+                        }
+                        if (Widget* back = game->Layout().Find(right ? "icon_rtimebg" : "icon_ltimebg")) {
+                            back->visible = shown;
+                        }
                     }
-                    if (Widget* back = game->Layout().Find("icon_ltimebg")) back->visible = counting;
                 }
                 if (session.battle->Busy()) {
                     session.pause = 0.6;

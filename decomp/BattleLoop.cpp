@@ -207,6 +207,11 @@ void BattleLoop::Pass() {
     ToScripts();
     consecutive_ = 0;
     Log(std::string(Name(turns_.Current())) + ": tempo scaduto");
+    // [Verificato in gioco] 0x00110060: 5 danni, come per una mossa illecita ma senza l'indicatore che la spegne.
+    RewardFlags flags = battle_.flags;
+    flags.illegal_move_damage = true;
+    ApplyIllegalMovePenalty(Active(), flags);
+    Report();
     Resolve();
     Finish();
     Step(BattleStep::Settled);
