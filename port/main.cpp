@@ -29,6 +29,7 @@
 #include "Movies.hpp"
 #include "Names.hpp"
 #include "Puzzle.hpp"
+#include "menus/cCityMenu.hpp"
 #include "HeroPanel.hpp"
 #include "HeroProgress.hpp"
 #include "menus/cLevelUpMenu.hpp"
@@ -665,6 +666,13 @@ int main(int argc, char** argv) {
                 Track(stack, open);
             };
             port::Campaign* back_to_map = nullptr;
+            // [Verificato in gioco dall'utente] dopo forgia, studio e addestramento si torna al menu della Cittadella.
+            int citadel = -1;  // l'eroe di cui riaprirlo
+            const auto back_to_citadel = [&] {
+                if (citadel < 0) return;
+                stack.Open(std::make_unique<cCityMenu>(std::exchange(citadel, -1)));
+                Track(stack, open);
+            };
             // Il gioco senza avversario prende il posto delle schermate; poi si torna da dove si era venuti.
             const auto begin_puzzle = [&](std::unique_ptr<port::Puzzle> made, std::function<void(bool)> done) {
                 if (!made) {
@@ -680,6 +688,8 @@ int main(int argc, char** argv) {
                     } else {
                         open_single();
                     }
+                    Track(stack, open);
+                    back_to_citadel();
                     if (done) done(won);
                     data->Save();
                     Track(stack, open);
@@ -722,6 +732,7 @@ int main(int argc, char** argv) {
                 open.clear();
                 campaign.Resume();
                 Track(stack, open);
+                back_to_citadel();
                 if (done) done(won);
                 Track(stack, open);
             };
@@ -784,11 +795,13 @@ int main(int argc, char** argv) {
                         resume(false);
                     } else if (request.kind == Kind::LeaveGame) {
                         campaign.Stop();
+                        citadel = -1;
                         close_all();
                         open_single();
                     } else if (request.kind == Kind::CaptureBattle) {
                         capture(request.hero, request.screen, {});
                     } else if (request.kind == Kind::StudySpell) {
+                        citadel = request.hero;
                         const std::string code = request.screen;
                         const int index = request.hero;
                         begin_puzzle(port::Puzzle::Study(data_folder, saved_hero(index), code, seed++),
@@ -798,6 +811,7 @@ int main(int argc, char** argv) {
                                          note("[SPELLGAME]", "[SPELL_" + code + "_NAME]");
                                      });
                     } else if (request.kind == Kind::ForgeItem) {
+                        citadel = request.hero;
                         // La difficoltà si ritrova fra le combinazioni delle rune possedute.
                         const std::string code = request.screen;
                         const int index = request.hero;
@@ -829,6 +843,7 @@ int main(int argc, char** argv) {
                             note("[FORGEITEMS]", won ? "[FORGEITEMS_SUCCESS]" : "[FORGEITEMS_FAIL]");
                         });
                     } else if (request.kind == Kind::TrainMount) {
+                        citadel = request.hero;
                         // [Ipotesi] si combatte contro il mostro della cavalcatura al livello raggiunto; vincendo sale
                         // di uno. [Pianificato] il limite di tempo per turno.
                         const std::string code = request.screen;
@@ -1130,6 +1145,11 @@ int main(int argc, char** argv) {
                     session.battle->Draw(graphics, dynamic_cast<const cGameMenu*>(stack.Top()));
                 } else if (campaign.active() && stack.Find("MapMenu")) {
                     campaign.DrawMap(graphics);
+                } else if (std::any_of(open.begin(), open.end(), [&](const std::string& name) {
+                               return dynamic_cast<const cPuzzleMenu*>(stack.Find(name)) != nullptr;
+                           })) {
+                    // [Verificato in gioco dall'utente] cattura, studio e forgia hanno il fondo della battaglia.
+                    graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, kWidth, kHeight});
                 } else {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
@@ -1290,6 +1310,19 @@ int main(int argc, char** argv) {
                 movies.Start(data_folder);
             }
             Uint64 last = SDL_GetTicks();
+            // [Letto] 0x001ea280: una direzione tenuta (croce o leva) si ripete ogni 300 ms.
+            constexpr Uint64 kRepeat = 300;
+            static const char* const kDirections[4] = {"up", "down", "left", "right"};
+            Uint64 repeat_at[4] = {};
+            bool was_held[4] = {};
+            const auto pressed = [&](const std::string& key) {
+                for (int d = 0; d < 4; ++d) {
+                    if (key != kDirections[d]) continue;
+                    was_held[d] = true;
+                    repeat_at[d] = SDL_GetTicks() + kRepeat;
+                }
+                handle(key);
+            };
             while (running) {
                 if (movies.active()) {
                     for (SDL_Event event; SDL_PollEvent(&event);) {
@@ -1338,7 +1371,12 @@ int main(int argc, char** argv) {
                         }
                         continue;
                     }
-                    if (event.type == SDL_EVENT_KEY_DOWN) handle(KeyName(event.key.key));
+                    if (event.type == SDL_EVENT_KEY_DOWN) {
+                        const std::string key = KeyName(event.key.key);
+                        // Le direzioni le ripete il programma, col passo del gioco.
+                        const bool direction = key == "up" || key == "down" || key == "left" || key == "right";
+                        if (!direction || !event.key.repeat) pressed(key);
+                    }
                     if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
                         if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which)) pads.push_back(pad);
                     }
@@ -1348,8 +1386,24 @@ int main(int argc, char** argv) {
                         SDL_CloseGamepad(gone);
                     }
                     if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-                        handle(ButtonName(static_cast<SDL_GamepadButton>(event.gbutton.button)));
+                        pressed(ButtonName(static_cast<SDL_GamepadButton>(event.gbutton.button)));
                     }
+                }
+                const bool* keys = SDL_GetKeyboardState(nullptr);
+                for (int d = 0; d < 4; ++d) {
+                    static const SDL_Scancode kArrows[4] = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,
+                                                            SDL_SCANCODE_RIGHT};
+                    static const SDL_GamepadButton kCross[4] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+                                                                SDL_GAMEPAD_BUTTON_DPAD_LEFT,
+                                                                SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
+                    bool held = !typing && keys[kArrows[d]];
+                    for (SDL_Gamepad* pad : pads) {
+                        // La leva vale oltre un quarto della corsa, come nel gioco.
+                        const int axis = SDL_GetGamepadAxis(pad, d < 2 ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_LEFTX);
+                        held = held || SDL_GetGamepadButton(pad, kCross[d]) || (d % 2 ? axis : -axis) > 8192;
+                    }
+                    if (held && (!was_held[d] || SDL_GetTicks() >= repeat_at[d])) pressed(kDirections[d]);
+                    was_held[d] = held;
                 }
                 draw();
                 SDL_SetRenderTarget(renderer, nullptr);
