@@ -17,7 +17,7 @@ std::string Named(const char* kind, const std::string& code) { return std::strin
 }  // namespace
 
 void cHeroDetailsMenu::OnOpen() {
-    tab_ = HeroTab::Items;
+    tab_ = static_cast<HeroTab>(Game().hero_tab);
     Show("butt_close", false);
     Show("butt_help", false);
     Fill();
@@ -263,6 +263,7 @@ void cHeroDetailsMenu::OnCommand(int id) {
         Close();
     } else if (id == 30 || id == 31) {
         tab_ = static_cast<HeroTab>((static_cast<int>(tab_) + (id == 30 ? kTabs - 1 : 1)) % kTabs);
+        Game().hero_tab = static_cast<int>(tab_);
         first_ = 0;
         Fill();
         FocusFirstRow();

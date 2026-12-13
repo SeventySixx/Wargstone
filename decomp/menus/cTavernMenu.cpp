@@ -137,6 +137,15 @@ void cShopMenu::OnCommand(int id) {
                 Stock();
                 first_ = first;
                 Refresh();
+                // [Verificato in gioco] un oggetto comprato e non indossato si può indossare subito (0x0014bb80).
+                if (buying_ && FindItem(*Game().items, chosen.code) && !Wearing(hero, chosen.code)) {
+                    Stack().Open(std::make_unique<cYesNoMenu>(
+                        "[OFFERTOEQUIP0]", "[OFFERTOEQUIP1]", [this, code = chosen.code](bool equip) {
+                            if (!equip) return;
+                            EquipItem(Game().heroes.at(static_cast<std::size_t>(hero_)), code, *Game().items);
+                            Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
+                        }));
+                }
             }));
     }
 }
