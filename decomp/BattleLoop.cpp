@@ -237,7 +237,10 @@ bool BattleLoop::Play(const Action& action) {
         const CastOutcome outcome = CastSlot(caster, other, enemies, spell, action.slot, resist_dice_, [&] {
             return scripts_.CastSpell(spell.code, caster, other, cost);
         });
-        if (outcome.resisted) Log("Incantesimo contrastato");
+        if (outcome.resisted) {
+            resisted_element_ = outcome.element;
+            Log("Incantesimo contrastato");
+        }
         FromScripts();
         Report();
         Step(BattleStep::Cast);
@@ -283,12 +286,13 @@ void BattleLoop::ResolveMatches(const std::vector<Match>& matches) {
         for (int i = 0; i < match.line.length; ++i) {
             gain.cells.emplace_back(match.x + (match.horizontal ? i : 0), match.y + (match.horizontal ? 0 : i));
         }
-        gains_.push_back(std::move(gain));
         if (reward.extra_turn && !pending) {
             Log("Turno extra");
             battle_.extra_turn = true;
         }
-        for (int k = 0; k < reward.wildcards; ++k) grid_.PlaceChanceWildcard(match, grid_dice_);
+        // [Letto] 0x001acd38: la scritta compare solo se il jolly trova la casella libera.
+        for (int k = 0; k < reward.wildcards; ++k) gain.wildcard |= grid_.PlaceChanceWildcard(match, grid_dice_);
+        gains_.push_back(std::move(gain));
         ResolveExplosion(grid_, match.line.red_skulls, matches, active, other);
     }
     if (++consecutive_ == kConsecutiveBonusStep) ApplyConsecutiveBonus(active, other);

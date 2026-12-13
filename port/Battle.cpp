@@ -157,7 +157,10 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
         if (text == "Turno extra") self->pending_banner_ = "[EXTRATURN]";
         // [Letto] 0x001a9e78 e 0x00113a28.
         if (text.starts_with("Nessuna mossa possibile")) self->pending_sounds_.push_back("snd_manadrain");
-        if (text == "Incantesimo contrastato") self->pending_sounds_.push_back("snd_resistspell");
+        if (text == "Incantesimo contrastato") {
+            self->pending_sounds_.push_back("snd_resistspell");
+            self->resisted_frame_ = self->loop_->resisted_element();
+        }
     });
     // Prima del tabellone iniziale si vedono i combattenti.
     self->shown_.fighters[0] = *self->hero_;
@@ -222,6 +225,10 @@ void Battle::Record(BattleStep step) {
     pending_bolts_.clear();
     pending_messages_.clear();
     if (step == BattleStep::Cleared) frame.gains = loop_->gains();
+    const std::vector<int>& missed = loop_->turns().missed;
+    for (std::size_t side = 0; side < 2 && side < missed.size(); ++side) frame.missed[side] = missed[side];
+    frame.resisted = resisted_frame_;
+    resisted_frame_ = 0;
     frame.items = std::move(pending_items_);
     pending_items_.clear();
     frame.effects = std::move(pending_effects_);
@@ -350,6 +357,18 @@ void Battle::RewardTexts(const Frame& frame) {
             floating_.push_back({"+" + std::to_string(value), font, x, y, 0, 80 / 2.6f, 2.6, true});
             y -= 32;
         }
+        // [Letto] 0x001acd38: «Jolly!» sale da 32 a 80 punti sopra il centro, nel colore della linea.
+        if (gain.wildcard) {
+            const char* font = "font_msg_white";
+            for (const auto& [kind, colour] : kOrder) {
+                if (gain.shown[static_cast<std::size_t>(kind)] > 0) {
+                    font = colour;
+                    break;
+                }
+            }
+            const float centre = 196 + (static_cast<float>(gain.cells[gain.cells.size() / 2].second) - 0.5f) * 50;
+            floating_.push_back({game_.Text("[WILDCARD]"), font, x, centre - 32, 0, -48 / 2.6f, 2.6, true});
+        }
     }
 }
 
@@ -383,7 +402,8 @@ void Battle::Show(const Frame& frame) {
     }
     for (int side = 0; side < 2; ++side) {
         const int change = frame.fighters[side].life - shown_.fighters[side].life;
-        if (change != 0) {
+        // Con la mossa non valida il danno compare sul tabellone (sotto).
+        if (change != 0 && !(frame.step == BattleStep::Refused && side == (frame.current == 1))) {
             floating_.push_back({(change > 0 ? "+" : "") + std::to_string(change),
                                  change > 0 ? "font_msg_green" : "font_msg_red", side == 0 ? 175.f : 849.f, 110});
         }
@@ -406,10 +426,19 @@ void Battle::Show(const Frame& frame) {
         const Action& a = frame.action;
         // [Letto] 0x001a8dd8: le gemme vanno una verso l'altra e tornano, con `snd_illegal`.
         Sound("snd_illegal");
-        if (frame.fighters[frame.current == 1].life < shown_.fighters[frame.current == 1].life) Sound("snd_damage");
+        const int mover = frame.current == 1 ? 1 : 0;
+        const int damage = shown_.fighters[mover].life - frame.fighters[mover].life;
+        if (damage > 0) Sound("snd_damage");
+        // [Verificato in gioco] «Mossa non consentita» e il danno, dalla prima gemma dello scambio: la scritta sale di
+        // 20 punti da 20 sopra, il numero scende di 80, in 2,6 s.
+        const float x = kGridX + (static_cast<float>(a.x1) - 0.5f) * kCell;
+        const float y = kGridY + (static_cast<float>(a.y1) - 0.5f) * kCell;
+        floating_.push_back({game_.Text("[ILLEGALMOVE]"), "font_msg_white", x, y - 20, 0, -20 / 2.6f, 2.6, true});
+        if (damage > 0) floating_.push_back({"-" + std::to_string(damage), "font_msg_white", x, y, 0, 80 / 2.6f, 2.6, true});
         movements_.AddIllegal(a.x1 - 1, a.y1, a.x2 - 1, a.y2);
         movements_.AddIllegal(a.x2 - 1, a.y2, a.x1 - 1, a.y1);
     }
+    if (frame.resisted > 0) resisted_.push_back({frame.resisted, frame.current == 1 ? 1 : 0});
     if (frame.step == BattleStep::Fallen) AddFalls(movements_, shown_.grid, frame.grid);
     shown_ = frame;
     wait_ = frame.step == BattleStep::Cleared ? 0.3 : frame.step == BattleStep::Cast ? 0.9 : 0.05;
@@ -460,6 +489,8 @@ void Battle::Update(double seconds) {
     }
     effects_->Update(seconds);
     UpdateBanners(banners_, seconds);
+    for (Resisted& entry : resisted_) entry.age += seconds;
+    std::erase_if(resisted_, [](const Resisted& entry) { return entry.age >= 2; });
     intro_ = std::max(0.0, intro_ - seconds);
     // [Verificato in gioco] le barre della vita si riempiono ([Ipotesi] il passo: almeno 60 punti al secondo).
     for (int side = 0; side < 2; ++side) {
@@ -528,7 +559,11 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
     const int life = std::clamp(static_cast<int>(shown_life_[side] + 0.5), 0, max_life);
     graphics.Sheet(kBattleMisc, {0, 59, static_cast<float>(life * 172 / max_life), 15},
                    {x + 5, y, static_cast<float>(life * 242 / max_life), 19});
-    text(std::to_string(life) + " di " + std::to_string(c.max_life), x + 127, y - 4);
+    std::string bar = game_.Text("[LIFE_BAR_TEXT]");  // «%d di %d» nella lingua del gioco
+    for (const int value : {life, c.max_life}) {
+        if (const std::size_t at = bar.find("%d"); at != std::string::npos) bar.replace(at, 2, std::to_string(value));
+    }
+    text(bar, x + 127, y - 4);
 
     // Quattro colonne di mana: capienza e contenuto, in scala sulla capienza più alta.
     const int top = std::max(1, *std::max_element(c.max_mana.begin(), c.max_mana.end()));
@@ -661,6 +696,23 @@ void Battle::DrawCompanions(Graphics& graphics) {
     }
 }
 
+// [Letto] 0x00113a28 e 0x00116fc0: un cerchio di `bmp_resistspell` sul lanciatore che cresce da 257 a 512 punti,
+// gira e svanisce in 2 s, con «Incantesimo contrastato» nel colore dell'elemento.
+void Battle::DrawResisted(Graphics& graphics) const {
+    static const char* const kFonts[4] = {"font_msg_green", "font_msg_red", "font_msg_yellow", "font_msg_cyan"};
+    for (const Resisted& entry : resisted_) {
+        const int k = std::clamp(entry.element, 1, 4) - 1;
+        const float t = static_cast<float>(entry.age / 2), alpha = 1 - t;
+        const float x = entry.side == 0 ? 316 + 20 * t : 708 - 20 * t, y = 380;
+        const float side = 512 - 255 * alpha;
+        graphics.Tinted("bmp_resistspell", {256.f * (k % 2), 256.f * (k / 2), 256, 256},
+                        {x - side / 2, y - side / 2, side, side},
+                        {255, 255, 255, static_cast<Uint8>(255 * alpha)}, -alpha * 57.3);
+        graphics.Text(kFonts[k], game_.Text("[SPELLRESISTED]"), static_cast<int>(x), static_cast<int>(y) - 30, kTextCenter,
+                      alpha);
+    }
+}
+
 void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, 1024, 768});
     // «I miei incantesimi» sono quelli di chi muove.
@@ -673,6 +725,13 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     DrawBoard(graphics, menu);
     for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
     effects_->Draw(graphics);
+    // [Letto] 0x00114000: i turni da saltare accanto al segnalino (GameMenu.xml, icon_missturn0 e 1).
+    for (int i = 0; i < 2; ++i) {
+        if (shown_.missed[i] <= 0) continue;
+        graphics.Draw(DrawImage{"img_missturn_" + std::to_string(std::min(shown_.missed[i], 5)), i == 0 ? 56 : 728, 71,
+                                120, 32});
+    }
+    DrawResisted(graphics);
     DrawCompanions(graphics);
     // [Letta] 0x00114000: il segnalino del turno, un alone (anim_shieldglow) e lo scudo verde o rosso al centro.
     const int side = shown_.current == 1 ? 1 : 0;
