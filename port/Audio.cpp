@@ -135,11 +135,19 @@ void Audio::SetConversation(const std::vector<std::string>& portraits) {
 }
 
 void Audio::RequestMusic(MusicState state) {
-    if (state < manager_.Current()) Start(manager_.Request(state, dice_));
+    if (music_gain_ > 0 && state < manager_.Current()) Start(manager_.Request(state, dice_));
 }
 
 void Audio::Update(const MusicSituation& situation, double seconds) {
     if (!device_ || !music_) return;
+    // [Letto] 0x00177900: con la musica a 0 il brano si ferma; rialzato il volume se ne sceglie un altro.
+    if (music_gain_ <= 0) {
+        manager_.Disable();
+        SDL_ClearAudioStream(music_);
+        next_.clear();
+        playing_ = false;
+        return;
+    }
     MusicState wanted = cMusicManager::Choose(situation);
     // [Verificato] le schermate chiedono il brano quando si aprono; «sta per vincere o perdere» si calcola solo a brano
     // finito (0x0013a518 non ha altri chiamanti). I brani non si ripetono: finito uno, si ricalcola.

@@ -306,6 +306,10 @@ void CitadelChoices(const std::string& folder) {
     requests = stack.TakeRequests();
     CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::ForgeItem);
 
+    // I suoni chiesti dalle schermate: si svuotano quando il programma li prende.
+    stack.Sound("snd_buy");
+    CHECK(stack.TakeSounds().back() == "snd_buy" && stack.TakeSounds().empty());
+
     // L'oggetto già posseduto: domanda, e solo con «Sì» si gioca lo stesso.
     game.heroes[0].AddItem("JABC");
     stack.Open(std::make_unique<cSelectRuneMenu>(0));

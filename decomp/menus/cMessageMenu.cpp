@@ -6,6 +6,7 @@ cMessageMenu::cMessageMenu(std::string title, std::string text, std::function<vo
     : cSageMenu(std::move(screen)), title_(std::move(title)), text_(std::move(text)), done_(std::move(done)) {}
 
 void cMessageMenu::OnOpen() {
+    if (Name() == "QuestMessageMenu") Stack().Sound("snd_questmessage");  // [Letto] cQuestMessageMenu::vf19
     SetText("str_heading", Game().Text(title_));
     SetText("str_message", Game().Text(text_));
     SetText("str_message2", "");  // [Ipotesi] il secondo testo del file serve solo a nomi di file

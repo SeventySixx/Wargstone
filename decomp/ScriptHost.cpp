@@ -404,6 +404,11 @@ int TutorialUi(lua_State* L) {
 int IsMenuOpen(lua_State* L) { lua_pushboolean(L, 0); return 1; }
 
 int Ignore(lua_State*) { return 0; }
+// [Letto] 0x00114688: un oggetto che si attiva si fa sentire ([Ipotesi] il collegamento con questa funzione).
+int ItemActivated(lua_State* L) {
+    Host(L).PlaySound("snd_useitem");
+    return 0;
+}
 int Zero(lua_State* L) { Push(L, 0); return 1; }
 int CompanionActivated(lua_State* L) {
     if (lua_isstring(L, 1)) Host(L).ActivateCompanion(lua_tostring(L, 1));
@@ -625,7 +630,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_ENEMY", GetEnemy}, {"ADD_TEMP_SKILL", TempSkill}, {"ADD_TEMP_RESISTANCE", TempResistance}, {"GET_CHARACTER_ID", CharacterId},
         {"GET_CURRENT_RUNE_CODE", RuneCode}, {"GET_CURRENT_RUNE_BASEDATA", RuneBaseData},
         {"GET_CURRENT_RUNE_POWERDATA", RunePowerData},
-        {"NOTIFY_OF_ACTIVATED_ITEM", Ignore}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", CharacterParticles},
+        {"NOTIFY_OF_ACTIVATED_ITEM", ItemActivated}, {"PLAY_SOUND", PlaySoundTag}, {"ADD_EFFECT_TO_CHARACTER", CharacterParticles},
         {"ADD_EFFECT_TO_GRID", GridParticles}, {"ADD_ANIMEFFECT_TO_CHARACTER", CharacterAnimation}, {"ADD_LIGHTNING", Lightning},
         {"ADD_TEXT_MESSAGE2", CentreMessage}, {"ADD_TEXT_MESSAGE_TO_CHARACTER", CharacterMessage},
         {"GET_CHARACTER_X", CharacterX}, {"GET_CHARACTER_Y", CharacterY},

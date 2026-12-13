@@ -5,6 +5,7 @@
 namespace wargstone {
 
 void cConversationMenu::OnOpen() {
+    Stack().Sound("snd_questconv");  // [Letto] cConversationMenu::vf19
     conversation_.Start(male_, young_);
     if (!Step()) Finish();
 }
@@ -30,6 +31,7 @@ void cConversationMenu::Finish() {
 }
 
 void cConversationMenu::Advance() {
+    Stack().Sound("snd_questconvclick");  // [Letto] cConversationMenu::vf04
     if (!Step()) Finish();
 }
 

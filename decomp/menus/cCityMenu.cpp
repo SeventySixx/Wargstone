@@ -99,6 +99,7 @@ void cCityMenu::OnCommand(int id) {
         const bool female = profession != Game().professions.end() && profession->second.Female(Hero().portrait_variant);
         const BuildResult result = Build(Hero(), building, female);
         if (!result.built) return;
+        stack.Sound("snd_buy");  // [Letto] cCityMenu::vf11
         stack.Ask({MenuRequest::Kind::SaveHeroes, hero_});
         Refresh();
         if (building == Building::Statues) {

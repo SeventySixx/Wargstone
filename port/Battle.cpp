@@ -154,6 +154,9 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     battle->loop_->SetWatcher([self](BattleStep step) { self->Record(step); });
     battle->loop_->SetLog([self](const std::string& text) {
         if (text == "Turno extra") self->pending_banner_ = "[EXTRATURN]";
+        // [Letto] 0x001a9e78 e 0x00113a28.
+        if (text.starts_with("Nessuna mossa possibile")) self->pending_sounds_.push_back("snd_manadrain");
+        if (text == "Incantesimo contrastato") self->pending_sounds_.push_back("snd_resistspell");
     });
     // Prima del tabellone iniziale si vedono i combattenti.
     self->shown_.fighters[0] = *self->hero_;
@@ -232,6 +235,32 @@ void Battle::SoundsFor(const Frame& frame) {
             if (now.xp > before.xp) Sound("snd_xp");
             if (now.life < before.life) Sound("snd_damage");
         }
+        // [Letto] 0x001ac2d8: teschi rossi e jolly hanno un suono loro.
+        bool skull = false, wildcard = false;
+        for (const LineGain& gain : frame.gains) {
+            for (const auto& [x, y] : gain.cells) {
+                const Gem gem = shown_.grid.at(x, y);
+                skull = skull || gem == Gem::RedSkull;
+                wildcard = wildcard || (gem >= Gem::WildcardX2 && gem <= Gem::WildcardX8);
+            }
+        }
+        if (skull) Sound("snd_redskull");
+        if (wildcard) Sound("snd_wildcard");
+        // [Letto] 0x001ab6d8: un suono per cascata dalla seconda; alla quinta lo sforzo eroico.
+        if (++cascade_ >= 2) Sound("snd_cascade" + std::to_string(std::min(cascade_ - 1, 6)));
+        if (cascade_ == 5 && (frame.current == 0 || duel_)) {
+            Sound("snd_heroiceffort");
+            Sound("snd_voice_heroiceffort");
+        }
+    }
+    if (frame.step == BattleStep::Swapped || frame.step == BattleStep::Cast || frame.step == BattleStep::Settled) {
+        cascade_ = 0;
+    }
+    // [Letto] 0x00186e48: una volta per battaglia, con l'eroe fra 1 e 10 punti vita.
+    const int life = frame.fighters[0].life;
+    if (!near_death_ && life >= 1 && life <= 10) {
+        near_death_ = true;
+        Sound("snd_voice_neardeath");
     }
     if (frame.banner == "[EXTRATURN]") Sound("snd_extraturn");
     if (frame.step == BattleStep::Cast && frame.current == 1) Sound("snd_aispell");
@@ -352,6 +381,7 @@ void Battle::Show(const Frame& frame) {
         const Action& a = frame.action;
         // [Letto] 0x001a8dd8: le gemme vanno una verso l'altra e tornano, con `snd_illegal`.
         Sound("snd_illegal");
+        if (frame.fighters[frame.current == 1].life < shown_.fighters[frame.current == 1].life) Sound("snd_damage");
         movements_.AddIllegal(a.x1 - 1, a.y1, a.x2 - 1, a.y2);
         movements_.AddIllegal(a.x2 - 1, a.y2, a.x1 - 1, a.y1);
     }
@@ -367,8 +397,15 @@ bool Battle::CountDown(double seconds) {
         time_left_ = turn_seconds_;
         return false;
     }
+    const int before = static_cast<int>(time_left_);
     time_left_ -= seconds;
-    if (time_left_ > 0) return false;
+    if (time_left_ > 0) {
+        // [Letto] cGameMenu::vf03: un ticchettio a ogni secondo che passa.
+        if (static_cast<int>(time_left_) != before) Sound("snd_tick");
+        return false;
+    }
+    Sound("snd_damage");  // [Letto] 0x00110060
+    Sound("snd_forceendturn");
     time_left_ = turn_seconds_;
     last_action_ = {};
     loop_->Pass();
