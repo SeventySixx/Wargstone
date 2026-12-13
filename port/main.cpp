@@ -865,7 +865,7 @@ int main(int argc, char** argv) {
                     const std::string fail = puzzle->capture() ? "[CAPTURE_FAIL]"
                                              : puzzle->forge() ? "[FORGEITEMS_FAIL]"
                                                                : "[RESEARCHSPELLS_FAIL]";
-                    // [Ipotesi] nella cattura riuscita il messaggio è il nome della creatura.
+                    // [Letto] 0x00102a68 e 0x0019b2d8: nella cattura riuscita il messaggio è il nome della creatura.
                     const std::string success = puzzle->capture() ? "[MONSTER_" + puzzle->code() + "_NAME]"
                                                 : puzzle->forge() ? "[FORGEITEMS_SUCCESS]"
                                                                   : "[RESEARCHSPELLS_SUCCESS]";
@@ -944,7 +944,8 @@ int main(int argc, char** argv) {
                 if (index < 0 || index >= static_cast<int>(data->game.heroes.size())) return;
                 const SaveHero& hero = data->game.heroes[static_cast<std::size_t>(index)];
                 int level = hero.level;
-                // [Ipotesi] per l'Azione rapida un mostro a caso fra quelli del livello dell'eroe.
+                // [Ipotesi] per l'Azione rapida un mostro a caso fra quelli del livello dell'eroe. [Verificato in gioco]
+                // il mostro combatte al suo livello base (tre casi su tre con un eroe di livello 29: 24, 26, 28).
                 if (monster.empty()) {
                     std::vector<std::string> fitting;
                     for (const MonsterData& found : data->monsters) {
@@ -955,7 +956,9 @@ int main(int argc, char** argv) {
                     }
                     if (fitting.empty()) return;
                     monster = fitting[seed % fitting.size()];
-                } else if (!scale) {
+                    scale = false;
+                }
+                if (!scale) {
                     for (const MonsterData& found : data->monsters) {
                         if (found.code == monster) level = found.base_level;
                     }
