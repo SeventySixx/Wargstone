@@ -1070,7 +1070,9 @@ int main(int argc, char** argv) {
                 }
                 if (game && !session.battle->Over() && !session.battle->Duel() && session.battle->Current() == 1) {
                     session.pause -= seconds;
-                    if (session.pause <= 0) {
+                    if (session.pause <= 0 && game->PrepareEnemy()) {
+                        session.pause = 1.0;  // [Letto] 0x001aa1d8: l'anello rosso resta un secondo
+                    } else if (session.pause <= 0) {
                         game->PlayEnemy();
                         Track(stack, open);
                     }

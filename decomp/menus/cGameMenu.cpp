@@ -23,8 +23,20 @@ void cGameMenu::Play(const Action& action) {
     }
 }
 
+// [Letto] 0x001aa1d8: la mossa si sceglie, se è uno scambio si segnano le due celle, e si esegue dopo un secondo.
+bool cGameMenu::PrepareEnemy() {
+    if (enemy_ || battle_.Over() || battle_.Duel() || battle_.Current() != 1) return false;
+    enemy_ = battle_.Suggest();
+    if (enemy_->slot >= 0) return false;
+    battle_.ShowEnemyMove(*enemy_);
+    return true;
+}
+
 void cGameMenu::PlayEnemy() {
-    if (!battle_.Over() && !battle_.Duel() && battle_.Current() == 1) Play(battle_.Suggest());
+    if (battle_.Over() || battle_.Duel() || battle_.Current() != 1) return;
+    const Action action = enemy_ ? *enemy_ : battle_.Suggest();
+    enemy_.reset();
+    Play(action);
 }
 
 void cGameMenu::PlayHero() {

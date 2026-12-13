@@ -51,7 +51,7 @@ public:
     void Fill(const SDL_FRect& area, SDL_Color colour);
     void Line(float x1, float y1, float x2, float y2, SDL_Color colour, float width = 3);
     // Riga singola con il punto di allineamento in (x, y); `flags` sono quelli di TextFlag.
-    void Text(const std::string& font, const std::string& text, int x, int y, int flags = kTextLeft);
+    void Text(const std::string& font, const std::string& text, int x, int y, int flags = kTextLeft, float alpha = 1);
     // Il file di una bitmap che il programma sostituisce (ritratti, fondi).
     void SetBitmap(const std::string& name, const std::string& path) { bitmaps_[name] = path; }
     // Chi disegna le grafiche del programma (`UserGraphic`): vero se l'ha disegnata.
@@ -73,6 +73,11 @@ private:
     struct Image {
         std::string bitmap;
         SDL_FRect source{};  // in pixel logici
+    };
+    // `<Animation>` di Assets.xml: fotogrammi in ciclo, ognuno con la sua durata in millisecondi.
+    struct Animation {
+        std::vector<std::pair<Image, int>> frames;
+        int duration = 0;
     };
     struct Glyph {
         int x = 0, y = 0, width = 0, height = 0, leading = 0, trailing = 0;
@@ -100,9 +105,11 @@ private:
     std::map<std::string, std::string> bitmaps_;  // nome -> percorso del gioco
     std::map<std::string, std::pair<float, float>> extents_;  // bitmap -> massimo ritaglio usato
     std::map<std::string, Image> images_;
+    std::map<std::string, Animation> animations_;
     std::map<std::string, Font> fonts_;
     std::set<std::string> missing_;
     UserDraw user_draw_;
+    float text_alpha_ = 1;
     Uint64 now_ = 0, mist_start_ = 0;
     bool mist_drawn_ = false, mist_before_ = false;
 };

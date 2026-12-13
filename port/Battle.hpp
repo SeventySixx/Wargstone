@@ -44,6 +44,7 @@ public:
     bool CanCast(int slot) override { return loop_->CanCast(slot); }
     SpellInput InputOf(int slot) const override;
     Action Suggest() override { return loop_->Suggest(); }
+    void ShowEnemyMove(const Action& action) override;
     bool Play(const Action& action) override;
 
     void Update(double seconds);
@@ -84,6 +85,9 @@ private:
         std::string text, font;
         float x = 0, y = 0;
         double age = 0;
+        float rise = 50;       // punti al secondo, verso il basso
+        double life = 1.6;     // secondi
+        bool fades = false;    // svanisce nella seconda metà
     };
 
     struct PendingBolt {
@@ -101,7 +105,9 @@ private:
         std::vector<std::pair<std::string, std::pair<int, int>>> effects;  // nome e punto dello schermo
         std::vector<Floating> messages;
         std::vector<PendingBolt> bolts;
+        std::vector<LineGain> gains;
     };
+    void RewardTexts(const Frame& frame);
     Battle(const MenuGame& game, std::uint32_t seed);
     // Il banner dei compagni che si attivano (0x00107c00, 0x00108030, 0x001082a8).
     struct CompanionBanner {
@@ -117,6 +123,11 @@ private:
     void Show(const Frame& frame);
     void DrawPanel(Graphics& graphics, int side);
     void DrawBoard(Graphics& graphics, const cGameMenu* menu);
+    void DrawCursor(Graphics& graphics, const cGameMenu& menu);
+    // Gli anelli che si allargano alla scelta e all'annullamento (seguono lo stato del cursore).
+    void FollowCursor(const cGameMenu& menu);
+    void CellEffect(const std::string& name, int x, int y);  // x, y da 1
+    int cursor_mode_ = 0, cursor_x_ = 0, cursor_y_ = 0;
     std::string SpellName(const std::string& code) const { return game_.Text("[SPELL_" + code + "_NAME]"); }
 
     const MenuGame& game_;

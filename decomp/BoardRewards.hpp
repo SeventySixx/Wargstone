@@ -117,6 +117,8 @@ float BonusCurve(int skill);
 struct RewardResult {
     bool extra_turn = false;
     int wildcards = 0;  // richieste di jolly casuale (una per tipo di premio riuscito)
+    // Il «+N» mostrato da 0x001acd38 per le voci 0-6 (indici di LineMatch::totals); per i teschi il danno.
+    std::array<int, 7> shown{};
 };
 
 // [Verificata] 0x001acd38 per i valori (tiri di turno extra e jolly solo [Letta]), in battaglia normale, senza gli script che modificano i valori:

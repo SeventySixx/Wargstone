@@ -34,6 +34,12 @@ enum class BattleStep {
     Settled   // mossa finita: turno passato
 };
 
+// I premi di una linea, per chi li vuole mostrare: le sue celle (x, y) e i «+N».
+struct LineGain {
+    std::vector<std::pair<int, int>> cells;
+    std::array<int, 7> shown{};
+};
+
 class BattleLoop {
 public:
     // I combattenti devono avere indice 0 (eroe) e 1 (mostro) ed essere già preparati (BattleSetup).
@@ -55,6 +61,8 @@ public:
     int battle_gold() const { return battle_gold_; }
     int battle_xp() const { return battle_xp_; }
     cGridManager& grid() { return grid_; }
+    // Le linee dell'ultimo passo Cleared.
+    const std::vector<LineGain>& gains() const { return gains_; }
 
     // Il giocatore di turno può lanciare lo slot adesso?
     bool CanCast(int slot);
@@ -113,6 +121,7 @@ private:
     std::vector<Participant> players_;
     Battle battle_;
     int consecutive_ = 0;  // +0x3ac
+    std::vector<LineGain> gains_;
     int shown_life_[2] = {0, 0};
     std::function<void(const std::string&)> log_;
     void Step(BattleStep step) {

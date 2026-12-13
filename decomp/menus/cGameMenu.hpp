@@ -2,6 +2,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 
 #include "../BattleLoop.hpp"
 #include "../Spells.hpp"
@@ -23,6 +24,8 @@ public:
     virtual SpellInput InputOf(int slot) const = 0;
     virtual Action Suggest() = 0;
     virtual bool Play(const Action& action) = 0;
+    // La mossa che il mostro sta per fare, per segnarla sul tabellone.
+    virtual void ShowEnemyMove(const Action&) {}
 };
 
 class LoopControl : public BattleControl {
@@ -63,7 +66,9 @@ public:
     void Button(Pad button);
     // Croce direzionale: muove il cursore, scambia la gemma scelta o scorre la lista. y cresce verso il basso.
     void Move(int dx, int dy);
-    // Il turno del mostro, chiamato dal programma quando le animazioni sono finite.
+    // Il turno del mostro, chiamato dal programma quando le animazioni sono finite: prima la scelta, mostrata sul
+    // tabellone (vero se è uno scambio), poi l'esecuzione.
+    bool PrepareEnemy();
     void PlayEnemy();
     // La mossa suggerita anche per l'eroe (prove automatiche del programma).
     void PlayHero();
@@ -84,6 +89,7 @@ private:
     std::function<void()> finished_;
     Mode mode_ = Mode::Grid;
     int x_ = 4, y_ = 4, slot_ = 0;
+    std::optional<Action> enemy_;  // la mossa del mostro già scelta
     bool help_ = false, done_ = false;
 };
 
