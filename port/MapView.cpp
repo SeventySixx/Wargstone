@@ -230,6 +230,18 @@ void MapView::Advance(double seconds, const SaveHero& hero, const WorldMap& map,
         return true;
     });
     Announce(hero, map, now);
+    now_ = now;
+    for (Notice& notice : notices_) {
+        const auto place = map.places.find(notice.place);
+        if (place == map.places.end()) continue;
+        notice.x = static_cast<float>(place->second.x);
+        notice.y = static_cast<float>(place->second.y);
+        notice.start = now;
+        particles_.Create(notice.effect, place->second.x, place->second.y, now);
+        if (!notice.text.empty()) rising_.push_back(notice);
+    }
+    notices_.clear();
+    std::erase_if(rising_, [now](const Notice& notice) { return now - notice.start > 2000; });
     particles_.Update(now);
 }
 
@@ -413,6 +425,13 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
         if (x < -64 || y < -64 || x > 1088 || y > 832) continue;
         graphics.Glow("Assets/Particles/" + quad.definition->texture, {x - quad.side / 2, y - quad.side / 2, quad.side, quad.side},
                       quad.color, quad.definition->additive);
+    }
+    // 20 punti in su in 2 s, e la scritta resta dentro lo schermo.
+    for (const Notice& notice : rising_) {
+        const float age = static_cast<float>(now_ - notice.start) / 2000;
+        const float x = std::clamp(notice.x - cx, 200.0f, 824.0f), y = std::clamp(notice.y - cy, 50.0f, 718.0f);
+        graphics.Text(notice.font, notice.text, static_cast<int>(x), static_cast<int>(y - 20 * age), kTextCenter,
+                      age > 0.5f ? std::max(0.0f, 2 - 2 * age) : 1.0f);
     }
 }
 

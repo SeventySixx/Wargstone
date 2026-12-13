@@ -69,7 +69,7 @@ public:
         int days = 0;           // Reached
         int income = 0;         // Reached: oro raccolto in città
         std::string revolt;     // Reached: città ribellata, che interrompe il viaggio
-        bool accrued = false;   // Reached: col mese nuovo è maturata una rendita
+        std::vector<std::string> accrued;  // Reached: città dove col mese nuovo è maturata una rendita
     };
 
     // [Letta] 0x00135690: falso se non c'è percorso o la città chiede un livello più alto.
