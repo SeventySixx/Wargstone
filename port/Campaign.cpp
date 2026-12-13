@@ -316,14 +316,29 @@ void Campaign::Walk() {
     Head();
     for (const std::string& code : ActiveQuests(Hero())) entered_.push_back(code);
     // [Letto] 0x0018de18: rendita maturata e ribellione; 0x0016bc20: rendita raccolta.
+    const auto city = [this](const std::string& code) { return program_.game.Text("[CITY_" + code + "_NAME]"); };
+    const auto filled = [this](const std::string& key, const std::string& mark, const std::string& value) {
+        std::string text = program_.game.Text(key);
+        if (const std::size_t at = text.find(mark); at != std::string::npos) text.replace(at, mark.size(), value);
+        return text;
+    };
+    for (const std::string& code : step.accrued) view_.Notify("Arrive", code);
+    if (step.income > 0) {
+        view_.Notify("Arrive", step.place, filled("[PLUSNGOLD]", "%d", std::to_string(step.income)), "font_msg_orange");
+    }
+    if (!step.revolt.empty()) {
+        view_.Notify("Rebellion", step.revolt, filled("[REBELLIONINCITY]", "%s", city(step.revolt)), "font_msg_red");
+    }
     if (program_.sound) {
-        if (step.accrued) program_.sound("snd_gold");
+        if (!step.accrued.empty()) program_.sound("snd_gold");
         if (!step.revolt.empty()) program_.sound("snd_rebellion");
         if (step.income > 0) program_.sound("snd_buy");
     }
     if (before && !step.revolt.empty()) SDL_Log("ribellione a %s", step.revolt.c_str());
     if (!step.revolt.empty()) {
-        stack_.Open(std::make_unique<cMessageMenu>("[CITY_" + step.revolt + "_NAME]", "[REBELLION]"));
+        // Il messaggio arriva due secondi dopo la particella.
+        revolt_ = step.revolt;
+        revolt_wait_ = 2;
     }
 }
 
@@ -548,6 +563,15 @@ void Campaign::Update(double seconds) {
         intro_time_ += seconds;
         if (intro_time_ < 2.4) return;
         std::exchange(intro_then_, nullptr)();
+    }
+    if (!revolt_.empty() && (revolt_wait_ -= seconds) <= 0) {
+        stack_.Open(std::make_unique<cMessageMenu>("[REBELLION]", "[REBELLION_DESC]"));
+        if (Widget* text = stack_.Top() ? stack_.Top()->Layout().Find("str_message") : nullptr) {
+            if (const std::size_t found = text->text.find("%s"); found != std::string::npos) {
+                text->text.replace(found, 2, program_.game.Text("[CITY_" + revolt_ + "_NAME]"));
+            }
+        }
+        revolt_.clear();
     }
     cSageMenu* top = stack_.Top();
     const bool on_map = top && top->Name() == "MapMenu";

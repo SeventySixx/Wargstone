@@ -43,6 +43,11 @@ public:
 
     // I suoni degli effetti partiti (`snd_...`), da suonare.
     std::vector<std::string> TakeSounds() { return std::exchange(sounds_, {}); }
+    // Particella su un luogo, con un'eventuale scritta che sale ([Letto] 0x0018de18, 0x0016bc20).
+    void Notify(const std::string& effect, const std::string& place, std::string text = {},
+                std::string font = {}) {
+        notices_.push_back({effect, place, std::move(text), std::move(font)});
+    }
 
     // Il luogo sotto il cursore, o vuoto.
     std::string Hovered(const SaveHero& hero, const WorldMap& map) const;
@@ -80,6 +85,13 @@ private:
     std::map<std::string, std::pair<std::string, std::string>> encounter_roads_;
     std::mt19937 random_{7};
     cParticleSystem particles_;
+    struct Notice {
+        std::string effect, place, text, font;
+        float x = 0, y = 0;
+        int start = 0;
+    };
+    std::vector<Notice> notices_, rising_;  // in attesa e visibili
+    int now_ = 0;
     std::map<std::string, int> emitters_;  // chiave (luogo e posto) -> emettitore acceso
     // Mostri e rovine già visti, per accorgersi di chi compare o sparisce.
     std::u16string announced_hero_;

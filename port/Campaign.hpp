@@ -128,6 +128,8 @@ private:
     double walk_ = 1;  // 0..1
     double leg_seconds_ = 0.5;
     bool meeting_ = false;  // arrivati a metà tratta c'è un incontro
+    std::string revolt_;    // città ribellata da annunciare col messaggio
+    double revolt_wait_ = 0;
     // Lo stemma che precede uno scontro: scorre per 2,4 secondi, poi `intro_then_` apre la scheda del nemico.
     std::function<void()> intro_then_;
     double intro_time_ = 0;
