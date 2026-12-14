@@ -155,10 +155,18 @@ int ApplyIllegalMovePenalty(Combatant& mover, const RewardFlags& flags = {});
 RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatant& enemy, cDice& chance,
                               const RewardFlags& flags = {}, bool extra_turn_pending = false);
 
-// [Ipotesi] gemma distrutta da un teschio rosso: premio di una sola gemma, senza bonus né dadi.
-void ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy);
+// [Letto] 0x001acd38 (voce 7): gemma distrutta da un teschio rosso, premio di una sola gemma, senza bonus né dadi.
+// Restituisce il «+N» da mostrare, per voce come in RewardResult::shown.
+std::array<int, 7> ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy);
+
+// Il premio di una gemma esplosa e la sua cella, per le scritte sul tabellone.
+struct ExplodedGain {
+    int x, y;
+    std::array<int, 7> shown;
+};
 // [Letta] 0x001acd38 e 0x001ac2d8: esplosione dei teschi rossi di una linea già premiata. matches = linee del passo.
 void ResolveExplosion(cGridManager& grid, const std::vector<std::pair<int, int>>& red_skulls,
-                      const std::vector<Match>& matches, Combatant& active, Combatant& enemy);
+                      const std::vector<Match>& matches, Combatant& active, Combatant& enemy,
+                      std::vector<ExplodedGain>* gains = nullptr);
 
 }  // namespace wargstone

@@ -144,6 +144,7 @@ private:
         std::vector<Floating> messages;
         std::vector<PendingBolt> bolts;
         std::vector<LineGain> gains;
+        bool destroyed = false;  // fra i premi ci sono gemme distrutte da uno script
         std::vector<std::pair<int, int>> items;  // lato e posto degli oggetti attivati
         int missed[2] = {};  // turni da saltare
         int resisted = 0;    // elemento (1..4) che ha contrastato l'incantesimo
@@ -201,6 +202,7 @@ private:
     std::vector<std::string> pending_sounds_;
     std::vector<std::pair<std::string, std::pair<int, int>>> pending_effects_;
     std::vector<Floating> pending_messages_;
+    std::vector<LineGain> pending_gains_;  // premi di DESTROY_GEM, per il prossimo fotogramma
     std::vector<PendingBolt> pending_bolts_;
     std::unique_ptr<Effects> effects_;
     int turn_owner_ = -1;
