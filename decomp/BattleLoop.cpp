@@ -302,6 +302,8 @@ void BattleLoop::Drain() {
     // [Letta] 0x001a9e78: senza mosse possibili tutti perdono il mana e il tabellone viene rifatto.
     Log("Nessuna mossa possibile: mana azzerato, nuovo tabellone");
     for (Combatant* combatant : combatants_) combatant->mana = {};
+    grid_ = {};
+    Step(BattleStep::Drained);
     NewBoard();
 }
 
