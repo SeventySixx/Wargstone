@@ -60,8 +60,9 @@ void cGemMovementManager::Step(Movement& m, float seconds) {
         case Kind::ManaDrain:  // 0x001a7a78: la velocità è per fotogramma, non moltiplicata per il tempo
             m.vy = std::min(m.vy + seconds * m.acceleration, kDrainSpeedLimit);
             m.vx = std::min(m.vx, kDrainSpeedLimit);
-            m.y += m.vy;
-            m.x += m.vx;
+            // A 60 fotogrammi al secondo ([Ipotesi]) come l'originale, qualunque sia la frequenza dello schermo.
+            m.y += m.vy * seconds * 60.0f;
+            m.x += m.vx * seconds * 60.0f;
             return;
         case Kind::Illegal:  // 0x001a78d8
             m.time += seconds;

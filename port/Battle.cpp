@@ -457,6 +457,20 @@ void Battle::Show(const Frame& frame) {
     }
     if (frame.resisted > 0) resisted_.push_back({frame.resisted, frame.current == 1 ? 1 : 0});
     if (frame.step == BattleStep::Fallen) AddFalls(movements_, shown_.grid, frame.grid);
+    if (frame.step == BattleStep::Drained) {
+        // [Letto] 0x001a9e78: le gemme volano via verso il basso; il tabellone nuovo arriva dopo 3 s ed entra dall'alto.
+        const cGridManager falling = shown_.grid;
+        for (int x = 0; x < cGridManager::kWidth; ++x) {
+            for (int y = 1; y < cGridManager::kRows; ++y) {
+                if (falling.at(x, y) == Gem::Empty) continue;
+                movements_.AddManaDrain(x, y, SDL_randf(), SDL_rand(9) - 4, SDL_rand(9) - 2);  // [Letto] 0x001a7980
+            }
+        }
+        shown_ = frame;
+        shown_.grid = falling;  // ogni cella si svuota quando la sua gemma è uscita
+        wait_ = 1.2;            // con la caduta, circa 3 s
+        return;
+    }
     shown_ = frame;
     wait_ = frame.step == BattleStep::Cleared ? 0.3 : frame.step == BattleStep::Cast ? 0.9 : 0.05;
 }
@@ -525,6 +539,7 @@ void Battle::Update(double seconds) {
             Sound("snd_stopgem" + std::to_string(SDL_rand(4)));
             landing_ = 0.05;
         }
+        if (event.kind == GemEventKind::Drain) shown_.grid.set(event.column, event.row, Gem::Empty);
         if (event.kind == GemEventKind::Swap) {
             shown_.grid.Swap(event.column, event.row, event.other_column, event.other_row);
         }

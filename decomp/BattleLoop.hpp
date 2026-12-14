@@ -32,6 +32,7 @@ enum class BattleStep {
     Cleared,  // linee tolte e premi dati
     Fallen,   // gemme cadute e nuove entrate (anche il tabellone iniziale o rifatto)
     Settled,  // mossa finita: turno passato
+    Drained,  // nessuna mossa possibile: mana azzerato e tabellone vuoto, prima di rifarlo
     Refused   // scambio che non forma linee: le gemme tornano al loro posto
 };
 

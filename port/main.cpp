@@ -207,7 +207,7 @@ struct Data {
                 save_target.clear();
             }
         }
-        // [Pianificato] «Last Hero» e le altre impostazioni del salvataggio.
+        // «Last Hero» viene poi dalle impostazioni del porting; [Pianificato] quelle del salvataggio del gioco.
         if (!game.heroes.empty()) game.last_hero = game.heroes.front().name;
         return true;
     }
@@ -573,10 +573,15 @@ int main(int argc, char** argv) {
             }
             // Le impostazioni stanno in un file nostro accanto al salvataggio (il gioco le tiene sulla memory card).
             const std::filesystem::path settings = data_folder / "save/port/settings.txt";
+            std::string stored_hero;  // l'ultimo eroe usato, in UTF-8, sulla sua riga
             if (shot.empty()) {
                 std::ifstream in(settings);
                 cOptionsManager& options = data->game.options;
                 for (std::string key; in >> key;) {
+                    if (key == "hero") {
+                        std::getline(in >> std::ws, stored_hero);
+                        continue;
+                    }
                     int value = 0;
                     if (!(in >> value)) break;
                     if (key == "music") options.music_volume = std::clamp(value, 0, 5);
@@ -594,8 +599,13 @@ int main(int argc, char** argv) {
                 const cOptionsManager& options = data->game.options;
                 out << "music " << options.music_volume << "\nsfx " << options.sfx_volume << "\ntutorials "
                     << data->game.tutorials << "\nrumble " << options.rumble << "\nautosave " << options.autosave << "\n";
+                if (!data->game.last_hero.empty()) out << "hero " << Utf8(data->game.last_hero) << "\n";
             };
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
+            for (const SaveHero& hero : data->game.heroes) {  // se non c'è più, resta il primo
+                if (Utf8(hero.name) == stored_hero) data->game.last_hero = hero.name;
+            }
+            std::u16string written_hero = data->game.last_hero;
             port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
             for (const ShopItem& item : data->items) item_icons.emplace(item.code, item.icon);  // anche i forgiati
             cSageMenu* drawing = nullptr;
@@ -1742,6 +1752,11 @@ int main(int argc, char** argv) {
                     }
                     if (held && (!was_held[d] || SDL_GetTicks() >= repeat_at[d])) pressed(kDirections[d]);
                     was_held[d] = held;
+                }
+                // L'eroe cambia con L1 e R1 senza chiedere di salvare le impostazioni: lo si scrive qui.
+                if (written_hero != data->game.last_hero) {
+                    written_hero = data->game.last_hero;
+                    save_settings();
                 }
                 draw();
                 SDL_SetRenderTarget(renderer, nullptr);
