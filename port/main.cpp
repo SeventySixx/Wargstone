@@ -1482,9 +1482,9 @@ int main(int argc, char** argv) {
                     if (bubble) DrawBubble(graphics, *bubble);
                 }
                 tutorial.Draw(graphics);
-                // Aggiunta del porting: il simbolo che gira in basso a destra nei caricamenti della PS2 dice invece che
-                // si è appena salvato.
-                if (data->save_icon > 0) graphics.SaveIcon({920, 670, 48, 48});
+                // Aggiunta del porting: due anelli che girano nell'angolo in basso a destra dicono che si è appena
+                // salvato (versione, misura e posizione scelte dall'utente).
+                if (data->save_icon > 0) graphics.SaveIcon({kWidth - 68, kHeight - 68, 56, 56});
             };
             stack.Open(std::make_unique<cMainMenu>());
             Track(stack, open);
