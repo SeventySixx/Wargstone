@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <future>
 #include <map>
 #include <string>
 #include <vector>
@@ -45,7 +46,13 @@ private:
         Uint64 last = 0;
     };
 
+    // Il file di un tag, relativo a `pak/`; vuoto se non c'è.
+    std::string FileOf(const std::string& tag) const;
+    // Legge e decodifica; non tocca l'oggetto, così può girare in un altro thread.
+    static Sound Read(const std::filesystem::path& pak, const std::string& path);
     Sound* Load(const std::string& tag);
+    // Il brano pronto, o nullptr mentre lo si decodifica in disparte (un brano intero ferma il gioco).
+    const Sound* Track(const std::string& tag);
     void Start(const std::string& tag);
 
     std::filesystem::path pak_;
@@ -57,6 +64,8 @@ private:
     SDL_AudioStream* music_ = nullptr;
     std::map<std::string, Sound> sounds_;
     std::string next_;   // brano che aspetta la fine della dissolvenza
+    std::future<Sound> decoding_;
+    std::string decoding_tag_;
     std::string theme_;  // il file del tema di conversazione
     bool playing_ = false;
     float fade_ = 0, music_gain_ = 0.8f, effects_gain_ = 0.8f;

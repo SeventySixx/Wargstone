@@ -1,6 +1,7 @@
 #include "Audio.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 
@@ -73,30 +74,50 @@ bool Audio::Open(const std::filesystem::path& data) {
     return true;
 }
 
+std::string Audio::FileOf(const std::string& tag) const {
+    const SoundEntry* entry = registry_.Find(tag);
+    // Senza voce nel registro, un percorso di file (le voci delle scene).
+    if (!entry && tag.find('/') == std::string::npos) return {};
+    std::string path = entry ? entry->file : tag;
+    std::replace(path.begin(), path.end(), '\\', '/');
+    return path;
+}
+
+Audio::Sound Audio::Read(const std::filesystem::path& pak, const std::string& path) {
+    Sound sound;
+    if (path.empty()) return sound;
+    std::ifstream in(pak / path, std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    // [Letto] 0x001f0128: gli effetti hanno frequenza, 16/28 e numero di blocchi; la musica (`.ogg`) solo i blocchi.
+    if (path.ends_with(".ogg")) {
+        sound.rate = kMusicRate;
+        sound.samples = Decode(bytes.data(), bytes.size());
+    } else if (bytes.size() > 12) {
+        sound.rate = static_cast<int>(bytes[0] | bytes[1] << 8 | bytes[2] << 16 | bytes[3] << 24);
+        sound.samples = Decode(bytes.data() + 12, bytes.size() - 12);
+    }
+    if (sound.samples.empty()) SDL_Log("suono non letto: %s", path.c_str());
+    return sound;
+}
+
 Audio::Sound* Audio::Load(const std::string& tag) {
     const auto found = sounds_.find(tag);
     if (found != sounds_.end()) return &found->second;
-    Sound sound;
-    const SoundEntry* entry = registry_.Find(tag);
-    // Senza voce nel registro, un percorso di file (le voci delle scene).
-    const bool file = !entry && tag.find('/') != std::string::npos;
-    if (entry || file) {
-        std::string path = entry ? entry->file : tag;
-        std::replace(path.begin(), path.end(), '\\', '/');
-        std::ifstream in(pak_ / path, std::ios::binary);
-        const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-        // [Letto] 0x001f0128: gli effetti hanno frequenza, 16/28 e numero di blocchi; la musica (`.ogg`) solo i blocchi.
-        const bool headerless = path.ends_with(".ogg");
-        if (headerless) {
-            sound.rate = kMusicRate;
-            sound.samples = Decode(bytes.data(), bytes.size());
-        } else if (bytes.size() > 12) {
-            sound.rate = static_cast<int>(bytes[0] | bytes[1] << 8 | bytes[2] << 16 | bytes[3] << 24);
-            sound.samples = Decode(bytes.data() + 12, bytes.size() - 12);
-        }
-        if (sound.samples.empty()) SDL_Log("suono non letto: %s", path.c_str());
+    return &sounds_.emplace(tag, Read(pak_, FileOf(tag))).first->second;
+}
+
+const Audio::Sound* Audio::Track(const std::string& tag) {
+    if (decoding_.valid() && decoding_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        sounds_.emplace(decoding_tag_, decoding_.get());
     }
-    return &sounds_.emplace(tag, std::move(sound)).first->second;
+    const auto found = sounds_.find(tag);
+    if (found != sounds_.end()) return &found->second;
+    // Uno alla volta: se è in corso quello di prima, il nuovo parte quando ha finito.
+    if (!decoding_.valid()) {
+        decoding_tag_ = tag;
+        decoding_ = std::async(std::launch::async, Read, pak_, FileOf(tag));
+    }
+    return nullptr;
 }
 
 void Audio::Play(const std::string& tag) {
@@ -160,14 +181,16 @@ void Audio::Update(const MusicSituation& situation, double seconds) {
         Start(manager_.TrackFinished(situation, dice_));
     }
     if (next_.empty()) return;
+    // La lettura comincia subito, durante la dissolvenza.
+    const Sound* sound = Track(next_);
     // [Letto] 0x001f0b40: il brano nuovo aspetta la fine della dissolvenza del precedente.
     if (playing_) {
         fade_ = std::max(0.0f, fade_ - static_cast<float>(seconds) / kFadeSeconds);
         SDL_SetAudioStreamGain(music_, music_gain_ * fade_);
         if (fade_ > 0) return;
     }
+    if (!sound) return;
     SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "brano %s", next_.c_str());
-    const Sound* sound = Load(next_);
     next_.clear();
     SDL_ClearAudioStream(music_);
     fade_ = 1;

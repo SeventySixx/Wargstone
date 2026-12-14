@@ -14,6 +14,9 @@
 
 namespace wargstone::port {
 
+// Opacità del fondo dei riquadri «Altre info», scelta dall'utente (più trasparente di prima).
+constexpr Uint8 kHelpAlpha = 196;
+
 class Graphics : public cTextMetrics {
 public:
     // `data`: cartella con `pak/` (contenuto di DATA.PAK) e `png/` (immagini convertite).

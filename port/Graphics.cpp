@@ -234,7 +234,7 @@ void Graphics::HelpBox(float x, float bottom, float width, const std::string& ti
     const int extra = (costs ? 20 : 0) + (warning.empty() ? 0 : 20);
     const float height = static_cast<float>(first + 30 + step * (static_cast<int>(lines.size()) - 1) + extra);
     const float y = std::max(0.0f, bottom - height);
-    Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, 230}, 0);
+    Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, kHelpAlpha}, 0);
     for (const SDL_FRect& edge : {SDL_FRect{x + 1, y + 1, width - 3, 2}, SDL_FRect{x + 1, y + height - 2, width - 3, 2},
                                   SDL_FRect{x + 1, y + 1, 2, height - 3}, SDL_FRect{x + width - 2, y + 1, 2, height - 3}}) {
         Fill(edge, {100, 180, 240, 255});

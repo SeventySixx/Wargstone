@@ -472,7 +472,7 @@ void DrawSkillInfo(Graphics& graphics, const cSageMenu& menu, const MenuGame& ga
     const float width = static_cast<float>(wide + 12), height = static_cast<float>(capped ? 154 + 24 * rows : 130 + 48 * rows);
     // [Verificato in gioco] a sinistra, sopra la riga scelta senza uscire dall'alto.
     const float x = 60, y = std::max(60.0f, row_y - height - 2);
-    graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, 204}, 0);
+    graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, kHelpAlpha}, 0);
     for (const SDL_FRect& edge : {SDL_FRect{x + 1, y + 1, width - 3, 2}, SDL_FRect{x + 1, y + height - 2, width - 3, 2},
                                   SDL_FRect{x + 1, y + 1, 2, height - 3}, SDL_FRect{x + width - 2, y + 1, 2, height - 3}}) {
         graphics.Fill(edge, {100, 180, 240, 255});

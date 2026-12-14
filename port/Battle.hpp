@@ -167,6 +167,7 @@ private:
     void SparkCleared(const Frame& frame);  // scintille e scie delle gemme tolte
     void Show(const Frame& frame);
     void DrawPanel(Graphics& graphics, int side);
+    void DrawFocus(Graphics& graphics, int side);  // il bagliore sulla voce scelta che non è un incantesimo
     // «Altre info» sulle voci del pannello diverse dagli incantesimi (0x00117938, 0x00119858).
     void DrawInfoBox(Graphics& graphics, const cGameMenu& menu, int side);
     void DrawSkillsBox(Graphics& graphics, int side);
@@ -214,6 +215,8 @@ private:
     bool duel_ = false;
     int rival_gold_ = 0, rival_xp_ = 0;  // quelli del secondo eroe a inizio sfida
     int selected_side_ = -1, selected_slot_ = -1;  // la riga scelta negli elenchi
+    std::optional<cGameMenu::Part> focus_part_;  // o l'altra voce del pannello col fuoco, con il suo indice
+    int focus_index_ = 0;
     std::string title_;
     std::string second_class_;
     bool boss_ = false;
