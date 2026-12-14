@@ -83,8 +83,13 @@ void cGameMenu::Handle(Pad button) {
     switch (button) {
         case Pad::Pause: Stack().Open(std::make_unique<cPauseMenu>()); break;
         case Pad::Help: help_ = !help_; break;
-        case Pad::HeroSpells: mode_ = Mode::Spells; slot_ = 0; break;
-        case Pad::EnemySpells: mode_ = Mode::EnemySpells; slot_ = 0; break;
+        case Pad::HeroSpells:
+        case Pad::EnemySpells:
+            info_enemy_ = button == Pad::EnemySpells;
+            // [Letto] 0x00112970: senza incantesimi il fuoco va sugli oggetti.
+            if (battle_.SpellCount(info_enemy_) > 0) FocusSpell(0);
+            else FocusItemsFromBelow();
+            break;
         case Pad::Cancel: mode_ = Mode::Grid; break;
         case Pad::Confirm:
             if (mode_ == Mode::Grid) {
@@ -105,11 +110,79 @@ void cGameMenu::Handle(Pad button) {
     }
 }
 
+void cGameMenu::FocusSpell(int index) {
+    mode_ = info_enemy_ ? Mode::EnemySpells : Mode::Spells;
+    slot_ = index;
+}
+
+void cGameMenu::Focus(Part part, int index) {
+    mode_ = Mode::Info;
+    part_ = part;
+    slot_ = index;
+}
+
+void cGameMenu::FocusAboveItems() { Focus(battle_.EffectCount(info_enemy_) > 0 ? Part::Effects : Part::Skills, 0); }
+
+// Le caselle vuote si saltano (scelta dell'utente: nell'originale prendono il fuoco senza riquadro).
+void cGameMenu::FocusItemsFromBelow() {
+    for (int slot = 3; slot >= 0; --slot) {
+        if (battle_.HasItem(info_enemy_, slot)) return Focus(Part::Items, slot);
+    }
+    FocusAboveItems();
+}
+
+void cGameMenu::FocusBelowEffects() {
+    for (int slot = 0; slot < 4; ++slot) {
+        if (battle_.HasItem(info_enemy_, slot)) return Focus(Part::Items, slot);
+    }
+    Focus(Part::Resistances, 1);
+}
+
+void cGameMenu::MoveInfo(int dx, int dy) {
+    switch (part_) {
+        case Part::Resistances:
+            if (dx != 0) slot_ = (slot_ + dx + 4) % 4;
+            else if (dy < 0) FocusItemsFromBelow();
+            else if (dy > 0 && battle_.SpellCount(info_enemy_) > 0) FocusSpell(0);
+            break;
+        case Part::Items: {
+            if (dx != 0) {
+                if (battle_.HasItem(info_enemy_, slot_ ^ 1)) slot_ ^= 1;
+                break;
+            }
+            if (dy == 0) break;
+            const int column = slot_ % 2, row = slot_ / 2 + dy;
+            if (row >= 0 && row < 2) {
+                for (const int slot : {row * 2 + column, row * 2 + 1 - column}) {
+                    if (battle_.HasItem(info_enemy_, slot)) return Focus(Part::Items, slot);
+                }
+            }
+            if (dy < 0) FocusAboveItems();
+            else Focus(Part::Resistances, column == 0 ? 1 : 2);
+            break;
+        }
+        case Part::Effects: {
+            const int count = battle_.EffectCount(info_enemy_);
+            if (count <= 0) Focus(Part::Skills, 0);
+            else if (dx != 0) slot_ = (slot_ + dx + count) % count;
+            else if (dy < 0) Focus(Part::Skills, 0);
+            else if (dy > 0) FocusBelowEffects();
+            break;
+        }
+        case Part::Skills:
+            if ((dy > 0 || dx < 0) && battle_.EffectCount(info_enemy_) > 0) Focus(Part::Effects, 0);
+            else if (dy > 0) FocusBelowEffects();
+            break;
+    }
+}
+
 void cGameMenu::Move(int dx, int dy) {
     if (mode_ == Mode::Spells || mode_ == Mode::EnemySpells) {
-        slot_ = std::clamp(slot_ + dy, 0, std::max(0, battle_.Spells() - 1));
+        if (dy < 0 && slot_ == 0) Focus(Part::Resistances, 1);
+        else slot_ = std::clamp(slot_ + dy, 0, std::max(0, battle_.SpellCount(info_enemy_) - 1));
         return;
     }
+    if (mode_ == Mode::Info) return MoveInfo(dx, dy);
     const int x = std::clamp(x_ + dx, 1, 8), y = std::clamp(y_ + dy, 1, 8);
     if (mode_ == Mode::Gem) {
         // [Ipotesi] con la gemma scelta la direzione indica con quale vicina scambiarla.

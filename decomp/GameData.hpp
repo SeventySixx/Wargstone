@@ -90,6 +90,7 @@ struct EffectData {
     int duration = 0;
     int max_stack = 0;
     std::string script_object;
+    std::string name, description;  // chiavi di testo
 };
 
 std::optional<MonsterData> LoadMonsterData(const std::string& path);

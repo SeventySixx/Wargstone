@@ -497,7 +497,51 @@ struct FakeBattle : BattleControl {
         played.push_back(action);
         return true;
     }
+    bool items[4] = {};
+    int effects = 0;
+    bool HasItem(bool, int slot) const override { return items[slot]; }
+    int EffectCount(bool) const override { return effects; }
 };
+
+// Sopra il primo incantesimo il fuoco sale fra le voci del pannello, saltando le caselle vuote.
+void PanelFocus(const std::string& folder) {
+    using Mode = cGameMenu::Mode;
+    using Part = cGameMenu::Part;
+    MenuGame game;
+    cMenuStack stack(game, LoadFrom(folder));
+    FakeBattle battle;
+    stack.Open(std::make_unique<cGameMenu>(battle, [] {}));
+    auto* screen = dynamic_cast<cGameMenu*>(stack.Top());
+    const auto at = [&](Part part, int slot) {
+        return screen->mode() == Mode::Info && screen->part() == part && screen->slot() == slot;
+    };
+    battle.items[0] = true;
+    screen->Button(cGameMenu::Pad::HeroSpells);
+    screen->Move(0, -1);
+    CHECK(at(Part::Resistances, 1));
+    screen->Move(0, -1);
+    CHECK(at(Part::Items, 0));
+    screen->Move(1, 0);  // la casella accanto è vuota
+    CHECK(at(Part::Items, 0));
+    screen->Move(0, 1);  // sotto non c'è nulla: di nuovo le resistenze
+    CHECK(at(Part::Resistances, 1));
+    screen->Move(0, -1);
+    screen->Move(0, -1);
+    CHECK(at(Part::Skills, 0));  // senza effetti attivi
+    battle.effects = 2;
+    screen->Move(0, 1);
+    CHECK(at(Part::Effects, 0));
+    screen->Move(-1, 0);
+    CHECK(at(Part::Effects, 1));
+    screen->Move(0, 1);
+    CHECK(at(Part::Items, 0));
+    screen->Move(0, 1);
+    screen->Move(0, 1);
+    CHECK(screen->mode() == Mode::Spells && screen->slot() == 0);
+    screen->Move(0, -1);
+    screen->Button(cGameMenu::Pad::EnemySpells);
+    CHECK(screen->mode() == Mode::Grid);
+}
 
 void BattleScreen(const std::string& folder) {
     MenuGame game;
@@ -581,6 +625,7 @@ int main() {
     Notices(folder);
     Map(folder);
     BattleScreen(folder);
+    PanelFocus(folder);
     Puzzles(folder);
     DialogueAndDuel(folder);
     std::printf("schermate: tutto bene\n");

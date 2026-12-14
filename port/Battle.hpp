@@ -58,6 +58,11 @@ public:
     int Spells() const override { return static_cast<int>(Mover().spells.size()); }
     bool CanCast(int slot) override { return loop_->CanCast(slot); }
     SpellInput InputOf(int slot) const override;
+    int SpellCount(bool enemy) const override { return static_cast<int>(Panel(enemy).spells.size()); }
+    bool HasItem(bool enemy, int slot) const override { return !Panel(enemy).items.at(static_cast<std::size_t>(slot)).empty(); }
+    int EffectCount(bool enemy) const override {
+        return static_cast<int>(std::min<std::size_t>(Panel(enemy).effects.size(), 16));  // quanti il pannello ne mostra
+    }
     Action Suggest() override { return loop_->Suggest(); }
     void ShowEnemyMove(const Action& action) override;
     bool Play(const Action& action) override;
@@ -162,6 +167,9 @@ private:
     void SparkCleared(const Frame& frame);  // scintille e scie delle gemme tolte
     void Show(const Frame& frame);
     void DrawPanel(Graphics& graphics, int side);
+    // «Altre info» sulle voci del pannello diverse dagli incantesimi (0x00117938, 0x00119858).
+    void DrawInfoBox(Graphics& graphics, const cGameMenu& menu, int side);
+    void DrawSkillsBox(Graphics& graphics, int side);
     void DrawBoard(Graphics& graphics, const cGameMenu* menu);
     void DrawCursor(Graphics& graphics, const cGameMenu& menu);
     // Gli anelli che si allargano alla scelta e all'annullamento (seguono lo stato del cursore).
@@ -178,6 +186,7 @@ private:
     std::unique_ptr<BattleLoop> loop_;
     std::string names_[2], portraits_[2], class_name_, monster_code_, pending_banner_, banner_;
     std::map<std::string, int> item_icons_, effect_icons_;
+    std::map<std::string, std::pair<std::string, std::string>> effect_texts_;  // chiavi di nome e descrizione
     int start_gold_ = 0, start_xp_ = 0;
 
     std::vector<CompanionBanner> companions_;
@@ -198,6 +207,10 @@ private:
     // Chi comanda ora i tasti: nella sfida a due il lato di turno, altrimenti l'eroe.
     const Combatant& Mover() const { return duel_ && loop_->Current() == 1 ? *monster_ : *hero_; }
     int MoverSide() const { return duel_ && shown_.current == 1 ? 1 : 0; }
+    // Il combattente di chi muove o il suo avversario.
+    const Combatant& Panel(bool enemy) const {
+        return enemy != (duel_ && loop_->Current() == 1) ? *monster_ : *hero_;
+    }
     bool duel_ = false;
     int rival_gold_ = 0, rival_xp_ = 0;  // quelli del secondo eroe a inizio sfida
     int selected_side_ = -1, selected_slot_ = -1;  // la riga scelta negli elenchi
