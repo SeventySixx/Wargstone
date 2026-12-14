@@ -44,7 +44,7 @@ public:
     // L'immagine intera stesa sul rettangolo (fondi).
     void Cover(const std::string& path, const SDL_FRect& target);
     void Frame(const SDL_FRect& area, SDL_Color colour);
-    // Il simbolo dei caricamenti della PS2 (`CDIcon.tga`, 16 fotogrammi): cornice dorata, dentro trasparente.
+    // Il simbolo del salvataggio: i due anelli `anim_shieldred` e `anim_shieldgreen` uno nell'altro.
     void SaveIcon(const SDL_FRect& target);
     // Il riquadro di aiuto del gioco (fondo scuro, bordo azzurro, titolo e righe centrate): largo `width`, con la base
     // a `bottom`. `first` è la prima riga sotto la cima, `step` il passo fra le righe.
@@ -101,7 +101,6 @@ private:
     void Missing(const std::string& what);
     void DrawMist(const SDL_FRect& target);
     SDL_Texture* save_icon_ = nullptr;
-    bool save_icon_tried_ = false;
 
     SDL_Renderer* renderer_;
     std::filesystem::path data_;

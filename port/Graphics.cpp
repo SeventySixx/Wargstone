@@ -76,41 +76,42 @@ const Graphics::Texture* Graphics::LoadTexture(const std::filesystem::path& file
     return &textures_.emplace(file, texture).first->second;
 }
 
-// Il file è tutto pieno, con fondo nero dentro la cornice: qui il nero diventa trasparente e le gocce restano del loro
-// colore, tanto più opache quanto più erano chiare (aggiunta del porting).
+// I due anelli si compongono in una tessitura a parte (alfa premoltiplicata): il verde, più piccolo, specchiato e
+// sommato al rosso; poi l'insieme si posa sullo schermo.
 void Graphics::SaveIcon(const SDL_FRect& target) {
-    if (!save_icon_tried_) {
-        save_icon_tried_ = true;
-        const auto file = data_ / "png/Assets/ps2/CDIcon.tga.png";
-        SDL_Surface* loaded = SDL_LoadPNG(file.string().c_str());
-        SDL_Surface* surface = loaded ? SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32) : nullptr;
-        SDL_DestroySurface(loaded);
-        if (surface) {
-            for (int y = 0; y < surface->h; ++y) {
-                Uint8* pixel = static_cast<Uint8*>(surface->pixels) + y * surface->pitch;
-                for (int x = 0; x < surface->w; ++x, pixel += 4) {
-                    const int border = x % 16, row = y % 16;
-                    if (border == 0 || border == 15 || row == 0 || row == 15) continue;  // la cornice
-                    const int light = std::max({pixel[0], pixel[1], pixel[2]});
-                    if (light < 12) {
-                        pixel[3] = 0;
-                        continue;
-                    }
-                    for (int c = 0; c < 3; ++c) pixel[c] = static_cast<Uint8>(pixel[c] * 255 / light);
-                    pixel[3] = static_cast<Uint8>(light);
-                }
-            }
-            save_icon_ = SDL_CreateTextureFromSurface(renderer_, surface);
-            SDL_DestroySurface(surface);
-        }
-        if (save_icon_) SDL_SetTextureScaleMode(save_icon_, SDL_SCALEMODE_NEAREST);
-        else Missing("Assets/ps2/CDIcon.tga");
+    int scale = 1;
+    const Texture* sheet = Bitmap("bmp_skin_battlemisc", scale);
+    if (!sheet) {
+        Missing("bmp_skin_battlemisc");
+        return;
     }
-    if (!save_icon_) return;
-    // [Ipotesi] un fotogramma ogni 60 ms (il gioco ne avanza uno a ogni giro del filo di caricamento, 0x001e6a30).
-    const int frame = static_cast<int>(now_ / 60 % 16);
-    const SDL_FRect source{static_cast<float>(frame % 4 * 16), static_cast<float>(frame / 4 * 16), 16, 16};
-    SDL_RenderTexture(renderer_, save_icon_, &source, &target);
+    const int side = static_cast<int>(target.w);
+    if (!save_icon_) {
+        save_icon_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, side, side);
+        if (!save_icon_) return;
+        SDL_SetTextureBlendMode(save_icon_, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+    }
+    const SDL_BlendMode light = SDL_ComposeCustomBlendMode(
+        SDL_BLENDFACTOR_SRC_ALPHA, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD,
+        SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD);
+    SDL_Texture* previous = SDL_GetRenderTarget(renderer_);
+    SDL_SetRenderTarget(renderer_, save_icon_);
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 0);
+    SDL_RenderClear(renderer_);
+    SDL_SetTextureBlendMode(sheet->handle, light);
+    // I fotogrammi di `anim_shieldred` e `anim_shieldgreen`: 9, di 32x32, ogni 33 punti, 90 ms l'uno.
+    const float frame = static_cast<float>(now_ / 90 % 9);
+    const auto ring = [&](float top, float size, SDL_FlipMode flip) {
+        const SDL_FRect source{(173 + 33 * frame) / scale, top / scale, 32.0f / scale, 32.0f / scale};
+        const float edge = side * (1 - size) / 2;
+        const SDL_FRect area{edge, edge, side * size, side * size};
+        SDL_RenderTextureRotated(renderer_, sheet->handle, &source, &area, 0, nullptr, flip);
+    };
+    ring(33, 1.0f, SDL_FLIP_NONE);
+    ring(0, 0.62f, SDL_FLIP_HORIZONTAL);
+    SDL_SetTextureBlendMode(sheet->handle, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderTarget(renderer_, previous);
+    SDL_RenderTexture(renderer_, save_icon_, nullptr, &target);
 }
 
 const Graphics::Texture* Graphics::GameFile(std::string path) {
