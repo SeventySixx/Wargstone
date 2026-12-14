@@ -24,6 +24,10 @@ public:
     virtual SpellInput InputOf(int slot) const = 0;
     virtual Action Suggest() = 0;
     virtual bool Play(const Action& action) = 0;
+    // Quello su cui può andare il fuoco nel pannello di chi muove (`enemy` falso) o dell'avversario.
+    virtual int SpellCount(bool enemy) const { return enemy ? 0 : Spells(); }
+    virtual bool HasItem(bool /*enemy*/, int /*slot*/) const { return false; }  // slot 0..3, a due a due
+    virtual int EffectCount(bool /*enemy*/) const { return 0; }
     // La mossa che il mostro sta per fare, per segnarla sul tabellone.
     virtual void ShowEnemyMove(const Action&) {}
 };
@@ -53,7 +57,9 @@ private:
 class cGameMenu : public cSageMenu {
 public:
     // Stati di +0x10c: griglia, gemma scelta, incantesimi dell'eroe o del nemico; in più la scelta del bersaglio.
-    enum class Mode { Grid, Gem, Spells, EnemySpells, Target };
+    // Info: il fuoco è su un'altra voce del pannello (stati 4..12 di +0x10c), detta da `part()`.
+    enum class Mode { Grid, Gem, Spells, EnemySpells, Target, Info };
+    enum class Part { Resistances, Items, Effects, Skills };
     // Tasti del pad come li riceve vf23 (0x00112970).
     enum class Pad { Confirm = 0, Cancel = 1, Help = 3, HeroSpells = 4, EnemySpells = 5, Pause = 7 };
 
@@ -80,6 +86,9 @@ public:
     int y() const { return y_; }
     int slot() const { return slot_; }
     bool help() const { return help_; }
+    // Con Mode::Info: la voce, il pannello (vero = l'avversario); `slot()` è il suo indice.
+    Part part() const { return part_; }
+    bool info_enemy() const { return info_enemy_; }
 
 private:
     bool HeroTurn() const { return !battle_.Over() && (battle_.Current() == 0 || battle_.Duel()); }
@@ -88,6 +97,13 @@ private:
     void Prompt(Mode before);  // il testo sotto il tabellone dopo un cambio di stato
     void Play(const Action& action);
     void Refresh();
+    // [Letto] 0x00112220, 0x0011b188..0x0011b3b8: il fuoco fra le voci di un pannello.
+    void FocusSpell(int index);
+    void Focus(Part part, int index);
+    void FocusAboveItems();
+    void FocusItemsFromBelow();
+    void FocusBelowEffects();
+    void MoveInfo(int dx, int dy);
 
     BattleControl& battle_;
     std::function<void()> finished_;
@@ -95,6 +111,8 @@ private:
     int x_ = 5, y_ = 4, slot_ = 0;  // [Verificato in gioco] si parte dalla quinta colonna
     std::optional<Action> enemy_;  // la mossa del mostro già scelta
     bool help_ = false, done_ = false;
+    Part part_ = Part::Resistances;
+    bool info_enemy_ = false;
 };
 
 }  // namespace wargstone

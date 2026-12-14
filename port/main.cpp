@@ -1644,9 +1644,25 @@ int main(int argc, char** argv) {
                 }
                 handle(key);
             };
+            // Aggiunta del porting: Alt+Invio passa dalla finestra allo schermo intero (quello del desktop, con le fasce
+            // nere) e ritorno. Il tasto non arriva al gioco.
+            const auto switched = [window](const SDL_Event& event) {
+                if (event.type != SDL_EVENT_KEY_DOWN || !(event.key.mod & SDL_KMOD_ALT) ||
+                    (event.key.key != SDLK_RETURN && event.key.key != SDLK_KP_ENTER)) {
+                    return false;
+                }
+                if (!event.key.repeat) {
+                    const bool full = !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
+                    if (!SDL_SetWindowFullscreen(window, full)) SDL_Log("schermo intero: %s", SDL_GetError());
+                    else if (full) SDL_HideCursor();
+                    else SDL_ShowCursor();
+                }
+                return true;
+            };
             while (running) {
                 if (movies.active()) {
                     for (SDL_Event event; SDL_PollEvent(&event);) {
+                        if (switched(event)) continue;
                         if (event.type == SDL_EVENT_QUIT) running = false;
                         if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
                             if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which)) pads.push_back(pad);
@@ -1672,6 +1688,7 @@ int main(int argc, char** argv) {
                 hear(static_cast<double>(now - last) / 1000.0);
                 last = now;
                 for (SDL_Event event; SDL_PollEvent(&event);) {
+                    if (switched(event)) continue;
                     if (event.type == SDL_EVENT_QUIT) running = false;
                     if (typing && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
                         if (event.type == SDL_EVENT_TEXT_INPUT) {

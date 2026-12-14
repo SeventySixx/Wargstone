@@ -123,6 +123,10 @@ std::optional<EffectData> LoadEffectData(const std::string& path) {
     if (!root) return std::nullopt;
     EffectData data;
     data.code = root->Attribute("id");
+    if (const XmlElement* e = root->Child("Text")) {
+        data.name = e->Attribute("name");
+        data.description = e->Attribute("description");
+    }
     if (const XmlElement* e = root->Child("Data")) {
         data.duration = Int(*e, "duration");
         data.max_stack = Int(*e, "stack");

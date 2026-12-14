@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "GameData.hpp"
 #include "Lists.hpp"
 
 namespace wargstone::port {
@@ -144,6 +145,13 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     battle->portraits_[1] = MonsterPortrait(assets, monster);
     battle->item_icons_ = LoadIcons(assets / "Items");
     battle->effect_icons_ = LoadIcons(assets / "StatusEffects");
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(assets / "StatusEffects", error)) {
+        if (entry.path().extension() != ".xml") continue;
+        if (const auto effect = LoadEffectData(entry.path().string())) {
+            battle->effect_texts_[effect->code] = {effect->name, effect->description};
+        }
+    }
     // [Verificato in gioco] il pannello mostra l'oro e l'esperienza dell'eroe, non solo quelli presi ora.
     battle->hero_->gold = hero.gold;
     battle->hero_->xp = hero.xp;
@@ -659,8 +667,8 @@ void Battle::FollowCursor(const cGameMenu& menu) {
 
 void Battle::DrawCursor(Graphics& graphics, const cGameMenu& menu) {
     using Mode = cGameMenu::Mode;
-    if (menu.mode() == Mode::Spells || menu.mode() == Mode::EnemySpells) {
-        return;  // la riga scelta è illuminata da DrawPanel
+    if (menu.mode() == Mode::Spells || menu.mode() == Mode::EnemySpells || menu.mode() == Mode::Info) {
+        return;  // [Letto] 0x00112970: il fuoco è su un pannello, l'anello sul tabellone sparisce
     }
     const bool mine = shown_.current == 0 || duel_;
     if (mine && Busy()) return;
@@ -727,9 +735,11 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     // «I miei incantesimi» sono quelli di chi muove.
     using Mode = cGameMenu::Mode;
     const bool listing = menu && !Busy() && (shown_.current == 0 || duel_) &&
-                         (menu->mode() == Mode::Spells || menu->mode() == Mode::EnemySpells);
-    selected_side_ = !listing ? -1 : menu->mode() == Mode::Spells ? MoverSide() : 1 - MoverSide();
-    selected_slot_ = listing ? menu->slot() : -1;
+                         (menu->mode() == Mode::Spells || menu->mode() == Mode::EnemySpells || menu->mode() == Mode::Info);
+    const bool info = listing && menu->mode() == Mode::Info;
+    const bool other = listing && (info ? menu->info_enemy() : menu->mode() == Mode::EnemySpells);
+    selected_side_ = !listing ? -1 : other ? 1 - MoverSide() : MoverSide();
+    selected_slot_ = listing && !info ? menu->slot() : -1;
     if (menu) FollowCursor(*menu);
     DrawBoard(graphics, menu);
     for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
@@ -763,6 +773,7 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     graphics.Draw(DrawImage{"img_gamepad_y", right ? 778 : 92, 712, 30, 30});
     graphics.Text("font_small", game_.Text("[MOREINFO_]"), right ? 814 : 128, 713, kTextLeft);
     if (!menu->help()) return;
+    if (info) return DrawInfoBox(graphics, *menu, selected_side_);
     const Combatant& owner = shown_.fighters[selected_side_];
     if (selected_slot_ >= static_cast<int>(owner.spells.size())) return;
     const std::string& code = owner.spells[static_cast<std::size_t>(selected_slot_)];
@@ -784,6 +795,81 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
                                     : std::string();
     graphics.HelpBox(static_cast<float>(right ? 1024 - 60 - width : 60), 364 + 50.0f * static_cast<float>(selected_slot_),
                      static_cast<float>(width), SpellName(code), help, 2, 32, 26, nullptr, warning);
+}
+
+// [Letto] 0x00117938 e 0x00119858, stati 2..9, 0x1e..0x25 e 100..: resistenze, oggetti ed effetti. Il riquadro sta
+// sopra la voce (punti dal pannello `pad_gamechar0/1`, x 50 o 835), senza uscire dal margine di 60; il testo va a
+// capo come per gli incantesimi ([Letto] 0x0011f2c8).
+void Battle::DrawInfoBox(Graphics& graphics, const cGameMenu& menu, int side) {
+    using Part = cGameMenu::Part;
+    if (menu.part() == Part::Skills) return DrawSkillsBox(graphics, side);
+    const Combatant& c = shown_.fighters[side];
+    const int index = menu.slot();
+    const float pad = side == 0 ? 50.0f : 835.0f;
+    std::string title, first, second, warning;
+    float left = 0, bottom = 0;
+    const auto number = [this](const std::string& key, int value) {
+        return game_.texts ? game_.texts->FormatInt(key, value) : game_.Text(key);
+    };
+    if (menu.part() == Part::Resistances) {
+        const std::string key = "[HELP_RESISTANCE" + std::to_string(index);
+        title = game_.Text(key + "]");
+        first = number(key + "a]", std::min(c.spell_resistance.at(static_cast<std::size_t>(index)), 100));
+        second = game_.Text(key + "b]");
+        left = pad + 11 + 60.0f * static_cast<float>(index);
+        bottom = 321;
+    } else if (menu.part() == Part::Items) {
+        const std::string& code = c.items.at(static_cast<std::size_t>(index));
+        if (code.empty()) return;
+        title = game_.Text("[ITEM_" + code + "_NAME]");
+        first = game_.Text("[ITEM_" + code + "_POWER]");
+        left = pad + 9;
+        bottom = 233 + 30.0f * static_cast<float>(index);
+    } else {
+        if (index >= static_cast<int>(c.effects.size())) return;
+        const ActiveEffect& effect = c.effects[static_cast<std::size_t>(index)];
+        const auto texts = effect_texts_.find(effect.code);
+        if (texts == effect_texts_.end()) return;
+        title = game_.Text(texts->second.first);
+        first = game_.Text(texts->second.second);
+        warning = effect.duration < 1    ? game_.Text("[STATUS_DURATION3]")
+                  : effect.duration == 1 ? number("[STATUS_DURATION1]", effect.duration)
+                                         : number("[STATUS_DURATION2]", effect.duration);
+        left = pad + 9 + 26.0f * static_cast<float>(index % 4);
+        bottom = 157 - 26.0f * static_cast<float>(index / 4);
+    }
+    const int wrap = std::clamp(
+        std::max(graphics.Width("font_small", first), graphics.Width("font_small", second)) * 2 / 3, 200, 512);
+    const std::string help = second.empty() ? first : first + "\n" + second;
+    int widest = std::max(graphics.Width("font_system_dark", title), graphics.Width("font_small", warning));
+    const std::vector<std::string> lines = graphics.Wrap("font_small", help, wrap);
+    for (const std::string& line : lines) widest = std::max(widest, graphics.Width("font_small", line));
+    const int width = widest + 12;
+    const float height = static_cast<float>(62 + 26 * (static_cast<int>(lines.size()) - 1) + (warning.empty() ? 0 : 20));
+    const float x = std::max(60.0f, std::min(left - static_cast<float>(width / 2), static_cast<float>(1024 - 60 - width)));
+    graphics.HelpBox(x, std::max(bottom, 60 + height), static_cast<float>(width), title, help, 2, 32, 26, nullptr, warning);
+}
+
+// [Letto] stati 0 e 1: le sette abilità (rosse se ridotte, blu se aumentate rispetto alla base), 305x192 in alto.
+void Battle::DrawSkillsBox(Graphics& graphics, int side) {
+    static const char* const kNames[7] = {"[EARTHMASTERY]", "[FIREMASTERY]", "[AIRMASTERY]", "[WATERMASTERY]",
+                                          "[BATTLE]",       "[CUNNING]",     "[MORALE]"};
+    constexpr float kRows[7] = {3, 29, 55, 81, 111, 137, 163};
+    const float x = side == 0 ? 60.0f : 659.0f, y = 60, width = 305, height = 192;
+    graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, 230}, 0);
+    for (const SDL_FRect& edge : {SDL_FRect{x + 1, y + 1, width - 3, 2}, SDL_FRect{x + 1, y + height - 2, width - 3, 2},
+                                  SDL_FRect{x + 1, y + 1, 2, height - 3}, SDL_FRect{x + width - 2, y + 1, 2, height - 3}}) {
+        graphics.Fill(edge, {100, 180, 240, 255});
+    }
+    Combatant fighter = shown_.fighters[side];  // i gestori possono cambiare chi interrogano
+    for (int i = 0; i < 7; ++i) {
+        const int top = static_cast<int>(y + kRows[i]);
+        graphics.Blit("bmp_charicons", {32.0f * static_cast<float>(i), 0, 32, 32}, {x + 5, y + kRows[i] + 5, 18, 18});
+        graphics.Text("font_small", game_.Text(kNames[i]), static_cast<int>(x) + 31, top);
+        const int base = fighter.skills[static_cast<std::size_t>(i)], now = Skill(fighter, i);
+        graphics.Text(now < base ? "font_small_red" : now > base ? "font_small_blue" : "font_small", std::to_string(now),
+                      static_cast<int>(x) + 249, top);
+    }
 }
 
 // «Vince il giocatore N» con i guadagni dei due ([Verificato] in gioco: la stessa finestra della vittoria).
