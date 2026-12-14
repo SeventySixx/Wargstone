@@ -623,7 +623,7 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
                        left > 0 ? 0.25f : 1);
         // [Verificato in gioco] la riga scelta è illuminata come negli elenchi.
         if (selected_side_ == side && selected_slot_ == static_cast<int>(slot)) {
-            graphics.Sheet(kBattleMisc, {0, 206, 200, 50}, {row_x - 4, row_y, 236, 42}, false, 0.6f);
+            graphics.Sheet(kBattleMisc, {0, 206, 200, 50}, {row_x - 4, row_y, 236, 42});
         }
         text(SpellName(spell->code), x + 126, row_y - 4, kTextCenter, "font_system");
         for (int element = 0; element < 4; ++element) {
@@ -637,6 +637,29 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
                            {side ? row_x - 28 : row_x + 219, row_y + 4, 38, 30});
         }
     }
+    DrawFocus(graphics, side);
+}
+
+// [Letto] 0x001a2a28: con +0x10c fra 4 e 12 lo stesso bagliore degli incantesimi sulla voce col fuoco, con o senza
+// «Altre info»: ritratto (abilità) 120x120, effetto 30x30, oggetto 80x80, resistenza 82x72. [Verificato in gioco].
+void Battle::DrawFocus(Graphics& graphics, int side) {
+    if (!focus_part_ || selected_side_ != side) return;
+    const float x = side == 0 ? 50.0f : 724.0f, y = 50;
+    const auto i = static_cast<float>(focus_index_);
+    SDL_FRect area{};
+    switch (*focus_part_) {
+        case cGameMenu::Part::Skills: area = {x + 6, y + 21, 120, 120}; break;
+        case cGameMenu::Part::Effects:
+            area = {x + 6 + 26.0f * static_cast<float>(focus_index_ % 4),
+                    y + 112 - 26.0f * static_cast<float>(focus_index_ / 4), 30, 30};
+            break;
+        case cGameMenu::Part::Items:
+            area = {x + 54 + 62.0f * static_cast<float>(focus_index_ % 2),
+                    y + 137 + 62.0f * static_cast<float>(focus_index_ / 2), 80, 80};
+            break;
+        case cGameMenu::Part::Resistances: area = {x - 5 + 60 * i, y + 263, 82, 72}; break;
+    }
+    graphics.Sheet(kBattleMisc, {0, 206, 200, 50}, area);
 }
 
 void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
@@ -740,6 +763,8 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     const bool other = listing && (info ? menu->info_enemy() : menu->mode() == Mode::EnemySpells);
     selected_side_ = !listing ? -1 : other ? 1 - MoverSide() : MoverSide();
     selected_slot_ = listing && !info ? menu->slot() : -1;
+    focus_part_ = info ? std::optional(menu->part()) : std::nullopt;
+    focus_index_ = info ? menu->slot() : 0;
     if (menu) FollowCursor(*menu);
     DrawBoard(graphics, menu);
     for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
@@ -856,7 +881,7 @@ void Battle::DrawSkillsBox(Graphics& graphics, int side) {
                                           "[BATTLE]",       "[CUNNING]",     "[MORALE]"};
     constexpr float kRows[7] = {3, 29, 55, 81, 111, 137, 163};
     const float x = side == 0 ? 60.0f : 659.0f, y = 60, width = 305, height = 192;
-    graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, 230}, 0);
+    graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, kHelpAlpha}, 0);
     for (const SDL_FRect& edge : {SDL_FRect{x + 1, y + 1, width - 3, 2}, SDL_FRect{x + 1, y + height - 2, width - 3, 2},
                                   SDL_FRect{x + 1, y + 1, 2, height - 3}, SDL_FRect{x + width - 2, y + 1, 2, height - 3}}) {
         graphics.Fill(edge, {100, 180, 240, 255});
