@@ -161,6 +161,9 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
                                                  seed, game.difficulty);
     battle->loop_->SetWatcher([self](BattleStep step) { self->Record(step); });
     battle->scripts_.SetItemActivated([self](int side, int slot) { self->pending_items_.emplace_back(side, slot); });
+    battle->scripts_.SetGemRewarded([self](int x, int y, const std::array<int, 7>& shown) {
+        self->pending_gains_.push_back({{{x, y}}, shown});
+    });
     battle->loop_->SetLog([self](const std::string& text) {
         if (text == "Turno extra") self->pending_banner_ = "[EXTRATURN]";
         // [Letto] 0x001a9e78 e 0x00113a28.
@@ -242,6 +245,9 @@ void Battle::Record(BattleStep step) {
     pending_bolts_.clear();
     pending_messages_.clear();
     if (step == BattleStep::Cleared) frame.gains = loop_->gains();
+    frame.destroyed = !pending_gains_.empty();
+    frame.gains.insert(frame.gains.end(), pending_gains_.begin(), pending_gains_.end());
+    pending_gains_.clear();
     const std::vector<int>& missed = loop_->turns().missed;
     for (std::size_t side = 0; side < 2 && side < missed.size(); ++side) frame.missed[side] = missed[side];
     frame.resisted = resisted_frame_;
@@ -256,6 +262,17 @@ void Battle::Record(BattleStep step) {
 // I suoni di un passo ([Letto] gli eventi, docs/analysis/audio.md; qui ricavati dalle differenze).
 void Battle::SoundsFor(const Frame& frame) {
     for (const std::string& tag : frame.sounds) Sound(tag);
+    // [Letto] 0x001acd38: ogni premio ha il suo suono; qui quelli delle gemme distrutte dagli incantesimi.
+    if (frame.destroyed && frame.step != BattleStep::Cleared) {
+        static const char* const kRewards[7] = {"snd_earth",  "snd_fire", "snd_air", "snd_water",
+                                                "snd_damage", "snd_gold", "snd_xp"};
+        for (std::size_t kind = 0; kind < 7; ++kind) {
+            if (std::any_of(frame.gains.begin(), frame.gains.end(),
+                            [&](const LineGain& gain) { return gain.shown[kind] > 0; })) {
+                Sound(kRewards[kind]);
+            }
+        }
+    }
     static const char* const kElements[4] = {"snd_earth", "snd_fire", "snd_air", "snd_water"};
     if (frame.step == BattleStep::Cleared) {
         for (int side = 0; side < 2; ++side) {
@@ -413,10 +430,8 @@ void Battle::Show(const Frame& frame) {
         effects_->Lightning(bolt.from.first, bolt.from.second, bolt.to.first, bolt.to.second, bolt.seconds);
     }
     for (const auto& [name, at] : frame.effects) effects_->Start(name, at.first, at.second);
-    if (frame.step == BattleStep::Cleared) {
-        SparkCleared(frame);
-        RewardTexts(frame);
-    }
+    if (frame.step == BattleStep::Cleared || frame.destroyed) SparkCleared(frame);
+    RewardTexts(frame);
     for (int side = 0; side < 2; ++side) {
         const int change = frame.fighters[side].life - shown_.fighters[side].life;
         // Con la mossa non valida il danno compare sul tabellone (sotto).

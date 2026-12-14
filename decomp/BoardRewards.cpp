@@ -159,22 +159,35 @@ int ApplyIllegalMovePenalty(Combatant& mover, const RewardFlags& flags) {
 }
 
 void ResolveExplosion(cGridManager& grid, const std::vector<std::pair<int, int>>& red_skulls,
-                      const std::vector<Match>& matches, Combatant& active, Combatant& enemy) {
+                      const std::vector<Match>& matches, Combatant& active, Combatant& enemy,
+                      std::vector<ExplodedGain>* gains) {
     if (red_skulls.empty()) return;
     for (const cGridManager::Caught& caught : grid.Blast(red_skulls, matches)) {
-        ApplyExplodedGem(caught.gem, active, enemy);
-        if (caught.gem == Gem::RedSkull) ResolveExplosion(grid, {{caught.x, caught.y}}, matches, active, enemy);
+        const std::array<int, 7> shown = ApplyExplodedGem(caught.gem, active, enemy);
+        if (gains) gains->push_back({caught.x, caught.y, shown});
+        if (caught.gem == Gem::RedSkull) {
+            ResolveExplosion(grid, {{caught.x, caught.y}}, matches, active, enemy, gains);
+        }
     }
 }
 
-void ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy) {
+std::array<int, 7> ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy) {
+    std::array<int, 7> shown{};
+    int kind = -1, value = 1;
     if (IsMana(gem)) {
-        Give(static_cast<int>(gem) - 1, 1, active, enemy);
+        kind = static_cast<int>(gem) - 1;
     } else if (gem == Gem::Skull || gem == Gem::RedSkull) {
-        Give(kSkulls, gem == Gem::RedSkull ? 5 : 1, active, enemy);
+        kind = kSkulls;
+        if (gem == Gem::RedSkull) value = 5;
     } else if (gem == Gem::Gold || gem == Gem::Star) {
-        Give(gem == Gem::Gold ? kGold : kStars, 1, active, enemy);
+        kind = gem == Gem::Gold ? kGold : kStars;
     }
+    if (kind < 0) return shown;
+    const int life = enemy.life;
+    Give(kind, value, active, enemy);
+    // Come per le linee: per i teschi la vita tolta all'avversario.
+    shown[static_cast<std::size_t>(kind)] = kind == kSkulls ? life - enemy.life : value;
+    return shown;
 }
 
 }  // namespace wargstone

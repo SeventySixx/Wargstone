@@ -51,8 +51,10 @@ int main() {
         grid.set(1, 7, Gem::Star);
         Combatant active, enemy;
         enemy.index = 1;
-        ResolveExplosion(grid, matches[0].line.red_skulls, matches, active, enemy);
+        std::vector<ExplodedGain> gains;
+        ResolveExplosion(grid, matches[0].line.red_skulls, matches, active, enemy, &gains);
         CHECK(grid.at(1, 7) == Gem::Empty && active.xp == 1 && active.mana[0] == 0);
+        CHECK(gains.size() == 1 && gains[0].x == 1 && gains[0].y == 7 && gains[0].shown[6] == 1);
     }
     // DESTROY_GEM rispetta gli indicatori impostati dagli script: con i tiri spenti il dado di probabilità non si usa.
     {
@@ -72,8 +74,10 @@ int main() {
         grid.set(0, 1, Gem::Star);
         Battle battle{&grid, &grid_dice, &chance, {&hero, &monster}};
         scripts.SetBattle(&battle);
+        int shown = 0;
+        scripts.SetGemRewarded([&](int x, int y, const std::array<int, 7>& gain) { shown += x == 0 && y == 1 ? gain[6] : 0; });
         scripts.CastSpell("TEST", hero, monster, {});
-        CHECK(scripts.errors().empty() && hero.xp > 0);
+        CHECK(scripts.errors().empty() && hero.xp > 0 && shown == hero.xp);
         CHECK(chance.Next() == untouched.Next());
     }
     // GET_ITEM e SET_ITEM (0x001bf370, 0x001c1890), usate da SDUP per copiare un oggetto del nemico.

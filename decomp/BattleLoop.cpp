@@ -293,7 +293,10 @@ void BattleLoop::ResolveMatches(const std::vector<Match>& matches) {
         // [Letto] 0x001acd38: la scritta compare solo se il jolly trova la casella libera.
         for (int k = 0; k < reward.wildcards; ++k) gain.wildcard |= grid_.PlaceChanceWildcard(match, grid_dice_);
         gains_.push_back(std::move(gain));
-        ResolveExplosion(grid_, match.line.red_skulls, matches, active, other);
+        std::vector<ExplodedGain> exploded;
+        ResolveExplosion(grid_, match.line.red_skulls, matches, active, other, &exploded);
+        // [Letto] ogni gemma esplosa è premiata come un gruppo a sé, con la sua scritta.
+        for (const ExplodedGain& one : exploded) gains_.push_back({{{one.x, one.y}}, one.shown});
     }
     if (++consecutive_ == kConsecutiveBonusStep) ApplyConsecutiveBonus(active, other);
 }

@@ -236,7 +236,10 @@ int DestroyGem(lua_State* L) {
                                                  battle.extra_turn);
     if (reward.extra_turn) battle.extra_turn = true;
     for (int k = 0; k < reward.wildcards; ++k) battle.grid->PlaceChanceWildcard(match, *battle.grid_dice);
-    ResolveExplosion(*battle.grid, match.line.red_skulls, {match}, *active, *enemy);
+    Host(L).GemRewarded(x, y, reward.shown);
+    std::vector<ExplodedGain> exploded;
+    ResolveExplosion(*battle.grid, match.line.red_skulls, {match}, *active, *enemy, &exploded);
+    for (const ExplodedGain& one : exploded) Host(L).GemRewarded(one.x, one.y, one.shown);
     return 0;
 }
 

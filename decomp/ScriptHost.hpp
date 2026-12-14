@@ -170,6 +170,13 @@ public:
     // Chi vuole mostrare l'attivazione di un oggetto: lato 0 o 1 e posto 0..3 (testa, corpo, arma, vario).
     void SetItemActivated(std::function<void(int, int)> shown) { item_shown_ = std::move(shown); }
     void ItemActivated();
+    // Le gemme premiate fuori dalle linee (DESTROY_GEM e i teschi rossi che fa esplodere): cella e «+N» per voce.
+    void SetGemRewarded(std::function<void(int x, int y, const std::array<int, 7>& shown)> rewarded) {
+        gem_rewarded_ = std::move(rewarded);
+    }
+    void GemRewarded(int x, int y, const std::array<int, 7>& shown) const {
+        if (gem_rewarded_) gem_rewarded_(x, y, shown);
+    }
 
     // Usati dalle funzioni esposte a Lua.
     Combatant* Find(int index) const;
@@ -199,6 +206,7 @@ private:
     std::function<void(const std::string&, int, int, bool)> effect_;
     std::function<void(const std::string&)> companion_;
     std::function<void(const std::string&, int, int)> message_;
+    std::function<void(int, int, const std::array<int, 7>&)> gem_rewarded_;
     std::function<Point(int, int)> grid_point_;
     std::function<Point(int)> character_point_;
     std::function<void(Point, Point, float)> lightning_;
