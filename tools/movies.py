@@ -4,7 +4,8 @@ Audio [Verificato sui file]: ogni pacchetto 0xBD ha 4 byte di prefisso (ff a0 00
 (lunghezza 0x18, codifica, frequenza, canali, interleave) e `SSbd` (lunghezza, dati). Codifica 1 = PCM a 16 bit,
 canali alternati a blocchi di `interleave` byte.
 
-Uso: py -3.11 tools/movies.py --frames fotogrammi e audio per il porting
+Uso: py -3.11 tools/movies.py --reference YUV di riferimento (ffmpeg) in analysis/movies_ref/ per tests/test_mpeg2.cpp
+     py -3.11 tools/movies.py --frames fotogrammi e audio (non più usati: il porting decodifica i .pss)
      py -3.11 tools/movies.py          converte i .pss estratti in analysis/movies/*.mp4 (richiede ffmpeg)
      py -3.11 tools/movies.py --list   elenca video e audio di ogni filmato
 """
@@ -92,9 +93,22 @@ def frames(path, sound, folder):
     print(folder.as_posix())
 
 
+def reference(path):
+    """Fotogrammi YUV 4:2:0 decodificati da ffmpeg, per confrontare il nostro decodificatore."""
+    target = Path("analysis/movies_ref") / path.with_suffix(".yuv").name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-map", "0:v", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+                    str(target)], check=True)
+    print(target.as_posix())
+
+
 def main():
     listing = "--list" in sys.argv
     for path in movies():
+        if "--reference" in sys.argv:
+            if path.parent.name == "PAL":
+                reference(path)
+            continue
         data = path.read_bytes()
         sound = audio(data)
         name = path.relative_to(PAK)
