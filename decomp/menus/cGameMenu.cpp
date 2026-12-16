@@ -86,6 +86,12 @@ void cGameMenu::Handle(Pad button) {
         case Pad::HeroSpells:
         case Pad::EnemySpells:
             info_enemy_ = button == Pad::EnemySpells;
+            // [Verificato in PCSX2, 2026-12-16] la prima volta in ogni turno, L1 e R1 (stesso widget `butt_mini`, 0x00224f68)
+            // fanno suonare `snd_buttdown`; poi tacciono fino al turno dopo. [Ipotesi] la regola esatta del ripristino.
+            if (const std::pair<int, int> turn{battle_.Turn(), battle_.Current()}; turn != button_sound_turn_) {
+                button_sound_turn_ = turn;
+                Stack().Sound("snd_buttdown");
+            }
             // [Letto] 0x00112970: senza incantesimi il fuoco va sugli oggetti.
             if (battle_.SpellCount(info_enemy_) > 0) FocusSpell(0);
             else FocusItemsFromBelow();

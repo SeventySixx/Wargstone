@@ -970,7 +970,11 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
     if (place == program_.map.places.end()) return;
     const SDL_FPoint at = view_.Screen(static_cast<float>(place->second.x), static_cast<float>(place->second.y));
     const auto& entries = popup.Entries();
-    const float height = 15 + 30.0f * entries.size() + 5 + 15;
+    // [Verificato in PCSX2, 2026-12-16] gli elementi del menu (0x00101fc8, tipo 11 = separatore di 5): uno prima del gruppo
+    // delle missioni da riprendere (tipo 6) e uno prima di «Annulla». [Ipotesi] un solo separatore per più missioni.
+    const bool has_quests = std::any_of(entries.begin(), entries.end(),
+                                        [](const auto& entry) { return !entry.cancel && entry.action == PlaceAction::QuestStep; });
+    const float height = 15 + 30.0f * entries.size() + 5 + (has_quests ? 5 : 0) + 15;
     float width = 256;
     for (const auto& entry : entries) {
         while (width < static_cast<float>(graphics.Width("font_button", entry.label) + 48)) width += 64;
@@ -990,6 +994,10 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const auto& entry = entries[i];
         if (entry.cancel) bar(428, 5, 5);
+        if (!entry.cancel && entry.action == PlaceAction::QuestStep && (i == 0 || entries[i - 1].cancel ||
+                                                                        entries[i - 1].action != PlaceAction::QuestStep)) {
+            bar(428, 5, 5);
+        }
         // [Letta] 0x00101a28: il codice della voce sceglie anche l'icona.
         const int kind = entry.cancel ? 7 : entry.action == PlaceAction::SeekRune ? 8 : static_cast<int>(entry.action);
         const float row = y;
