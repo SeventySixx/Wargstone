@@ -18,7 +18,7 @@ target_include_directories(lua502 PUBLIC ${LUA_DIR}/include PRIVATE ${LUA_DIR}/s
 target_compile_definitions(lua502 PUBLIC LUA_NUMBER=float [=[LUA_NUMBER_SCAN="%f"]=])
 target_compile_options(lua502 PRIVATE -w)
 
-add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp decomp/TurnOrder.cpp decomp/RuneTable.cpp decomp/Spells.cpp decomp/MonsterAI.cpp decomp/BinaryXml.cpp decomp/TextLibrary.cpp decomp/GameData.cpp decomp/BattleSetup.cpp decomp/BattleLoop.cpp decomp/HeroProgress.cpp decomp/HeroSave.cpp decomp/CapturePuzzle.cpp decomp/SpellStudy.cpp decomp/ForgePuzzle.cpp decomp/Quests.cpp decomp/QuestHost.cpp decomp/QuestWorld.cpp decomp/Shop.cpp decomp/RuneKeeper.cpp decomp/WorldMap.cpp decomp/CityMenu.cpp decomp/cSprite.cpp decomp/cSpecialEffect.cpp decomp/cParticleSystem.cpp decomp/cMusicManager.cpp decomp/cCutScene.cpp decomp/cMenu.cpp decomp/cGemMovement.cpp decomp/cConversation.cpp decomp/cHiScoreTable.cpp decomp/Citadel.cpp decomp/menus/cSageMenu.cpp decomp/menus/cMessageMenu.cpp
+add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGridManager.cpp decomp/BoardRewards.cpp decomp/ScriptHost.cpp decomp/StatusEffects.cpp decomp/TurnOrder.cpp decomp/RuneTable.cpp decomp/Spells.cpp decomp/MonsterAI.cpp decomp/BinaryXml.cpp decomp/TextLibrary.cpp decomp/GameData.cpp decomp/BattleSetup.cpp decomp/BattleLoop.cpp decomp/HeroProgress.cpp decomp/HeroSave.cpp decomp/CapturePuzzle.cpp decomp/SpellStudy.cpp decomp/ForgePuzzle.cpp decomp/Quests.cpp decomp/QuestHost.cpp decomp/QuestWorld.cpp decomp/Shop.cpp decomp/RuneKeeper.cpp decomp/WorldMap.cpp decomp/CityMenu.cpp decomp/cSprite.cpp decomp/cSpecialEffect.cpp decomp/cParticleSystem.cpp decomp/cMusicManager.cpp decomp/cCutScene.cpp decomp/cMenu.cpp decomp/cGemMovement.cpp decomp/cConversation.cpp decomp/cHiScoreTable.cpp decomp/Citadel.cpp decomp/Mpeg2.cpp decomp/PssFile.cpp decomp/menus/cSageMenu.cpp decomp/menus/cMessageMenu.cpp
     decomp/menus/cMainMenu.cpp decomp/menus/cSinglePlayerMenu.cpp decomp/menus/cOptionsMenu.cpp
     decomp/menus/cPauseMenu.cpp decomp/menus/cLevelUpMenu.cpp decomp/menus/cCityMenu.cpp
     decomp/menus/cTavernMenu.cpp decomp/menus/cGetQuestMenu.cpp decomp/menus/cCompanionMenu.cpp
@@ -52,6 +52,9 @@ add_test(NAME menu COMMAND test_menu WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_executable(test_cutscene tests/test_cutscene.cpp)
 target_link_libraries(test_cutscene PRIVATE wargstone_decomp)
 add_test(NAME cutscene COMMAND test_cutscene WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_executable(test_mpeg2 tests/test_mpeg2.cpp)
+target_link_libraries(test_mpeg2 PRIVATE wargstone_decomp)
+add_test(NAME mpeg2 COMMAND test_mpeg2 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_executable(test_music tests/test_music.cpp)
 target_link_libraries(test_music PRIVATE wargstone_decomp)
 add_test(NAME music COMMAND test_music WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
