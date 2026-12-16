@@ -278,7 +278,8 @@ std::optional<Bubble> ParseBubble(const std::string& call, const MenuGame& game)
 }
 
 void DrawBubble(port::Graphics& graphics, const Bubble& bubble) {
-    graphics.Sheet(bubble.sheet, bubble.source, bubble.target);
+    // Il fumetto è reso più trasparente del 20% su richiesta dell'utente (2026-12-16); il testo resta pieno.
+    graphics.Sheet(bubble.sheet, bubble.source, bubble.target, false, 0.8f);
     const int width = static_cast<int>(bubble.body.w) - 20;
     const int height = static_cast<int>(graphics.Wrap("font_speech", bubble.text, width).size()) *
                        graphics.LineHeight("font_speech");
@@ -1293,10 +1294,13 @@ int main(int argc, char** argv) {
                 }
                 if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) {
                     // Durante le animazioni si può solo mettere in pausa.
-                    const bool aiming = game->mode() == cGameMenu::Mode::Target;
-                    if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
-                    // [Letto] 0x00113a28: l'incantesimo chiede di scegliere un bersaglio.
-                    if (!aiming && game->mode() == cGameMenu::Mode::Target) audio.Play("snd_extrainput");
+                    // Run rimanda la liberazione dei menu chiusi: la mossa può finire la battaglia e chiudere `game`.
+                    stack.Run([&](cSageMenu&) {
+                        const bool aiming = game->mode() == cGameMenu::Mode::Target;
+                        if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
+                        // [Letto] 0x00113a28: l'incantesimo chiede di scegliere un bersaglio.
+                        if (!aiming && game->mode() == cGameMenu::Mode::Target) audio.Play("snd_extrainput");
+                    });
                 } else if (dynamic_cast<cPuzzleMenu*>(stack.Top()) && key == "start") {
                     stack.Open(std::make_unique<cPauseMenu>());  // [Verificato in gioco]
                 } else if (auto* game_of = dynamic_cast<cPuzzleMenu*>(stack.Top())) {

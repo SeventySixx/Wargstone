@@ -325,7 +325,8 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
         if (PlaceVisible(hero, map, from) && PlaceVisible(hero, map, to)) road(from, to, {0, 0, 0, 255}, 1.6f);
     }
     for (std::size_t i = 0; i + 1 < route.size(); ++i) {
-        road(route[i], route[i + 1], travelling ? SDL_Color{255, 0, 0, 255} : SDL_Color{0, 0, 0, 255}, 2.6f);
+        // Su richiesta dell'utente il percorso resta nero anche in viaggio (nell'emulatore non c'è evidenziazione).
+        road(route[i], route[i + 1], {0, 0, 0, 255}, 2.6f);
     }
 
     const auto piece = [&](float sx, float sy, float w, float h, float x, float y) {
