@@ -113,6 +113,7 @@ private:
     bool help_ = false, done_ = false;
     Part part_ = Part::Resistances;
     bool info_enemy_ = false;
+    std::pair<int, int> button_sound_turn_{-1, -1};  // (giro, giocatore) dell'ultimo `snd_buttdown` di L1/R1
 };
 
 }  // namespace wargstone
