@@ -23,6 +23,14 @@ std::string PlaceKey(const std::string& code, const char* field) {
 
 void cMapMenu::OnOpen() {
     pointed_ = Hero().location;
+    // Nel file della mappa il «+» (310, 54) sta sopra l'icona del cerchio e lontano dal bagliore (485, 38). Per scelta dell'utente
+    // (2026-12-16) lo si mette nel bagliore, con lo scarto del menu a giocatore singolo ([Verificato in gioco]: +15, +17).
+    if (const Widget* glow = Layout().Find("icon_levelup")) {
+        if (Widget* plus = Layout().Find("butt_levelup")) {
+            plus->x = glow->x + 15;
+            plus->y = glow->y + 17;
+        }
+    }
     Show("butt_levelup", false);
     Refresh();
 }
