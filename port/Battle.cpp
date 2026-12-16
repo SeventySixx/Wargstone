@@ -262,28 +262,19 @@ void Battle::Record(BattleStep step) {
 // I suoni di un passo ([Letto] gli eventi, docs/analysis/audio.md; qui ricavati dalle differenze).
 void Battle::SoundsFor(const Frame& frame) {
     for (const std::string& tag : frame.sounds) Sound(tag);
-    // [Letto] 0x001acd38: ogni premio ha il suo suono; qui quelli delle gemme distrutte dagli incantesimi.
-    if (frame.destroyed && frame.step != BattleStep::Cleared) {
-        static const char* const kRewards[7] = {"snd_earth",  "snd_fire", "snd_air", "snd_water",
-                                                "snd_damage", "snd_gold", "snd_xp"};
-        for (std::size_t kind = 0; kind < 7; ++kind) {
-            if (std::any_of(frame.gains.begin(), frame.gains.end(),
-                            [&](const LineGain& gain) { return gain.shown[kind] > 0; })) {
-                Sound(kRewards[kind]);
+    // [Letto] 0x001acd38 + [Verificato in PCSX2, 2026-12-16, 0x001ad1b0]: un suono per ogni premio di ogni linea
+    // (terra, fuoco, aria, acqua, teschi, oro, esperienza), insieme al «+N»; una linea con più premi o più linee
+    // dello stesso tipo suonano più volte (es. 4 `snd_water` in un'esplosione di teschi rossi).
+    static const char* const kRewards[7] = {"snd_earth",  "snd_fire", "snd_air", "snd_water",
+                                            "snd_damage", "snd_gold", "snd_xp"};
+    if (frame.destroyed || frame.step == BattleStep::Cleared) {
+        for (const LineGain& gain : frame.gains) {
+            for (std::size_t kind = 0; kind < 7; ++kind) {
+                if (gain.shown[kind] > 0) Sound(kRewards[kind]);
             }
         }
     }
-    static const char* const kElements[4] = {"snd_earth", "snd_fire", "snd_air", "snd_water"};
     if (frame.step == BattleStep::Cleared) {
-        for (int side = 0; side < 2; ++side) {
-            const Combatant &now = frame.fighters[side], &before = shown_.fighters[side];
-            for (std::size_t k = 0; k < 4; ++k) {
-                if (now.mana[k] > before.mana[k]) Sound(kElements[k]);
-            }
-            if (now.gold > before.gold) Sound("snd_gold");
-            if (now.xp > before.xp) Sound("snd_xp");
-            if (now.life < before.life) Sound("snd_damage");
-        }
         // [Letto] 0x001ac2d8: teschi rossi e jolly hanno un suono loro.
         bool skull = false, wildcard = false;
         for (const LineGain& gain : frame.gains) {
@@ -300,6 +291,9 @@ void Battle::SoundsFor(const Frame& frame) {
         // [Letto] 0x001ac2d8 e 0x001ab6d8: le fasce delle linee da 4 e 5 e dello sforzo eroico.
         for (const LineGain& gain : frame.gains) {
             if (gain.cells.size() < 4) continue;
+            // [Letto] 0x001ac2d8: ogni linea da 4 o 5 suona `snd_extraturn`, anche se il turno extra c'è già
+            // (il registro «Turno extra» compare solo la prima volta e non basta).
+            Sound("snd_extraturn");
             const auto [column, row] = gain.cells[(gain.cells.size() - 1) / 2];
             const float x = 312 + (static_cast<float>(column) + 0.5f) * 50;
             const float y = 196 + (static_cast<float>(row) - 0.5f) * 50;
@@ -307,8 +301,9 @@ void Battle::SoundsFor(const Frame& frame) {
         }
         if (cascade_ == 5) banners_.push_back({400, 512, 384, 512, 512});
         if (cascade_ == 5 && (frame.current == 0 || duel_)) {
-            Sound("snd_heroiceffort");
+            // [Verificato in PCSX2, 2026-12-16] ordine dell'originale: voce (0x001ab828), poi effetto (0x001ab834)
             Sound("snd_voice_heroiceffort");
+            Sound("snd_heroiceffort");
         }
     }
     if (frame.step == BattleStep::Swapped || frame.step == BattleStep::Cast || frame.step == BattleStep::Settled) {
@@ -493,6 +488,11 @@ void Battle::Show(const Frame& frame) {
 // [Letto] 0x00114688: sull'icona dell'oggetto la particella ItemSparkle, che scorre fino a 80 punti a destra in 1 s.
 void Battle::ShowItems(const Frame& frame) {
     for (const auto& [side, slot] : frame.items) {
+        // [Letto] 0x001147b8..0x001147e4 + [Verificato in PCSX2, 2026-12-16]: il suono, con soglia di 500 ms.
+        if (const Uint64 now = SDL_GetTicks(); now >= item_sound_until_) {
+            Sound("snd_useitem");
+            item_sound_until_ = now + 500;
+        }
         const float x = (side == 0 ? 120.0f : 794.0f) + 62.0f * static_cast<float>(slot % 2);
         const float y = 227.0f + 62.0f * static_cast<float>(slot / 2);
         effects_->Start("ItemSparkle", static_cast<int>(x) + 10, static_cast<int>(y));

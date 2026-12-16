@@ -62,8 +62,11 @@ public:
     bool Load(const std::string& code, const std::string& source_path);
 
     void Begin();                                                // OnBegin
-    void Restore(int value);                                     // OnLoad
-    std::optional<int> State();                                  // OnSave
+    // OnLoad: legge i valori di `QUEST_LOAD_INT` dal flusso di tutte le missioni, a partire da `cursor`, e lo avanza.
+    void Restore(const std::vector<int>& stream, std::size_t& cursor);
+    void Restore(int value);                                     // OnLoad con un solo valore
+    std::vector<int> State();                                    // OnSave: i valori di `QUEST_SAVE_INT`, in ordine
+    std::size_t consumed() const { return consumed_; }           // valori letti dall'ultimo Restore
     std::string Action(const std::string& location);             // OnQueryAction: vuoto = niente da fare qui
     void Execute(const std::string& location);                   // OnExecuteAction
     void CompleteAction(const std::string& location, bool won);  // OnCompleteAction
@@ -106,8 +109,12 @@ public:
     void RewardXp(int value);
     void RewardGold(int value);
     void RewardItem(const std::string& code) { rewards_.push_back({QuestReward::Kind::Item, code}); }
-    void Store(int value) { stored_ = value; }
-    int loaded() const { return loaded_value_; }
+    void Store(int value) { stored_.push_back(value); }
+    int loaded() {
+        if (!stream_ || *cursor_ >= stream_->size()) return 0;
+        ++consumed_;
+        return (*stream_)[(*cursor_)++];
+    }
 
 private:
     bool Call(const char* function, const std::vector<std::string>& strings, std::optional<int> number, int results);
@@ -123,8 +130,11 @@ private:
     std::deque<QuestRequest> requests_;
     void Listed(QuestReward::Kind kind);  // oro ed esperienza hanno una sola riga
     std::vector<QuestReward> rewards_;
-    int loaded_value_ = 0, reward_xp_ = 0, reward_gold_ = 0, levels_gained_ = 0;
-    std::optional<int> stored_;
+    int reward_xp_ = 0, reward_gold_ = 0, levels_gained_ = 0;
+    std::vector<int> stored_;
+    const std::vector<int>* stream_ = nullptr;  // flusso letto da Restore
+    std::size_t* cursor_ = nullptr;
+    std::size_t consumed_ = 0;
     bool completed_ = false, abandoned_ = false;
     std::string encounter_monster_;
     bool encounter_scale_ = false;

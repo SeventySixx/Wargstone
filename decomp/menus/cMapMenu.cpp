@@ -31,6 +31,7 @@ void cMapMenu::Refresh() {
     const SaveHero& hero = Hero();
     Point(pointed_.empty() ? hero.location : pointed_);
     const bool points = hero.skill_points > 0;
+    Show("butt_levelup", points);  // [Ipotesi] come nel menu a giocatore singolo: il «+» verde dentro il bagliore
     Show("gp_levelup", points);
     Show("icon_levelup", points);
     Show("gp_levelup_bg", points);

@@ -119,7 +119,7 @@ QuestContext Campaign::Context(int hero) const {
     return context;
 }
 
-std::unique_ptr<QuestHost> Campaign::Host(const std::string& code, int hero) {
+std::unique_ptr<QuestHost> Campaign::Spare(const std::string& code, int hero) {
     program_.texts.Load((program_.data / "pak/Italian/Quests" / (code + "_Text.xml")).string());
     SaveHero& saved = program_.game.heroes.at(static_cast<std::size_t>(hero));
     auto host = std::make_unique<QuestHost>(saved, Context(hero));
@@ -127,40 +127,73 @@ std::unique_ptr<QuestHost> Campaign::Host(const std::string& code, int hero) {
         SDL_Log("missione %s: %s", code.c_str(), host->error().c_str());
         return nullptr;
     }
+    return host;
+}
+
+// [Letto] 0x00187cd0: i valori di `QUEST_SAVE_INT` di tutte le missioni in corso stanno in un solo flusso, in fila;
+// ogni OnLoad ne legge quanti ne servono a quella missione (non uno solo: `Q0Q0` ne salva due).
+std::unique_ptr<QuestHost> Campaign::Host(const std::string& code, int hero) {
+    auto host = Spare(code, hero);
+    if (!host || code == fresh_) return host;
+    SaveHero& saved = program_.game.heroes.at(static_cast<std::size_t>(hero));
     const std::vector<std::string> codes = ActiveQuests(saved);
-    const auto found = std::find(codes.begin(), codes.end(), code);
-    if (found != codes.end()) {
-        const auto values = ReadQuestState(saved, codes.size());
-        const auto index = static_cast<std::size_t>(found - codes.begin());
-        if (index < values.size()) host->Restore(values[index]);
+    const auto stream = ReadQuestState(saved, saved.quest_state.size());
+    std::size_t cursor = 0;
+    for (const std::string& other : codes) {
+        if (other == code) {
+            host->Restore(stream, cursor);
+            break;
+        }
+        // Le missioni prima di questa si caricano a vuoto, solo per sapere quanti valori occupano.
+        if (const auto skipped = Spare(other, hero)) {
+            skipped->Restore(stream, cursor);
+        } else {
+            ++cursor;
+        }
     }
     return host;
 }
 
+// Riscrive il flusso: `host` è la missione `code` già in memoria (o nessuno: si carica a parte); con `keep` falso
+// i suoi valori si tolgono, perché conclusa o abbandonata.
+void Campaign::Rebuild(const std::string& code, QuestHost* host, bool keep) {
+    const auto old = ReadQuestState(Hero(), Hero().quest_state.size());
+    std::vector<std::int32_t> values;
+    std::size_t cursor = 0;
+    for (const std::string& other : order_) {
+        std::unique_ptr<QuestHost> spare;
+        QuestHost* current = nullptr;
+        if (other == code && host) {
+            cursor += host->consumed();  // prima di OnSave, che lo aggiorna
+            current = host;
+        } else if ((spare = Spare(other, hero_))) {
+            spare->Restore(old, cursor);
+            current = spare.get();
+        } else {
+            if (cursor < old.size()) values.push_back(old[cursor++]);
+            continue;
+        }
+        if (other == code && !keep) continue;
+        const std::vector<int> saved = current->State();
+        values.insert(values.end(), saved.begin(), saved.end());
+    }
+    if (!WriteQuestState(Hero(), values)) SDL_Log("stato delle missioni non salvato (%s)", code.c_str());
+}
+
 // Il valore di una missione ancora in corso torna al suo posto; di una conclusa si toglie.
 void Campaign::StoreState(QuestHost& host, const std::string& code) {
+    if (std::find(order_.begin(), order_.end(), code) == order_.end()) return;
     const std::vector<std::string> codes = ActiveQuests(Hero());
-    if (std::find(codes.begin(), codes.end(), code) == codes.end()) {
-        DropState(code);
-        return;
-    }
-    const auto found = std::find(order_.begin(), order_.end(), code);
-    const std::optional<int> state = host.State();
-    if (found == order_.end() || !state) return;
-    auto values = ReadQuestState(Hero(), order_.size());
-    values.resize(order_.size(), 0);
-    values[static_cast<std::size_t>(found - order_.begin())] = *state;
-    if (!WriteQuestState(Hero(), values)) SDL_Log("stato della missione %s non salvato", code.c_str());
+    const bool active = std::find(codes.begin(), codes.end(), code) != codes.end();
+    Rebuild(code, &host, active);
+    if (!active) order_.erase(std::find(order_.begin(), order_.end(), code));
 }
 
 void Campaign::DropState(const std::string& code) {
     const auto found = std::find(order_.begin(), order_.end(), code);
     if (found == order_.end()) return;
-    auto values = ReadQuestState(Hero(), order_.size());
-    values.resize(order_.size(), 0);
-    values.erase(values.begin() + (found - order_.begin()));
-    order_.erase(found);
-    WriteQuestState(Hero(), values);
+    Rebuild(code, nullptr, false);
+    order_.erase(std::find(order_.begin(), order_.end(), code));
 }
 
 void Campaign::Run(const std::string& code, const std::function<void(QuestHost&)>& event) {
@@ -255,14 +288,14 @@ bool Campaign::Handle(const MenuRequest& request) {
         case Kind::Siege: Siege(request.screen); return true;
         case Kind::SeekRune: SeekRune(request.screen); return true;
         case Kind::QuestAccepted: {
-            // La missione nuova è l'ultima: il suo valore parte da zero, poi OnBegin.
-            auto values = ReadQuestState(Hero(), order_.size());
-            values.resize(order_.size(), 0);
-            values.push_back(0);
-            WriteQuestState(Hero(), values);
+            // La missione nuova è l'ultima e non ha ancora valori nel flusso: parte da OnBegin, poi si salva subito
+            // (prima, se la battaglia veniva abbandonata, il valore andava perso).
             order_.push_back(request.screen);
+            fresh_ = request.screen;
             marked_ = false;
             Run(request.screen, [](QuestHost& host) { host.Begin(); });
+            if (quest_) StoreState(*quest_, request.screen);
+            fresh_.clear();
             return true;
         }
         case Kind::QuestAbandoned: DropState(request.screen); program_.save(); marked_ = false; return true;
@@ -500,12 +533,16 @@ void Campaign::Converse(const QuestRequest& request) {
     stack_.Open(std::make_unique<cConversationMenu>(
         *conversation, !female, true,
         [this](const std::string&, const std::string& function) {
-            if (quest_) quest_->Callback(function);
+            if (!quest_) return;
+            quest_->Callback(function);
+            StoreState(*quest_, quest_code_);
         },
         [this] { scene_.reset(); }));
 }
 
 void Campaign::Serve(const QuestRequest& request) {
+    // Il valore si salva prima di ogni richiesta: una battaglia o un dialogo lasciati a metà non lo fanno perdere.
+    if (quest_) StoreState(*quest_, quest_code_);
     const auto call = [this](const std::string& function) {
         if (quest_ && !function.empty()) quest_->Callback(function);
     };

@@ -1184,7 +1184,12 @@ int main(int argc, char** argv) {
             const auto sync_tutorial = [&] {
                 if (!hints || campaign.playing_scene()) return;  // sotto una scena non si vedrebbero
                 const auto* details = dynamic_cast<const cHeroDetailsMenu*>(stack.Top());
-                tutorial.SetContext(data->game.heroes.empty() ? std::string() : Utf8(data->game.heroes.front().name),
+                // I suggerimenti per eroe valgono per l'eroe scelto (`last_hero`, come `HeroPanel`), non per il primo.
+                const auto* chosen = data->game.heroes.empty() ? nullptr : &data->game.heroes.front();
+                for (const auto& hero : data->game.heroes) {
+                    if (hero.name == data->game.last_hero) chosen = &hero;
+                }
+                tutorial.SetContext(chosen ? Utf8(chosen->name) : std::string(),
                                     details ? static_cast<int>(details->Tab()) : 0);
                 for (std::size_t i = announced.size(); i-- > 0;) {
                     if (std::find(open.begin(), open.end(), announced[i]) != open.end()) continue;

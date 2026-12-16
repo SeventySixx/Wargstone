@@ -89,8 +89,10 @@ private:
     SaveHero& Hero() { return program_.game.heroes.at(static_cast<std::size_t>(hero_)); }
     std::unique_ptr<QuestHost> Host(const std::string& code, int hero);  // caricato e con il suo stato
     QuestContext Context(int hero) const;
+    std::unique_ptr<QuestHost> Spare(const std::string& code, int hero);  // caricato, senza stato
     void StoreState(QuestHost& host, const std::string& code);
     void DropState(const std::string& code);
+    void Rebuild(const std::string& code, QuestHost* host, bool keep);  // riscrive il flusso dello stato
     std::vector<std::string> ActiveQuests(const SaveHero& hero) const;
     void Run(const std::string& code, const std::function<void(QuestHost&)>& event);
     void Siege(const std::string& city);
@@ -125,6 +127,7 @@ private:
     // La missione che sta parlando; `order_` sono le missioni in corso nell'ordine dei valori salvati.
     std::unique_ptr<QuestHost> quest_;
     std::string quest_code_, location_;
+    std::string fresh_;  // la missione appena accettata: ancora senza valori nel flusso dello stato
     std::vector<std::string> order_;
 
     // Il viaggio in corso: il segnalino va da (x0, y0) a (x1, y1).

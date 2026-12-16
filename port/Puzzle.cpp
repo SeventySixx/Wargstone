@@ -79,8 +79,8 @@ void Puzzle::Announce(const BoardNote& note) {
         }
         case BoardNote::Kind::HeroicEffort:
             banners_.push_back({400, 512, 384, 512, 512, 0, 2});
+            Sound("snd_voice_heroiceffort");  // stesso ordine dell'originale (0x001ab828, poi 0x001ab834)
             Sound("snd_heroiceffort");
-            Sound("snd_voice_heroiceffort");
             break;
         case BoardNote::Kind::Category:
             banners_.push_back({300, 512, 384, 512, 512, 0, 5});
