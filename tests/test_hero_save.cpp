@@ -160,11 +160,11 @@ int main() {
     QuestHost host(player, rewards);
     CHECK(host.Load("QT00", script));
     host.Restore(1);
-    CHECK(host.State() == 1 && host.Action("CBAR") == "go" && host.Action("CDRA").empty());
+    CHECK(host.State() == std::vector<int>{1} && host.Action("CBAR") == "go" && host.Action("CDRA").empty());
     host.Execute("CBAR");
     CHECK(host.requests().size() == 1 && host.requests().front().scale && !host.requests().front().capture);
     host.CompleteAction("CBAR", false);
-    CHECK(!host.completed() && host.State() == 1);
+    CHECK(!host.completed() && host.State() == std::vector<int>{1});
     host.CompleteAction("CBAR", true);
     CHECK(host.completed() && host.error().empty() && player.xp == 300 && player.active_quests.empty());
     CHECK(host.reward_xp() == 150 && host.levels_gained() == 2 && player.level == 3 && player.skill_points == 8);

@@ -1,6 +1,8 @@
 // Le missioni dell'eroe salvato: quelle in corso e quelle offerte da ogni città o luogo.
 //   list_quests [LUOGO]
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -13,8 +15,10 @@ using namespace wargstone;
 
 int main(int argc, char** argv) {
     namespace fs = std::filesystem;
-    const auto records = ReadSaveRecords("analysis/save/pq/BESLES-54995/BESLES-54995");
-    const auto hero = records && !records->empty() ? ParseHero(records->front()) : std::nullopt;
+    // Con WARGSTONE_SAVE si legge un altro salvataggio (per esempio quello del porting).
+    const char* save = std::getenv("WARGSTONE_SAVE");
+    const auto records = ReadSaveRecords(save ? save : "analysis/save/pq/BESLES-54995/BESLES-54995");
+    const auto hero = records && !records->empty() ? ParseHero((*records)[std::getenv("WARGSTONE_HERO") ? std::min<std::size_t>(std::atoi(std::getenv("WARGSTONE_HERO")), records->size() - 1) : 0]) : std::nullopt;
     if (!hero || !fs::exists("analysis/pak/Assets/Quests")) {
         std::printf("salvataggio o dati non trovati: eseguire dalla radice del progetto\n");
         return 2;

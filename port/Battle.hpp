@@ -161,6 +161,7 @@ private:
     void Record(BattleStep step);
     int cascade_ = 0;
     bool near_death_ = false;
+    Uint64 item_sound_until_ = 0;  // [Letto] 0x00114688: `snd_useitem` al massimo ogni 500 ms
     void Sound(const std::string& tag) const {
         if (sound_) sound_(tag);
     }

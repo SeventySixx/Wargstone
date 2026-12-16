@@ -439,14 +439,25 @@ bool QuestHost::Call(const char* function, const std::vector<std::string>& strin
 
 void QuestHost::Begin() { Call("OnBegin", {}, std::nullopt, 0); }
 
-void QuestHost::Restore(int value) {
-    loaded_value_ = value;
+void QuestHost::Restore(const std::vector<int>& stream, std::size_t& cursor) {
+    stream_ = &stream;
+    cursor_ = &cursor;
+    consumed_ = 0;
     Call("OnLoad", {}, std::nullopt, 0);
+    stream_ = nullptr;
+    cursor_ = nullptr;
 }
 
-std::optional<int> QuestHost::State() {
-    stored_.reset();
+void QuestHost::Restore(int value) {
+    const std::vector<int> stream{value};
+    std::size_t cursor = 0;
+    Restore(stream, cursor);
+}
+
+std::vector<int> QuestHost::State() {
+    stored_.clear();
     Call("OnSave", {}, std::nullopt, 0);
+    consumed_ = stored_.size();  // tanto occupa nel flusso, e tanto leggerà al prossimo Restore
     return stored_;
 }
 
