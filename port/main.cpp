@@ -1,7 +1,9 @@
 // Programma nativo, tappa 1 (docs/PORTING_PLAN.md): finestra 1024x768, pila dei menu, pad e tastiera.
 //
-// Uso: wargstone [--data CARTELLA] [--save FILE] [--keys TASTI] [--shot FILE.png]
-// FILE di --save: il file `BESLES-54995` estratto dalla memory card (tools/ps2_memcard.py); è solo letto.
+// Uso: wargstone [--data CARTELLA] [--save FILE] [--saves CARTELLA] [--keys TASTI] [--shot FILE.png]
+// Il programma salva in file suoi nella cartella dell'utente (PcSave, D-014), o in quella di --saves.
+// FILE di --save: il file `BESLES-54995` estratto dalla memory card (tools/ps2_memcard.py), da cui importare la prima
+// volta; è solo letto.
 // TASTI: elenco separato da virgole di up, down, left, right, a, b, x, y, start, back, left_bumper...
 // Con --shot la finestra resta nascosta: si eseguono i tasti, si salva l'immagine e si esce.
 #include <cstring>
@@ -28,6 +30,7 @@
 #include "Lists.hpp"
 #include "Movies.hpp"
 #include "Names.hpp"
+#include "PcSave.hpp"
 #include "Puzzle.hpp"
 #include "KeyBindings.hpp"
 #include "Language.hpp"
@@ -96,26 +99,14 @@ struct Data {
     cHiScoreTable records[2];
     std::vector<RuneSite> rune_sites;
     MenuGame game;
-    std::vector<std::uint8_t> save_source;  // il file letto, per conservarne le impostazioni
-    std::filesystem::path save_target;      // dove scrivere; vuoto = non si scrive
-    mutable double save_icon = 0;           // secondi per cui resta il simbolo del salvataggio
+    mutable std::optional<port::PcSave> store;  // vuoto = non si scrive
+    mutable double save_icon = 0;               // secondi per cui resta il simbolo del salvataggio
 
-    // Scrive gli eroi nella copia del programma, passando da un file temporaneo.
     void Save() const {
-        if (save_target.empty()) return;
-        const auto bytes = BuildSaveFile(save_source, game.heroes, records[0].Save());
-        if (!bytes) {
-            SDL_Log("salvataggio non preparato");
-            return;
-        }
-        std::error_code error;
-        std::filesystem::create_directories(save_target.parent_path(), error);
-        const std::filesystem::path temporary = save_target.string() + ".tmp";
-        std::ofstream(temporary, std::ios::binary)
-            .write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
-        std::filesystem::rename(temporary, save_target, error);
-        if (error) SDL_Log("salvataggio non scritto: %s", error.message().c_str());
-        else save_icon = 3;
+        if (!store) return;
+        std::string error;
+        if (store->Write(game.heroes, records[0].Save(), error)) save_icon = 3;
+        else SDL_Log("salvataggio non scritto: %s", error.c_str());
     }
 
     // I testi della lingua scelta, anche al posto di un'altra: quelli di missioni e dialoghi già letti si rileggono.
@@ -214,27 +205,42 @@ struct Data {
         return files;
     }
 
-    // Gli eroi del file di salvataggio; falso se il file non è leggibile.
-    bool LoadHeroes(const std::filesystem::path& file) {
-        const auto records = ReadSaveRecords(file.string());
-        if (!records) return false;
-        std::ifstream in(file, std::ios::binary);
-        save_source.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-        if (save_source.size() >= kSaveRecordsAt + kSaveRecordsSize) {
-            const auto first = save_source.begin() + static_cast<std::ptrdiff_t>(kSaveRecordsAt);
-            this->records[0].Load({first, first + static_cast<std::ptrdiff_t>(kSaveRecordsSize)});
+    // Gli eroi del salvataggio per PC; la prima volta, quelli del file della memory card `card`.
+    void LoadHeroes(const std::filesystem::path& card) {
+        if (store) {
+            port::PcSave::Content content = store->Load();
+            for (const std::string& problem : content.problems) SDL_Log("salvataggio: %s", problem.c_str());
+            game.heroes = std::move(content.heroes);
+            records[0].Load(content.records);
         }
-        for (const auto& record : *records) {
-            if (auto hero = ParseHero(record)) {
-                game.heroes.push_back(std::move(*hero));
-            } else {
-                // Riscrivendo si perderebbe.
-                SDL_Log("un eroe del salvataggio non è leggibile: non si salverà");
-                save_target.clear();
-            }
-        }
+        if ((!store || !store->HasData()) && ImportCard(card)) Save();
         // «Last Hero» viene poi dalle impostazioni del porting; [Pianificato] quelle del salvataggio del gioco.
         if (!game.heroes.empty()) game.last_hero = game.heroes.front().name;
+    }
+
+    // Aggiunge gli eroi e i record del file della memory card, che resta com'è. Falso se non è leggibile.
+    bool ImportCard(const std::filesystem::path& card) {
+        const auto found = ReadSaveRecords(card.string());
+        if (!found) {
+            SDL_Log("nessun salvataggio in %s", card.string().c_str());
+            return false;
+        }
+        std::ifstream in(card, std::ios::binary);
+        const std::vector<std::uint8_t> file{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        if (file.size() >= kSaveRecordsAt + kSaveRecordsSize) {
+            const auto first = file.begin() + static_cast<std::ptrdiff_t>(kSaveRecordsAt);
+            records[0].Load({first, first + static_cast<std::ptrdiff_t>(kSaveRecordsSize)});
+        }
+        for (const auto& record : *found) {
+            auto hero = ParseHero(record);
+            if (!hero) {
+                SDL_Log("un eroe della memory card non è leggibile: non importato");
+                continue;
+            }
+            const bool present = std::any_of(game.heroes.begin(), game.heroes.end(),
+                                             [&](const SaveHero& other) { return other.name == hero->name; });
+            if (!present) game.heroes.push_back(std::move(*hero));
+        }
         return true;
     }
 };
@@ -616,13 +622,13 @@ void Track(cMenuStack& stack, std::vector<std::string>& open) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::filesystem::path data_folder, save_file, write_file;
+    std::filesystem::path data_folder, save_file, saves_folder;
     std::string keys, shot;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i];
         if (option == "--data") data_folder = argv[i + 1];
         if (option == "--save") save_file = argv[i + 1];
-        if (option == "--write") write_file = argv[i + 1];
+        if (option == "--saves") saves_folder = argv[i + 1];
         if (option == "--keys") keys = argv[i + 1];
         if (option == "--shot") shot = argv[i + 1];
     }
@@ -666,10 +672,19 @@ int main(int argc, char** argv) {
                                      nullptr);
             result = 1;
         } else {
-            // La copia del programma, se c'è, altrimenti quella estratta dalla memory card. Con --shot si scrive solo nel file di --write.
-            const std::filesystem::path own = data_folder / "save/port/BESLES-54995";
-            data->save_target = !write_file.empty() ? write_file : shot.empty() ? own : std::filesystem::path{};
+            // Con --shot si legge e si scrive solo nella cartella di --saves.
+            if (saves_folder.empty() && shot.empty()) {
+                if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
+                    saves_folder = std::filesystem::path(reinterpret_cast<const char8_t*>(pref)) / "saves";
+                    SDL_free(pref);
+                } else {
+                    SDL_Log("cartella dei salvataggi: %s", SDL_GetError());
+                }
+            }
+            if (!saves_folder.empty()) data->store.emplace(saves_folder);
+            // Da importare: la copia scritta finora dal programma, se c'è, altrimenti quella estratta dalla memory card.
             if (save_file.empty()) {
+                const std::filesystem::path own = data_folder / "save/port/BESLES-54995";
                 save_file = std::filesystem::exists(own) ? own : data_folder / "save/user/BESLES-54995/BESLES-54995";
             }
             // Le impostazioni stanno in un file nostro accanto al salvataggio (il gioco le tiene sulla memory card).
@@ -736,7 +751,7 @@ int main(int argc, char** argv) {
             if (fullscreen) apply_fullscreen();
             int page_width = kWidth;  // la parte della pagina usata dall'ultimo fotogramma
             SDL_SetRenderVSync(renderer, vsync ? 1 : 0);
-            if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
+            data->LoadHeroes(save_file);
             for (const SaveHero& hero : data->game.heroes) {  // se non c'è più, resta il primo
                 if (Utf8(hero.name) == stored_hero) data->game.last_hero = hero.name;
             }

@@ -62,15 +62,16 @@ Per continuare con i propri eroi si estrae il salvataggio da una memory card di 
 py -3.11 tools/ps2_memcard.py <card.ps2> --only BESLES-54995 --extract analysis/save/user
 ```
 
-I progressi fatti nel programma vanno in `analysis/save/port/`, che al riavvio ha la precedenza. La memory card non
-viene mai scritta.
+Il programma salva in file suoi nella cartella dell'utente (su Windows `%APPDATA%\Wargstone\Wargstone\saves`): un
+file per eroe e uno per i record. Al primo avvio importa il salvataggio estratto qui sopra. La memory card non viene
+mai scritta.
 
 ## Avvio
 ```sh
 build/port/wargstone
 ```
 Il programma cerca `analysis/` nella cartella corrente e sopra l'eseguibile. Opzioni: `--data CARTELLA` (la cartella con
-`pak/`, `png/` e `lua_src/`), `--save FILE` (salvataggio da leggere), `--write FILE` (dove scrivere).
+`pak/`, `png/` e `lua_src/`), `--save FILE` (salvataggio PS2 da importare), `--saves CARTELLA` (dove tenere i salvataggi).
 
 ## Comandi
 | Tasto | Pad PS2 | Uso principale |
