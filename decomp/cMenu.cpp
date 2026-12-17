@@ -259,8 +259,16 @@ void cMenu::DrawWidget(const Widget& w, std::vector<DrawCommand>& commands) cons
 
 std::vector<DrawCommand> cMenu::Draw() const {
     std::vector<DrawCommand> commands;
-    for (const Widget& widget : widgets_) {
-        if (widget.visible) DrawWidget(widget, commands);
+    // [Verificato in gioco] nella scheda del mostro i comandi del pad stanno sopra le due figure grandi
+    // (`img_mimpics`), che nell'ordine del file verrebbero per ultime.
+    bool pictures = false;
+    for (const Widget& widget : widgets_) pictures = pictures || widget.graphic == "img_mimpics";
+    for (const bool buttons : {false, true}) {
+        for (const Widget& widget : widgets_) {
+            if (widget.visible && (pictures && widget.kind == WidgetKind::GamepadButton) == buttons) {
+                DrawWidget(widget, commands);
+            }
+        }
     }
     return commands;
 }

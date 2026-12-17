@@ -471,7 +471,8 @@ void Graphics::DrawMist(const SDL_FRect& target) {
     SDL_SetTextureAlphaMod(texture->handle, static_cast<Uint8>(alpha * 255));
     const SDL_FRect source{1, 1, 254, 254};
     for (const auto& point : points) {
-        for (const float left : {point[0] - 1566, point[0]}) {
+        // Porting: una tessera in più a sinistra, o in 16:9 (schermo più largo e spostato) entrano i bordi.
+        for (const float left : {point[0] - 3132, point[0] - 1566, point[0]}) {
             for (const float top : {point[1] - 968, point[1]}) {
                 const SDL_FRect tile = Map({target.x + left, target.y + top, 1566, 968});
                 SDL_RenderTexture(renderer_, texture->handle, &source, &tile);

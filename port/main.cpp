@@ -1698,7 +1698,17 @@ int main(int argc, char** argv) {
                 const bool minigame = !session.battle && std::any_of(open.begin(), open.end(), [&](const std::string& name) {
                     return dynamic_cast<const cPuzzleMenu*>(stack.Find(name)) != nullptr;
                 });
-                const float shift = wide && (session.battle || map_wide || minigame) ? port::wide::kShift : 0;
+                // Le schermate con un fondo intero largo 4:3 (vittoria, scheda del mostro) vanno fra due bande nere.
+                const bool backdrop = std::any_of(open.begin(), open.end(), [&](const std::string& name) {
+                    cSageMenu* menu = stack.Find(name);
+                    if (!menu) return false;
+                    const auto& widgets = menu->Layout().Widgets();
+                    return std::any_of(widgets.begin(), widgets.end(), [](const Widget& widget) {
+                        return widget.graphic == "img_backdrop_fading";
+                    });
+                });
+                const float shift =
+                    wide && !backdrop && (session.battle || map_wide || minigame) ? port::wide::kShift : 0;
                 page_width = kWidth + static_cast<int>(shift);
                 if (session.battle) {
                     session.battle->SetWide(shift > 0);
