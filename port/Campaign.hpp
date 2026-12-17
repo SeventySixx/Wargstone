@@ -78,6 +78,10 @@ public:
     // Disegno sotto le schermate (mappa) e sopra (menu del luogo, dialogo).
     void DrawMap(Graphics& graphics);
     void SetWide(bool wide) { view_.SetWide(wide); }
+    // Se il riquadro in alto (`right`: quello delle missioni) deve lasciar vedere la mappa sotto.
+    bool MapUnder(const SDL_FRect& area, bool right) const {
+        return !(right && quest_focus_ >= 0) && view_.Under(area);  // mentre si scelgono le missioni resta pieno
+    }
     void DrawOverlay(Graphics& graphics);
     // `img_questpic`: la data e le missioni in corso.
     void DrawQuests(Graphics& graphics, const SDL_FRect& area);

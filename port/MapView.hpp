@@ -34,6 +34,8 @@ public:
     // Aggiunta del porting: in 16:9 si vede più mappa ai due lati, con lo stesso centro.
     void SetWide(bool wide);
     float Width() const { return 1024 + extra_; }
+    // Vero se il cursore o l'eroe cadono sotto il riquadro `area` dello schermo (in 16:9 si fa trasparente).
+    bool Under(const SDL_FRect& area) const;
 
     // La mappa si apre (o l'eroe è spostato): telecamera e cursore sul luogo.
     void Open(const WorldMap& map, const std::string& place);
@@ -105,6 +107,7 @@ private:
     float extra_ = 0;  // quanto la vista è più larga di 1024
     float camera_x_ = 0, camera_y_ = 0;  // punto della mappa nell'angolo dello schermo
     float cursor_x_ = 0, cursor_y_ = 0;  // punto della mappa
+    float hero_x_ = 0, hero_y_ = 0;      // dove è stato disegnato l'eroe, sulla mappa
 };
 
 }  // namespace wargstone::port

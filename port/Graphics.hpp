@@ -37,6 +37,9 @@ public:
     // le lettere no. Senza argomenti si torna alle coordinate normali.
     void SetTransform(float scale = 1, float dx = 0, float dy = 0) { scale_ = scale, dx_ = dx, dy_ = dy; }
 
+    // Opacità di tutto ciò che si disegna da qui in poi; senza argomenti torna piena.
+    void SetFade(float fade = 1) { fade_ = fade; }
+
     // Primitive per le grafiche disegnate dal programma; i ritagli sono in pixel logici.
     void Blit(const std::string& bitmap, SDL_FRect source, const SDL_FRect& target);
     // Un'immagine scelta dal programma, col percorso del gioco (`Assets\\...\\nome.png`), larga 256 punti logici.
@@ -123,7 +126,9 @@ private:
     std::map<std::string, Font> fonts_;
     std::set<std::string> missing_;
     UserDraw user_draw_;
-    float text_alpha_ = 1;
+    float text_alpha_ = 1, fade_ = 1;
+    Uint8 Faded(float alpha) const { return static_cast<Uint8>(alpha * fade_); }
+    void Render(SDL_Texture* texture, const SDL_FRect* source, const SDL_FRect& target) const;
     Uint64 now_ = 0, mist_start_ = 0;
     bool mist_drawn_ = false, mist_before_ = false;
 };

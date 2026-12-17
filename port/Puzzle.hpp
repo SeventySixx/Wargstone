@@ -50,6 +50,9 @@ public:
     // Gemme, cursore e obiettivi nel riquadro di `img_grid`.
     void Draw(Graphics& graphics, const SDL_FRect& area, const cPuzzleMenu& menu);
     void DrawBanners(Graphics& graphics) const;  // dopo la schermata
+    // Aggiunta del porting: la disposizione 16:9 (WideLayout.hpp).
+    void SetWide(bool wide) { wide_ = wide; }
+    void DrawBackdrop(Graphics& graphics) const;
 
 private:
     Puzzle() : dice_(1), scripts_(dice_) {}
@@ -88,6 +91,9 @@ private:
     std::pair<int, int> swap_from_, swap_to_;
     cGemMovementManager movements_;
     std::unique_ptr<Effects> effects_;
+    std::unique_ptr<Effects> grid_effects_;  // in 16:9, quelli sul tabellone
+    bool wide_ = false;
+    SDL_FPoint Placed(float x, float y) const;
     std::function<void(const std::string&)> sound_;
     double clock_ = 0, wait_ = 0, landing_ = 0;
     bool was_selected_ = false;

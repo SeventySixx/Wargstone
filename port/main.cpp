@@ -416,25 +416,11 @@ void PlaceInBattle(int& x, int& y) {
     }
 }
 
-// La barra in alto della mappa, larga quanto il 16:9: la spada si allunga ai due lati della scritta, dove la lama è
-// liscia (colonne 345 e 670 dell'immagine, salvata a metà misura).
-void DrawWideTop(port::Graphics& graphics) {
-    const float side = port::wide::kCentre;
-    const auto piece = [&graphics](float from, float width, float x, float length) {
-        graphics.Sheet("Assets/Skin/Skin_Backdrop_Standard.png", {from / 2, 0, width / 2, 58.5f}, {x, 0, length, 117});
-    };
-    piece(0, 345, 0, 345);
-    // La scritta va al centro dello spazio libero fra i due riquadri (444..822), non dello schermo.
-    const float left = side - 50;
-    piece(345, 2, 345, left);
-    piece(345, 325, 345 + left, 325);
-    piece(670, 2, 670 + left, 2 * side - left);
-    piece(670, 354, 670 + 2 * side, 354);
-}
-
-// Dove va in 16:9 un pezzo di MapMenu: i riquadri di destra seguono il bordo.
-void PlaceOnMap(int& x, int y) {
-    if (x >= 470 && y < 300) x += static_cast<int>(port::wide::kShift);
+// Dove va in 16:9 un pezzo di MapMenu: i due riquadri in alto vanno verso gli angoli (la barra col titolo non c'è).
+void PlaceOnMap(int& x, int& y) {
+    if (y >= 300) return;
+    x += x >= 470 ? static_cast<int>(port::wide::kShift) + 32 : -28;
+    y -= 30;
 }
 
 // Vero se sopra la mappa ci sono al più finestre piccole: le schermate intere restano in 4:3.
@@ -449,9 +435,25 @@ bool MapInSight(cMenuStack& stack, const std::vector<std::string>& open) {
     return above;
 }
 
+// Dove va in 16:9 un pezzo dei minigiochi: le colonne ai bordi, titolo sopra la griglia e obiettivo sotto.
+void PlaceOnPuzzle(DrawCommand& command, bool capture) {
+    int& x = command.is_text ? command.text.x : command.image.x;
+    int& y = command.is_text ? command.text.y : command.image.y;
+    if (command.is_text && (y == 614 || y == 642)) {  // str_help, più largo
+        x = 333, y = 682, command.text.width = 700;
+    } else if (command.is_text && x == 256) {  // str_capture, il titolo
+        x += static_cast<int>(port::wide::kCentre), y = capture ? 72 : y - 14;
+    } else if (x >= 660) {
+        x += static_cast<int>(port::wide::kShift);
+    } else if (port::wide::InGrid(static_cast<float>(x), static_cast<float>(y))) {
+        PlaceInBattle(x, y);
+    }
+}
+
 void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graphics& graphics,
             cSageMenu*& drawing, const std::filesystem::path& assets, const std::vector<SaveHero>& heroes,
-            const std::string& open_list, const std::function<void(cSageMenu&)>& above = {}, float shift = 0) {
+            const std::string& open_list, const std::function<void(cSageMenu&)>& above = {}, float shift = 0,
+            const std::array<float, 2>* box_fade = nullptr) {
     for (const std::string& name : open) {
         cSageMenu* menu = stack.Find(name);
         if (!menu) continue;
@@ -530,21 +532,30 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
                                     std::max(graphics.Width(field->font, letter), 8), 40});
         };
         // In 16:9 le schermate restano al centro; i pezzi di GameMenu seguono la battaglia.
-        const bool board = shift > 0 && dynamic_cast<const cGameMenu*>(menu);
+        const auto* minigame = dynamic_cast<const cPuzzleMenu*>(menu);
+        const bool board = shift > 0 && (minigame || dynamic_cast<const cGameMenu*>(menu));
         const bool on_map = shift > 0 && menu->Name() == "MapMenu";
         graphics.SetTransform(1, board || on_map ? 0 : shift);
         for (DrawCommand command : menu->Layout().Draw()) {
             if (on_map) {
+                // Il riquadro sotto cui stanno il cursore o l'eroe lascia vedere la mappa.
+                const int cx = command.is_text ? command.text.x : command.image.x;
+                const int cy = command.is_text ? command.text.y : command.image.y;
+                const bool boxed = cy < 300 && (command.is_text || command.image.height < 600);
+                const bool right = cx >= 470;
+                if (cy >= 660 && cx < 300) continue;  // «Menu START»: tolto su richiesta dell'utente
+                graphics.SetFade(boxed && box_fade ? (*box_fade)[right] : 1);
                 if (command.is_text) {
                     PlaceOnMap(command.text.x, command.text.y);
                 } else if (command.image.tag == "img_border_top_xbox") {
-                    DrawWideTop(graphics);
                     continue;
-                } else {
+                } else if (command.image.height < 600) {  // non i livelli della mappa
                     PlaceOnMap(command.image.x, command.image.y);
                 }
             }
-            if (board) {
+            if (board && minigame) {
+                PlaceOnPuzzle(command, dynamic_cast<const cCaptureMenu*>(menu) != nullptr);
+            } else if (board) {
                 if (command.is_text) PlaceInBattle(command.text.x, command.text.y);
                 else PlaceInBattle(command.image.x, command.image.y);
             }
@@ -559,6 +570,7 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
                 graphics.Draw(command.image);
             }
         }
+        graphics.SetFade();
         graphics.SetTransform(1, on_map ? 0 : shift);
         port::DrawScrollbar(graphics, *menu);
         if (above) above(*menu);
@@ -1345,7 +1357,7 @@ int main(int argc, char** argv) {
                       yes_no("Sincronia verticale", vsync,
                              [&vsync, renderer] { SDL_SetRenderVSync(renderer, vsync ? 1 : 0); }),
                       {"Formato",
-                       [&wide] { return std::string(wide ? "16:9 (mappa e battaglie)" : "4:3"); },
+                       [&wide] { return std::string(wide ? "16:9" : "4:3"); },
                        [&wide, &save_settings, apply_wide](int) {
                            wide = !wide;
                            apply_wide();
@@ -1492,6 +1504,8 @@ int main(int argc, char** argv) {
             };
             // Fa avanzare la battaglia: passi da mostrare, mossa del mostro, schermata di fine.
             double release = 0;  // il rilascio del pulsante suona un attimo dopo la pressione
+            // Opacità dei due riquadri della mappa in 16:9 (sinistro, destro).
+            std::array<float, 2> box_fade{1, 1};
             const auto update = [&](double seconds) {
                 if (!shot.empty()) hear(seconds);
                 for (const std::string& tag : stack.TakeSounds()) {
@@ -1520,7 +1534,15 @@ int main(int argc, char** argv) {
                         }
                     }
                     if (pending_retry) std::exchange(pending_retry, {})();
+                    campaign.SetWide(wide);  // anche qui: con `--shot` non si disegna a ogni passo
                     campaign.Update(seconds);
+                    for (const bool right : {false, true}) {
+                        // Il riquadro sotto cui stanno il cursore o l'eroe lascia vedere la mappa, in un quarto di secondo.
+                        const SDL_FRect box = right ? SDL_FRect{856, 13, 498, 154} : SDL_FRect{14, 13, 402, 154};
+                        const float goal = campaign.MapUnder(box, right) ? 0.35f : 1;
+                        const float step = static_cast<float>(seconds) * 0.65f / 0.25f;
+                        box_fade[right] += std::clamp(goal - box_fade[right], -step, step);
+                    }
                     Track(stack, open);
                     serve();
                     return;
@@ -1614,21 +1636,21 @@ int main(int argc, char** argv) {
                 campaign.SetWide(wide);
                 const bool map_wide = wide && !session.battle && campaign.active() && !campaign.playing_scene() &&
                                       MapInSight(stack, open);
-                const float shift = (wide && session.battle) || map_wide ? port::wide::kShift : 0;
+                const bool minigame = !session.battle && std::any_of(open.begin(), open.end(), [&](const std::string& name) {
+                    return dynamic_cast<const cPuzzleMenu*>(stack.Find(name)) != nullptr;
+                });
+                const float shift = wide && (session.battle || map_wide || minigame) ? port::wide::kShift : 0;
                 page_width = kWidth + static_cast<int>(shift);
                 if (session.battle) {
                     session.battle->SetWide(shift > 0);
                     session.battle->Draw(graphics, dynamic_cast<const cGameMenu*>(stack.Top()));
                 } else if (campaign.active() && stack.Find("MapMenu")) {
                     campaign.DrawMap(graphics);
-                } else if (std::any_of(open.begin(), open.end(), [&](const std::string& name) {
-                               return dynamic_cast<const cPuzzleMenu*>(stack.Find(name)) != nullptr;
-                           })) {
+                } else if (minigame && puzzle) {
                     // [Verificato in gioco] forgia: fondo con un ritratto; [Ipotesi] lo stesso per lo studio, e quello
                     // con due ritratti (Skin_Backdrop_Capture) per la cattura.
-                    graphics.Cover(puzzle && puzzle->capture() ? "Assets/Skin/Skin_Backdrop_Capture.png"
-                                                               : "Assets/Skin/Skin_Backdrop_Minigame.png",
-                                   {0, 0, kWidth, kHeight});
+                    puzzle->SetWide(shift > 0);
+                    puzzle->DrawBackdrop(graphics);
                 } else {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
@@ -1644,8 +1666,10 @@ int main(int argc, char** argv) {
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget,
                        [&](cSageMenu& menu) {
                            if (info && dynamic_cast<cShopMenu*>(&menu)) port::DrawInfo(graphics, menu, data->game);
-                       }, shift / 2);
+                       }, shift / 2,
+                       &box_fade);
                 // Le fasce dei minigiochi passano sopra ritratti e regole.
+                graphics.SetTransform();
                 if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) session.battle->DrawBanners(graphics);
                 graphics.SetTransform(1, shift / 2);
@@ -1793,6 +1817,11 @@ int main(int argc, char** argv) {
                     }
                     if (key.rfind("scene:", 0) == 0) {
                         campaign.PlayScene("Assets/CutScenes/" + key.substr(6) + ".xml");
+                        continue;
+                    }
+                    if (key.rfind("capture:", 0) == 0) {  // la prova di cattura, senza la battaglia che la precede
+                        capture_game(0, key.substr(8), [](bool) {});
+                        settle();
                         continue;
                     }
                     if (key == "bolt") {
