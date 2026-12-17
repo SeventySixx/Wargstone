@@ -533,13 +533,21 @@ void Battle::Trail(const std::string& name, float x1, float y1, float x2, float 
     effects_->Trail(name, from.x, from.y, to.x, to.y, seconds);
 }
 
-// Il fondo largo composto coi pezzi di quello originale (immagine a metà misura): i due lati interi ai bordi, al
-// centro una fascia senza griglia ripetuta a specchio, il riquadro della griglia ingrandito.
-void Battle::DrawWideBackdrop(Graphics& graphics) const {
+// In 16:9 la griglia è un riquadro del fondo originale ingrandito.
+void DrawWideGrid(Graphics& graphics, const std::string& back) {
+    constexpr float kMargin = 6;
+    graphics.Sheet(back, {(312 - kMargin) / 2, (196 - kMargin) / 2, (400 + 2 * kMargin) / 2, (400 + 2 * kMargin) / 2},
+                   {wide::kGridX - kMargin * wide::kScale, wide::kGridY - kMargin * wide::kScale,
+                    wide::kGridSide + 2 * kMargin * wide::kScale, wide::kGridSide + 2 * kMargin * wide::kScale});
+}
+
+// Il fondo largo composto coi pezzi di quelli originali (immagini a metà misura): i due lati interi di `sides` ai
+// bordi, al centro una fascia della battaglia senza griglia ripetuta a specchio.
+void DrawWideFrame(Graphics& graphics, const std::string& sides) {
     const std::string back = "Assets/Skin/Skin_Backdrop_Battle.png";
     // `from` in punti dello schermo 4:3, `flip`: 1 = specchiato, 2 = capovolto.
-    const auto piece = [&](SDL_FRect from, SDL_FRect to, int flip = 0) {
-        graphics.Sheet(back, {from.x / 2, from.y / 2, from.w / 2, from.h / 2}, to, (flip & 1) != (flip >> 1), 1,
+    const auto piece = [&graphics](const std::string& image, SDL_FRect from, SDL_FRect to, int flip = 0) {
+        graphics.Sheet(image, {from.x / 2, from.y / 2, from.w / 2, from.h / 2}, to, (flip & 1) != (flip >> 1), 1,
                        flip & 2 ? 180 : 0);
     };
     // Ripete `tile` a specchio fra le colonne 302 e 1064, a partire dall'altezza `top`.
@@ -548,23 +556,28 @@ void Battle::DrawWideBackdrop(Graphics& graphics) const {
             const float left = 302 + tile.w * static_cast<float>(i);
             const float width = std::min(tile.w, 1064 - left);
             const bool mirrored = i % 2 != 0;
-            piece({mirrored ? tile.x + tile.w - width : tile.x, tile.y, width, tile.h}, {left, top, width, tile.h},
-                  flip | (mirrored ? 1 : 0));
+            piece(back, {mirrored ? tile.x + tile.w - width : tile.x, tile.y, width, tile.h},
+                  {left, top, width, tile.h}, flip | (mirrored ? 1 : 0));
         }
     };
     for (int i = 0; i * 70 < 768; ++i) row({308, 632, 408, 70}, 70.0f * static_cast<float>(i), i % 2 ? 2 : 0);
     row({330, 0, 364, 46}, 0, 0);
     row({330, 728, 364, 40}, 728, 0);
-    piece({0, 0, 303, 768}, {0, 0, 303, 768});
-    piece({721, 0, 303, 768}, {wide::kWidth - 303, 0, 303, 768});
+    piece(sides, {0, 0, 303, 768}, {0, 0, 303, 768});
+    piece(sides, {721, 0, 303, 768}, {wide::kWidth - 303, 0, 303, 768});
     // La fascia rossa in alto e in basso è una sfumatura: si allunga intera, fra i bordi laterali, senza giunte.
     for (const auto& [top, height] : {std::pair{0.0f, 20.0f}, std::pair{732.0f, 36.0f}}) {
-        piece({36, top, 952, height}, {36, top, wide::kWidth - 72, height});
+        piece(back, {36, top, 952, height}, {36, top, wide::kWidth - 72, height});
     }
-    constexpr float kMargin = 6;
-    piece({312 - kMargin, 196 - kMargin, 400 + 2 * kMargin, 400 + 2 * kMargin},
-          {wide::kGridX - kMargin * wide::kScale, wide::kGridY - kMargin * wide::kScale,
-           wide::kGridSide + 2 * kMargin * wide::kScale, wide::kGridSide + 2 * kMargin * wide::kScale});
+}
+
+void Battle::DrawWideBackdrop(Graphics& graphics) const {
+    const std::string back = "Assets/Skin/Skin_Backdrop_Battle.png";
+    DrawWideFrame(graphics, back);
+    DrawWideGrid(graphics, back);
+    const auto piece = [&](SDL_FRect from, SDL_FRect to) {
+        graphics.Sheet(back, {from.x / 2, from.y / 2, from.w / 2, from.h / 2}, to);
+    };
     // Al posto dei simboli disegnati nel fondo, le gemme del gioco rimpicciolite (ritagliate alla parte visibile).
     const auto gem = [&](SDL_FRect source, float cx, float cy, float size) {
         const float scale = size / std::max(source.w, source.h);

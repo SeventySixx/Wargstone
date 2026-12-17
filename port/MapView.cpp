@@ -118,7 +118,7 @@ void MapView::Open(const WorldMap& map, const std::string& place) {
     // [Verificato in gioco] 0x00133630: telecamera a (512, 325) dal luogo. La mappa (`icon_map`) è disegnata 117 punti
     // più in basso, dentro un menu spostato di -102: sullo schermo il luogo cade in (410, 442).
     camera_x_ = cursor_x_ - 410 - extra_ / 2;
-    camera_y_ = cursor_y_ - 442;
+    camera_y_ = cursor_y_ - (extra_ > 0 ? 384 : 442);  // in 16:9 manca la barra in alto
     ClampCamera();
 }
 
@@ -130,9 +130,21 @@ void MapView::SetWide(bool wide) {
     ClampCamera();
 }
 
+bool MapView::Under(const SDL_FRect& area) const {
+    constexpr float kHalf = 32;  // mezza figurina
+    for (const auto& [x, y] : {std::pair{cursor_x_, cursor_y_}, std::pair{hero_x_, hero_y_}}) {
+        const SDL_FPoint at = Screen(x, y);
+        if (at.x > area.x - kHalf && at.x < area.x + area.w + kHalf && at.y > area.y - kHalf &&
+            at.y < area.y + area.h + kHalf) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void MapView::ClampCamera() {
     camera_x_ = std::clamp(camera_x_, kCameraMinX, kCameraMaxX - extra_);
-    camera_y_ = std::clamp(camera_y_, kCameraMinY, kCameraMaxY);
+    camera_y_ = std::clamp(camera_y_, extra_ > 0 ? 0.0f : kCameraMinY, kCameraMaxY);  // senza barra si vede anche la cima
 }
 
 void MapView::Follow(float x, float y) {
@@ -318,6 +330,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
                    const std::string& hovered, const std::function<std::string(const std::string&)>& name) {
     const float cx = std::floor(camera_x_), cy = std::floor(camera_y_);
     const int ms = static_cast<int>(time_ * 1000);
+    hero_x_ = walker.x, hero_y_ = walker.y;
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             const SDL_FRect tile{column * 512 - cx, row * 512 - cy, 512, 512};

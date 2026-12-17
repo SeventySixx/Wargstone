@@ -23,6 +23,9 @@
 
 namespace wargstone::port {
 
+// Le parti del fondo in 16:9 comuni a battaglia e minigiochi.
+void DrawWideFrame(Graphics& graphics, const std::string& sides);
+void DrawWideGrid(Graphics& graphics, const std::string& back);
 // Una gemma nella cella con l'angolo in (x, y); le celle vuote non disegnano nulla.
 void DrawGem(Graphics& graphics, Gem gem, float x, float y);
 // Il tabellone (angolo 312,196, caselle di 50) con gli scostamenti delle gemme in movimento.

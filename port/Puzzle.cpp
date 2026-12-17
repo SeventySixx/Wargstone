@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "Battle.hpp"
+#include "WideLayout.hpp"
 
 namespace wargstone::port {
 
@@ -46,6 +47,7 @@ std::unique_ptr<Puzzle> Puzzle::Forge(int hero, const std::u16string& item_name,
 void Puzzle::SetUp(const std::filesystem::path& data, std::function<void(const std::string&)> sound) {
     sound_ = std::move(sound);
     effects_ = std::make_unique<Effects>(data);
+    grid_effects_ = std::make_unique<Effects>(data);
     shown_ = Grid();
     const auto record = [this](BoardStep step) {
         Frame frame;
@@ -114,7 +116,23 @@ std::unique_ptr<cPuzzleMenu> Puzzle::Menu(Finished finished) {
 }
 
 void Puzzle::CellEffect(const std::string& name, int x, int y) {
-    effects_->Start(name, 312 + x * 50 + 25, 196 + (y - 1) * 50 + 25);
+    (wide_ ? grid_effects_ : effects_)->Start(name, 312 + x * 50 + 25, 196 + (y - 1) * 50 + 25);
+}
+
+SDL_FPoint Puzzle::Placed(float x, float y) const { return wide_ ? wide::Place(x, y) : SDL_FPoint{x, y}; }
+
+void Puzzle::DrawBackdrop(Graphics& graphics) const {
+    const std::string back = capture_ ? "Assets/Skin/Skin_Backdrop_Capture.png"
+                                      : "Assets/Skin/Skin_Backdrop_Minigame.png";
+    if (!wide_) return graphics.Cover(back, {0, 0, 1024, 768});
+    DrawWideFrame(graphics, back);
+    DrawWideGrid(graphics, back);
+    const auto piece = [&](SDL_FRect from, SDL_FRect to) {
+        graphics.Sheet(back, {from.x / 2, from.y / 2, from.w / 2, from.h / 2}, to);
+    };
+    // Sopra la griglia: la targa del titolo, o per la cattura lo scudo ai due lati della scritta.
+    if (!capture_) return piece({324, 61, 376, 80}, {495, 47, 376, 80});
+    for (const float x : {548.0f, 758.0f}) piece({482, 86, 60, 74}, {x, 49, 60, 74});
 }
 
 // [Verificato in gioco] nello studio ogni colore abbinato mostra «+N» sulle gemme e manda una scia al suo obiettivo.
@@ -135,7 +153,10 @@ void Puzzle::Gains(const Frame& frame) {
                 const float cx = 312 + (static_cast<float>(x) + 0.5f) * 50, cy = 196 + (static_cast<float>(y) - 0.5f) * 50;
                 sum_x += cx, sum_y += cy, ++cells;
                 // Il centro del simbolo dell'obiettivo (SpellGameMenu.xml, icon_target0..4).
-                if (amount > 0) effects_->Trail(kTrails[target], cx, cy, 763, 386 + 72.0f * static_cast<float>(target), 0.5);
+                if (amount > 0) {
+                    const SDL_FPoint from = Placed(cx, cy), to = Placed(763, 386 + 72.0f * static_cast<float>(target));
+                    effects_->Trail(kTrails[target], from.x, from.y, to.x, to.y, 0.5);
+                }
             }
         }
         if (amount > 0 && cells) {
@@ -220,6 +241,7 @@ void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
         was_selected_ = menu.selected();
     }
     effects_->Update(seconds);
+    grid_effects_->Update(seconds);
     for (Floating& text : floating_) text.age += seconds;
     std::erase_if(floating_, [](const Floating& text) { return text.age > 2.6; });
     UpdateBanners(banners_, seconds);
@@ -272,17 +294,23 @@ bool Puzzle::Suggest(int& x1, int& y1, int& x2, int& y2) const {
 }
 
 void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMenu& menu) {
+    if (wide_) graphics.SetTransform(wide::kScale, wide::kShiftX, wide::kShiftY);
     DrawGems(graphics, shown_, movements_);
     if (!Busy()) DrawRing(graphics, menu.x() + 1, menu.y(), menu.selected(), false, clock_);
+    if (wide_ && grid_effects_) grid_effects_->Draw(graphics);
+    graphics.SetTransform();
     if (effects_) effects_->Draw(graphics);
     // [Letto] 0x001acd38: il «+N» scende di 80 punti in 2,6 s e svanisce nella seconda metà.
     for (const Floating& text : floating_) {
         const float life = static_cast<float>(text.age / 2.6);
-        graphics.Text(text.font, text.text, static_cast<int>(text.x), static_cast<int>(text.y + 80 * life), kTextCenter,
+        const SDL_FPoint at = Placed(text.x, text.y);
+        const float fall = 80 * life * (wide_ ? wide::kScale : 1);
+        graphics.Text(text.font, text.text, static_cast<int>(at.x), static_cast<int>(at.y + fall), kTextCenter,
                       life > 0.5f ? std::max(0.0f, 2 - 2 * life) : 1.0f);
     }
     // [Verificato in gioco] i conteggi, al centro di str_target0..4.
     if (study_) {
+        if (wide_) graphics.SetTransform(1, wide::kShift);
         static const int kRows[5] = {374, 446, 518, 590, 662};
         for (std::size_t i = 0; i < 5; ++i) {
             graphics.Text("font_system",
@@ -293,13 +321,19 @@ void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMe
                 graphics.Draw(DrawImage{"img_button_act", 940, 370 + 72 * static_cast<int>(i), 32, 32});
             }
         }
+        graphics.SetTransform();
     }
 }
 
 void Puzzle::DrawBanners(Graphics& graphics) const {
     // [Letto] i fogli delle fasce: studio e forgia ne hanno uno proprio.
     const char* sheet = study_ ? "English/Messages_Spell.png" : "English/Messages_Item.png";
-    DrawBannerList(graphics, sheet, banners_);
+    std::vector<Banner> placed = banners_;
+    for (Banner& banner : placed) {
+        const SDL_FPoint from = Placed(banner.x1, banner.y1), to = Placed(banner.x2, banner.y2);
+        banner.x1 = from.x, banner.y1 = from.y, banner.x2 = to.x, banner.y2 = to.y;
+    }
+    DrawBannerList(graphics, sheet, placed);
 }
 
 }  // namespace wargstone::port

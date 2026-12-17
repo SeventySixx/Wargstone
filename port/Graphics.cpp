@@ -137,6 +137,12 @@ const Graphics::Texture* Graphics::Bitmap(const std::string& name, int& scale) {
     return texture;
 }
 
+void Graphics::Render(SDL_Texture* texture, const SDL_FRect* source, const SDL_FRect& target) const {
+    SDL_SetTextureAlphaMod(texture, Faded(255));
+    SDL_RenderTexture(renderer_, texture, source, &target);
+    SDL_SetTextureAlphaMod(texture, 255);
+}
+
 void Graphics::Blit(const std::string& bitmap, SDL_FRect source, const SDL_FRect& target) {
     int scale = 1;
     const Texture* texture = Bitmap(bitmap, scale);
@@ -146,7 +152,7 @@ void Graphics::Blit(const std::string& bitmap, SDL_FRect source, const SDL_FRect
     }
     const SDL_FRect placed = Map(target);
     source = {source.x / scale, source.y / scale, source.w / scale, source.h / scale};
-    SDL_RenderTexture(renderer_, texture->handle, &source, &placed);
+    Render(texture->handle, &source, placed);
 }
 
 void Graphics::Picture(const std::string& path, SDL_FRect source, const SDL_FRect& target) {
@@ -158,7 +164,7 @@ void Graphics::Picture(const std::string& path, SDL_FRect source, const SDL_FRec
     const float scale = texture->width < 256 ? 256 / texture->width : 1;
     const SDL_FRect placed = Map(target);
     source = {source.x / scale, source.y / scale, source.w / scale, source.h / scale};
-    SDL_RenderTexture(renderer_, texture->handle, &source, &placed);
+    Render(texture->handle, &source, placed);
 }
 
 void Graphics::Sheet(const std::string& path, const SDL_FRect& source, const SDL_FRect& target, bool mirror,
@@ -170,7 +176,7 @@ void Graphics::Sheet(const std::string& path, const SDL_FRect& source, const SDL
     }
     if (source.w <= 0 || source.h <= 0 || target.w <= 0 || target.h <= 0) return;
     const SDL_FRect placed = Map(target);
-    SDL_SetTextureAlphaMod(texture->handle, static_cast<Uint8>(alpha * 255));
+    SDL_SetTextureAlphaMod(texture->handle, Faded(alpha * 255));
     SDL_RenderTextureRotated(renderer_, texture->handle, &source, &placed, angle, nullptr,
                              mirror ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
     SDL_SetTextureAlphaMod(texture->handle, 255);
@@ -187,7 +193,7 @@ void Graphics::Tinted(const std::string& bitmap, SDL_FRect source, const SDL_FRe
     const SDL_FRect placed = Map(target);
     source = {source.x / scale, source.y / scale, source.w / scale, source.h / scale};
     SDL_SetTextureColorMod(texture->handle, tint.r, tint.g, tint.b);
-    SDL_SetTextureAlphaMod(texture->handle, tint.a);
+    SDL_SetTextureAlphaMod(texture->handle, Faded(tint.a));
     SDL_RenderTextureRotated(renderer_, texture->handle, &source, &placed, angle, nullptr, SDL_FLIP_NONE);
     SDL_SetTextureColorMod(texture->handle, 255, 255, 255);
     SDL_SetTextureAlphaMod(texture->handle, 255);
@@ -279,12 +285,12 @@ void Graphics::Cover(const std::string& path, const SDL_FRect& target) {
     // I fondi sono salvati in immagini quadrate: vale la parte in alto, con le proporzioni del rettangolo.
     const SDL_FRect source{0, 0, texture->width, std::min(texture->height, texture->width * target.h / target.w)};
     const SDL_FRect placed = Map(target);
-    SDL_RenderTexture(renderer_, texture->handle, &source, &placed);
+    Render(texture->handle, &source, placed);
 }
 
 void Graphics::Fill(const SDL_FRect& area, SDL_Color colour) {
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, colour.a);
+    SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, Faded(colour.a));
     const SDL_FRect placed = Map(area);
     SDL_RenderFillRect(renderer_, &placed);
 }
@@ -295,7 +301,7 @@ void Graphics::Line(float x1, float y1, float x2, float y2, SDL_Color colour, fl
     const float length = std::hypot(x2 - x1, y2 - y1);
     if (length <= 0) return;
     const float nx = (y1 - y2) / length * width / 2, ny = (x2 - x1) / length * width / 2;
-    const SDL_FColor tint{colour.r / 255.0f, colour.g / 255.0f, colour.b / 255.0f, colour.a / 255.0f};
+    const SDL_FColor tint{colour.r / 255.0f, colour.g / 255.0f, colour.b / 255.0f, colour.a * fade_ / 255.0f};
     const SDL_Vertex corners[4] = {{{x1 + nx, y1 + ny}, tint, {}},
                                    {{x2 + nx, y2 + ny}, tint, {}},
                                    {{x2 - nx, y2 - ny}, tint, {}},
@@ -306,7 +312,7 @@ void Graphics::Line(float x1, float y1, float x2, float y2, SDL_Color colour, fl
 }
 
 void Graphics::Frame(const SDL_FRect& area, SDL_Color colour) {
-    SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, colour.a);
+    SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, Faded(colour.a));
     const SDL_FRect placed = Map(area);
     SDL_RenderRect(renderer_, &placed);
     const SDL_FRect inner{placed.x + 1, placed.y + 1, placed.w - 2, placed.h - 2};
@@ -505,7 +511,7 @@ void Graphics::Draw(const DrawText& command) {
     text.x = static_cast<int>(std::lround(static_cast<float>(text.x) * scale_ + dx_));
     text.y = static_cast<int>(std::lround(static_cast<float>(text.y) * scale_ + dy_));
     SDL_SetTextureColorMod(font.texture->handle, font.colour.r, font.colour.g, font.colour.b);
-    SDL_SetTextureAlphaModFloat(font.texture->handle, text_alpha_);
+    SDL_SetTextureAlphaModFloat(font.texture->handle, text_alpha_ * fade_);
     for (const TextLine& line : LayoutText(text, *this)) {
         int pen = line.x;
         const int width = Width(command.font, line.text);
