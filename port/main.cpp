@@ -416,6 +416,39 @@ void PlaceInBattle(int& x, int& y) {
     }
 }
 
+// La barra in alto della mappa, larga quanto il 16:9: la spada si allunga ai due lati della scritta, dove la lama è
+// liscia (colonne 345 e 670 dell'immagine, salvata a metà misura).
+void DrawWideTop(port::Graphics& graphics) {
+    const float side = port::wide::kCentre;
+    const auto piece = [&graphics](float from, float width, float x, float length) {
+        graphics.Sheet("Assets/Skin/Skin_Backdrop_Standard.png", {from / 2, 0, width / 2, 58.5f}, {x, 0, length, 117});
+    };
+    piece(0, 345, 0, 345);
+    // La scritta va al centro dello spazio libero fra i due riquadri (444..822), non dello schermo.
+    const float left = side - 50;
+    piece(345, 2, 345, left);
+    piece(345, 325, 345 + left, 325);
+    piece(670, 2, 670 + left, 2 * side - left);
+    piece(670, 354, 670 + 2 * side, 354);
+}
+
+// Dove va in 16:9 un pezzo di MapMenu: i riquadri di destra seguono il bordo.
+void PlaceOnMap(int& x, int y) {
+    if (x >= 470 && y < 300) x += static_cast<int>(port::wide::kShift);
+}
+
+// Vero se sopra la mappa ci sono al più finestre piccole: le schermate intere restano in 4:3.
+bool MapInSight(cMenuStack& stack, const std::vector<std::string>& open) {
+    bool above = false;
+    for (const std::string& name : open) {
+        cSageMenu* menu = stack.Find(name);
+        if (!menu) continue;
+        if (name == "MapMenu") above = true;
+        else if (above && menu->Layout().Width() >= 1024) return false;
+    }
+    return above;
+}
+
 void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graphics& graphics,
             cSageMenu*& drawing, const std::filesystem::path& assets, const std::vector<SaveHero>& heroes,
             const std::string& open_list, const std::function<void(cSageMenu&)>& above = {}, float shift = 0) {
@@ -498,8 +531,19 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
         };
         // In 16:9 le schermate restano al centro; i pezzi di GameMenu seguono la battaglia.
         const bool board = shift > 0 && dynamic_cast<const cGameMenu*>(menu);
-        graphics.SetTransform(1, board ? 0 : shift);
+        const bool on_map = shift > 0 && menu->Name() == "MapMenu";
+        graphics.SetTransform(1, board || on_map ? 0 : shift);
         for (DrawCommand command : menu->Layout().Draw()) {
+            if (on_map) {
+                if (command.is_text) {
+                    PlaceOnMap(command.text.x, command.text.y);
+                } else if (command.image.tag == "img_border_top_xbox") {
+                    DrawWideTop(graphics);
+                    continue;
+                } else {
+                    PlaceOnMap(command.image.x, command.image.y);
+                }
+            }
             if (board) {
                 if (command.is_text) PlaceInBattle(command.text.x, command.text.y);
                 else PlaceInBattle(command.image.x, command.image.y);
@@ -515,7 +559,7 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
                 graphics.Draw(command.image);
             }
         }
-        graphics.SetTransform(1, shift);
+        graphics.SetTransform(1, on_map ? 0 : shift);
         port::DrawScrollbar(graphics, *menu);
         if (above) above(*menu);
         graphics.SetTransform();
@@ -1301,7 +1345,7 @@ int main(int argc, char** argv) {
                       yes_no("Sincronia verticale", vsync,
                              [&vsync, renderer] { SDL_SetRenderVSync(renderer, vsync ? 1 : 0); }),
                       {"Formato",
-                       [&wide] { return std::string(wide ? "16:9 (battaglie)" : "4:3"); },
+                       [&wide] { return std::string(wide ? "16:9 (mappa e battaglie)" : "4:3"); },
                        [&wide, &save_settings, apply_wide](int) {
                            wide = !wide;
                            apply_wide();
@@ -1567,7 +1611,10 @@ int main(int argc, char** argv) {
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
                 // [Ipotesi] sotto le schermate il fondo comune (cStartupBackdropMenu, senza file).
-                const float shift = wide && session.battle ? port::wide::kShift : 0;
+                campaign.SetWide(wide);
+                const bool map_wide = wide && !session.battle && campaign.active() && !campaign.playing_scene() &&
+                                      MapInSight(stack, open);
+                const float shift = (wide && session.battle) || map_wide ? port::wide::kShift : 0;
                 page_width = kWidth + static_cast<int>(shift);
                 if (session.battle) {
                     session.battle->SetWide(shift > 0);
@@ -1606,7 +1653,11 @@ int main(int argc, char** argv) {
                     port::DrawInfo(graphics, *stack.Top(), data->game);
                 }
                 sync_tutorial();
-                if (!session.battle && campaign.active()) campaign.DrawOverlay(graphics);
+                if (!session.battle && campaign.active()) {
+                    graphics.SetTransform(1, map_wide ? 0 : shift / 2);  // sulla mappa sono già punti dello schermo
+                    campaign.DrawOverlay(graphics);
+                    graphics.SetTransform(1, shift / 2);
+                }
                 if (!drop.widget.empty() && stack.Top()) {
                     if (const Widget* widget = stack.Top()->Layout().Find(drop.widget)) {
                         port::DrawDropList(graphics, stack.Top()->Layout(), *widget, drop.chosen);

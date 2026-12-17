@@ -1,5 +1,7 @@
 #include "MapView.hpp"
 
+#include "WideLayout.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -115,18 +117,26 @@ void MapView::Open(const WorldMap& map, const std::string& place) {
     cursor_y_ = static_cast<float>(found->second.y);
     // [Verificato in gioco] 0x00133630: telecamera a (512, 325) dal luogo. La mappa (`icon_map`) è disegnata 117 punti
     // più in basso, dentro un menu spostato di -102: sullo schermo il luogo cade in (410, 442).
-    camera_x_ = cursor_x_ - 410;
+    camera_x_ = cursor_x_ - 410 - extra_ / 2;
     camera_y_ = cursor_y_ - 442;
     ClampCamera();
 }
 
+void MapView::SetWide(bool wide) {
+    const float extra = wide ? wide::kShift : 0;
+    if (extra == extra_) return;
+    camera_x_ -= (extra - extra_) / 2;
+    extra_ = extra;
+    ClampCamera();
+}
+
 void MapView::ClampCamera() {
-    camera_x_ = std::clamp(camera_x_, kCameraMinX, kCameraMaxX);
+    camera_x_ = std::clamp(camera_x_, kCameraMinX, kCameraMaxX - extra_);
     camera_y_ = std::clamp(camera_y_, kCameraMinY, kCameraMaxY);
 }
 
 void MapView::Follow(float x, float y) {
-    camera_x_ = std::clamp(camera_x_, x - 724, x - 300);
+    camera_x_ = std::clamp(camera_x_, x - 724 - extra_, x - 300);
     camera_y_ = std::clamp(camera_y_, y - 518, y - 250);
     ClampCamera();
 }
@@ -176,7 +186,7 @@ void MapView::Steer(double seconds, float x, float y, const SaveHero& hero, cons
     if (x != 0 || y != 0) {
         cursor_x_ += x * kUnit * dt;
         cursor_y_ += y * kUnit * dt;
-        camera_x_ += std::min(0.0f, cursor_x_ - camera_x_ - kLeft) + std::max(0.0f, cursor_x_ - camera_x_ - kRight);
+        camera_x_ += std::min(0.0f, cursor_x_ - camera_x_ - kLeft) + std::max(0.0f, cursor_x_ - camera_x_ - kRight - extra_);
         camera_y_ += std::min(0.0f, cursor_y_ - camera_y_ - kTop) + std::max(0.0f, cursor_y_ - camera_y_ - kBottom);
         ClampCamera();
     } else {
@@ -184,7 +194,7 @@ void MapView::Steer(double seconds, float x, float y, const SaveHero& hero, cons
         float nearest = 1e12f;
         for (const auto& [code, place] : map.places) {
             const float sx = static_cast<float>(place.x) - camera_x_, sy = static_cast<float>(place.y) - camera_y_;
-            if (sx < kLeft || sx > kRight || sy < kTop || sy > kBottom || !PlaceVisible(hero, map, code)) continue;
+            if (sx < kLeft || sx > kRight + extra_ || sy < kTop || sy > kBottom || !PlaceVisible(hero, map, code)) continue;
             const float dx = static_cast<float>(place.x) - cursor_x_, dy = static_cast<float>(place.y) - cursor_y_;
             if (dx * dx + dy * dy < nearest) target = &place, nearest = dx * dx + dy * dy;
         }
@@ -194,7 +204,7 @@ void MapView::Steer(double seconds, float x, float y, const SaveHero& hero, cons
             cursor_y_ += std::clamp(static_cast<float>(target->y) - cursor_y_, -step, step);
         }
     }
-    cursor_x_ = std::clamp(cursor_x_, camera_x_ + kLeft, camera_x_ + kRight);
+    cursor_x_ = std::clamp(cursor_x_, camera_x_ + kLeft, camera_x_ + kRight + extra_);
     cursor_y_ = std::clamp(cursor_y_, camera_y_ + kTop, camera_y_ + kBottom);
 }
 
@@ -311,7 +321,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             const SDL_FRect tile{column * 512 - cx, row * 512 - cy, 512, 512};
-            if (tile.x >= 1024 || tile.y >= 768 || tile.x + 512 <= 0 || tile.y + 512 <= 0) continue;
+            if (tile.x >= Width() || tile.y >= 768 || tile.x + 512 <= 0 || tile.y + 512 <= 0) continue;
             graphics.Cover("Assets/Graphics/Map" + std::to_string(row) + std::to_string(column) + ".jpg", tile);
         }
     }
@@ -344,7 +354,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
         if (!PlaceVisible(hero, map, code)) continue;
         const float x = static_cast<float>(place.x), y = static_cast<float>(place.y);
         const SDL_FRect area = Area(hero, map, code);
-        if (area.x - cx > 1224 || area.y - cy > 968 || area.x - cx < -200 || area.y - cy < -200) continue;
+        if (area.x - cx > Width() + 200 || area.y - cy > 968 || area.x - cx < -200 || area.y - cy < -200) continue;
         if (place.kind == PlaceKind::City) {
             // [Letta] 0x001d9c50; la bandiera cambia fotogramma ogni 150 ms.
             const CityLook look = Look(hero, map, code);
@@ -425,14 +435,14 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
 
     for (const ParticleQuad& quad : particles_.Quads()) {
         const float x = quad.x - cx, y = quad.y - cy;
-        if (x < -64 || y < -64 || x > 1088 || y > 832) continue;
+        if (x < -64 || y < -64 || x > Width() + 64 || y > 832) continue;
         graphics.Glow("Assets/Particles/" + quad.definition->texture, {x - quad.side / 2, y - quad.side / 2, quad.side, quad.side},
                       quad.color, quad.definition->additive);
     }
     // 20 punti in su in 2 s, e la scritta resta dentro lo schermo.
     for (const Notice& notice : rising_) {
         const float age = static_cast<float>(now_ - notice.start) / 2000;
-        const float x = std::clamp(notice.x - cx, 200.0f, 824.0f), y = std::clamp(notice.y - cy, 50.0f, 718.0f);
+        const float x = std::clamp(notice.x - cx, 200.0f, Width() - 200), y = std::clamp(notice.y - cy, 50.0f, 718.0f);
         graphics.Text(notice.font, notice.text, static_cast<int>(x), static_cast<int>(y - 20 * age), kTextCenter,
                       age > 0.5f ? std::max(0.0f, 2 - 2 * age) : 1.0f);
     }
