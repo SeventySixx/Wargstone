@@ -1584,6 +1584,9 @@ int main(int argc, char** argv) {
                         else if (auto parsed = ParseBubble(call, data->game)) bubble = std::move(parsed);
                     }
                 }
+                // Anche qui: scie ed effetti partono prima del disegno (con `--shot` non si disegna a ogni passo).
+                if (session.battle) session.battle->SetWide(wide);
+                if (puzzle) puzzle->SetWide(wide);
                 if (!session.battle) {
                     // I giochi senza avversario: animazioni, poi l'eventuale chiusura.
                     if (puzzle) {

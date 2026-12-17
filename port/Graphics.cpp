@@ -320,10 +320,13 @@ void Graphics::Frame(const SDL_FRect& area, SDL_Color colour) {
     SDL_RenderRect(renderer_, &inner);
 }
 
-void Graphics::Text(const std::string& font, const std::string& text, int x, int y, int flags, float alpha) {
+void Graphics::Text(const std::string& font, const std::string& text, int x, int y, int flags, float alpha,
+                    float size) {
     text_alpha_ = alpha;
+    text_size_ = size;
     Draw(DrawText{font, text, x, y, 0, 0, flags | kTextSingleLine});
     text_alpha_ = 1;
+    text_size_ = 1;
 }
 
 bool Graphics::Load() {
@@ -533,9 +536,12 @@ void Graphics::Draw(const DrawText& command) {
             if (!glyph) continue;
             const float s = static_cast<float>(font.scale);
             const SDL_FRect source{glyph->x / s, glyph->y / s, glyph->width / s, glyph->height / s};
-            const SDL_FRect target{static_cast<float>(pen - (i ? glyph->leading : 0)),
-                                   static_cast<float>(line.y + font.y_offset), static_cast<float>(glyph->width),
-                                   static_cast<float>(glyph->height)};
+            const float left = static_cast<float>(pen - (i ? glyph->leading : 0) - text.x);
+            const float top = static_cast<float>(line.y + font.y_offset - text.y);
+            const SDL_FRect target{static_cast<float>(text.x) + left * text_size_,
+                                   static_cast<float>(text.y) + top * text_size_,
+                                   static_cast<float>(glyph->width) * text_size_,
+                                   static_cast<float>(glyph->height) * text_size_};
             SDL_RenderTexture(renderer_, font.texture->handle, &source, &target);
             pen += glyph->trailing + (i == 0 ? glyph->leading : 0);
         }
