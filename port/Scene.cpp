@@ -1,4 +1,5 @@
 #include "Scene.hpp"
+#include "Language.hpp"
 
 #include <algorithm>
 #include <sstream>
@@ -12,7 +13,7 @@ bool Scene::Load(const std::filesystem::path& data, std::string file) {
     if (file.rfind("Assets/", 0) != 0) file = "Assets/" + file;
     const std::filesystem::path relative = file;
     const auto slides = LoadBinaryXml((data / "pak" / relative).string());
-    const auto texts = LoadBinaryXml((data / "pak/Italian/CutScenes" / relative.filename()).string());
+    const auto texts = LoadBinaryXml((data / "pak" / LanguageFolder() / "CutScenes" / relative.filename()).string());
     return slides && texts && scene_.Load(*slides, *texts);
 }
 

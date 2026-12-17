@@ -10,6 +10,7 @@ bool CanEnterCitadel(const SaveHero& hero);
 
 class cSinglePlayerMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     cSinglePlayerMenu() : cSageMenu("SinglePlayerMenu") {}
 
     // [Letta] 0x00150c60: apre la schermata; senza eroi apre anche la creazione.

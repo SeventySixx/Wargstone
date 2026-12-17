@@ -14,6 +14,7 @@ namespace wargstone {
 // Parte comune: cursore sulla griglia, gemma scelta, scambio e abbandono.
 class cPuzzleMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { Refresh(); }  // porting
     struct Puzzle {
         std::function<bool(int x1, int y1, int x2, int y2)> play;  // x 0..7, y 1..8
         std::function<bool()> over, won;
@@ -79,6 +80,7 @@ private:
 
 class cItemGameMenu : public cPuzzleMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::function<void(bool)> finished,
                   std::string description = {}, int hero = -1);
 

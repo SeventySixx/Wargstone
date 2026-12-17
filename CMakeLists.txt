@@ -22,7 +22,7 @@ add_library(wargstone_decomp STATIC decomp/cHero.cpp decomp/cDice.cpp decomp/cGr
     decomp/menus/cMainMenu.cpp decomp/menus/cSinglePlayerMenu.cpp decomp/menus/cOptionsMenu.cpp
     decomp/menus/cPauseMenu.cpp decomp/menus/cLevelUpMenu.cpp decomp/menus/cCityMenu.cpp
     decomp/menus/cTavernMenu.cpp decomp/menus/cGetQuestMenu.cpp decomp/menus/cCompanionMenu.cpp
-    decomp/menus/cCreateHeroMenu.cpp decomp/menus/cChooseOpponentMenu.cpp decomp/menus/cSelectMenu.cpp decomp/menus/cVictoryMenu.cpp decomp/menus/cHeroDetailsMenu.cpp decomp/menus/cNoticeMenus.cpp decomp/menus/cMapMenu.cpp decomp/menus/cGameMenu.cpp decomp/menus/cPuzzleMenus.cpp decomp/menus/cConversationMenu.cpp)
+    decomp/menus/cCreateHeroMenu.cpp decomp/menus/cChooseOpponentMenu.cpp decomp/menus/cSelectMenu.cpp decomp/menus/cVictoryMenu.cpp decomp/menus/cHeroDetailsMenu.cpp decomp/menus/cNoticeMenus.cpp decomp/menus/cMapMenu.cpp decomp/menus/cGameMenu.cpp decomp/menus/cPuzzleMenus.cpp decomp/menus/cConversationMenu.cpp decomp/menus/Retext.cpp)
 target_link_libraries(wargstone_decomp PUBLIC lua502)
 target_include_directories(wargstone_decomp PUBLIC decomp)
 target_compile_options(wargstone_decomp PRIVATE -Wall -Wextra)

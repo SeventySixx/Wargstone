@@ -1,4 +1,5 @@
 #include "SettingsOverlay.hpp"
+#include "Language.hpp"
 
 #include <algorithm>
 
@@ -58,7 +59,7 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
                                     static_cast<int>(kTile), static_cast<int>(kTile)});
         }
     }
-    graphics.Text("font_heading", "Opzioni", 512, static_cast<int>(kTop) + 42, kTextCenter);
+    graphics.Text("font_heading", Tr("Options"), 512, static_cast<int>(kTop) + 42, kTextCenter);
     constexpr int kTabWidth = 152, kTabHeight = 54;
     const int first = 512 - kTabWidth * static_cast<int>(tabs_.size()) / 2;
     for (int i = 0; i < static_cast<int>(tabs_.size()); ++i) {
@@ -66,7 +67,7 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
         graphics.Draw(DrawImage{i == tab_ ? "img_buttsmall_hi" : "img_buttsmall_act", x + 4, y, kTabWidth - 8,
                                 kTabHeight});
         const bool selected = i == tab_ && row_ < 0;  // giallo solo se la scelta è sulla barra
-        graphics.Text(selected ? "font_button_yellow" : "font_button", tabs_[i].title, x + kTabWidth / 2,
+        graphics.Text(selected ? "font_button_yellow" : "font_button", Tr(tabs_[i].title), x + kTabWidth / 2,
                       y + (selected ? 9 : 13),
                       kTextCenter);
     }
@@ -85,15 +86,17 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
                            {kLeft + 60, static_cast<float>(y) - 6, kColumns * kTile - 120, 40}, false, 0.5f);
         }
         const char* font = chosen ? "font_system_yellow" : "font_system";
-        graphics.Text(font, rows[i].label, static_cast<int>(kLeft) + 90, y);
+        graphics.Text(font, Tr(rows[i].label), static_cast<int>(kLeft) + 90, y);
         const std::string value = done_ && chosen ? std::string("...") : rows[i].value();
         if (!value.empty()) {
             graphics.Text(font, chosen && !rows[i].command ? "«  " + value + "  »" : value, static_cast<int>(kLeft + kColumns * kTile) - 90,
                           y, kTextRight);
         }
     }
+    std::string prompt = Tr("Press the new key for «%»  (Esc cancels)");
+    prompt.replace(prompt.find('%'), 1, Tr(what_));
     graphics.Text("font_system",
-                  done_ ? "Premi il nuovo tasto per «" + what_ + "»  (Esc annulla)" : "F1 chiude      L1/R1 cambia scheda",
+                  done_ ? prompt : Tr("F1 close      L1/R1 change tab"),
                   512,
                   static_cast<int>(kTop + kLines * kTile) - 92, kTextCenter);
 }

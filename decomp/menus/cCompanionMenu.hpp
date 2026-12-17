@@ -9,6 +9,7 @@ namespace wargstone {
 
 class cCompanionMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { Refresh(); }  // porting
     // `joined`: compagno appena arrivato (da una missione), senza azioni.
     cCompanionMenu(int hero, const CompanionData& companion, bool joined = false,
                    std::function<void()> done = {})
@@ -28,6 +29,7 @@ private:
 
 class cDepartureMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     cDepartureMenu(int hero, const CompanionData& companion)
         : cSageMenu("DepartureMenu"), hero_(hero), companion_(&companion) {}
     void OnOpen() override;           // 0x0010ec70

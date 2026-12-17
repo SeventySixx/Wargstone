@@ -30,6 +30,7 @@
 #include "Names.hpp"
 #include "Puzzle.hpp"
 #include "KeyBindings.hpp"
+#include "Language.hpp"
 #include "SettingsOverlay.hpp"
 #include "WideLayout.hpp"
 #include "menus/cCityMenu.hpp"
@@ -117,14 +118,43 @@ struct Data {
         else save_icon = 3;
     }
 
-    bool Load(const std::filesystem::path& pak) {
+    // I testi della lingua scelta, anche al posto di un'altra: quelli di missioni e dialoghi già letti si rileggono.
+    void LoadTexts(const std::filesystem::path& pak) {
+        const std::vector<std::string> read = texts.Files();
+        texts = TextLibrary{};
+        const std::filesystem::path language = pak / port::LanguageFolder();
         std::error_code error;
         // I testi propri della PS2 (PlatformText) stanno in `ps2/`.
-        for (const auto& folder : {pak / "Italian", pak / "Italian/ps2"}) {
+        for (const auto& folder : {language, language / "ps2"}) {
             for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
                 if (entry.path().extension() == ".xml") texts.Load(entry.path().string());
             }
         }
+        for (std::string path : read) {
+            for (const port::LanguageInfo& other : port::kLanguages) {
+                for (const char* kind : {"Quests", "Conversations"}) {
+                    const std::string from = std::string("pak/") + other.folder + "/" + kind;
+                    if (const std::size_t at = path.find(from); at != std::string::npos) {
+                        path.replace(at, from.size(), "pak/" + port::LanguageFolder() + "/" + kind);
+                        texts.Load(path);
+                    }
+                }
+            }
+        }
+        for (const RuneTable::Forged& forged : runes.AllForged()) {
+            std::string name = texts.Get("[RUNE_" + forged.power + "_HELP]");
+            if (const std::size_t at = name.find("%s"); at != std::string::npos) {
+                name.replace(at, 2, texts.Get("[RUNE_" + forged.base + "_" + forged.modifier + "_NAME]"));
+            }
+            texts.Add("[ITEM_" + forged.code + "_NAME]", name);
+            texts.Add("[ITEM_" + forged.code + "_POWER]",
+                      texts.FormatInt("[RUNE_" + forged.base + "_DESC]", runes.BaseData(forged.code)) + " " +
+                          texts.FormatInt("[RUNE_" + forged.power + "_DESC]", runes.PowerData(forged.code)));
+        }
+    }
+
+    bool Load(const std::filesystem::path& pak) {
+        std::error_code error;
         for (const auto& entry : std::filesystem::directory_iterator(pak / "Assets/Professions", error)) {
             if (const auto profession = LoadProfessionData(entry.path().string())) {
                 game.professions[profession->code] = *profession;
@@ -148,14 +178,6 @@ struct Data {
             item.cost = kRunicCost;
             item.icon = forged.icon;
             items.push_back(item);
-            std::string name = texts.Get("[RUNE_" + forged.power + "_HELP]");
-            if (const std::size_t at = name.find("%s"); at != std::string::npos) {
-                name.replace(at, 2, texts.Get("[RUNE_" + forged.base + "_" + forged.modifier + "_NAME]"));
-            }
-            texts.Add("[ITEM_" + forged.code + "_NAME]", name);
-            texts.Add("[ITEM_" + forged.code + "_POWER]",
-                      texts.FormatInt("[RUNE_" + forged.base + "_DESC]", runes.BaseData(forged.code)) + " " +
-                          texts.FormatInt("[RUNE_" + forged.power + "_DESC]", runes.PowerData(forged.code)));
         }
         for (const auto& file : Files(pak / "Assets/Monsters")) {
             if (const auto monster = LoadMonsterData(file.string())) monsters.push_back(*monster);
@@ -164,6 +186,7 @@ struct Data {
             if (const auto quest = LoadQuestData(file.string())) quests.push_back(*quest);
         }
         for (const auto& file : Files(pak / "Assets/Spells")) spells.LoadXmlFile(file.string());
+        LoadTexts(pak);
         game.texts = &texts;
         game.map = &map;
         game.rumors = &rumors;
@@ -622,11 +645,23 @@ int main(int argc, char** argv) {
 
     int result = 0;
     {
+        // La lingua del sistema, finché non se ne sceglie una dal menu F1.
+        port::Language() = port::SystemLanguage();
+        bool language_chosen = false;
+        if (shot.empty()) {
+            std::ifstream in(data_folder / "save/port/settings.txt");
+            for (std::string word; in >> word;) {
+                if (word != "language" || !(in >> word)) continue;
+                for (std::size_t i = 0; i < port::kLanguages.size(); ++i) {
+                    if (word == port::kLanguages[i].folder) port::Language() = i, language_chosen = true;
+                }
+            }
+        }
         port::Graphics graphics(renderer, data_folder);
         auto data = std::make_unique<Data>();
         if (!page || !graphics.Load() || !data->Load(data_folder / "pak")) {
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wargstone",
-                                     "Dati di gioco non trovati: indicare con --data la cartella con pak/ e png/.",
+                                     port::Tr("Game data not found: use --data with the folder holding pak/ and png/.").c_str(),
                                      nullptr);
             result = 1;
         } else {
@@ -646,6 +681,10 @@ int main(int argc, char** argv) {
                 std::ifstream in(settings);
                 cOptionsManager& options = data->game.options;
                 for (std::string key; in >> key;) {
+                    if (key == "language") {  // già letta sopra
+                        in >> key;
+                        continue;
+                    }
                     if (key == "hero") {
                         std::getline(in >> std::ws, stored_hero);
                         continue;
@@ -679,6 +718,7 @@ int main(int argc, char** argv) {
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
                 }
+                if (language_chosen) out << "language " << port::LanguageFolder() << "\n";
                 if (!data->game.last_hero.empty()) out << "hero " << Utf8(data->game.last_hero) << "\n";
             };
             const auto apply_fullscreen = [&] {
@@ -797,8 +837,13 @@ int main(int argc, char** argv) {
             bool running = true;
             Session session;
             port::NameFile names[2];
-            names[0].Load((data_folder / "pak/Italian/Standard.nam").string());
-            names[1].Load((data_folder / "pak/Italian/StandardFemale.nam").string());
+            const auto load_names = [&] {
+                const std::filesystem::path folder = data_folder / "pak" / port::LanguageFolder();
+                names[0] = names[1] = port::NameFile{};
+                names[0].Load((folder / "Standard.nam").string());
+                names[1].Load((folder / "StandardFemale.nam").string());
+            };
+            load_names();
             std::mt19937 name_random(shot.empty() ? static_cast<unsigned>(SDL_GetPerformanceCounter()) : 1u);
             data->game.random_name = [&](bool female) { return names[female ? 1 : 0].Make(name_random); };
             // Il nome dell'eroe nuovo si digita sulla tastiera (nel gioco c'è una tastiera a video).
@@ -1302,7 +1347,7 @@ int main(int argc, char** argv) {
             {
                 cOptionsManager& options = data->game.options;
                 const auto yes_no = [&](std::string label, bool& flag, std::function<void()> apply = {}) {
-                    return port::OverlayRow{std::move(label), [&flag] { return std::string(flag ? "Sì" : "No"); },
+                    return port::OverlayRow{std::move(label), [&flag] { return port::Tr(flag ? "Yes" : "No"); },
                                             [&flag, apply, &save_settings](int) {
                                                 flag = !flag;
                                                 if (apply) apply();
@@ -1312,14 +1357,14 @@ int main(int argc, char** argv) {
                 const auto volume = [&](std::string label, int& level) {
                     return port::OverlayRow{
                         std::move(label),
-                        [&level] { return level ? std::to_string(level) + " / 5" : std::string("Muto"); },
+                        [&level] { return level ? std::to_string(level) + " / 5" : port::Tr("Muted"); },
                         [&level, &save_settings](int step) {
                             level = std::clamp(level + step, 0, kVolumeLevels - 1);
                             save_settings();
                         }};
                 };
                 auto quit_asked = std::make_shared<Uint64>(0);
-                std::vector<port::OverlayRow> controls{yes_no("Vibrazione", options.rumble)};
+                std::vector<port::OverlayRow> controls{yes_no("Vibration", options.rumble)};
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     controls.push_back({port::kBindings[i].label, [&bindings, i] { return bindings.Name(i); },
                                         [&overlay, &bindings, &save_settings, i](int step) {
@@ -1332,7 +1377,7 @@ int main(int argc, char** argv) {
                                         },
                                         true});
                 }
-                controls.push_back({"Ripristina i tasti predefiniti", [] { return std::string(); },
+                controls.push_back({"Restore default keys", [] { return std::string(); },
                                     [&bindings, &save_settings](int step) {
                                         if (step != 0) return;
                                         bindings.Reset();
@@ -1340,11 +1385,25 @@ int main(int argc, char** argv) {
                                     },
                                     true});
                 overlay.SetTabs({
-                    {"Generale",
-                     {yes_no("Filmati all'avvio", intro_movies),
-                      {"Esci dal gioco",
+                    {"General",
+                     {{"Language",
+                       [] { return std::string(port::kLanguages[port::Language()].name); },
+                       [&](int step) {
+                           const std::size_t count = port::kLanguages.size();
+                           port::Language() = (port::Language() + count + (step < 0 ? -1 : 1)) % count;
+                           language_chosen = true;
+                           const TextLibrary before = data->texts;
+                           data->LoadTexts(data_folder / "pak");
+                           graphics.LoadLanguageFonts();
+                           load_names();
+                           stack.Retranslate(before);
+                           if (session.battle) session.battle->Retranslate(before);
+                           save_settings();
+                       }},
+                      yes_no("Intro movies", intro_movies),
+                      {"Quit game",
                        [quit_asked] {
-                           return std::string(SDL_GetTicks() < *quit_asked ? "Premi ancora per uscire" : "");
+                           return SDL_GetTicks() < *quit_asked ? port::Tr("Press again to quit") : std::string();
                        },
                        [quit_asked, &running](int step) {
                            if (step != 0) return;
@@ -1353,10 +1412,10 @@ int main(int argc, char** argv) {
                        },
                        true}}},
                     {"Video",
-                     {yes_no("Schermo intero", fullscreen, apply_fullscreen),
-                      yes_no("Sincronia verticale", vsync,
+                     {yes_no("Full screen", fullscreen, apply_fullscreen),
+                      yes_no("Vertical sync", vsync,
                              [&vsync, renderer] { SDL_SetRenderVSync(renderer, vsync ? 1 : 0); }),
-                      {"Formato",
+                      {"Aspect ratio",
                        [&wide] { return std::string(wide ? "16:9" : "4:3"); },
                        [&wide, &save_settings, apply_wide](int) {
                            wide = !wide;
@@ -1364,11 +1423,11 @@ int main(int argc, char** argv) {
                            save_settings();
                        },
                        true}}},
-                    {"Suono", {volume("Musica", options.music_volume), volume("Effetti", options.sfx_volume)}},
-                    {"Gioco",
-                     {yes_no("Mostra i suggerimenti", data->game.tutorials),
-                      yes_no("Salvataggio automatico", options.autosave)}},
-                    {"Controlli", std::move(controls)},
+                    {"Sound", {volume("Music", options.music_volume), volume("Effects", options.sfx_volume)}},
+                    {"Game",
+                     {yes_no("Show tips", data->game.tutorials),
+                      yes_no("Autosave", options.autosave)}},
+                    {"Controls", std::move(controls)},
                 });
             }
             const auto handle = [&](const std::string& key) {

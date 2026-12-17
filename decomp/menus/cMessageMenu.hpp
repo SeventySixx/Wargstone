@@ -8,6 +8,7 @@ namespace wargstone {
 // Titolo e testo sono chiavi della libreria.
 class cMessageMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     // `screen`: cMessageMenu o cQuestMessageMenu, che hanno gli stessi widget.
     cMessageMenu(std::string title, std::string text, std::function<void()> done = {},
                  std::string screen = "MessageMenu");
@@ -21,6 +22,7 @@ private:
 
 class cYesNoMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     // `yes` e `no`: chiavi delle scritte dei pulsanti.
     cYesNoMenu(std::string title, std::string text, std::function<void(bool)> answer, std::string yes = "[YES]",
                std::string no = "[NO]");

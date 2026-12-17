@@ -1,6 +1,7 @@
 // La mappa è disegnata da MapView; menu del luogo e finestra di dialogo sono semplificati ([Ipotesi] o
 // [Pianificato] dove detto).
 #include "Campaign.hpp"
+#include "Language.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -120,7 +121,7 @@ QuestContext Campaign::Context(int hero) const {
 }
 
 std::unique_ptr<QuestHost> Campaign::Spare(const std::string& code, int hero) {
-    program_.texts.Load((program_.data / "pak/Italian/Quests" / (code + "_Text.xml")).string());
+    program_.texts.Load((program_.data / ("pak/" + LanguageFolder() + "/Quests") / (code + "_Text.xml")).string());
     SaveHero& saved = program_.game.heroes.at(static_cast<std::size_t>(hero));
     auto host = std::make_unique<QuestHost>(saved, Context(hero));
     if (!host->Load(code, (program_.data / "lua_src/Assets/Quests" / (code + ".lua")).generic_string())) {
@@ -524,7 +525,7 @@ void Campaign::Converse(const QuestRequest& request) {
         return;
     }
     program_.texts.Load(
-        (program_.data / "pak/Italian/Conversations" / (file.stem().string() + "_Text.xml")).string());
+        (program_.data / ("pak/" + LanguageFolder() + "/Conversations") / (file.stem().string() + "_Text.xml")).string());
     bool female = false;
     const auto profession = program_.game.professions.find(Hero().profession);
     if (profession != program_.game.professions.end()) female = profession->second.Female(Hero().portrait_variant);

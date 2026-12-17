@@ -32,6 +32,7 @@ struct Widget {
     int id = 0;
     int x = 0, y = 0, width = 0, height = 0;  // rispetto al menu
     std::string text;  // come nel file (`[CHIAVE]` della libreria dei testi), sostituibile dal programma
+    std::string key, shown;  // porting: chiave e testo dato all'apertura, per cambiare lingua
     std::string font, graphic;
     int flags = 0;
     bool visible = true, enabled = true, checked = false;

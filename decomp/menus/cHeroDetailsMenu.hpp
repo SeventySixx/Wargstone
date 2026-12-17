@@ -12,6 +12,7 @@ enum class HeroTab { Items, Spells, Companions, Pets, Mounts, Kingdom, Rumors, B
 
 class cHeroDetailsMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { Fill(); }  // porting
     static constexpr int kRows = 14;
     struct Row {
         bool heading = false;

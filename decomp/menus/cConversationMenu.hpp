@@ -11,6 +11,7 @@ namespace wargstone {
 
 class cConversationMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     using ScriptCall = std::function<void(const std::string& object, const std::string& function)>;
     cConversationMenu(cConversation conversation, bool male, bool young, ScriptCall call, std::function<void()> done)
         : cSageMenu("ConversationMenu"), conversation_(std::move(conversation)), male_(male), young_(young),
@@ -31,13 +32,14 @@ private:
     bool male_, young_;
     ScriptCall call_;
     std::function<void()> done_;
-    std::string line_;
+    std::string line_, line_key_;
     int speaker_ = 0;
 };
 
 // Un avviso senza tasti, chiuso dal programma quando è il momento (cShortMessageMenu, cOppTuteMenu).
 class cShortMessageMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     explicit cShortMessageMenu(std::string text, std::string screen = "ShortMessageMenu")
         : cSageMenu(std::move(screen)), text_(std::move(text)) {}
     void OnOpen() override { SetText("str_message", Game().Text(text_)); }
@@ -48,6 +50,7 @@ private:
 
 class cSmallMessageMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     cSmallMessageMenu(std::string heading, std::string text, std::function<void()> done = {})
         : cSageMenu("SmallMessageMenu"), heading_(std::move(heading)), text_(std::move(text)), done_(std::move(done)) {}
     void OnOpen() override;
@@ -60,6 +63,7 @@ private:
 
 class cHeadToHeadMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     cHeadToHeadMenu() : cSageMenu("HeadToHeadMenu") {}
     int Hero(int player) const { return hero_[player]; }
     void OnOpen() override;                     // 0x0011d490

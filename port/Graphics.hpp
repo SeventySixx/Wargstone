@@ -26,6 +26,7 @@ public:
     Graphics& operator=(const Graphics&) = delete;
 
     bool Load();  // Assets.xml e i caratteri della lingua
+    bool LoadLanguageFonts();
 
     // Inizio di un fotogramma, con l'orologio in millisecondi per le grafiche animate.
     void BeginFrame(Uint64 now);

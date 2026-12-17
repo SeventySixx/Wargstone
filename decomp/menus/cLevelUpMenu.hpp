@@ -9,6 +9,7 @@ namespace wargstone {
 
 class cLevelUpMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     explicit cLevelUpMenu(int hero) : cSageMenu("LevelUpMenu"), hero_(hero) {}
     void OnOpen() override;           // 0x0012fe68
     void OnCommand(int id) override;  // 0x00130030
@@ -23,6 +24,7 @@ private:
 
 class cBuyStatsMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     explicit cBuyStatsMenu(int hero) : cSageMenu("BuyStatsMenu"), hero_(hero) {}
     void OnOpen() override;           // 0x001002b8
     void OnCommand(int id) override;  // 0x001003b8

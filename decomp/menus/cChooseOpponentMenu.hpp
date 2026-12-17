@@ -17,6 +17,7 @@ std::vector<Opponent> Opponents(const std::vector<MonsterData>& monsters, const 
 
 class cChooseOpponentMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     explicit cChooseOpponentMenu(int hero) : cSageMenu("ChooseOpponentMenu"), hero_(hero) {}
     void OnOpen() override;                     // 0x00103f00
     void OnCommand(int id) override;            // 0x00103ff0

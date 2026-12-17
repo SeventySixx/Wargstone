@@ -23,6 +23,7 @@ std::vector<QuestRow> CityQuests(const MenuGame& game, const SaveHero& hero, con
 
 class cGetQuestMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     cGetQuestMenu(int hero, std::string place)
         : cSageMenu("GetQuestMenu"), hero_(hero), place_(std::move(place)) {}
     void OnOpen() override;                     // 0x0011bbb0
@@ -39,6 +40,7 @@ private:
 
 class cGetQuestConfirmMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     cGetQuestConfirmMenu(int hero, const QuestData& quest)
         : cSageMenu("GetQuestConfirmMenu"), hero_(hero), quest_(&quest) {}
     void OnOpen() override;           // 0x0011b5f0
@@ -51,6 +53,7 @@ private:
 
 class cQuestInfoMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     cQuestInfoMenu(int hero, const QuestData& quest, QuestStatus status)
         : cSageMenu("QuestInfoMenu"), hero_(hero), quest_(&quest), status_(std::move(status)) {}
     void OnOpen() override;           // 0x0013e130

@@ -95,6 +95,8 @@ public:
     void SetDuel(const SaveHero& other, const std::string& class_name);
     // Il titolo sotto il tabellone, per tipo di scontro (0x00110918).
     void SetTitle(std::string title) { title_ = std::move(title); }
+    // Porting: la lingua è cambiata (`before`: i testi di prima).
+    void Retranslate(const TextLibrary& before);
     bool Boss() const { return boss_; }
     // Secondi per ogni turno dell'eroe; 0 = senza limite.
     void SetTurnSeconds(int seconds) { turn_seconds_ = seconds, time_left_ = seconds; }

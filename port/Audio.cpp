@@ -1,4 +1,5 @@
 #include "Audio.hpp"
+#include "Language.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -86,7 +87,12 @@ std::string Audio::FileOf(const std::string& tag) const {
 Audio::Sound Audio::Read(const std::filesystem::path& pak, const std::string& path) {
     Sound sound;
     if (path.empty()) return sound;
-    std::ifstream in(pak / path, std::ios::binary);
+    std::string file = path;
+    if (file.starts_with("English/")) {
+        const std::string local = LanguageFolder() + file.substr(7);
+        if (std::filesystem::exists(pak / local)) file = local;
+    }
+    std::ifstream in(pak / file, std::ios::binary);
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
     // [Letto] 0x001f0128: gli effetti hanno frequenza, 16/28 e numero di blocchi; la musica (`.ogg`) solo i blocchi.
     if (path.ends_with(".ogg")) {

@@ -6,6 +6,7 @@
 #include <array>
 #include <string>
 
+#include "Language.hpp"
 namespace wargstone::port {
 
 struct KeyBinding {
@@ -17,19 +18,19 @@ struct KeyBinding {
 
 // Disposizione scelta dall'utente. Frecce, Invio, Esc e Backspace valgono sempre e non si riassegnano.
 inline constexpr std::array<KeyBinding, 14> kBindings{{
-    {"up", "key_up", "Su", SDLK_W},
-    {"down", "key_down", "Giù", SDLK_S},
-    {"left", "key_left", "Sinistra", SDLK_A},
-    {"right", "key_right", "Destra", SDLK_D},
-    {"a", "key_cross", "Croce", SDLK_SPACE},
-    {"b", "key_triangle", "Triangolo (indietro)", SDLK_ESCAPE},
-    {"x", "key_square", "Quadrato", SDLK_F},
-    {"y", "key_circle", "Cerchio (altre info)", SDLK_R},
+    {"up", "key_up", "Up", SDLK_W},
+    {"down", "key_down", "Down", SDLK_S},
+    {"left", "key_left", "Left", SDLK_A},
+    {"right", "key_right", "Right", SDLK_D},
+    {"a", "key_cross", "Cross", SDLK_SPACE},
+    {"b", "key_triangle", "Triangle (back)", SDLK_ESCAPE},
+    {"x", "key_square", "Square", SDLK_F},
+    {"y", "key_circle", "Circle (more info)", SDLK_R},
     {"left_bumper", "key_l1", "L1", SDLK_Q},
     {"right_bumper", "key_r1", "R1", SDLK_E},
     {"left_trigger", "key_l2", "L2", SDLK_1},
     {"right_trigger", "key_r2", "R2", SDLK_3},
-    {"start", "key_start", "Start (pausa)", SDLK_P},
+    {"start", "key_start", "Start (pause)", SDLK_P},
     {"back", "key_select", "Select", SDLK_TAB},
 }};
 
@@ -69,7 +70,7 @@ public:
     }
     std::string Name(std::size_t index) const {
         const SDL_Keycode key = keys_[index];
-        if (key == SDLK_SPACE) return "Spazio";
+        if (key == SDLK_SPACE) return Tr("Space");
         if (key == SDLK_ESCAPE) return "Esc";
         return SDL_GetKeyName(key);
     }

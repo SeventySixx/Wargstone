@@ -1,5 +1,6 @@
 // Il disegno segue `tools/menu_screen.py` e `tools/battle_screen.py`, confrontati col gioco.
 #include "Graphics.hpp"
+#include "Language.hpp"
 
 #include <sstream>
 #include <algorithm>
@@ -117,7 +118,7 @@ void Graphics::SaveIcon(const SDL_FRect& target) {
 
 const Graphics::Texture* Graphics::GameFile(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
-    if (const auto at = path.find("English/"); at != std::string::npos) path.replace(at, 8, "Italian/");
+    if (const auto at = path.find("English/"); at != std::string::npos) path.replace(at, 8, LanguageFolder() + "/");
     const std::filesystem::path relative = path;
     // La versione in `ps2/` sostituisce l'omonima.
     for (const auto& candidate : {relative.parent_path() / "ps2" / relative.filename(), relative}) {
@@ -355,7 +356,12 @@ bool Graphics::Load() {
         animations_[node->Attribute("tag")] = std::move(animation);
     }
     // StartupFont dopo: i suoi caratteri restano quelli caricati all'avvio.
-    return LoadFonts(data_ / "pak/Italian/ps2/Font.xml") && LoadFonts(data_ / "pak/Italian/StartupFont.xml");
+    return LoadLanguageFonts();
+}
+
+bool Graphics::LoadLanguageFonts() {
+    const std::filesystem::path folder = data_ / "pak" / LanguageFolder();
+    return LoadFonts(folder / "ps2/Font.xml") && LoadFonts(folder / "StartupFont.xml");
 }
 
 bool Graphics::LoadFonts(const std::filesystem::path& file) {

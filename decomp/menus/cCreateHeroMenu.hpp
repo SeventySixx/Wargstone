@@ -10,6 +10,7 @@ namespace wargstone {
 
 class cCreateHeroMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     cCreateHeroMenu() : cSageMenu("CreateHeroMenu") {}
     void OnOpen() override;                     // 0x0010bf60
     void OnCommand(int id) override;            // 0x0010c4a0, 0x0010c090

@@ -14,7 +14,8 @@ void cConversationMenu::OnOpen() {
 bool cConversationMenu::Step() {
     while (const ConversationAction* action = conversation_.Next()) {
         if (action->kind == ConversationActionKind::Talk) {
-            line_ = Game().Text(action->text);
+            line_key_ = action->text;
+            line_ = Game().Text(line_key_);
             speaker_ = action->character;
             SetText("str_help", line_);
             return true;
