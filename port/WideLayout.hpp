@@ -17,6 +17,12 @@ constexpr float kShiftX = kGridX - 312 * kScale, kShiftY = kGridY - 196 * kScale
 // Vero per i punti 4:3 nella zona della griglia, che si ingrandisce.
 inline bool InGrid(float x, float y) { return x >= 303 && x < 721 && y >= 190 && y < 600; }
 
+// Le scritte del tabellone: comprende quelle che nascono poco sopra la prima riga.
+inline bool OnBoard(float x, float y) { return x >= 303 && x < 721 && y >= 150 && y < 600; }
+
+// Il punto 4:3 del tabellone che, ingrandito con lui, finisce in `at`.
+inline SDL_FPoint ToBoard(SDL_FPoint at) { return {(at.x - kShiftX) / kScale, (at.y - kShiftY) / kScale}; }
+
 // I riquadri restano ai bordi, la griglia si ingrandisce, il resto della zona centrale si sposta al centro.
 inline SDL_FPoint Place(float x, float y) {
     if (x >= 721) return {x + kShift, y};

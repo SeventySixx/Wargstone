@@ -64,7 +64,8 @@ public:
     void Fill(const SDL_FRect& area, SDL_Color colour);
     void Line(float x1, float y1, float x2, float y2, SDL_Color colour, float width = 3);
     // Riga singola con il punto di allineamento in (x, y); `flags` sono quelli di TextFlag.
-    void Text(const std::string& font, const std::string& text, int x, int y, int flags = kTextLeft, float alpha = 1);
+    void Text(const std::string& font, const std::string& text, int x, int y, int flags = kTextLeft, float alpha = 1,
+              float size = 1);  // `size` ingrandisce le lettere attorno a (x, y)
     // Il file di una bitmap che il programma sostituisce (ritratti, fondi).
     void SetBitmap(const std::string& name, const std::string& path) { bitmaps_[name] = path; }
     // Chi disegna le grafiche del programma (`UserGraphic`): vero se l'ha disegnata.
@@ -127,7 +128,7 @@ private:
     std::map<std::string, Font> fonts_;
     std::set<std::string> missing_;
     UserDraw user_draw_;
-    float text_alpha_ = 1, fade_ = 1;
+    float text_alpha_ = 1, fade_ = 1, text_size_ = 1;
     Uint8 Faded(float alpha) const { return static_cast<Uint8>(alpha * fade_); }
     void Render(SDL_Texture* texture, const SDL_FRect* source, const SDL_FRect& target) const;
     Uint64 now_ = 0, mist_start_ = 0;

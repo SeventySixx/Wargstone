@@ -154,8 +154,10 @@ void Puzzle::Gains(const Frame& frame) {
                 sum_x += cx, sum_y += cy, ++cells;
                 // Il centro del simbolo dell'obiettivo (SpellGameMenu.xml, icon_target0..4).
                 if (amount > 0) {
-                    const SDL_FPoint from = Placed(cx, cy), to = Placed(763, 386 + 72.0f * static_cast<float>(target));
-                    effects_->Trail(kTrails[target], from.x, from.y, to.x, to.y, 0.5);
+                    const SDL_FPoint to = Placed(763, 386 + 72.0f * static_cast<float>(target));
+                    // In 16:9 la scia si ingrandisce col tabellone.
+                    const SDL_FPoint end = wide_ ? wide::ToBoard(to) : to;
+                    (wide_ ? grid_effects_ : effects_)->Trail(kTrails[target], cx, cy, end.x, end.y, 0.5);
                 }
             }
         }
@@ -304,9 +306,10 @@ void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMe
     for (const Floating& text : floating_) {
         const float life = static_cast<float>(text.age / 2.6);
         const SDL_FPoint at = Placed(text.x, text.y);
-        const float fall = 80 * life * (wide_ ? wide::kScale : 1);
+        const float size = wide_ ? wide::kScale : 1;
+        const float fall = 80 * life * size;
         graphics.Text(text.font, text.text, static_cast<int>(at.x), static_cast<int>(at.y + fall), kTextCenter,
-                      life > 0.5f ? std::max(0.0f, 2 - 2 * life) : 1.0f);
+                      life > 0.5f ? std::max(0.0f, 2 - 2 * life) : 1.0f, size);
     }
     // [Verificato in gioco] i conteggi, al centro di str_target0..4.
     if (study_) {

@@ -31,6 +31,11 @@ const char* const kBattleMisc = "Assets/Skin/Skin_Battle_Misc.png";
 const char* const kDialogs = "Assets/Skin/Skin_Dialogs_Character.png";
 const char* const kGems = "Assets/Skin/Skin_Gems_Grid.png";
 
+// Il centro, sullo schermo 16:9, del simbolo accanto al contatore dell'oro o dell'esperienza.
+SDL_FPoint WideCounter(int side, bool xp) {
+    return {side == 0 ? 318.0f : 706 + wide::kShift, xp ? 99.0f : 61.0f};
+}
+
 }  // namespace
 
 void DrawGem(Graphics& graphics, Gem gem, float x, float y) {
@@ -359,13 +364,20 @@ void Battle::SparkCleared(const Frame& frame) {
             const auto bar = [&](float offset, const char* sparkle, const char* trail) {
                 go(sparkle, trail, panel + offset, top + 106);
             };
+            // In 16:9 i contatori di oro ed esperienza sono altrove: la scia arriva al loro simbolo.
+            const auto counter = [&](const char* sparkle, const char* trail, bool xp) {
+                if (!wide_) return go(sparkle, trail, numbers, top + (xp ? 120 : 94));
+                StartEffect(sparkle, ix, iy);
+                const SDL_FPoint to = wide::ToBoard(WideCounter(side, xp));
+                grid_effects_->Trail(trail, cx, cy, to.x, to.y, 0.5);
+            };
             switch (gem) {
                 case Gem::Earth: bar(142, "GreenSparkle", "MessageGreen"); break;
                 case Gem::Fire: bar(172, "RedSparkle", "MessageRed"); break;
                 case Gem::Air: bar(202, "YellowSparkle", "MessageYellow"); break;
                 case Gem::Water: bar(232, "CyanSparkle", "MessageCyan"); break;
-                case Gem::Gold: go("OrangeSparkle", "MessageOrange", numbers, top + 94); break;
-                case Gem::Star: go("PurpleSparkle", "MessagePurple", numbers, top + 120); break;
+                case Gem::Gold: counter("OrangeSparkle", "MessageOrange", false); break;
+                case Gem::Star: counter("PurpleSparkle", "MessagePurple", true); break;
                 case Gem::Skull:
                 case Gem::RedSkull:
                     StartEffect("WhiteSparkle", ix, iy);
@@ -531,7 +543,15 @@ void Battle::StartEffect(const std::string& name, int x, int y) {
     effects_->Start(name, static_cast<int>(at.x), static_cast<int>(at.y));
 }
 
+// In 16:9 fulmini e scie che toccano il tabellone si ingrandiscono con lui.
 void Battle::Lightning(int x1, int y1, int x2, int y2, float seconds) {
+    if (wide_ && (wide::InGrid(static_cast<float>(x1), static_cast<float>(y1)) ||
+                  wide::InGrid(static_cast<float>(x2), static_cast<float>(y2)))) {
+        const SDL_FPoint a = wide::ToBoard(Placed(static_cast<float>(x1), static_cast<float>(y1)));
+        const SDL_FPoint b = wide::ToBoard(Placed(static_cast<float>(x2), static_cast<float>(y2)));
+        return grid_effects_->Lightning(static_cast<int>(a.x), static_cast<int>(a.y), static_cast<int>(b.x),
+                                        static_cast<int>(b.y), seconds);
+    }
     const SDL_FPoint from = Placed(static_cast<float>(x1), static_cast<float>(y1));
     const SDL_FPoint to = Placed(static_cast<float>(x2), static_cast<float>(y2));
     effects_->Lightning(static_cast<int>(from.x), static_cast<int>(from.y), static_cast<int>(to.x),
@@ -539,6 +559,10 @@ void Battle::Lightning(int x1, int y1, int x2, int y2, float seconds) {
 }
 
 void Battle::Trail(const std::string& name, float x1, float y1, float x2, float y2, double seconds) {
+    if (wide_ && (wide::InGrid(x1, y1) || wide::InGrid(x2, y2))) {
+        const SDL_FPoint a = wide::ToBoard(Placed(x1, y1)), b = wide::ToBoard(Placed(x2, y2));
+        return grid_effects_->Trail(name, a.x, a.y, b.x, b.y, seconds);
+    }
     const SDL_FPoint from = Placed(x1, y1), to = Placed(x2, y2);
     effects_->Trail(name, from.x, from.y, to.x, to.y, seconds);
 }
@@ -602,9 +626,10 @@ void Battle::DrawWideBackdrop(Graphics& graphics) const {
             gem({72.0f * static_cast<float>(n), 2, 71, 66}, cx, 162, 24);
         }
     }
-    for (const float cx : {318.0f, 706 + wide::kShift}) {  // oro ed esperienza
-        gem({436, 2, 65, 66}, cx, 61, 30);
-        gem({363, 2, 64, 64}, cx, 99, 30);
+    for (int side = 0; side < 2; ++side) {  // oro ed esperienza
+        const SDL_FPoint gold = WideCounter(side, false), xp = WideCounter(side, true);
+        gem({436, 2, 65, 66}, gold.x, gold.y, 30);
+        gem({363, 2, 64, 64}, xp.x, xp.y, 30);
     }
 }
 
@@ -944,10 +969,14 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
                   wide_ ? 683 : 512, wide_ ? 681 : 618, kTextCenter);
     for (const Floating& text : floating_) {
         const float left = static_cast<float>(text.age / text.life);
-        const SDL_FPoint at = Placed(text.x, text.y);
-        const float rise = text.rise * (wide_ && wide::InGrid(text.x, text.y) ? wide::kScale : 1);
+        // In 16:9 le scritte del tabellone si ingrandiscono con lui.
+        const bool board = wide_ && wide::OnBoard(text.x, text.y);
+        const float size = board ? wide::kScale : 1;
+        const SDL_FPoint at = board ? SDL_FPoint{text.x * size + wide::kShiftX, text.y * size + wide::kShiftY}
+                                    : Placed(text.x, text.y);
+        const float rise = text.rise * size;
         graphics.Text(text.font, text.text, static_cast<int>(at.x), static_cast<int>(at.y + rise * text.age),
-                      kTextCenter, text.fades && left > 0.5f ? std::max(0.0f, 2 - 2 * left) : 1.0f);
+                      kTextCenter, text.fades && left > 0.5f ? std::max(0.0f, 2 - 2 * left) : 1.0f, size);
     }
     if (banner_time_ > 0) {
         const SDL_FPoint at = Placed(512, 370);
