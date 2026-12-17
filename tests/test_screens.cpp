@@ -603,6 +603,14 @@ void DialogueAndDuel(const std::string& folder) {
     CHECK(duel->HeroOf(1) == 0);  // porting: anche lo stesso eroe del primo
     duel->NextHero(1, -1);
     CHECK(duel->HeroOf(1) == 2);
+    // «Liv. Succ.» solo con punti da spendere e finché non si è pronti.
+    CHECK(!duel->OpenLevelUp(1));
+    game.heroes[2].skill_points = 4;
+    duel->SetReady(1, true);
+    CHECK(!duel->OpenLevelUp(1) && !duel->Layout().Find("icon_inv2")->visible);
+    CHECK(duel->Layout().Find("icon_inv1")->visible);
+    duel->SetReady(1, false);
+    CHECK(duel->Layout().Find("icon_levelup1")->visible && duel->Layout().Find("icon_inv2")->visible);
     stack.Press("gp_done");
     const auto requests = stack.TakeRequests();
     CHECK(requests.size() == 1 && requests[0].hero == 0 && requests[0].opponent == 2);

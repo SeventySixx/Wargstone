@@ -73,17 +73,27 @@ public:
     void OnCommand(int id) override;            // 0x0011d9f8
     void OnSelect(int id, int index) override;  // id delle due tendine
 
+    void OnFocusBack() override { Refresh(); }  // punti spesi nel frattempo
+
     void NextHero(int player, int direction);  // croce del rispettivo pad
+    // [Letta] 0x0011dc88: `x` apre l'inventario dell'eroe di chi preme (0x00120368), `y` i punti da spendere
+    // (0x0011eeb0, non se ha già detto di essere pronto). Falso se non si apre nulla.
+    bool OpenInventory(int player);
+    bool OpenLevelUp(int player);
+    // [Letta] 0x0011e410: a chi è pronto spariscono frecce, «Inventario» e «Liv. Succ.».
+    void SetReady(int player, bool ready);
     int HeroOf(int player) const { return hero_[player]; }
     bool handicap() const { return handicap_; }
 
 private:
     void Refresh();
+    bool CanLevelUp(int player);  // 0x0011ee28
     void FillLimits();  // la tendina del tempo
 
     int hero_[2] = {0, -1};
     bool handicap_ = false;
     bool chosen_ = false;  // gli eroi sono già scelti
+    bool ready_[2] = {};   // +0x80, +0x81
 };
 
 }  // namespace wargstone
