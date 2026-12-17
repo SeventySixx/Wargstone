@@ -28,6 +28,11 @@ target_include_directories(wargstone_decomp PUBLIC decomp)
 target_compile_options(wargstone_decomp PRIVATE -Wall -Wextra)
 
 enable_testing()
+add_executable(test_pc_save tests/test_pc_save.cpp port/PcSave.cpp)
+target_include_directories(test_pc_save PRIVATE port)
+target_link_libraries(test_pc_save PRIVATE wargstone_decomp)
+add_test(NAME pc_save COMMAND test_pc_save)
+
 add_executable(test_screens tests/test_screens.cpp)
 target_link_libraries(test_screens PRIVATE wargstone_decomp)
 add_test(NAME screens COMMAND test_screens WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
