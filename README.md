@@ -1,4 +1,4 @@
-# Wargstone
+# <img src="images/WARGSTONE%20logo%20gray.png" alt="Wargstone" width="600">
 
 Reverse engineering e decompilazione di *Puzzle Quest: Challenge of the Warlords* (PS2, versione PAL `SLES_549.95`) e
 programma nativo per PC (SDL3) che ne riproduce il comportamento.
@@ -8,11 +8,18 @@ Il repository **non contiene il gioco** né suoi file: per usare il programma se
 
 ## Stato
 Il programma in `port/` è giocabile: campagna (mappa, viaggi, missioni, dialoghi, assedi, rune), battaglie, Cittadella
-con i minigiochi, negozi, eroe nuovo, sfida a due, musica e suoni, salvataggio. Menu, mappa e battaglia sono stati
-confrontati a schermo con l'originale in PCSX2.
+con i minigiochi, negozi, eroe nuovo, sfida a due, filmati d'avvio, musica e suoni, salvataggio. Menu, mappa, battaglia
+e le principali schermate sono stati confrontati a schermo con l'originale in PCSX2.
 
-Mancano tra l'altro il formato 16:9 e una prova completa di audio, pad e campagna lunga. Elenco in
-[`docs/PORTING_PLAN.md`](docs/PORTING_PLAN.md).
+Aggiunte rispetto all'originale:
+- formato **16:9** per mappa, battaglie e minigiochi (le altre schermate restano in 4:3 fra bande nere);
+- **cinque lingue** (inglese, francese, tedesco, italiano, spagnolo), cambiabili in qualsiasi momento;
+- **menu delle opzioni** (F1) e tasti della tastiera riassegnabili;
+- **salvataggio per PC**, un file per eroe, con copia di riserva;
+- sfida a due con un pad per giocatore, turni a tempo più brevi e cursore distinto per il secondo giocatore.
+
+Mancano tra l'altro un pacchetto pronto all'avvio (la preparazione dei dati è manuale) e una prova completa della
+campagna lunga. Dettagli in [`docs/PORTING_PLAN.md`](docs/PORTING_PLAN.md).
 
 ## Requisiti
 Provato solo su Windows 11.
@@ -20,7 +27,6 @@ Provato solo su Windows 11.
 - compilatore C++20 (llvm-mingw, clang), CMake 3.20 o successivo, Ninja;
 - SDL3 3.4.22 (pacchetto `mingw`);
 - Python 3.11;
-- per i filmati d'avvio: `ffmpeg`;
 - per preparare i dati: `chdman` (se l'immagine è un `.chd`), Java e
   [unluac](https://sourceforge.net/projects/unluac/) (versione e impronta in [`docs/TOOLS.md`](docs/TOOLS.md)).
 
@@ -46,14 +52,11 @@ py -3.11 tools/pak.py analysis/image/wargstone.bin --offset $((600000*2048)) --e
 # 3. Immagini in PNG
 py -3.11 tools/ps2_texture.py analysis/pak analysis/png
 
-# 4. Filmati d'avvio (facoltativo, richiede ffmpeg)
-py -3.11 tools/movies.py --frames
-
-# 5. Script Lua
+# 4. Script Lua
 py -3.11 tools/decompile_lua.py analysis/pak analysis/lua_src --java <java.exe> --jar <unluac.jar>
 ```
 
-L'estrazione non sovrascrive file già presenti.
+L'estrazione non sovrascrive file già presenti. I filmati d'avvio si leggono direttamente dai file estratti al passo 2.
 
 ### Salvataggi (facoltativo)
 Per continuare con i propri eroi si estrae il salvataggio da una memory card di PCSX2 (letta soltanto):
@@ -74,20 +77,25 @@ Il programma cerca `analysis/` nella cartella corrente e sopra l'eseguibile. Opz
 `pak/`, `png/` e `lua_src/`), `--save FILE` (salvataggio PS2 da importare), `--saves CARTELLA` (dove tenere i salvataggi).
 
 ## Comandi
-| Tasto | Pad PS2 | Uso principale |
+| Tastiera | Pad PS2 | Uso principale |
 |---|---|---|
-| Frecce | croce direzionale | menu, cursore |
-| Invio, Spazio | croce | conferma, scegli |
+| W A S D, frecce | croce direzionale | menu, cursore |
+| Spazio, Invio | croce | conferma, scegli |
 | Esc, Backspace | triangolo | annulla, chiudi |
-| X | quadrato | secondo comando della schermata |
-| Y | cerchio | «Altre info» |
+| F | quadrato | secondo comando della schermata |
+| R | cerchio | «Altre info» |
 | Q, E | L1, R1 | schede, inventario e missioni, incantesimi |
 | 1, 3 | L2, R2 | |
 | P | Start | pausa, menu |
 | Tab | Select | |
+| F1 | | opzioni del programma |
+| Alt+Invio | | schermo intero |
 
-Il significato di ogni tasto è quello indicato a schermo. Il supporto ai pad è scritto ma non ancora provato con un pad
-vero.
+Il significato di ogni tasto del pad è quello indicato a schermo. I tasti della tastiera si cambiano nella scheda
+«Controlli» del menu F1; frecce, Invio, Esc e Backspace restano fissi.
+
+Il menu F1 ha cinque schede: generale (lingua, filmati, uscita), video (schermo intero, sincronia verticale, formato),
+suono (volumi), gioco (suggerimenti, salvataggio automatico) e controlli (vibrazione, tasti).
 
 ## Struttura
 | Cartella | Contenuto |
