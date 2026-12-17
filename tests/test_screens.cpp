@@ -105,6 +105,7 @@ void OptionsAndPause(const std::string& folder) {
     cMenuStack stack(game, LoadFrom(folder));
     stack.Open(std::make_unique<cPauseMenu>());
     CHECK(stack.Top()->Layout().Find("butt_quit")->text == "[EXITGAME]");
+    CHECK(stack.Top()->Focus() == "butt_resume");  // porting: la pausa si apre su «Riprendi gioco»
     stack.Press("butt_settings");
     cMenu& layout = stack.Top()->Layout();
     CHECK(stack.Top()->Name() == "OptionsMenu" && !layout.Find("butt_rescan")->visible);
@@ -595,6 +596,37 @@ void DialogueAndDuel(const std::string& folder) {
     bool done = false;
     stack.Open(std::make_unique<cConversationMenu>(empty, true, true, cConversationMenu::ScriptCall{},
                                                    [&] { done = true; }));
+    CHECK(done && stack.size() == 0);
+    // Una battuta di sei righe (senza misure dei caratteri ogni paragrafo è una riga): due pagine, lettera per lettera.
+    XmlElement action{"Action", {{"type", "talk"}, {"text", "uno\ndue\ntre\nquattro\ncinqu\xc3\xa8\nsei"}}, "", {}};
+    XmlElement actions{"Actions", {}, "", {action}};
+    XmlElement root{"Conversation", {}, "", {actions}};
+    cConversation speech;
+    CHECK(speech.Load(XmlElement{"", {}, "", {root}}));
+    done = false;
+    stack.Open(std::make_unique<cConversationMenu>(speech, true, true, cConversationMenu::ScriptCall{},
+                                                   [&] { done = true; }));
+    auto* talking = dynamic_cast<cConversationMenu*>(stack.Top());
+    CHECK(talking && talking->Visible().empty() && talking->Opening() == 0);
+    talking->Advance();  // durante l'apertura il tasto non fa nulla
+    talking->Update(0.2);
+    CHECK(talking->Opening() == 0.5f && talking->Entrance() == 0);
+    talking->Update(0.2);
+    talking->Update(0.1);
+    CHECK(talking->Opening() == 1 && talking->Entrance() == 0.5f && talking->Visible().empty());
+    talking->Update(0.1);
+    talking->Update(0.11);  // quattro lettere: la prima riga e una della seconda
+    CHECK(talking->Visible() == (std::vector<std::string>{"uno", "d"}));
+    talking->Advance();  // completa la pagina
+    CHECK(talking->Visible().size() == 4 && talking->Visible()[3] == "quattro" && talking->More());
+    CHECK(talking->Arrow());
+    talking->Update(0.6);
+    CHECK(!talking->Arrow());  // lampeggia
+    talking->Advance();
+    CHECK(talking->Visible().empty() && !talking->More() && !done);
+    talking->Update(1.0);  // la seconda pagina non ha una nuova entrata
+    CHECK(talking->Visible() == (std::vector<std::string>{"cinqu\xc3\xa8", "sei"}) && !talking->More());
+    talking->Advance();
     CHECK(done && stack.size() == 0);
     stack.Open(std::make_unique<cHeadToHeadMenu>());
     auto* duel = dynamic_cast<cHeadToHeadMenu*>(stack.Top());

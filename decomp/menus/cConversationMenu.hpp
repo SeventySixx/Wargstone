@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "../cConversation.hpp"
 #include "cSageMenu.hpp"
@@ -19,20 +20,37 @@ public:
     void OnOpen() override;
     void OnCommand(int id) override;  // 0x00109f88: 10 salta
 
-    void Advance();  // tasto 0 (0x0010a1a8)
+    // Tasto 0 (0x0010a060): a pagina incompleta la completa, poi passa alla pagina o alla battuta seguente.
+    void Advance();
+    // 0x0010a7d0: apertura (stato 0), entrata del fumetto a ogni battuta (1), poi scrittura, una lettera ogni 25 ms (2).
+    void Update(double seconds);
+    float Opening() const;   // quanto è aperta la finestra, da 0 a 1
+    float Entrance() const;  // quanto è entrato il fumetto, da 0 a 1
     const std::string& Line() const { return line_; }
+    std::vector<std::string> Visible() const;  // le righe della pagina, fino all'ultima lettera scritta
+    bool More() const;  // pagina completa e la battuta continua (stato 4)
+    // [Letto] 0x0010b0c8: la freccia del fumetto lampeggia, accesa 24 fotogrammi su 40 (a 50 Hz).
+    bool Arrow() const;
     int Speaker() const { return speaker_; }
     const cConversation& Conversation() const { return conversation_; }
 
 private:
     bool Step();  // falso a dialogo finito
     void Finish();
+    void Wrap();  // divide la battuta in righe
+    std::size_t PageEnd() const;
+    std::size_t PageLetters() const;
+    bool Ready() const;  // finestra aperta e fumetto al suo posto
+    bool Typed() const { return Ready() && typed_ >= PageLetters(); }
 
     cConversation conversation_;
     bool male_, young_;
     ScriptCall call_;
     std::function<void()> done_;
     std::string line_, line_key_;
+    std::vector<std::string> rows_;
+    std::size_t page_ = 0, typed_ = 0;  // prima riga della pagina e lettere scritte
+    double clock_ = 0, blink_ = 0, opened_ = 0, entered_ = 0;  // secondi
     int speaker_ = 0;
 };
 
