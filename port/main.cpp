@@ -836,7 +836,14 @@ int main(int argc, char** argv) {
                 const bool large = second || tag == "img_large_hero";
                 if (!large && tag != "img_small_hero") return false;
                 const SaveHero* hero = port::CurrentHero(data->game);
-                if (duel_shown) {
+                // Inventario e punti mostrano il loro eroe, che nella sfida a due può non essere quello corrente.
+                int shown = -1;
+                if (const auto* details = dynamic_cast<const cHeroDetailsMenu*>(drawing)) shown = details->hero();
+                if (const auto* level = dynamic_cast<const cLevelUpMenu*>(drawing)) shown = level->hero();
+                if (shown >= 0 && shown < static_cast<int>(data->game.heroes.size())) {
+                    hero = &data->game.heroes[static_cast<std::size_t>(shown)];
+                }
+                if (duel_shown && drawing == duel_shown) {
                     const int index = duel_shown->Hero(second ? 1 : 0);
                     hero = index >= 0 && index < static_cast<int>(data->game.heroes.size())
                                ? &data->game.heroes[static_cast<std::size_t>(index)]
@@ -1476,11 +1483,16 @@ int main(int argc, char** argv) {
             bool virtual_pads = false;   // prova con --keys: `p1:TASTO` e `p2:TASTO`
             bool ready[2] = {};          // sfida a due: chi ha già premuto «Inizia battaglia»
             std::string start_text[2];   // la scritta del suo pulsante, mentre mostra «Pronto!»
+            // Il pad che ha aperto inventario o punti dalla scheda della sfida: finché non si chiudono risponde solo
+            // lui ([Letta] 0x00120368, 0x0012f958). -1 nessuna restrizione.
+            int duel_owner = -1;
             const auto two_pads = [&] {
                 return virtual_pads || pads.size() - static_cast<std::size_t>(std::ranges::count(pads, nullptr)) >= 2;
             };
             // Nella sfida con due pad il tabellone risponde solo a chi è di turno; la pausa a entrambi.
             const auto allowed = [&](int pad, const std::string& key) {
+                if (dynamic_cast<cHeadToHeadMenu*>(stack.Top())) duel_owner = -1;  // tornati alla scheda
+                if (pad >= 0 && duel_owner >= 0 && pad != duel_owner && two_pads()) return false;
                 return pad < 0 || key == "start" || !two_pads() || !session.battle || !session.battle->Duel() ||
                        !dynamic_cast<cGameMenu*>(stack.Top()) || pad == session.battle->Current();
             };
@@ -1541,6 +1553,21 @@ int main(int argc, char** argv) {
                 if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top()); head && drop.widget.empty()) {
                     const bool split = two_pads() && input_pad >= 0;
                     if (split && input_pad > 1) return;
+                    // Con un pad solo o la tastiera inventario e punti sono del primo eroe.
+                    if (key == "x" || key == "y") {
+                        const int player = split ? input_pad : 0;
+                        bool opened = false;
+                        stack.Run([&](cSageMenu&) {
+                            opened = key == "x" ? head->OpenInventory(player) : head->OpenLevelUp(player);
+                        });
+                        if (opened) {
+                            duel_owner = split ? input_pad : -1;
+                            audio.Play("snd_buttdown");
+                        }
+                        Track(stack, open);
+                        serve();
+                        return;
+                    }
                     const bool sideways = key == "left" || key == "right";
                     if (sideways || key == "left_bumper" || key == "right_bumper") {
                         const int player = split ? input_pad : sideways ? 1 : 0;
@@ -1809,8 +1836,11 @@ int main(int argc, char** argv) {
                 } else {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
-                duel_shown = dynamic_cast<const cHeadToHeadMenu*>(stack.Top());
-                if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top())) {
+                // La scheda resta sotto inventario e punti: eroi e «Pronto!» valgono anche allora.
+                auto* duel_menu = dynamic_cast<cHeadToHeadMenu*>(stack.Find("HeadToHeadMenu"));
+                duel_shown = duel_menu;
+                if (auto* head = duel_menu) {
+                    for (int player = 0; player < 2; ++player) head->SetReady(player, ready[player]);
                     for (int player = 0; player < 2; ++player) {
                         Widget* button = head->Layout().Find(player == 0 ? "str_startbutt1" : "str_startbutt2");
                         if (!button) continue;

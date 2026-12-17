@@ -1,4 +1,6 @@
 #include "cConversationMenu.hpp"
+#include "cHeroDetailsMenu.hpp"
+#include "cLevelUpMenu.hpp"
 #include "cMainMenu.hpp"
 
 #include <algorithm>
@@ -91,14 +93,40 @@ void cHeadToHeadMenu::Refresh() {
     for (int player = 0; player < 2; ++player) {
         const std::string n = std::to_string(player + 1);
         const bool chosen = hero_[player] >= 0 && hero_[player] < static_cast<int>(Game().heroes.size());
-        // [Verificato in gioco] «Inizia battaglia» resta; «Liv. Succ.» solo con punti da spendere ([Ipotesi]).
+        // [Verificato in gioco] «Inizia battaglia» resta.
         Show("str_startbutt" + n, chosen);
-        const bool pending = chosen && Game().heroes[static_cast<std::size_t>(hero_[player])].skill_points > 0;
+        for (const char* widget : {"icon_prevhero", "icon_nexthero", "icon_inv", "str_inv"}) {
+            Show(widget + n, chosen && !ready_[player]);
+        }
+        const bool pending = CanLevelUp(player);
         Show("str_levelup" + std::to_string(player), pending);
         Show("icon_levelup" + std::to_string(player), pending);
     }
     Show("str_plr2nohero", hero_[1] < 0);
     Enable("gp_done", hero_[0] >= 0 && hero_[1] >= 0);
+}
+
+bool cHeadToHeadMenu::CanLevelUp(int player) {
+    return hero_[player] >= 0 && hero_[player] < static_cast<int>(Game().heroes.size()) && !ready_[player] &&
+           Game().heroes[static_cast<std::size_t>(hero_[player])].skill_points > 0;
+}
+
+void cHeadToHeadMenu::SetReady(int player, bool ready) {
+    if (ready_[player] == ready) return;
+    ready_[player] = ready;
+    Refresh();
+}
+
+bool cHeadToHeadMenu::OpenInventory(int player) {
+    if (player < 0 || player > 1 || hero_[player] < 0) return false;
+    Stack().Open(std::make_unique<cHeroDetailsMenu>(hero_[player]));
+    return true;
+}
+
+bool cHeadToHeadMenu::OpenLevelUp(int player) {
+    if (player < 0 || player > 1 || !CanLevelUp(player)) return false;
+    Stack().Open(std::make_unique<cLevelUpMenu>(hero_[player]));
+    return true;
 }
 
 void cHeadToHeadMenu::NextHero(int player, int direction) {
