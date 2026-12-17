@@ -31,6 +31,10 @@ class MapView {
 public:
     explicit MapView(const std::filesystem::path& data);
 
+    // Aggiunta del porting: in 16:9 si vede più mappa ai due lati, con lo stesso centro.
+    void SetWide(bool wide);
+    float Width() const { return 1024 + extra_; }
+
     // La mappa si apre (o l'eroe è spostato): telecamera e cursore sul luogo.
     void Open(const WorldMap& map, const std::string& place);
     // Fa scorrere animazioni e particelle; `x`, `y` sono la spinta di croce e leva (6 = la croce).
@@ -98,6 +102,7 @@ private:
     std::set<std::string> announced_monsters_, announced_ruins_;
     std::vector<std::string> sounds_;
     double time_ = 0;
+    float extra_ = 0;  // quanto la vista è più larga di 1024
     float camera_x_ = 0, camera_y_ = 0;  // punto della mappa nell'angolo dello schermo
     float cursor_x_ = 0, cursor_y_ = 0;  // punto della mappa
 };

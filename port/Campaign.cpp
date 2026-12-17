@@ -979,7 +979,7 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
     for (const auto& entry : entries) {
         while (width < static_cast<float>(graphics.Width("font_button", entry.label) + 48)) width += 64;
     }
-    const float x = std::floor(std::clamp(at.x - width / 2, 0.0f, kScreenWidth - width));
+    const float x = std::floor(std::clamp(at.x - width / 2, 0.0f, view_.Width() - width));
     float y = std::floor(std::clamp(at.y - height / 2, 0.0f, kScreenHeight - height));
     // La barra è fatta di un capo di 128, tasselli di 64 e un capo di 64.
     const auto bar = [&graphics, x, &y, width](float top, float tall, float target) {
