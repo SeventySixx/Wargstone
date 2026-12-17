@@ -4,8 +4,25 @@
 #include "cMainMenu.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <sstream>
 
 namespace wargstone {
+
+namespace {
+
+// [Letto] 0x0010b0c8: il testo sta in un riquadro largo 450 punti.
+constexpr int kTextWidth = 450;
+
+constexpr double kOpen = kConversationOpenMs / 1000.0, kEnter = kConversationPortraitMs / 1000.0;
+
+bool Continuation(char byte) { return (static_cast<unsigned char>(byte) & 0xc0) == 0x80; }  // UTF-8
+
+std::size_t Letters(const std::string& text) {
+    return static_cast<std::size_t>(std::count_if(text.begin(), text.end(), [](char c) { return !Continuation(c); }));
+}
+
+}  // namespace
 
 void cConversationMenu::OnOpen() {
     Stack().Sound("snd_questconv");  // [Letto] cConversationMenu::vf19
@@ -20,6 +37,9 @@ bool cConversationMenu::Step() {
             line_ = Game().Text(line_key_);
             speaker_ = action->character;
             SetText("str_help", line_);
+            Wrap();
+            page_ = typed_ = 0;
+            clock_ = entered_ = 0;
             return true;
         }
         if (action->kind == ConversationActionKind::ScriptCall && call_) call_(action->object, action->function);
@@ -34,9 +54,87 @@ void cConversationMenu::Finish() {
     if (done) done();
 }
 
+void cConversationMenu::Wrap() {
+    rows_.clear();
+    const cTextMetrics* metrics = Game().metrics;
+    std::istringstream paragraphs(line_);
+    for (std::string paragraph; std::getline(paragraphs, paragraph);) {
+        std::istringstream words(paragraph);
+        std::string row;
+        for (std::string word; words >> word;) {
+            const std::string joined = row.empty() ? word : row + " " + word;
+            if (row.empty() || !metrics || metrics->Width("font_speech", joined) <= kTextWidth) {
+                row = joined;
+            } else {
+                rows_.push_back(row);
+                row = word;
+            }
+        }
+        if (!row.empty()) rows_.push_back(row);
+    }
+}
+
+std::size_t cConversationMenu::PageEnd() const {
+    return std::min(rows_.size(), page_ + static_cast<std::size_t>(kConversationLinesPerPage));
+}
+
+std::size_t cConversationMenu::PageLetters() const {
+    std::size_t letters = 0;
+    for (std::size_t row = page_; row < PageEnd(); ++row) letters += Letters(rows_[row]);
+    return letters;
+}
+
+std::vector<std::string> cConversationMenu::Visible() const {
+    std::vector<std::string> visible;
+    std::size_t left = typed_;
+    for (std::size_t row = page_; row < PageEnd() && left > 0; ++row) {
+        const std::string& text = rows_[row];
+        std::size_t end = 0;
+        for (; end < text.size() && left > 0; --left) {
+            do ++end; while (end < text.size() && Continuation(text[end]));
+        }
+        visible.push_back(text.substr(0, end));
+    }
+    return visible;
+}
+
+bool cConversationMenu::More() const { return Typed() && PageEnd() < rows_.size(); }
+
+bool cConversationMenu::Arrow() const { return More() && std::fmod(blink_, 0.8) < 0.48; }
+
+void cConversationMenu::Update(double seconds) {
+    if (opened_ < kOpen) {
+        opened_ += seconds;
+        return;
+    }
+    if (entered_ < kEnter) {
+        entered_ += seconds;
+        return;
+    }
+    if (More()) blink_ += seconds;
+    if (Typed()) return;
+    constexpr double kLetter = kConversationLetterMs / 1000.0;
+    for (clock_ += seconds; clock_ >= kLetter && !Typed(); clock_ -= kLetter) ++typed_;
+}
+
+float cConversationMenu::Opening() const { return static_cast<float>(std::min(opened_ / kOpen, 1.0)); }
+
+float cConversationMenu::Entrance() const { return static_cast<float>(std::min(entered_ / kEnter, 1.0)); }
+
+bool cConversationMenu::Ready() const { return opened_ >= kOpen && entered_ >= kEnter; }
+
 void cConversationMenu::Advance() {
+    if (!Ready()) return;  // [Letto] 0x0010a060: durante le due animazioni il tasto non fa nulla
     Stack().Sound("snd_questconvclick");  // [Letto] cConversationMenu::vf04
-    if (!Step()) Finish();
+    if (!Typed()) {
+        typed_ = PageLetters();
+    } else if (More()) {
+        page_ = PageEnd();  // 0x0010b038
+        typed_ = 0;
+        clock_ = blink_ = 0;
+    } else if (!Step()) {
+        Finish();
+    }
 }
 
 void cConversationMenu::OnCommand(int id) {

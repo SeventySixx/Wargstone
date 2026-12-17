@@ -25,6 +25,9 @@ void cConversationMenu::Retext(const TextLibrary&) {
     if (line_key_.empty()) return;
     line_ = Game().Text(line_key_);
     SetText("str_help", line_);
+    Wrap();  // nella lingua nuova la battuta si ripresenta intera, dalla prima pagina
+    page_ = 0;
+    typed_ = Ready() ? PageLetters() : 0;
 }
 
 void cHeadToHeadMenu::Retext(const TextLibrary&) {

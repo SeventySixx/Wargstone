@@ -714,6 +714,7 @@ void Campaign::Update(double seconds) {
         revolt_.clear();
     }
     cSageMenu* top = stack_.Top();
+    if (auto* talk = dynamic_cast<cConversationMenu*>(top)) talk->Update(seconds);
     const bool on_map = top && top->Name() == "MapMenu";
     if (journey_) {
         view_.Follow(x0_ + (x1_ - x0_) * static_cast<float>(walk_), y0_ + (y1_ - y0_) * static_cast<float>(walk_));
@@ -1028,21 +1029,52 @@ void Campaign::DrawOverlay(Graphics& graphics) {
     std::string backdrop = Slashes(scene_->Backdrop());
     if (const std::size_t dot = backdrop.rfind(".png"); dot != std::string::npos) backdrop.replace(dot, 4, ".jpg");
     // [Letto] ConversationMenu.xml e 0x0010b0c8; [Verificato in gioco]: fasce nere sopra e sotto, il fondo alto 512,
-    // ritratti di 256 (il destro specchiato), il fumetto di SpeechBubble.png a (144 o 400, 294) con la punta verso chi
-    // parla, il luogo in alto e in basso «Continua» e «Ignora».
-    graphics.Fill({0, 0, kScreenWidth, kScreenHeight}, {0, 0, 0, 255});
-    graphics.Cover(backdrop, {0, 128, kScreenWidth, 512});
-    for (int side = 0; side < 2; ++side) {
-        const ConversationCharacter& character = scene_->Characters()[static_cast<std::size_t>(side)];
-        if (!character.present) continue;
-        const std::string portrait = character.player ? Utf8(Hero().portrait) : character.portrait;
-        graphics.Sheet(Slashes(portrait), {0, 0, 256, 256}, {side ? kScreenWidth - 256.0f : 0.0f, 384, 256, 256}, side == 1);
+    // ritratti di 256 (il destro specchiato), il fumetto di SpeechBubble.png a (145 o 396, 294) con la punta verso chi
+    // parla, il luogo in alto e in basso «Continua» e «Ignora». [Letto] 0x0010b0c8 e 0x0010a5dc: i ritratti più larghi di
+    // 256 occupano 512×512, e quando parla uno di loro il fumetto sta a (345 o 196, 148).
+    const float opening = talk->Opening();
+    graphics.Fill({0, 0, kScreenWidth, 128}, {0, 0, 0, 255});
+    graphics.Fill({0, 640, kScreenWidth, 128}, {0, 0, 0, 255});
+    // [Letto] 0x0010a404: il fondo parte grande 32×16 sopra il luogo del dialogo (o dal centro) e in 400 ms riempie la
+    // fascia; intanto si vede la schermata di sotto. [Ipotesi] il luogo è quello sullo schermo della mappa.
+    SDL_FPoint from{kScreenWidth / 2, kScreenHeight / 2 + 30};
+    if (const auto place = program_.map.places.find(scene_place_); place != program_.map.places.end()) {
+        from = view_.Screen(static_cast<float>(place->second.x), static_cast<float>(place->second.y));
+        from.x = std::clamp(from.x - view_.Extra() / 2, 0.0f, kScreenWidth - 1.0f);
+        from.y = std::clamp(from.y, 0.0f, kScreenHeight - 1.0f);
     }
-    const bool right = talk->Speaker() == 1;
-    const float x = right ? 400.0f : 144.0f;
-    graphics.Sheet("Assets/Graphics/SpeechBubble.png", {0, 0, 480, 128}, {x, 294, 480, 128}, right);
-    graphics.Draw(DrawText{"font_speech", talk->Line(), static_cast<int>(x) + 20, 304, 440, 96, kTextLeft});
-    graphics.Text("font_button", PlaceName(scene_place_), 512, 80, kTextCenter);
+    const auto mix = [opening](float start, float end) { return start + (end - start) * opening; };
+    graphics.Cover(backdrop, {mix(from.x - 16, 0), mix(from.y - 46, 128), mix(32, kScreenWidth), mix(16, 512)});
+    if (opening >= 1) {
+        bool large[2]{};
+        for (int side = 0; side < 2; ++side) {
+            const ConversationCharacter& character = scene_->Characters()[static_cast<std::size_t>(side)];
+            if (!character.present) continue;
+            const std::string portrait = character.player ? Utf8(Hero().portrait) : character.portrait;
+            large[side] = graphics.SheetWidth(Slashes(portrait)) > 256;
+            const float size = large[side] ? 512.0f : 256.0f;
+            graphics.Sheet(Slashes(portrait), {0, 0, size, size},
+                           {side ? kScreenWidth - size : 0.0f, 640 - size, size, size}, side == 1);
+        }
+        // [Letto] 0x0010a7d0, stato 1: il fumetto sale di 50 punti mentre passa da 50 a 255 di opacità.
+        const float entrance = talk->Entrance();
+        const bool right = talk->Speaker() == 1;
+        const bool big = large[right ? 1 : 0];
+        const float x = big ? (right ? 196.0f : 345.0f) : (right ? 396.0f : 145.0f);
+        const float top = big ? 148.0f : 294.0f;
+        graphics.Sheet("Assets/Graphics/SpeechBubble.png", {0, 0, 480, 128}, {x, top + 50 * (1 - entrance), 480, 128}, right,
+                       (50 + 205 * entrance) / 255);
+        int row_y = static_cast<int>(top) + 10;
+        for (const std::string& row : talk->Visible()) {
+            graphics.Text("font_speech", row, static_cast<int>(x) + 20, row_y);
+            row_y += graphics.LineHeight("font_speech");
+        }
+        // [Letto] 0x0010b0c8: la freccia (496, 0) 16×8 del fumetto, in (+450, +93).
+        if (talk->Arrow()) {
+            graphics.Sheet("Assets/Graphics/SpeechBubble.png", {496, 0, 16, 8}, {x + 450, top + 93, 16, 8});
+        }
+        graphics.Text("font_button", PlaceName(scene_place_), 512, 80, kTextCenter);
+    }
     graphics.Draw(DrawImage{"img_gamepad_a", 496, 650, 32, 32});
     graphics.Text("font_system", program_.game.Text("[PRESSCONT]"), 512, 682, kTextCenter);
     graphics.Draw(DrawImage{"img_gamepad_b", 770, 658, 30, 30});

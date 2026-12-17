@@ -46,6 +46,7 @@ public:
     // Dove cade sullo schermo un punto della mappa.
     SDL_FPoint Screen(float x, float y) const { return {x - camera_x_, y - camera_y_}; }
     void Follow(float x, float y);
+    float Extra() const { return extra_; }  // la larghezza in più in 16:9
 
     // I suoni degli effetti partiti (`snd_...`), da suonare.
     std::vector<std::string> TakeSounds() { return std::exchange(sounds_, {}); }

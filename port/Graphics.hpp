@@ -78,6 +78,7 @@ public:
     int LineHeight(const std::string& font) const override;
     // Dove arriva la penna dopo `text` (per il cursore di scrittura).
     int Advance(const std::string& font, const std::string& text) const;
+    float SheetWidth(const std::string& path);  // larghezza in pixel di un'immagine del gioco, 0 se manca
 
 private:
     struct Texture {

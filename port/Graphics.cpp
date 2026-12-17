@@ -128,6 +128,11 @@ const Graphics::Texture* Graphics::GameFile(std::string path) {
     return nullptr;
 }
 
+float Graphics::SheetWidth(const std::string& path) {
+    const Texture* texture = GameFile(path);
+    return texture ? texture->width : 0;
+}
+
 const Graphics::Texture* Graphics::Bitmap(const std::string& name, int& scale) {
     const auto found = bitmaps_.find(name);
     if (found == bitmaps_.end()) return nullptr;
