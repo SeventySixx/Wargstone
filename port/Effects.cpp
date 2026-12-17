@@ -10,6 +10,10 @@ Effects::Effects(const std::filesystem::path& data)
     : particles_([this](float low, float high) { return std::uniform_real_distribution<float>(low, high)(random_); }) {
     effects_.LoadDirectory((data / "pak/Assets/Effects").string());
     particles_.LoadDirectory((data / "pak/Assets/Particles").string());
+    // Porting: per il secondo giocatore della sfida gli anelli sono rossi (lo stesso ritaglio di `SwapGemAI`).
+    for (const char* name : {"SpellSelectGem0", "SpellSelectGem1", "SpellDeselectGem", "SwapGem"}) {
+        effects_.Variant(name, std::string(name) + "P2", 91);
+    }
 }
 
 void Effects::Start(const std::string& name, int x, int y) {

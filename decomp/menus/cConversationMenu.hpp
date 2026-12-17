@@ -65,6 +65,9 @@ class cHeadToHeadMenu : public cSageMenu {
 public:
     void Retext(const TextLibrary& before) override;  // porting
     cHeadToHeadMenu() : cSageMenu("HeadToHeadMenu") {}
+    // Porting: riaperta a sfida finita, con le scelte di prima.
+    cHeadToHeadMenu(int first, int second, bool handicap)
+        : cSageMenu("HeadToHeadMenu"), hero_{first, second}, handicap_(handicap), chosen_(true) {}
     int Hero(int player) const { return hero_[player]; }
     void OnOpen() override;                     // 0x0011d490
     void OnCommand(int id) override;            // 0x0011d9f8
@@ -76,9 +79,11 @@ public:
 
 private:
     void Refresh();
+    void FillLimits();  // la tendina del tempo
 
     int hero_[2] = {0, -1};
     bool handicap_ = false;
+    bool chosen_ = false;  // gli eroi sono già scelti
 };
 
 }  // namespace wargstone

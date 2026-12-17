@@ -34,7 +34,7 @@ void DrawGems(Graphics& graphics, const cGridManager& grid, const cGemMovementMa
 void AddFalls(cGemMovementManager& movements, const cGridManager& before, const cGridManager& after);
 // [Letta] 0x001ad920: l'anello del cursore sulla casella (x, y da 1), che gira; con la gemma scelta gira al doppio e
 // cambia colore; `waiting` nel turno del mostro.
-void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, double clock);
+void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, double clock, bool red = false);
 
 class Battle : public BattleControl {
 public:
@@ -52,7 +52,8 @@ public:
                                           const SaveHero& hero, const std::string& monster, const Opponent& opponent,
                                           const std::string& name, std::uint32_t seed,
                                           const SaveHero* handicap = nullptr,  // sfida a due con «Handicap»
-                                          const Lesson* lesson = nullptr);
+                                          const Lesson* lesson = nullptr,
+                                          int first = -1);  // porting: chi comincia; -1 = la regola del gioco
 
     bool Over() const override { return loop_->Over(); }
     int Current() const override { return loop_->Current(); }

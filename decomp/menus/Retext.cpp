@@ -29,9 +29,7 @@ void cConversationMenu::Retext(const TextLibrary&) {
 
 void cHeadToHeadMenu::Retext(const TextLibrary&) {
     SetText("str_help", Game().Text("[MP_HELP_H2H]"));
-    std::vector<std::string> limits;
-    for (int i = 0; i < 5; ++i) limits.push_back("[TIMELIMIT" + std::to_string(i) + "]");
-    SetItems("drop_timelimit", limits, Game().time_limit);
+    FillLimits();
     SetItems("drop_handicap", {"[OFF]", "[ON]"}, handicap_ ? 1 : 0);
     Refresh();
 }

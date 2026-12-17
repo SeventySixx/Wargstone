@@ -87,7 +87,7 @@ void BattleLoop::NewBoard() {
 
 // [Letta] fine della preparazione (0x00166268): giocatori e OnStartBattle (0x001636d8), pesi del mostro (0x0015c368),
 // tabellone (0x001a8ac0), chi inizia (0x00183e90), inizio turno del primo (0x00184070).
-void BattleLoop::Start() {
+void BattleLoop::Start(int starter) {
     players_.clear();
     for (int p = 0; p < 2; ++p) {
         Combatant& c = *combatants_[p];
@@ -114,6 +114,7 @@ void BattleLoop::Start() {
     NewBoard();
 
     turns_.Begin(players_);
+    if (starter >= 0) turns_.order = {starter, 1 - starter};  // porting: sfida a due
     // [Letta] 0x00184070: il primo turno è il numero 0.
     turns_.round = 0;
     turns_.position = 0;

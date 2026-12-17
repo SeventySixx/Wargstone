@@ -53,8 +53,8 @@ public:
     BattleLoop(const BattleLoop&) = delete;
     BattleLoop& operator=(const BattleLoop&) = delete;
 
-    // Riempie il tabellone, esegue OnStartBattle e sceglie chi inizia.
-    void Start();
+    // Riempie il tabellone, esegue OnStartBattle e sceglie chi inizia. Porting: `first` (0 o 1) lo impone.
+    void Start(int first = -1);
     bool Over() const { return turns_.game_over; }
     int Current() const { return turns_.Current(); }
     int Turn() const { return turns_.round; }

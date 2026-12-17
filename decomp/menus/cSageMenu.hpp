@@ -80,6 +80,7 @@ struct MenuGame {
     bool tutorials = true;  // cTutorialMgr +0x10
     std::u16string last_hero;       // impostazione «Last Hero»
     int time_limit = 0;             // «Time Limit», 0..4
+    int duel_time_limit = 0;        // porting: quello della sfida a due, 0..7 (5..7 = 20, 25, 30 secondi)
     int difficulty = 1;             // «Difficulty», 0..2
     // Il premio di ogni codice (script Awards/*.lua, QUEST_ADD_SKILL): abilità 0..6 e punti.
     std::map<std::string, std::pair<int, int>> awards;

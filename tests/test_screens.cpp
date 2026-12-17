@@ -600,7 +600,9 @@ void DialogueAndDuel(const std::string& folder) {
     auto* duel = dynamic_cast<cHeadToHeadMenu*>(stack.Top());
     CHECK(duel && duel->HeroOf(1) == 1);
     duel->NextHero(1, -1);
-    CHECK(duel->HeroOf(1) == 2);  // il primo è già preso
+    CHECK(duel->HeroOf(1) == 0);  // porting: anche lo stesso eroe del primo
+    duel->NextHero(1, -1);
+    CHECK(duel->HeroOf(1) == 2);
     stack.Press("gp_done");
     const auto requests = stack.TakeRequests();
     CHECK(requests.size() == 1 && requests[0].hero == 0 && requests[0].opponent == 2);

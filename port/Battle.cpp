@@ -70,11 +70,15 @@ void AddFalls(cGemMovementManager& movements, const cGridManager& before, const 
     }
 }
 
-void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, double clock) {
+void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, double clock, bool red) {
     const float cx = kGridX + (static_cast<float>(x) - 1) * kCell + 1, cy = kGridY + (static_cast<float>(y) - 1) * kCell + 1;
     SDL_Color tint{255, 255, 255, 255};
     if (waiting) {
         tint = {128, 128, 128, 102};  // [Letta] grigio e trasparente nel turno del mostro
+    } else if (picking && red) {
+        // Porting: sull'anello rosso i tre colori lo spegnerebbero, pulsa solo la luminosità.
+        const auto value = static_cast<Uint8>(200 + 55 * SDL_sin(clock * 8));
+        tint = {value, value, value, 255};
     } else if (picking) {
         // [Letta] rosso, verde e blu che moltiplicano l'anello, rimbalzando fra 50 e 240 a ogni fotogramma
         // ([Ipotesi] 50 al secondo).
@@ -88,7 +92,7 @@ void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, doub
         tint = {static_cast<Uint8>(std::clamp(values[0], 0, 255)), static_cast<Uint8>(std::clamp(values[1], 0, 255)),
                 static_cast<Uint8>(std::clamp(values[2], 0, 255)), 255};
     }
-    graphics.Tinted("bmp_skin_battlemisc", {220, 74, 128, 128}, {cx - 19, cy - 19, 88, 88}, tint,
+    graphics.Tinted("bmp_skin_battlemisc", {red ? 92.0f : 220.0f, 74, 128, 128}, {cx - 19, cy - 19, 88, 88}, tint,
                     -clock * (picking ? 120 : 60));
 }
 
@@ -96,7 +100,7 @@ Battle::Battle(const MenuGame& game, std::uint32_t seed) : game_(game), dice_(se
 
 std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const MenuGame& game, const SaveHero& hero,
                                        const std::string& monster, const Opponent& opponent, const std::string& name,
-                                       std::uint32_t seed, const SaveHero* handicap, const Lesson* lesson) {
+                                       std::uint32_t seed, const SaveHero* handicap, const Lesson* lesson, int first) {
     std::unique_ptr<Battle> battle(new Battle(game, seed));
     const std::filesystem::path assets = data / "pak/Assets";
     BattleSetup setup(battle->scripts_, battle->spells_, assets.generic_string(),
@@ -192,7 +196,7 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     // Prima del tabellone iniziale si vedono i combattenti.
     self->shown_.fighters[0] = *self->hero_;
     self->shown_.fighters[1] = *self->monster_;
-    self->loop_->Start();
+    self->loop_->Start(first);
     // [Verificato in gioco] la partita si apre con «Avvio della partita...» e la fascia di chi comincia
     // ([Letto] 0x00166268, tipi 4 e 5; [Ipotesi] la durata dell'avvio).
     self->intro_ = 1.5;
@@ -466,7 +470,8 @@ void Battle::Show(const Frame& frame) {
     if (frame.step == BattleStep::Swapped) {
         const Action& a = frame.action;
         // [Letto] 0x001a8dd8: a ogni scambio valido un anello si allarga sulle due gemme, verde o rosso per il mostro.
-        const char* ring = frame.current == 1 && !duel_ ? "SwapGemAI" : "SwapGem";
+        // Porting: anche il secondo giocatore della sfida ha l'anello rosso.
+        const char* ring = frame.current != 1 ? "SwapGem" : duel_ ? "SwapGemP2" : "SwapGemAI";
         CellEffect(ring, a.x1, a.y1);
         CellEffect(ring, a.x2, a.y2);
         movements_.AddSwap(a.x1 - 1, a.y1, a.x2 - 1, a.y2, true);
@@ -840,16 +845,17 @@ void Battle::FollowCursor(const cGameMenu& menu) {
     using Mode = cGameMenu::Mode;
     const auto before = static_cast<Mode>(cursor_mode_);
     const Mode now = menu.mode();
+    const char* ring = duel_ && shown_.current == 1 ? "P2" : "";  // porting: gli anelli rossi
     // [Letto] 0x00112970: scelta, annullamento e conferma del bersaglio. Uno scambio riporta lo stato a griglia senza
     // effetti suoi (li avvia lo scambio): lo si riconosce perché ci sono passi da mostrare.
-    if (before == Mode::Grid && now == Mode::Gem) CellEffect("SpellSelectGem0", menu.x(), menu.y());
-    if (before == Mode::Gem && now == Mode::Grid && !Busy()) CellEffect("SpellDeselectGem", cursor_x_, cursor_y_);
+    if (before == Mode::Grid && now == Mode::Gem) CellEffect(std::string("SpellSelectGem0") + ring, menu.x(), menu.y());
+    if (before == Mode::Gem && now == Mode::Grid && !Busy()) CellEffect(std::string("SpellDeselectGem") + ring, cursor_x_, cursor_y_);
     if (before == Mode::Target && now == Mode::Grid) {
         if (Busy()) {
-            CellEffect("SpellSelectGem0", cursor_x_, cursor_y_);
-            CellEffect("SpellSelectGem1", cursor_x_, cursor_y_);
+            CellEffect(std::string("SpellSelectGem0") + ring, cursor_x_, cursor_y_);
+            CellEffect(std::string("SpellSelectGem1") + ring, cursor_x_, cursor_y_);
         } else {
-            CellEffect("SpellDeselectGem", cursor_x_, cursor_y_);
+            CellEffect(std::string("SpellDeselectGem") + ring, cursor_x_, cursor_y_);
         }
     }
     cursor_mode_ = static_cast<int>(now);
@@ -864,7 +870,8 @@ void Battle::DrawCursor(Graphics& graphics, const cGameMenu& menu) {
     }
     const bool mine = shown_.current == 0 || duel_;
     if (mine && Busy()) return;
-    DrawRing(graphics, menu.x(), menu.y(), menu.mode() == Mode::Gem || menu.mode() == Mode::Target, !mine, clock_);
+    DrawRing(graphics, menu.x(), menu.y(), menu.mode() == Mode::Gem || menu.mode() == Mode::Target, !mine, clock_,
+             duel_ && shown_.current == 1);  // porting: nella sfida il secondo giocatore ha l'anello rosso
 }
 
 // [Letta] 0x001082a8 e 0x00108030: dissolvenza di mezzo secondo, fermo fino a 3 s, spento a 5 s.

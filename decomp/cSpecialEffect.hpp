@@ -70,6 +70,8 @@ public:
     // Tutti i file `.xml` di una cartella (0x001b1690). Restituisce quanti ne ha letti.
     int LoadDirectory(const std::string& directory);
     const cSpecialEffect* Find(const std::string& name) const;
+    // Aggiunta del porting: una copia di `name`, chiamata `as`, che ritaglia il foglio da `source_x`. Prima di `Start`.
+    void Variant(const std::string& name, const std::string& as, int source_x);
 
     // [Letta] 0x001b1c78 / 0x001b1cd8: avvia un effetto in (x, y); posto occupato dall'istanza, o -1.
     int Start(const std::string& name, int x, int y, int now);
