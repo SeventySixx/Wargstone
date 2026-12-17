@@ -1,4 +1,4 @@
-# <img src="images/WARGSTONE%20logo%20gray.png" alt="Wargstone" width="600">
+# <img src="images/WARGSTONE%20logo%20dark.png" alt="Wargstone" width="600">
 
 Reverse engineering e decompilazione di *Puzzle Quest: Challenge of the Warlords* (PS2, versione PAL `SLES_549.95`) e
 programma nativo per PC (SDL3) che ne riproduce il comportamento.
