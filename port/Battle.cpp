@@ -7,6 +7,7 @@
 
 #include "GameData.hpp"
 #include "Lists.hpp"
+#include "WideLayout.hpp"
 
 namespace wargstone::port {
 
@@ -100,6 +101,7 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
     Battle* self = battle.get();
     battle->scripts_.SetSound([self](const std::string& tag) { self->pending_sounds_.push_back(tag); });
     battle->effects_ = std::make_unique<Effects>(data);
+    battle->grid_effects_ = std::make_unique<Effects>(data);
     // [Ipotesi] i punti: il centro della casella o del ritratto.
     battle->scripts_.SetScreenPoints(
         [](int x, int y) {
@@ -320,7 +322,7 @@ void Battle::SoundsFor(const Frame& frame) {
     if (frame.step == BattleStep::Settled && frame.current != turn_owner_) {
         if (turn_owner_ >= 0) {
             Sound(frame.current == 0 ? "snd_newturn" : "snd_enemyturn");
-            effects_->Start("NewTurn", frame.current == 0 ? 459 : 572, 121);  // [Letto] 0x00114000
+            StartEffect("NewTurn", frame.current == 0 ? 459 : 572, 121);  // [Letto] 0x00114000
         }
         turn_owner_ = frame.current;
     }
@@ -341,8 +343,8 @@ void Battle::SparkCleared(const Frame& frame) {
             const float cy = kGridY + (static_cast<float>(y) - 0.5f) * kCell;
             const int ix = static_cast<int>(cx), iy = static_cast<int>(cy);
             const auto go = [&](const char* sparkle, const char* trail, float tx, float ty) {
-                effects_->Start(sparkle, ix, iy);
-                effects_->Trail(trail, cx, cy, tx, ty, 0.5);
+                StartEffect(sparkle, ix, iy);
+                Trail(trail, cx, cy, tx, ty, 0.5);
             };
             const auto bar = [&](float offset, const char* sparkle, const char* trail) {
                 go(sparkle, trail, panel + offset, top + 106);
@@ -356,10 +358,10 @@ void Battle::SparkCleared(const Frame& frame) {
                 case Gem::Star: go("PurpleSparkle", "MessagePurple", numbers, top + 120); break;
                 case Gem::Skull:
                 case Gem::RedSkull:
-                    effects_->Start("WhiteSparkle", ix, iy);
-                    effects_->Lightning(ix, iy, (side == 0 ? 724 : 50) + 61, static_cast<int>(top) + 80, 0.5f);
+                    StartEffect("WhiteSparkle", ix, iy);
+                    Lightning(ix, iy, (side == 0 ? 724 : 50) + 61, static_cast<int>(top) + 80, 0.5f);
                     break;
-                default: effects_->Start("WhiteSparkle", ix, iy); break;
+                default: StartEffect("WhiteSparkle", ix, iy); break;
             }
         }
     }
@@ -402,7 +404,7 @@ void Battle::RewardTexts(const Frame& frame) {
 }
 
 void Battle::CellEffect(const std::string& name, int x, int y) {
-    effects_->Start(name, static_cast<int>(kGridX + (static_cast<float>(x) - 0.5f) * kCell),
+    StartEffect(name, static_cast<int>(kGridX + (static_cast<float>(x) - 0.5f) * kCell),
                     static_cast<int>(kGridY + (static_cast<float>(y) - 0.5f) * kCell));
 }
 
@@ -422,9 +424,9 @@ void Battle::Show(const Frame& frame) {
     ShowItems(frame);
     floating_.insert(floating_.end(), frame.messages.begin(), frame.messages.end());
     for (const auto& bolt : frame.bolts) {
-        effects_->Lightning(bolt.from.first, bolt.from.second, bolt.to.first, bolt.to.second, bolt.seconds);
+        Lightning(bolt.from.first, bolt.from.second, bolt.to.first, bolt.to.second, bolt.seconds);
     }
-    for (const auto& [name, at] : frame.effects) effects_->Start(name, at.first, at.second);
+    for (const auto& [name, at] : frame.effects) StartEffect(name, at.first, at.second);
     if (frame.step == BattleStep::Cleared || frame.destroyed) SparkCleared(frame);
     RewardTexts(frame);
     for (int side = 0; side < 2; ++side) {
@@ -495,12 +497,93 @@ void Battle::ShowItems(const Frame& frame) {
         }
         const float x = (side == 0 ? 120.0f : 794.0f) + 62.0f * static_cast<float>(slot % 2);
         const float y = 227.0f + 62.0f * static_cast<float>(slot / 2);
-        effects_->Start("ItemSparkle", static_cast<int>(x) + 10, static_cast<int>(y));
-        effects_->Trail("ItemSparkle", x + 10, y, x + 80, y, 1.0);
+        StartEffect("ItemSparkle", static_cast<int>(x) + 10, static_cast<int>(y));
+        Trail("ItemSparkle", x + 10, y, x + 80, y, 1.0);
     }
 }
 
-void Battle::DrawBanners(Graphics& graphics) const { DrawBannerList(graphics, "English/Messages.png", banners_); }
+void Battle::DrawBanners(Graphics& graphics) const {
+    std::vector<Banner> placed = banners_;
+    for (Banner& banner : placed) {
+        const SDL_FPoint from = Placed(banner.x1, banner.y1), to = Placed(banner.x2, banner.y2);
+        banner.x1 = from.x, banner.y1 = from.y, banner.x2 = to.x, banner.y2 = to.y;
+    }
+    DrawBannerList(graphics, "English/Messages.png", placed);
+}
+
+SDL_FPoint Battle::Placed(float x, float y) const { return wide_ ? wide::Place(x, y) : SDL_FPoint{x, y}; }
+
+void Battle::StartEffect(const std::string& name, int x, int y) {
+    if (wide_ && wide::InGrid(static_cast<float>(x), static_cast<float>(y))) return grid_effects_->Start(name, x, y);
+    // Il lampo del turno nuovo segue il segnalino.
+    if (wide_ && name == "NewTurn") return effects_->Start(name, x < 512 ? 355 : 1015, 183);
+    const SDL_FPoint at = Placed(static_cast<float>(x), static_cast<float>(y));
+    effects_->Start(name, static_cast<int>(at.x), static_cast<int>(at.y));
+}
+
+void Battle::Lightning(int x1, int y1, int x2, int y2, float seconds) {
+    const SDL_FPoint from = Placed(static_cast<float>(x1), static_cast<float>(y1));
+    const SDL_FPoint to = Placed(static_cast<float>(x2), static_cast<float>(y2));
+    effects_->Lightning(static_cast<int>(from.x), static_cast<int>(from.y), static_cast<int>(to.x),
+                        static_cast<int>(to.y), seconds);
+}
+
+void Battle::Trail(const std::string& name, float x1, float y1, float x2, float y2, double seconds) {
+    const SDL_FPoint from = Placed(x1, y1), to = Placed(x2, y2);
+    effects_->Trail(name, from.x, from.y, to.x, to.y, seconds);
+}
+
+// Il fondo largo composto coi pezzi di quello originale (immagine a metà misura): i due lati interi ai bordi, al
+// centro una fascia senza griglia ripetuta a specchio, il riquadro della griglia ingrandito.
+void Battle::DrawWideBackdrop(Graphics& graphics) const {
+    const std::string back = "Assets/Skin/Skin_Backdrop_Battle.png";
+    // `from` in punti dello schermo 4:3, `flip`: 1 = specchiato, 2 = capovolto.
+    const auto piece = [&](SDL_FRect from, SDL_FRect to, int flip = 0) {
+        graphics.Sheet(back, {from.x / 2, from.y / 2, from.w / 2, from.h / 2}, to, (flip & 1) != (flip >> 1), 1,
+                       flip & 2 ? 180 : 0);
+    };
+    // Ripete `tile` a specchio fra le colonne 302 e 1064, a partire dall'altezza `top`.
+    const auto row = [&](SDL_FRect tile, float top, int flip) {
+        for (int i = 0; 302 + tile.w * static_cast<float>(i) < 1064; ++i) {
+            const float left = 302 + tile.w * static_cast<float>(i);
+            const float width = std::min(tile.w, 1064 - left);
+            const bool mirrored = i % 2 != 0;
+            piece({mirrored ? tile.x + tile.w - width : tile.x, tile.y, width, tile.h}, {left, top, width, tile.h},
+                  flip | (mirrored ? 1 : 0));
+        }
+    };
+    for (int i = 0; i * 70 < 768; ++i) row({308, 632, 408, 70}, 70.0f * static_cast<float>(i), i % 2 ? 2 : 0);
+    row({330, 0, 364, 46}, 0, 0);
+    row({330, 728, 364, 40}, 728, 0);
+    piece({0, 0, 303, 768}, {0, 0, 303, 768});
+    piece({721, 0, 303, 768}, {wide::kWidth - 303, 0, 303, 768});
+    // La fascia rossa in alto e in basso è una sfumatura: si allunga intera, fra i bordi laterali, senza giunte.
+    for (const auto& [top, height] : {std::pair{0.0f, 20.0f}, std::pair{732.0f, 36.0f}}) {
+        piece({36, top, 952, height}, {36, top, wide::kWidth - 72, height});
+    }
+    constexpr float kMargin = 6;
+    piece({312 - kMargin, 196 - kMargin, 400 + 2 * kMargin, 400 + 2 * kMargin},
+          {wide::kGridX - kMargin * wide::kScale, wide::kGridY - kMargin * wide::kScale,
+           wide::kGridSide + 2 * kMargin * wide::kScale, wide::kGridSide + 2 * kMargin * wide::kScale});
+    // Al posto dei simboli disegnati nel fondo, le gemme del gioco rimpicciolite (ritagliate alla parte visibile).
+    const auto gem = [&](SDL_FRect source, float cx, float cy, float size) {
+        const float scale = size / std::max(source.w, source.h);
+        graphics.Sheet(kGems, source, {cx - source.w * scale / 2, cy - source.h * scale / 2, source.w * scale,
+                                       source.h * scale});
+    };
+    for (const float base : {194.0f, 868 + wide::kShift}) {  // sotto le barre del mana
+        for (int n = 0; n < 4; ++n) {
+            const float cx = base + 30.0f * static_cast<float>(n);
+            const float original = base > 512 ? cx - wide::kShift : cx;
+            piece({original + 14, 146, 1, 23}, {cx - 14, 146, 28, 23});
+            gem({72.0f * static_cast<float>(n), 2, 71, 66}, cx, 162, 24);
+        }
+    }
+    for (const float cx : {318.0f, 706 + wide::kShift}) {  // oro ed esperienza
+        gem({436, 2, 65, 66}, cx, 61, 30);
+        gem({363, 2, 64, 64}, cx, 99, 30);
+    }
+}
 
 bool Battle::CountDown(double seconds) {
     if (turn_seconds_ <= 0) return false;
@@ -534,6 +617,7 @@ void Battle::Update(double seconds) {
         if (before < start && companion_time_ >= start) Sound("snd_activatecompanion");
     }
     effects_->Update(seconds);
+    grid_effects_->Update(seconds);
     UpdateBanners(banners_, seconds);
     for (Resisted& entry : resisted_) entry.age += seconds;
     std::erase_if(resisted_, [](const Resisted& entry) { return entry.age >= 2; });
@@ -584,10 +668,14 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
     const auto level = [this](int value) {
         return game_.texts ? game_.texts->FormatInt("[LEVEL_N]", value) : std::to_string(value);
     };
-    text(names_[side], tx, y - 3, align, "font_system");
-    const std::string& class_name = side == 0 ? class_name_ : second_class_;
-    if (!class_name.empty()) text(class_name, tx, y + 30, align);
-    text(level(c.level), tx, y + (class_name.empty() ? 35 : 55), align);
+    // In 16:9 nome e livello stanno ai bordi della griglia, senza la classe.
+    if (wide_) graphics.SetTransform(1, side == 0 ? 0 : wide::kShift);
+    const float name_x = !wide_ ? tx : side == 0 ? wide::kGridX - 2 : 959 - wide::kShift;
+    text(names_[side], name_x, y - 3, align, "font_system");
+    const std::string& class_name = side == 0 || !wide_ ? (side == 0 ? class_name_ : second_class_) : std::string();
+    const bool with_class = !wide_ && !class_name.empty();
+    if (with_class) text(class_name, tx, y + 30, align);
+    text(level(c.level), name_x, y + (with_class ? 55 : 35), align);
     if (!portraits_[side].empty()) {
         graphics.Sheet(portraits_[side], {0, 0, 256, 256}, {x + 6, y + 21, 120, 120}, side == 1);
     }
@@ -626,8 +714,8 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
     }
 
     const float nx = side == 0 ? x + 285 : x - 38;
-    text(std::to_string(c.gold), nx, y + 79, align, "font_gold");
-    text(std::to_string(c.xp), nx, y + 108, align, "font_xp");
+    text(std::to_string(c.gold), nx, wide_ ? y - 3 : y + 79, align, "font_gold");
+    text(std::to_string(c.xp), nx, wide_ ? y + 35 : y + 108, align, "font_xp");
 
     for (int slot = 0; slot < 4; ++slot) {
         const auto icon = item_icons_.find(c.items[static_cast<std::size_t>(slot)]);
@@ -668,6 +756,7 @@ void Battle::DrawPanel(Graphics& graphics, int side) {
         }
     }
     DrawFocus(graphics, side);
+    graphics.SetTransform();
 }
 
 // [Letto] 0x001a2a28: con +0x10c fra 4 e 12 lo stesso bagliore degli incantesimi sulla voce col fuoco, con o senza
@@ -693,8 +782,10 @@ void Battle::DrawFocus(Graphics& graphics, int side) {
 }
 
 void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
+    if (wide_) graphics.SetTransform(wide::kScale, wide::kShiftX, wide::kShiftY);
     DrawGems(graphics, shown_.grid, movements_);
     if (menu) DrawCursor(graphics, *menu);
+    graphics.SetTransform();
 }
 
 void Battle::FollowCursor(const cGameMenu& menu) {
@@ -775,16 +866,18 @@ void Battle::DrawResisted(Graphics& graphics) const {
         const float t = static_cast<float>(entry.age / 2), alpha = 1 - t;
         const float x = entry.side == 0 ? 316 + 20 * t : 708 - 20 * t, y = 380;
         const float side = 512 - 255 * alpha;
+        const SDL_FPoint at = Placed(x, y);
         graphics.Tinted("bmp_resistspell", {256.f * (k % 2), 256.f * (k / 2), 256, 256},
-                        {x - side / 2, y - side / 2, side, side},
+                        {at.x - side / 2, at.y - side / 2, side, side},
                         {255, 255, 255, static_cast<Uint8>(255 * alpha)}, -alpha * 57.3);
-        graphics.Text(kFonts[k], game_.Text("[SPELLRESISTED]"), static_cast<int>(x), static_cast<int>(y) - 20, kTextCenter,
-                      alpha);
+        graphics.Text(kFonts[k], game_.Text("[SPELLRESISTED]"), static_cast<int>(at.x), static_cast<int>(at.y) - 20,
+                      kTextCenter, alpha);
     }
 }
 
 void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
-    graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, 1024, 768});
+    if (wide_) DrawWideBackdrop(graphics);
+    else graphics.Cover("Assets/Skin/Skin_Backdrop_Battle.png", {0, 0, 1024, 768});
     // «I miei incantesimi» sono quelli di chi muove.
     using Mode = cGameMenu::Mode;
     const bool listing = menu && !Busy() && (shown_.current == 0 || duel_) &&
@@ -799,32 +892,53 @@ void Battle::Draw(Graphics& graphics, const cGameMenu* menu) {
     DrawBoard(graphics, menu);
     for (int side = 0; side < 2; ++side) DrawPanel(graphics, side);
     effects_->Draw(graphics);
+    if (wide_) {
+        graphics.SetTransform(wide::kScale, wide::kShiftX, wide::kShiftY);
+        grid_effects_->Draw(graphics);
+        graphics.SetTransform();
+    }
     // [Letto] 0x00114000: i turni da saltare accanto al segnalino (GameMenu.xml, icon_missturn0 e 1).
     for (int i = 0; i < 2; ++i) {
         if (shown_.missed[i] <= 0) continue;
-        graphics.Draw(DrawImage{"img_missturn_" + std::to_string(std::min(shown_.missed[i], 5)), i == 0 ? 56 : 728, 71,
+        graphics.Draw(DrawImage{"img_missturn_" + std::to_string(std::min(shown_.missed[i], 5)), i == 0 ? 56 : 728 + (wide_ ? static_cast<int>(wide::kShift) : 0), 71,
                                 120, 32});
     }
     DrawResisted(graphics);
+    if (wide_) graphics.SetTransform(1, wide::kCentre);
     DrawCompanions(graphics);
+    graphics.SetTransform();
     // [Letta] 0x00114000: il segnalino del turno, un alone (anim_shieldglow) e lo scudo verde o rosso al centro.
     const int side = shown_.current == 1 ? 1 : 0;
     const float left = side == 0 ? 393.0f : 506.0f;
     static const int kGlow[6] = {0, 1, 2, 3, 2, 1};
     const float glow = 216 + 65.0f * static_cast<float>(kGlow[static_cast<int>(clock_ / 0.15) % 6]);
-    graphics.Sheet("Assets/Skin/Skin_Gems_Grid.png", {glow, 216, 64, 64}, {left, 72, 128, 128});
+    // In 16:9 sta nello spazio fra il riquadro e la griglia, all'altezza della linea fra la prima e la seconda riga.
+    const float marker_x = !wide_ ? left : side == 0 ? 353.0f - 64 : 1013.0f - 64, marker_y = wide_ ? 198.0f - 64 : 72;
+    graphics.Sheet("Assets/Skin/Skin_Gems_Grid.png", {glow, 216, 64, 64}, {marker_x, marker_y, 128, 128});
     graphics.Sheet(kBattleMisc, {173 + 33.0f * static_cast<float>(static_cast<int>(clock_ / 0.09) % 9), 33.0f * side, 32, 32},
-                   {left + 48, 120, 32, 32});
-    graphics.Text("font_button", title_.empty() ? game_.Text("[BATTLE]") : title_, 512, 618, kTextCenter);
+                   {marker_x + 48, marker_y + 48, 32, 32});
+    graphics.Text("font_button", title_.empty() ? game_.Text("[BATTLE]") : title_,
+                  wide_ ? 683 : 512, wide_ ? 681 : 618, kTextCenter);
     for (const Floating& text : floating_) {
         const float left = static_cast<float>(text.age / text.life);
-        graphics.Text(text.font, text.text, static_cast<int>(text.x), static_cast<int>(text.y + text.rise * text.age),
+        const SDL_FPoint at = Placed(text.x, text.y);
+        const float rise = text.rise * (wide_ && wide::InGrid(text.x, text.y) ? wide::kScale : 1);
+        graphics.Text(text.font, text.text, static_cast<int>(at.x), static_cast<int>(at.y + rise * text.age),
                       kTextCenter, text.fades && left > 0.5f ? std::max(0.0f, 2 - 2 * left) : 1.0f);
     }
-    if (banner_time_ > 0) graphics.Text("font_msg_yellow", banner_, 512, 370, kTextCenter);
+    if (banner_time_ > 0) {
+        const SDL_FPoint at = Placed(512, 370);
+        graphics.Text("font_msg_yellow", banner_, static_cast<int>(at.x), static_cast<int>(at.y), kTextCenter);
+    }
     if (!listing) return;
     // «Altre info» sotto l'elenco scelto (GameMenu.xml: icon_help_ly/ry, str_help_ly/ry).
     const bool right = selected_side_ == 1;
+    // I riquadri di aiuto seguono il loro pannello.
+    struct Restore {
+        Graphics& graphics;
+        ~Restore() { graphics.SetTransform(); }
+    } restore{graphics};
+    if (wide_) graphics.SetTransform(1, right ? wide::kShift : 0);
     graphics.Draw(DrawImage{"img_gamepad_y", right ? 778 : 92, 712, 30, 30});
     graphics.Text("font_small", game_.Text("[MOREINFO_]"), right ? 814 : 128, 713, kTextLeft);
     if (!menu->help()) return;

@@ -100,8 +100,10 @@ public:
     // Fa scorrere il conto quando tocca all'eroe; vero se è appena scaduto e il turno è passato.
     bool CountDown(double seconds);
     // Per le prove senza finestra.
-    void ShowEffect(const std::string& name, int x, int y) { effects_->Start(name, x, y); }
-    void ShowLightning(int x1, int y1, int x2, int y2) { effects_->Lightning(x1, y1, x2, y2, 1.2f); }
+    void ShowEffect(const std::string& name, int x, int y) { StartEffect(name, x, y); }
+    void ShowLightning(int x1, int y1, int x2, int y2) { Lightning(x1, y1, x2, y2, 1.2f); }
+    // Aggiunta del porting: la disposizione 16:9 (WideLayout.hpp).
+    void SetWide(bool wide) { wide_ = wide; }
     void SetBoss(bool boss) { boss_ = boss; }
     float LifeFraction(int side) const {
         const Combatant& c = shown_.fighters[side];
@@ -206,6 +208,14 @@ private:
     std::vector<LineGain> pending_gains_;  // premi di DESTROY_GEM, per il prossimo fotogramma
     std::vector<PendingBolt> pending_bolts_;
     std::unique_ptr<Effects> effects_;
+    std::unique_ptr<Effects> grid_effects_;  // in 16:9, quelli sul tabellone: si ingrandiscono con lui
+    bool wide_ = false;
+    // Effetti chiesti in coordinate 4:3.
+    void StartEffect(const std::string& name, int x, int y);
+    void Lightning(int x1, int y1, int x2, int y2, float seconds);
+    void Trail(const std::string& name, float x1, float y1, float x2, float y2, double seconds);
+    SDL_FPoint Placed(float x, float y) const;
+    void DrawWideBackdrop(Graphics& graphics) const;
     int turn_owner_ = -1;
     double landing_ = 0;  // per non sovrapporre i tonfi delle gemme
     // Chi comanda ora i tasti: nella sfida a due il lato di turno, altrimenti l'eroe.

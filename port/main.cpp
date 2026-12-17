@@ -29,7 +29,9 @@
 #include "Movies.hpp"
 #include "Names.hpp"
 #include "Puzzle.hpp"
+#include "KeyBindings.hpp"
 #include "SettingsOverlay.hpp"
+#include "WideLayout.hpp"
 #include "menus/cCityMenu.hpp"
 #include "HeroPanel.hpp"
 #include "HeroProgress.hpp"
@@ -315,28 +317,6 @@ void Press(cMenuStack& stack, const std::string& key) {
     }
 }
 
-std::string KeyName(SDL_Keycode key) {
-    switch (key) {
-        case SDLK_UP: return "up";
-        case SDLK_DOWN: return "down";
-        case SDLK_LEFT: return "left";
-        case SDLK_RIGHT: return "right";
-        case SDLK_RETURN:
-        case SDLK_SPACE: return "a";
-        case SDLK_BACKSPACE:
-        case SDLK_ESCAPE: return "b";
-        case SDLK_X: return "x";
-        case SDLK_Y: return "y";
-        case SDLK_TAB: return "back";
-        case SDLK_P: return "start";
-        case SDLK_Q: return "left_bumper";
-        case SDLK_E: return "right_bumper";
-        case SDLK_1: return "left_trigger";
-        case SDLK_3: return "right_trigger";
-        default: return "";
-    }
-}
-
 // [Letta] 0x00134050: la leva analogica (in millesimi) in unità di spinta; la croce ne vale sei.
 // La vibrazione ([Letto] 0x0022d988: forza da 0 a 1 e millisecondi) che accompagna i suoni del tabellone: gemme che
 // atterrano (0x001a73b0), premi di una linea (0x001acd38) e mana prosciugato (0x001a9e78).
@@ -371,10 +351,13 @@ float StickUnits(Sint16 axis) {
 }
 
 // La spinta tenuta ora su tastiera e pad.
-SDL_FPoint HeldDirection(const std::vector<SDL_Gamepad*>& pads) {
+SDL_FPoint HeldDirection(const std::vector<SDL_Gamepad*>& pads, const port::KeyBindings& bindings) {
     const bool* keys = SDL_GetKeyboardState(nullptr);
-    SDL_FPoint push{6.0f * (keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT]),
-                    6.0f * (keys[SDL_SCANCODE_DOWN] - keys[SDL_SCANCODE_UP])};
+    const auto down = [&](SDL_Scancode arrow, std::size_t direction) {
+        return keys[arrow] || bindings.Held(direction, keys) ? 6.0f : 0.0f;
+    };
+    SDL_FPoint push{down(SDL_SCANCODE_RIGHT, 3) - down(SDL_SCANCODE_LEFT, 2),
+                    down(SDL_SCANCODE_DOWN, 1) - down(SDL_SCANCODE_UP, 0)};
     for (SDL_Gamepad* pad : pads) {
         const auto held = [pad](SDL_GamepadButton button) { return SDL_GetGamepadButton(pad, button) ? 6.0f : 0.0f; };
         push.x += held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) - held(SDL_GAMEPAD_BUTTON_DPAD_LEFT) +
@@ -419,9 +402,23 @@ std::filesystem::path FindData() {
 }
 
 // Disegna le schermate dalla prima aperta all'ultima; il widget col fuoco è evidenziato.
+// Dove va in 16:9 un pezzo di GameMenu, dal suo angolo 4:3.
+void PlaceInBattle(int& x, int& y) {
+    if (y == 654) {  // str_turn, sotto il titolo dello scontro
+        x += static_cast<int>(port::wide::kCentre), y = 709;
+    } else if (y == 686) {  // L1 e R1
+        x = x < 512 ? 316 : 1013, y = 688;
+    } else if (y >= 72 && y <= 90 && x >= 303 && x < 721) {  // il tempo del turno, sotto il segnalino
+        x += x < 512 ? -17 : 354, y += 213;
+    } else {
+        const SDL_FPoint at = port::wide::Place(static_cast<float>(x), static_cast<float>(y));
+        x = static_cast<int>(at.x), y = static_cast<int>(at.y);
+    }
+}
+
 void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graphics& graphics,
             cSageMenu*& drawing, const std::filesystem::path& assets, const std::vector<SaveHero>& heroes,
-            const std::string& open_list, const std::function<void(cSageMenu&)>& above = {}) {
+            const std::string& open_list, const std::function<void(cSageMenu&)>& above = {}, float shift = 0) {
     for (const std::string& name : open) {
         cSageMenu* menu = stack.Find(name);
         if (!menu) continue;
@@ -499,7 +496,14 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
             graphics.Draw(DrawImage{"img_editor_blink", x, menu->Layout().Y() + field->y + 5,
                                     std::max(graphics.Width(field->font, letter), 8), 40});
         };
-        for (const DrawCommand& command : menu->Layout().Draw()) {
+        // In 16:9 le schermate restano al centro; i pezzi di GameMenu seguono la battaglia.
+        const bool board = shift > 0 && dynamic_cast<const cGameMenu*>(menu);
+        graphics.SetTransform(1, board ? 0 : shift);
+        for (DrawCommand command : menu->Layout().Draw()) {
+            if (board) {
+                if (command.is_text) PlaceInBattle(command.text.x, command.text.y);
+                else PlaceInBattle(command.image.x, command.image.y);
+            }
             if (command.is_text) {
                 // Il cursore del nome sta sotto le lettere.
                 if (const auto* create = dynamic_cast<const cCreateHeroMenu*>(menu)) {
@@ -511,8 +515,10 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
                 graphics.Draw(command.image);
             }
         }
+        graphics.SetTransform(1, shift);
         port::DrawScrollbar(graphics, *menu);
         if (above) above(*menu);
+        graphics.SetTransform();
     }
 }
 
@@ -555,7 +561,8 @@ int main(int argc, char** argv) {
     SDL_SetRenderVSync(renderer, 1);
     SDL_SetRenderLogicalPresentation(renderer, kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_Texture* page =
-        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, kWidth, kHeight);
+        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
+                          static_cast<int>(port::wide::kWidth), kHeight);  // larga quanto il 16:9
 
     int result = 0;
     {
@@ -578,6 +585,7 @@ int main(int argc, char** argv) {
             std::string stored_hero;  // l'ultimo eroe usato, in UTF-8, sulla sua riga
             // Le opzioni del porting (menu F1), nello stesso file.
             bool fullscreen = false, vsync = true, intro_movies = true, wide = false;
+            port::KeyBindings bindings;
             if (shot.empty()) {
                 std::ifstream in(settings);
                 cOptionsManager& options = data->game.options;
@@ -597,6 +605,9 @@ int main(int argc, char** argv) {
                     if (key == "vsync") vsync = value != 0;
                     if (key == "movies") intro_movies = value != 0;
                     if (key == "wide") wide = value != 0;
+                    for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
+                        if (key == port::kBindings[i].setting) bindings.Assign(i, static_cast<SDL_Keycode>(value));
+                    }
                 }
             }
             const auto save_settings = [&] {
@@ -609,6 +620,9 @@ int main(int argc, char** argv) {
                     << data->game.tutorials << "\nrumble " << options.rumble << "\nautosave " << options.autosave << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
                     << wide << "\n";
+                for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
+                    out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
+                }
                 if (!data->game.last_hero.empty()) out << "hero " << Utf8(data->game.last_hero) << "\n";
             };
             const auto apply_fullscreen = [&] {
@@ -616,7 +630,14 @@ int main(int argc, char** argv) {
                 else if (fullscreen) SDL_HideCursor();
                 else SDL_ShowCursor();
             };
+            // La finestra prende la forma del formato scelto; le schermate 4:3 vi stanno al centro.
+            const auto apply_wide = [&] {
+                if (!shot.empty() || fullscreen || (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED)) return;
+                SDL_SetWindowSize(window, wide ? static_cast<int>(port::wide::kWidth) : kWidth, kHeight);
+            };
+            if (wide) apply_wide();
             if (fullscreen) apply_fullscreen();
+            int page_width = kWidth;  // la parte della pagina usata dall'ultimo fotogramma
             SDL_SetRenderVSync(renderer, vsync ? 1 : 0);
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
             for (const SaveHero& hero : data->game.heroes) {  // se non c'è più, resta il primo
@@ -1242,6 +1263,26 @@ int main(int argc, char** argv) {
                         }};
                 };
                 auto quit_asked = std::make_shared<Uint64>(0);
+                std::vector<port::OverlayRow> controls{yes_no("Vibrazione", options.rumble)};
+                for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
+                    controls.push_back({port::kBindings[i].label, [&bindings, i] { return bindings.Name(i); },
+                                        [&overlay, &bindings, &save_settings, i](int step) {
+                                            if (step != 0 || port::KeyBindings::Fixed(i)) return;
+                                            overlay.Capture(port::kBindings[i].label,
+                                                            [&bindings, &save_settings, i](SDL_Keycode key) {
+                                                                bindings.Assign(i, key);
+                                                                save_settings();
+                                                            });
+                                        },
+                                        true});
+                }
+                controls.push_back({"Ripristina i tasti predefiniti", [] { return std::string(); },
+                                    [&bindings, &save_settings](int step) {
+                                        if (step != 0) return;
+                                        bindings.Reset();
+                                        save_settings();
+                                    },
+                                    true});
                 overlay.SetTabs({
                     {"Generale",
                      {yes_no("Filmati all'avvio", intro_movies),
@@ -1260,16 +1301,18 @@ int main(int argc, char** argv) {
                       yes_no("Sincronia verticale", vsync,
                              [&vsync, renderer] { SDL_SetRenderVSync(renderer, vsync ? 1 : 0); }),
                       {"Formato",
-                       [&wide] { return std::string(wide ? "16:9 (in arrivo)" : "4:3"); },
-                       [&wide, &save_settings](int) {
+                       [&wide] { return std::string(wide ? "16:9 (battaglie)" : "4:3"); },
+                       [&wide, &save_settings, apply_wide](int) {
                            wide = !wide;
+                           apply_wide();
                            save_settings();
                        },
                        true}}},
                     {"Suono", {volume("Musica", options.music_volume), volume("Effetti", options.sfx_volume)}},
                     {"Gioco",
-                     {yes_no("Mostra i suggerimenti", data->game.tutorials), yes_no("Vibrazione", options.rumble),
+                     {yes_no("Mostra i suggerimenti", data->game.tutorials),
                       yes_no("Salvataggio automatico", options.autosave)}},
+                    {"Controlli", std::move(controls)},
                 });
             }
             const auto handle = [&](const std::string& key) {
@@ -1524,7 +1567,10 @@ int main(int argc, char** argv) {
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
                 // [Ipotesi] sotto le schermate il fondo comune (cStartupBackdropMenu, senza file).
+                const float shift = wide && session.battle ? port::wide::kShift : 0;
+                page_width = kWidth + static_cast<int>(shift);
                 if (session.battle) {
+                    session.battle->SetWide(shift > 0);
                     session.battle->Draw(graphics, dynamic_cast<const cGameMenu*>(stack.Top()));
                 } else if (campaign.active() && stack.Find("MapMenu")) {
                     campaign.DrawMap(graphics);
@@ -1551,10 +1597,11 @@ int main(int argc, char** argv) {
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget,
                        [&](cSageMenu& menu) {
                            if (info && dynamic_cast<cShopMenu*>(&menu)) port::DrawInfo(graphics, menu, data->game);
-                       });
+                       }, shift / 2);
                 // Le fasce dei minigiochi passano sopra ritratti e regole.
                 if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) session.battle->DrawBanners(graphics);
+                graphics.SetTransform(1, shift / 2);
                 if (info && stack.Top() && !dynamic_cast<cShopMenu*>(stack.Top())) {
                     port::DrawInfo(graphics, *stack.Top(), data->game);
                 }
@@ -1570,16 +1617,27 @@ int main(int argc, char** argv) {
                     // 30, lampeggia finché c'è la prima spiegazione.
                     if (tutorial.current() == "Quest_T1") {
                         const float beat = 0.5f + 0.5f * std::sin(static_cast<float>(SDL_GetTicks()) / 200.0f);
+                        graphics.SetTransform(1, shift);
                         graphics.Sheet("Assets/Graphics/InteractiveTutorial.png", {0, 437, 300, 75}, {667, 18, 364, 82},
                                        false, beat);
                     }
-                    if (bubble) DrawBubble(graphics, *bubble);
+                    if (bubble) {
+                        // Il fumetto si sposta quanto il punto che indica.
+                        const float x = bubble->target.x + bubble->target.w / 2, y = bubble->target.y + bubble->target.h;
+                        const SDL_FPoint at = shift > 0 ? port::wide::Place(x, y) : SDL_FPoint{x, y};
+                        graphics.SetTransform(1, at.x - x, at.y - y);
+                        DrawBubble(graphics, *bubble);
+                    }
                 }
+                graphics.SetTransform(1, shift / 2);
                 tutorial.Draw(graphics);
                 // Aggiunta del porting: due anelli che girano nell'angolo in basso a destra dicono che si è appena
                 // salvato (versione, misura e posizione scelte dall'utente).
+                graphics.SetTransform(1, shift);
                 if (data->save_icon > 0) graphics.SaveIcon({kWidth - 68, kHeight - 68, 56, 56});
+                graphics.SetTransform(1, shift / 2);
                 overlay.Draw(graphics);
+                graphics.SetTransform();
             };
             stack.Open(std::make_unique<cMainMenu>());
             Track(stack, open);
@@ -1710,7 +1768,8 @@ int main(int argc, char** argv) {
                 draw();
                 SDL_Delay(1600);
                 draw();
-                SDL_Surface* pixels = SDL_RenderReadPixels(renderer, nullptr);
+                const SDL_Rect used{0, 0, page_width, kHeight};
+                SDL_Surface* pixels = SDL_RenderReadPixels(renderer, &used);
                 if (!pixels || !SDL_SavePNG(pixels, shot.c_str())) {
                     SDL_Log("immagine non salvata: %s", SDL_GetError());
                     result = 1;
@@ -1775,7 +1834,7 @@ int main(int argc, char** argv) {
                     last = SDL_GetTicks();
                     continue;
                 }
-                const SDL_FPoint push = HeldDirection(pads);
+                const SDL_FPoint push = HeldDirection(pads, bindings);
                 // Col menu F1 aperto il gioco sta fermo (la musica continua).
                 campaign.Steer(overlay.open() ? 0 : push.x, overlay.open() ? 0 : push.y);
                 const Uint64 now = SDL_GetTicks();
@@ -1787,6 +1846,17 @@ int main(int argc, char** argv) {
                     if (event.type == SDL_EVENT_QUIT) running = false;
                     if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1) {
                         if (!event.key.repeat) handle("f1");
+                        continue;
+                    }
+                    // Il menu F1 sta assegnando un tasto: è questo.
+                    if (event.type == SDL_EVENT_KEY_DOWN && overlay.capturing()) {
+                        if (event.key.key == SDLK_ESCAPE) {
+                            if (!event.key.repeat) handle("f1");  // annulla l'attesa
+                        } else if (!event.key.repeat && !port::KeyBindings::Reserved(event.key.key)) {
+                            overlay.Captured(event.key.key);
+                            // Ancora premuto: non deve valere subito come direzione.
+                            for (int d = 0; d < 4; ++d) was_held[d] = true, repeat_at[d] = SDL_GetTicks() + kRepeat;
+                        }
                         continue;
                     }
                     if (typing && !overlay.open() && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
@@ -1809,7 +1879,12 @@ int main(int argc, char** argv) {
                         continue;
                     }
                     if (event.type == SDL_EVENT_KEY_DOWN) {
-                        const std::string key = KeyName(event.key.key);
+                        std::string key = bindings.Action(event.key.key);
+                        // Le rune si scelgono solo col quadrato, dove la croce non fa nulla: lì vale anche il tasto della croce.
+                        if (event.key.key == bindings.Key(4) && !overlay.open() &&
+                            dynamic_cast<cSelectRuneMenu*>(stack.Top())) {
+                            key = "x";
+                        }
                         // Le direzioni le ripete il programma, col passo del gioco.
                         const bool direction = key == "up" || key == "down" || key == "left" || key == "right";
                         if (!direction || !event.key.repeat) pressed(key);
@@ -1833,7 +1908,7 @@ int main(int argc, char** argv) {
                     static const SDL_GamepadButton kCross[4] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
                                                                 SDL_GAMEPAD_BUTTON_DPAD_LEFT,
                                                                 SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
-                    bool held = (!typing || overlay.open()) && keys[kArrows[d]];
+                    bool held = (!typing || overlay.open()) && (keys[kArrows[d]] || bindings.Held(static_cast<std::size_t>(d), keys));
                     for (SDL_Gamepad* pad : pads) {
                         // La leva vale oltre un quarto della corsa, come nel gioco.
                         const int axis = SDL_GetGamepadAxis(pad, d < 2 ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_LEFTX);
@@ -1851,7 +1926,9 @@ int main(int argc, char** argv) {
                 SDL_SetRenderTarget(renderer, nullptr);
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
-                SDL_RenderTexture(renderer, page, nullptr, nullptr);
+                SDL_SetRenderLogicalPresentation(renderer, page_width, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+                const SDL_FRect used{0, 0, static_cast<float>(page_width), kHeight};
+                SDL_RenderTexture(renderer, page, &used, nullptr);
                 SDL_RenderPresent(renderer);
                 if (!vsync) SDL_Delay(4);  // senza sincronia il ciclo non deve girare a vuoto
             }
