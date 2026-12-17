@@ -60,6 +60,7 @@ inline std::string Tr(const std::string& key) {
         {"Press again to quit",
          {"Appuyez encore pour quitter", "Zum Beenden nochmal drücken", "Premi ancora per uscire",
           "Pulsa otra vez para salir"}},
+        {"Ready", {"Prêt !", "Bereit!", "Pronto!", "¡Listo!"}},
         {"Full screen", {"Plein écran", "Vollbild", "Schermo intero", "Pantalla completa"}},
         {"Vertical sync", {"Synchro verticale", "Vertikale Synchr.", "Sincronia verticale", "Sincronización vertical"}},
         {"Aspect ratio", {"Format", "Bildformat", "Formato", "Formato"}},

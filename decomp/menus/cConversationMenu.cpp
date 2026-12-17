@@ -58,13 +58,33 @@ void cSmallMessageMenu::OnCommand(int id) {
 
 void cHeadToHeadMenu::OnOpen() {
     const int heroes = static_cast<int>(Game().heroes.size());
-    hero_[1] = heroes > 1 ? 1 : -1;
+    if (!chosen_) hero_[1] = heroes > 1 ? 1 : heroes - 1;  // porting: con un eroe solo lo usano entrambi
     SetText("str_help", Game().Text("[MP_HELP_H2H]"));
-    std::vector<std::string> limits;
-    for (int i = 0; i < 5; ++i) limits.push_back("[TIMELIMIT" + std::to_string(i) + "]");
-    SetItems("drop_timelimit", limits, Game().time_limit);
+    FillLimits();
     SetItems("drop_handicap", {"[OFF]", "[ON]"}, handicap_ ? 1 : 0);
     Refresh();
+}
+
+namespace {
+// Porting, su richiesta dell'utente: ai limiti del gioco (16, 12, 8, 4 secondi) si aggiungono 30, 25 e 20. Questo è
+// il valore di `duel_time_limit` per ogni riga della tendina.
+constexpr int kDuelLimits[8] = {0, 7, 6, 5, 1, 2, 3, 4};
+}  // namespace
+
+void cHeadToHeadMenu::FillLimits() {
+    std::vector<std::string> rows;
+    int selected = 0;
+    for (int row = 0; row < 8; ++row) {
+        const int limit = kDuelLimits[row];
+        std::string text = Game().Text("[TIMELIMIT" + std::to_string(limit < 5 ? limit : 1) + "]");
+        // Le righe nuove hanno la scritta di quella da 16 secondi con l'altro numero.
+        if (const std::size_t at = text.find("16"); limit >= 5 && at != std::string::npos) {
+            text.replace(at, 2, std::to_string(20 + 5 * (limit - 5)));
+        }
+        rows.push_back(text);
+        if (limit == Game().duel_time_limit) selected = row;
+    }
+    SetItems("drop_timelimit", rows, selected);
 }
 
 void cHeadToHeadMenu::Refresh() {
@@ -83,18 +103,16 @@ void cHeadToHeadMenu::Refresh() {
 
 void cHeadToHeadMenu::NextHero(int player, int direction) {
     const int heroes = static_cast<int>(Game().heroes.size());
-    if (player < 0 || player > 1 || heroes < 2 || hero_[player] < 0) return;
-    // I due giocatori non possono usare lo stesso eroe.
-    do {
-        hero_[player] = (hero_[player] + direction + heroes) % heroes;
-    } while (hero_[player] == hero_[1 - player]);
+    if (player < 0 || player > 1 || hero_[player] < 0) return;
+    // Aggiunta del porting, su richiesta dell'utente: nell'originale i due eroi devono essere diversi.
+    hero_[player] = (hero_[player] + direction + heroes) % heroes;
     Refresh();
 }
 
 void cHeadToHeadMenu::OnSelect(int, int index) {
     if (const Widget* drop = Layout().Find("drop_handicap")) handicap_ = drop->selection == 1;
     if (const Widget* drop = Layout().Find("drop_timelimit")) {
-        if (drop->selection == index) Game().time_limit = std::clamp(index, 0, 4);
+        if (drop->selection == index) Game().duel_time_limit = kDuelLimits[std::clamp(index, 0, 7)];
     }
 }
 

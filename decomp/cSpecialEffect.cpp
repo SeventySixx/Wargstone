@@ -119,6 +119,15 @@ const cSpecialEffect* cSpecialEffectManager::Find(const std::string& name) const
     return nullptr;
 }
 
+void cSpecialEffectManager::Variant(const std::string& name, const std::string& as, int source_x) {
+    const cSpecialEffect* found = Find(name);
+    if (!found) return;
+    cSpecialEffect copy = *found;
+    copy.name = as;
+    copy.initial[kSourceX].value = source_x;
+    effects_.push_back(std::move(copy));
+}
+
 int cSpecialEffectManager::Start(const std::string& name, int x, int y, int now) {
     const cSpecialEffect* effect = Find(name);
     if (!effect) return -1;

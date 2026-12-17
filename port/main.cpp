@@ -243,6 +243,7 @@ struct Data {
 struct Session {
     std::unique_ptr<port::Battle> battle;
     int hero = 0, rival = 0;  // rival: il secondo eroe nella sfida a due
+    bool handicap = false;    // sfida a due
     bool menu_done = false;  // cGameMenu si è chiusa a battaglia finita
     bool reported = false;   // la schermata di fine è stata aperta
     double pause = 0;        // attesa prima della mossa del mostro
@@ -907,7 +908,8 @@ int main(int argc, char** argv) {
             // La battaglia prende il posto delle schermate.
             const auto begin_fight = [&](int index, const std::string& monster, const port::Battle::Opponent& opponent,
                                          const std::string& name, std::function<void(bool)> done,
-                                         const std::string& title = "[BATTLE]", const SaveHero* handicap = nullptr) {
+                                         const std::string& title = "[BATTLE]", const SaveHero* handicap = nullptr,
+                                         int first = -1) {
                 if (index < 0 || index >= static_cast<int>(data->game.heroes.size())) return;
                 const SaveHero& hero = data->game.heroes[static_cast<std::size_t>(index)];
                 close_all();
@@ -916,7 +918,7 @@ int main(int argc, char** argv) {
                 session.done = std::move(done);
                 const std::optional<port::Battle::Lesson> lesson = std::exchange(next_lesson, std::nullopt);
                 session.battle = port::Battle::Create(data_folder, data->game, hero, monster, opponent, name, seed++,
-                                                      handicap, lesson ? &*lesson : nullptr);
+                                                      handicap, lesson ? &*lesson : nullptr, first);
                 if (!session.battle) {
                     SDL_Log("battaglia non preparata: %s", monster.c_str());
                     open_single();
@@ -1270,9 +1272,15 @@ int main(int argc, char** argv) {
                                         return rival;
                                     },
                                     Utf8(other.name), {}, "[MPBATTLE]",
-                                    request.scale ? &other : nullptr);  // scale = handicap
+                                    request.scale ? &other : nullptr,  // scale = handicap
+                                    // Porting, su richiesta dell'utente: nella sfida comincia uno a caso.
+                                    static_cast<int>(name_random() % 2));
                         if (session.battle) {
                             session.rival = second;
+                            session.handicap = request.scale;
+                            // Porting: la sfida ha il suo limite di tempo, con tre scelte in più.
+                            static constexpr int kDuelSeconds[8] = {0, 16, 12, 8, 4, 20, 25, 30};
+                            session.battle->SetTurnSeconds(kDuelSeconds[std::clamp(data->game.duel_time_limit, 0, 7)]);
                             session.battle->SetDuel(other, data->game.Text("[PROF_" + other.profession + "_NAME]"));
                         }
                     } else if (request.kind == Kind::InstantBattle) {
@@ -1288,7 +1296,17 @@ int main(int argc, char** argv) {
                     }
                 }
                 // Senza altre schermate: dopo la battaglia al giocatore singolo, altrimenti al menu principale.
-                if (!stack.Top() && !session.battle) {
+                if (session.reported && session.battle && session.battle->Duel() &&
+                    (!stack.Top() || dynamic_cast<cMainMenu*>(stack.Top()))) {
+                    // Porting, su richiesta dell'utente: finita la sfida (anche passando dai record) si torna alla scelta
+                    // degli eroi, con quelli appena usati.
+                    auto again = std::make_unique<cHeadToHeadMenu>(session.hero, session.rival, session.handicap);
+                    if (stack.Top()) stack.Close(stack.Top()->Name());
+                    session = {};
+                    open.clear();
+                    stack.Open(std::move(again));
+                    Track(stack, open);
+                } else if (!stack.Top() && !session.battle) {
                     stack.Open(std::make_unique<cMainMenu>());
                     Track(stack, open);
                 } else if (const auto* level = dynamic_cast<const cLevelUpMenu*>(stack.Top());
@@ -1430,6 +1448,27 @@ int main(int argc, char** argv) {
                     {"Controls", std::move(controls)},
                 });
             }
+            // Aggiunta del porting: il posto nell'elenco è il giocatore (0 il primo pad, 1 il secondo); uno staccato lascia
+            // il posto vuoto, che il prossimo collegato riprende.
+            std::vector<SDL_Gamepad*> pads;
+            const auto add_pad = [&pads](SDL_JoystickID id) {
+                SDL_Gamepad* pad = SDL_OpenGamepad(id);
+                if (!pad || std::ranges::find(pads, pad) != pads.end()) return;
+                if (const auto empty = std::ranges::find(pads, nullptr); empty != pads.end()) *empty = pad;
+                else pads.push_back(pad);
+            };
+            int input_pad = -1;          // il pad del tasto in corso; -1 la tastiera
+            bool virtual_pads = false;   // prova con --keys: `p1:TASTO` e `p2:TASTO`
+            bool ready[2] = {};          // sfida a due: chi ha già premuto «Inizia battaglia»
+            std::string start_text[2];   // la scritta del suo pulsante, mentre mostra «Pronto!»
+            const auto two_pads = [&] {
+                return virtual_pads || pads.size() - static_cast<std::size_t>(std::ranges::count(pads, nullptr)) >= 2;
+            };
+            // Nella sfida con due pad il tabellone risponde solo a chi è di turno; la pausa a entrambi.
+            const auto allowed = [&](int pad, const std::string& key) {
+                return pad < 0 || key == "start" || !two_pads() || !session.battle || !session.battle->Duel() ||
+                       !dynamic_cast<cGameMenu*>(stack.Top()) || pad == session.battle->Current();
+            };
             const auto handle = [&](const std::string& key) {
                 if (key == "f1") {
                     overlay.Toggle();
@@ -1446,7 +1485,7 @@ int main(int argc, char** argv) {
                     }
                     return;
                 }
-                if (key.empty()) return;
+                if (key.empty() || !allowed(input_pad, key)) return;
                 if (typing) {
                     edit_key(key);
                     return;
@@ -1481,13 +1520,35 @@ int main(int argc, char** argv) {
                     info = true;
                     return;
                 }
-                // Sfida a due con un pad solo: croce avvia, triangolo annulla, come dicono le icone ([Ipotesi]).
-                if (dynamic_cast<cHeadToHeadMenu*>(stack.Top()) && drop.widget.empty() && (key == "a" || key == "b")) {
-                    audio.Play("snd_buttdown");
-                    stack.Run([&key](cSageMenu& menu) { menu.OnCommand(key == "a" ? 0 : 999); });
-                    Track(stack, open);
-                    serve();
-                    return;
+                // Sfida a due. Con due pad ognuno cambia il proprio eroe (L1/R1 o croce) e la battaglia parte quando hanno
+                // premuto ✕ entrambi ([Letto] 0x0011dc88). Con un pad solo o la tastiera ([Ipotesi] del porting): L1/R1 il
+                // primo eroe, sinistra e destra il secondo, ✕ avvia.
+                if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top()); head && drop.widget.empty()) {
+                    const bool split = two_pads() && input_pad >= 0;
+                    if (split && input_pad > 1) return;
+                    const bool sideways = key == "left" || key == "right";
+                    if (sideways || key == "left_bumper" || key == "right_bumper") {
+                        const int player = split ? input_pad : sideways ? 1 : 0;
+                        const int before = head->Hero(player);
+                        head->NextHero(player, key == "left" || key == "left_bumper" ? -1 : 1);
+                        if (head->Hero(player) != before) {
+                            ready[player] = false;
+                            audio.Play("snd_buttup");
+                        }
+                        return;
+                    }
+                    if (key == "a" || key == "b") {
+                        audio.Play("snd_buttdown");
+                        if (key == "a" && split) {
+                            ready[input_pad] = !ready[input_pad];
+                            if (!ready[0] || !ready[1]) return;
+                        }
+                        ready[0] = ready[1] = false;
+                        stack.Run([&key](cSageMenu& menu) { menu.OnCommand(key == "a" ? 0 : 999); });
+                        Track(stack, open);
+                        serve();
+                        return;
+                    }
                 }
                 // La tendina aperta prende i tasti.
                 if (!drop.widget.empty()) {
@@ -1530,7 +1591,14 @@ int main(int argc, char** argv) {
                     // Run rimanda la liberazione dei menu chiusi: la mossa può finire la battaglia e chiudere `game`.
                     stack.Run([&](cSageMenu&) {
                         const bool aiming = game->mode() == cGameMenu::Mode::Target;
-                        if (!session.battle->Busy() || key == "start") PressInBattle(*game, key);
+                        std::string pressed_key = key;
+                        // Porting: il secondo giocatore della sfida ha i suoi incantesimi a destra, quindi L1 (sinistra)
+                        // mostra quelli dell'avversario e R1 i suoi.
+                        if (session.battle->Duel() && session.battle->Current() == 1) {
+                            if (key == "left_bumper") pressed_key = "right_bumper";
+                            else if (key == "right_bumper") pressed_key = "left_bumper";
+                        }
+                        if (!session.battle->Busy() || key == "start") PressInBattle(*game, pressed_key);
                         // [Letto] 0x00113a28: l'incantesimo chiede di scegliere un bersaglio.
                         if (!aiming && game->mode() == cGameMenu::Mode::Target) audio.Play("snd_extrainput");
                     });
@@ -1727,8 +1795,21 @@ int main(int argc, char** argv) {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
                 duel_shown = dynamic_cast<const cHeadToHeadMenu*>(stack.Top());
-                if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top()); head && head->Hero(1) >= 0) {
-                    // Il secondo giocatore è già dentro: via l'invito a premere croce sul suo pad.
+                if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top())) {
+                    for (int player = 0; player < 2; ++player) {
+                        Widget* button = head->Layout().Find(player == 0 ? "str_startbutt1" : "str_startbutt2");
+                        if (!button) continue;
+                        if (ready[player] && button->text != port::Tr("Ready")) {
+                            start_text[player] = std::exchange(button->text, port::Tr("Ready"));
+                        } else if (!ready[player] && button->text == port::Tr("Ready")) {
+                            button->text = start_text[player];
+                        }
+                    }
+                } else {
+                    ready[0] = ready[1] = false;
+                }
+                if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top()); head) {
+                    // Il secondo giocatore è già dentro (anche senza eroi, dove resta solo l'avviso): via l'invito a premere ✕.
                     for (const char* widget : {"str_plr2login0", "str_plr2login1", "str_plr2login2", "icon_plr2login",
                                                "icon_plr2bg"}) {
                         if (Widget* found = head->Layout().Find(widget)) found->visible = false;
@@ -1913,6 +1994,14 @@ int main(int argc, char** argv) {
                         }
                         continue;
                     }
+                    if (key.rfind("p1:", 0) == 0 || key.rfind("p2:", 0) == 0) {  // il tasto da un pad
+                        virtual_pads = true;
+                        input_pad = key[1] - '1';
+                        handle(key.substr(3));
+                        input_pad = -1;
+                        settle();
+                        continue;
+                    }
                     handle(key);
                     settle();
                 }
@@ -1929,7 +2018,6 @@ int main(int argc, char** argv) {
                 SDL_DestroySurface(pixels);
                 running = false;
             }
-            std::vector<SDL_Gamepad*> pads;
             // All'avvio i filmati, poi il titolo; con --shot solo su richiesta (chiave `splash`).
             port::Movies movies;
             if (shot.empty()) {
@@ -1942,6 +2030,7 @@ int main(int argc, char** argv) {
             static const char* const kDirections[4] = {"up", "down", "left", "right"};
             Uint64 repeat_at[4] = {};
             bool was_held[4] = {};
+            std::vector<std::array<bool, 2>> trigger_held;  // L2 e R2 di ogni pad, al giro precedente
             const auto pressed = [&](const std::string& key) {
                 for (int d = 0; d < 4; ++d) {
                     if (key != kDirections[d]) continue;
@@ -1969,9 +2058,7 @@ int main(int argc, char** argv) {
                     for (SDL_Event event; SDL_PollEvent(&event);) {
                         if (switched(event)) continue;
                         if (event.type == SDL_EVENT_QUIT) running = false;
-                        if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
-                            if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which)) pads.push_back(pad);
-                        }
+                        if (event.type == SDL_EVENT_GAMEPAD_ADDED) add_pad(event.gdevice.which);
                         if ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) ||
                             event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                             movies.Skip();
@@ -2041,16 +2128,33 @@ int main(int argc, char** argv) {
                         const bool direction = key == "up" || key == "down" || key == "left" || key == "right";
                         if (!direction || !event.key.repeat) pressed(key);
                     }
-                    if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
-                        if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which)) pads.push_back(pad);
-                    }
+                    if (event.type == SDL_EVENT_GAMEPAD_ADDED) add_pad(event.gdevice.which);
                     if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
-                        SDL_Gamepad* gone = SDL_GetGamepadFromID(event.gdevice.which);
-                        std::erase(pads, gone);
-                        SDL_CloseGamepad(gone);
+                        if (SDL_Gamepad* gone = SDL_GetGamepadFromID(event.gdevice.which)) {
+                            std::ranges::replace(pads, gone, static_cast<SDL_Gamepad*>(nullptr));
+                            SDL_CloseGamepad(gone);
+                            ready[0] = ready[1] = false;
+                        }
                     }
                     if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                        const auto found = std::ranges::find(pads, SDL_GetGamepadFromID(event.gbutton.which));
+                        input_pad = found == pads.end() ? -1 : static_cast<int>(found - pads.begin());
                         pressed(ButtonName(static_cast<SDL_GamepadButton>(event.gbutton.button)));
+                        input_pad = -1;
+                    }
+                }
+                // I grilletti sono assi: valgono come un tasto quando passano un quarto della corsa.
+                trigger_held.resize(pads.size());
+                for (std::size_t slot = 0; slot < pads.size(); ++slot) {
+                    for (int side = 0; side < 2; ++side) {
+                        const bool down = pads[slot] && SDL_GetGamepadAxis(pads[slot], side ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER
+                                                                                            : SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 8192;
+                        if (down && !trigger_held[slot][static_cast<std::size_t>(side)]) {
+                            input_pad = static_cast<int>(slot);
+                            pressed(side ? "right_trigger" : "left_trigger");
+                            input_pad = -1;
+                        }
+                        trigger_held[slot][static_cast<std::size_t>(side)] = down;
                     }
                 }
                 const bool* keys = SDL_GetKeyboardState(nullptr);
@@ -2061,12 +2165,22 @@ int main(int argc, char** argv) {
                                                                 SDL_GAMEPAD_BUTTON_DPAD_LEFT,
                                                                 SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
                     bool held = (!typing || overlay.open()) && (keys[kArrows[d]] || bindings.Held(static_cast<std::size_t>(d), keys));
-                    for (SDL_Gamepad* pad : pads) {
+                    int holder = -1;
+                    for (std::size_t slot = 0; slot < pads.size(); ++slot) {
+                        SDL_Gamepad* pad = pads[slot];
+                        if (!pad || !allowed(static_cast<int>(slot), kDirections[d])) continue;
                         // La leva vale oltre un quarto della corsa, come nel gioco.
                         const int axis = SDL_GetGamepadAxis(pad, d < 2 ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_LEFTX);
-                        held = held || SDL_GetGamepadButton(pad, kCross[d]) || (d % 2 ? axis : -axis) > 8192;
+                        if (!held && (SDL_GetGamepadButton(pad, kCross[d]) || (d % 2 ? axis : -axis) > 8192)) {
+                            held = true;
+                            holder = static_cast<int>(slot);
+                        }
                     }
-                    if (held && (!was_held[d] || SDL_GetTicks() >= repeat_at[d])) pressed(kDirections[d]);
+                    if (held && (!was_held[d] || SDL_GetTicks() >= repeat_at[d])) {
+                        input_pad = holder;
+                        pressed(kDirections[d]);
+                        input_pad = -1;
+                    }
                     was_held[d] = held;
                 }
                 // L'eroe cambia con L1 e R1 senza chiedere di salvare le impostazioni: lo si scrive qui.
