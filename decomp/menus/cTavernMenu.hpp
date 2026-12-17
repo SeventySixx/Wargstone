@@ -10,6 +10,7 @@ namespace wargstone {
 
 class cTavernMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { Refresh(); }  // porting
     static constexpr int kRows = 7;
     cTavernMenu(int hero, std::string place) : cSageMenu("TavernMenu"), hero_(hero), place_(std::move(place)) {}
     void OnOpen() override;                     // 0x001586a0
@@ -29,6 +30,7 @@ private:
 
 class cShopMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { Refresh(); }  // porting
     static constexpr int kRows = 10;
     explicit cShopMenu(int hero) : cSageMenu("ShopMenu"), hero_(hero) {}
     void OnOpen() override;                     // 0x0014a3f0

@@ -25,6 +25,7 @@ struct BattleSummary {
 
 class cVictoryMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     cVictoryMenu(int hero, BattleSummary summary)
         : cSageMenu("VictoryMenu"), hero_(hero), summary_(summary) {}
     void OnOpen() override;           // 0x00159ca0
@@ -37,6 +38,7 @@ private:
 
 class cHiScoreMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     cHiScoreMenu() : cSageMenu("HiScoreMenu") {}
     void OnOpen() override;           // 0x001d5518
     void OnCommand(int id) override;  // 0x001d6368

@@ -56,6 +56,7 @@ private:
 
 class cGameMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { Refresh(); }  // porting
     // Stati di +0x10c: griglia, gemma scelta, incantesimi dell'eroe o del nemico; in più la scelta del bersaglio.
     // Info: il fuoco è su un'altra voce del pannello (stati 4..12 di +0x10c), detta da `part()`.
     enum class Mode { Grid, Gem, Spells, EnemySpells, Target, Info };

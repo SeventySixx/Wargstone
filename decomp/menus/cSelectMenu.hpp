@@ -14,6 +14,7 @@ namespace wargstone {
 // `1` conferma.
 class cSelectMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     struct Row {
         std::string code, label;
         int value = 0;  // difficoltà (incantesimi), livello (cavalcature), tipo (rune)
@@ -64,6 +65,7 @@ private:
 
 class cSelectRuneMenu : public cSelectMenu {
 public:
+    void Retext(const TextLibrary& before) override;  // porting
     explicit cSelectRuneMenu(int hero) : cSelectMenu("SelectRuneMenu", hero, 7) {}
     void OnCommand(int id) override;  // 2: «Scegli Runa» (quadrato)
 

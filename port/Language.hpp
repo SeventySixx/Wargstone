@@ -1,0 +1,102 @@
+// Aggiunta del porting: la lingua scelta. I dati del disco ne hanno cinque, ognuna nella sua cartella; i pochi testi del
+// porting (menu F1) sono qui, con la chiave in inglese.
+#pragma once
+
+#include <SDL3/SDL.h>
+
+#include <array>
+#include <map>
+#include <string>
+
+namespace wargstone::port {
+
+struct LanguageInfo {
+    const char* folder;  // la cartella in `pak/` e `png/`
+    const char* code;    // ISO 639-1, come la dà il sistema
+    const char* name;    // nella lingua stessa
+};
+
+inline constexpr std::array<LanguageInfo, 5> kLanguages{{{"English", "en", "English"},
+                                                         {"French", "fr", "Français"},
+                                                         {"German", "de", "Deutsch"},
+                                                         {"Italian", "it", "Italiano"},
+                                                         {"Spanish", "es", "Español"}}};
+
+inline std::size_t& Language() {
+    static std::size_t current = 0;
+    return current;
+}
+inline std::string LanguageFolder() { return kLanguages[Language()].folder; }
+
+// La lingua del sistema operativo fra le cinque; altrimenti l'inglese.
+inline std::size_t SystemLanguage() {
+    std::size_t found = 0;
+    int count = 0;
+    if (SDL_Locale** locales = SDL_GetPreferredLocales(&count)) {
+        bool matched = false;
+        for (int i = 0; i < count && !matched; ++i) {
+            for (std::size_t n = 0; n < kLanguages.size(); ++n) {
+                if (std::string(locales[i]->language) == kLanguages[n].code) found = n, matched = true;
+            }
+        }
+        SDL_free(locales);
+    }
+    return found;
+}
+
+// Il testo del porting nella lingua scelta; `key` è quello inglese.
+inline std::string Tr(const std::string& key) {
+    // francese, tedesco, italiano, spagnolo
+    static const std::map<std::string, std::array<const char*, 4>> kTexts{
+        {"Options", {"Options", "Optionen", "Opzioni", "Opciones"}},
+        {"General", {"Général", "Allgemein", "Generale", "General"}},
+        {"Video", {"Vidéo", "Grafik", "Video", "Vídeo"}},
+        {"Sound", {"Son", "Ton", "Suono", "Sonido"}},
+        {"Game", {"Jeu", "Spiel", "Gioco", "Juego"}},
+        {"Controls", {"Commandes", "Steuerung", "Controlli", "Controles"}},
+        {"Language", {"Langue", "Sprache", "Lingua", "Idioma"}},
+        {"Intro movies", {"Vidéos d'introduction", "Intro-Filme", "Filmati all'avvio", "Vídeos de introducción"}},
+        {"Quit game", {"Quitter le jeu", "Spiel beenden", "Esci dal gioco", "Salir del juego"}},
+        {"Press again to quit",
+         {"Appuyez encore pour quitter", "Zum Beenden nochmal drücken", "Premi ancora per uscire",
+          "Pulsa otra vez para salir"}},
+        {"Full screen", {"Plein écran", "Vollbild", "Schermo intero", "Pantalla completa"}},
+        {"Vertical sync", {"Synchro verticale", "Vertikale Synchr.", "Sincronia verticale", "Sincronización vertical"}},
+        {"Aspect ratio", {"Format", "Bildformat", "Formato", "Formato"}},
+        {"Music", {"Musique", "Musik", "Musica", "Música"}},
+        {"Effects", {"Effets", "Effekte", "Effetti", "Efectos"}},
+        {"Muted", {"Muet", "Stumm", "Muto", "Silencio"}},
+        {"Show tips", {"Afficher les conseils", "Tipps anzeigen", "Mostra i suggerimenti", "Mostrar consejos"}},
+        {"Autosave", {"Sauvegarde auto", "Autom. speichern", "Salvataggio automatico", "Guardado automático"}},
+        {"Yes", {"Oui", "Ja", "Sì", "Sí"}},
+        {"No", {"Non", "Nein", "No", "No"}},
+        {"Vibration", {"Vibration", "Vibration", "Vibrazione", "Vibración"}},
+        {"Up", {"Haut", "Oben", "Su", "Arriba"}},
+        {"Down", {"Bas", "Unten", "Giù", "Abajo"}},
+        {"Left", {"Gauche", "Links", "Sinistra", "Izquierda"}},
+        {"Right", {"Droite", "Rechts", "Destra", "Derecha"}},
+        {"Cross", {"Croix", "Kreuz", "Croce", "Cruz"}},
+        {"Triangle (back)", {"Triangle (retour)", "Dreieck (zurück)", "Triangolo (indietro)", "Triángulo (atrás)"}},
+        {"Square", {"Carré", "Quadrat", "Quadrato", "Cuadrado"}},
+        {"Circle (more info)", {"Rond (plus d'infos)", "Kreis (mehr Infos)", "Cerchio (altre info)", "Círculo (más info)"}},
+        {"Start (pause)", {"Start (pause)", "Start (Pause)", "Start (pausa)", "Start (pausa)"}},
+        {"Space", {"Espace", "Leertaste", "Spazio", "Espacio"}},
+        {"Restore default keys",
+         {"Touches par défaut", "Standardtasten", "Ripristina i tasti predefiniti", "Restaurar las teclas"}},
+        {"F1 close      L1/R1 change tab",
+         {"F1 fermer      L1/R1 changer d'onglet", "F1 schließen      L1/R1 Reiter wechseln",
+          "F1 chiude      L1/R1 cambia scheda", "F1 cerrar      L1/R1 cambiar de pestaña"}},
+        {"Press the new key for «%»  (Esc cancels)",
+         {"Appuyez sur la touche pour «%»  (Échap annule)", "Neue Taste für «%» drücken  (Esc bricht ab)",
+          "Premi il nuovo tasto per «%»  (Esc annulla)", "Pulsa la nueva tecla para «%»  (Esc cancela)"}},
+        {"Game data not found: use --data with the folder holding pak/ and png/.",
+         {"Données du jeu introuvables : indiquez avec --data le dossier contenant pak/ et png/.",
+          "Spieldaten nicht gefunden: mit --data den Ordner mit pak/ und png/ angeben.",
+          "Dati di gioco non trovati: indicare con --data la cartella con pak/ e png/.",
+          "No se encuentran los datos: indica con --data la carpeta con pak/ y png/."}},
+    };
+    const auto found = Language() ? kTexts.find(key) : kTexts.end();
+    return found == kTexts.end() ? key : std::string(found->second[Language() - 1]);
+}
+
+}  // namespace wargstone::port

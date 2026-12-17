@@ -12,6 +12,7 @@ namespace wargstone {
 // Il nemico che sbarra la strada: di una missione, di un incontro o di un custode di rune.
 class cMonsterInfoMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     enum class Source { Quest, Encounter, RuneKeeper };
     enum class Choice { Fight, Cancel, Capture, Avoid };
     struct Setup {
@@ -43,6 +44,7 @@ struct RewardRow {
 // La ricompensa di una missione; alla chiusura lo script continua (0x0013faf8).
 class cQuestRewardMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     cQuestRewardMenu(std::string title, std::string text, std::vector<RewardRow> rows, std::function<void()> done)
         : cSageMenu("QuestRewardMenu"), title_(std::move(title)), text_(std::move(text)),
           rows_(std::move(rows)), done_(std::move(done)) {}
@@ -65,6 +67,7 @@ public:
 
 class cSplashMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     explicit cSplashMenu(std::function<void()> done) : cSageMenu("SplashMenu"), done_(std::move(done)) {}
     void OnOpen() override;           // 0x00157b08
     void OnCommand(int id) override;

@@ -14,6 +14,17 @@ void cSageMenu::Enable(const std::string& widget, bool enabled) {
     if (Widget* found = layout_.Find(widget)) found->enabled = enabled;
 }
 
+// Aggiunta del porting: dopo un cambio di lingua. I testi scritti dal programma restano fino alla riapertura.
+void cMenuStack::Retranslate(const TextLibrary& before) {
+    for (const auto& menu : menus_) {
+        for (Widget& widget : menu->layout_.Widgets()) {
+            if (!widget.key.empty() && widget.text == widget.shown) widget.text = widget.shown = game_.Text(widget.key);
+        }
+        menu->Retext(before);
+        menu->HideTwinButtons();
+    }
+}
+
 void cSageMenu::SetText(const std::string& widget, const std::string& text) {
     if (Widget* found = layout_.Find(widget)) found->text = text;
 }
@@ -76,7 +87,9 @@ cSageMenu* cMenuStack::Open(std::unique_ptr<cSageMenu> menu) {
     // Il testo dei file è una chiave della libreria.
     // Uno per uno: più caselle possono avere lo stesso nome (le intestazioni dei record).
     for (Widget& widget : menu->layout_.Widgets()) {
-        if (!widget.text.empty()) widget.text = game_.Text(widget.text);
+        if (widget.text.empty()) continue;
+        widget.key = widget.text;
+        widget.text = widget.shown = game_.Text(widget.key);
     }
     cSageMenu* opened = menu.get();
     menus_.push_back(std::move(menu));

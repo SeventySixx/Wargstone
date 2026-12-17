@@ -10,6 +10,7 @@ namespace wargstone {
 
 class cMapMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { Refresh(); }  // porting
     explicit cMapMenu(int hero) : cSageMenu("MapMenu"), hero_(hero) {}
     void OnOpen() override;           // 0x001335e8, 0x00135928
     void OnCommand(int id) override;  // 0x001337f0
@@ -30,6 +31,7 @@ private:
 
 class cCampaignPopupMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
     struct Entry {
         PlaceAction action = PlaceAction::Inventory;
         bool cancel = false;

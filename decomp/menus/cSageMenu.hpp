@@ -106,6 +106,8 @@ public:
     virtual void OnCommand(int /*id*/) {}          // vf11: pulsante premuto
     virtual void OnSelect(int /*id*/, int /*index*/) {}  // vf18: voce di una tendina
     virtual void OnFocusBack() {}                  // torna in cima alla pila
+    // Porting: la lingua è cambiata; si riscrivono i testi composti (`before`: quelli di prima). Vedi Retext.cpp.
+    virtual void Retext(const TextLibrary& /*before*/) {}
     virtual void OnFocusMoved() {}                 // il pad ha scelto un altro pulsante
     virtual bool HasLayout() const { return true; }  // falso: la schermata non ha un file
 
@@ -136,6 +138,7 @@ public:
     cMenuStack(MenuGame& game, Loader loader) : game_(game), loader_(std::move(loader)) {}
 
     // [Letta] 0x00213950: una schermata già aperta non si apre di nuovo; il fuoco va a `gp_entry`.
+    void Retranslate(const TextLibrary& before);
     cSageMenu* Open(std::unique_ptr<cSageMenu> menu);
     void Close(const std::string& name);  // [Letta] 0x00213c98
     cSageMenu* Top() { return menus_.empty() ? nullptr : menus_.back().get(); }

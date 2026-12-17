@@ -10,6 +10,7 @@ namespace wargstone {
 
 class cCityMenu : public cSageMenu {
 public:
+    void Retext(const TextLibrary&) override { Refresh(); }  // porting
     explicit cCityMenu(int hero) : cSageMenu("CityMenu"), hero_(hero) {}
     void OnOpen() override;           // 0x001058f0
     void OnCommand(int id) override;  // 0x001059c0

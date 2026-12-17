@@ -209,6 +209,16 @@ void Battle::SetDuel(const SaveHero& other, const std::string& class_name) {
     portraits_[1] = Utf8(other.portrait);
 }
 
+void Battle::Retranslate(const TextLibrary& before) {
+    const auto again = [&](std::string& text) {
+        const std::string key = before.KeyOf(text);
+        if (!key.empty()) text = game_.Text(key);
+    };
+    again(title_), again(class_name_), again(second_class_);
+    if (!duel_) again(names_[1]);  // nel duello è il nome di un eroe
+    for (CompanionBanner& banner : companions_) again(banner.name), again(banner.description), again(banner.speech);
+}
+
 SpellInput Battle::InputOf(int slot) const {
     const Spell* spell = spells_.Find(Mover().spells.at(static_cast<std::size_t>(slot)));
     return spell ? spell->input : SpellInput::None;

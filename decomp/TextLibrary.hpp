@@ -26,6 +26,21 @@ public:
     // Aggiunge un testo composto dal programma (nomi e descrizioni degli oggetti forgiati).
     void Add(const std::string& key, const std::string& value) { texts_.emplace(key, value); }
 
+    // I file caricati (serve al porting per cambiare lingua).
+    std::vector<std::string> Files() const {
+        std::vector<std::string> paths;
+        for (const auto& [path, keys] : files_) paths.push_back(path);
+        return paths;
+    }
+
+    // La chiave di un testo già scritto, o una stringa vuota (serve al porting per cambiare lingua).
+    std::string KeyOf(const std::string& value) const {
+        for (const auto& [key, text] : texts_) {
+            if (text == value) return key;
+        }
+        return {};
+    }
+
     std::size_t size() const { return texts_.size(); }
 
 private:
