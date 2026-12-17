@@ -56,6 +56,7 @@ struct PlaceQuest {
 // Stato comune a tutte le schermate.
 struct MenuGame {
     const TextLibrary* texts = nullptr;
+    const cTextMetrics* metrics = nullptr;  // le larghezze dei caratteri, per i testi che scelgono la casella
     std::vector<SaveHero> heroes;
     std::map<std::string, ProfessionData> professions;  // per codice
     const WorldMap* map = nullptr;

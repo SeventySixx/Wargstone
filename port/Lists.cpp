@@ -331,8 +331,17 @@ constexpr Card kShown{60,  60,  285, 140, 30,  44, 33, 68, {0, 85, 103}, {85, 18
                       114, 51,  99,  57,  97,  102, 25, 137, 400,
                       {"font_small", "font_button_yellow", "font_system_gray", "font_system"}};
 constexpr Card kWorn{514, 60,  207, 130, 25,  32, 35, 70, {121, 191, 206}, {70, 15, 17}, {0, 60, 188}, {60, 128, 28},
-                     98,  45,  82,  61,  82,  95,  28, 127, 300,
+                     98,  45,  82,  61,  82,  95,  28, 127, 294,
                      {"font_small", "font_system_yellow", "font_small_gray", "font_small"}};
+
+// [Letto] 0x0014a438: un nome più lungo del suo spazio allarga la scheda, e con lei la descrizione.
+Card Widened(const Graphics& graphics, const MenuGame& game, Card card, const std::string& code, int name_room) {
+    const int name = graphics.Width(card.fonts[1], game.Text("[ITEM_" + code + "_NAME]"));
+    const float extra = static_cast<float>(std::max(name - name_room, 0));
+    card.middle += extra;
+    card.wrap += extra;
+    return card;
+}
 
 void DrawCard(Graphics& graphics, const MenuGame& game, const Card& card, const std::string& title,
               const ShopItem& item, float y, int price_paid) {
@@ -371,16 +380,19 @@ void DrawShopCards(Graphics& graphics, const cShopMenu& shop, const MenuGame& ga
     if (!item) return;
     // [Verificato in gioco] le schede finiscono sopra la riga scelta, senza uscire dall'alto; in vendita i prezzi sono
     // quelli a cui il mercante paga.
+    const Card shown = Widened(graphics, game, kShown, code, 320);
     const std::size_t lines =
-        graphics.Wrap(kShown.fonts[3], game.Text("[ITEM_" + code + "_POWER]"), static_cast<int>(kShown.wrap)).size();
+        graphics.Wrap(shown.fonts[3], game.Text("[ITEM_" + code + "_POWER]"), static_cast<int>(shown.wrap)).size();
     const float y = std::max(kShown.y, row_y - (kShown.head + kShown.step * static_cast<float>(lines + 1) + 2));
     const int share = shop.buying() ? 1 : 4;
-    DrawCard(graphics, game, kShown, game.Text(shop.buying() ? "[CURRENTBUY]" : "[CURRENTSELL]"), *item, y,
+    DrawCard(graphics, game, shown, game.Text(shop.buying() ? "[CURRENTBUY]" : "[CURRENTSELL]"), *item, y,
              item->cost / share);
     for (const SaveEntry& owned : game.heroes.at(static_cast<std::size_t>(shop.hero())).inventory) {
         const ShopItem* worn = (owned.value & 0xff) ? FindItem(*game.items, owned.code) : nullptr;
         if (!worn || worn->location != item->location) continue;
-        DrawCard(graphics, game, kWorn, game.Text("[CURRENTLOC" + std::to_string(item->location) + "]"), *worn, y,
+        Card beside = Widened(graphics, game, kWorn, worn->code, 233);
+        beside.x += shown.middle - kShown.middle;  // accanto a quella indicata, che può essersi allargata
+        DrawCard(graphics, game, beside, game.Text("[CURRENTLOC" + std::to_string(item->location) + "]"), *worn, y,
                  worn->cost / share);
         break;
     }

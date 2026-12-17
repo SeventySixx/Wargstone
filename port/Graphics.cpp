@@ -494,6 +494,8 @@ void Graphics::Draw(const DrawImage& command) {
         DrawMist(target);
         return;
     }
+    // Le ultime due righe di `bmp_cityfull` sono quasi trasparenti: nel gioco sotto c'è il nero, non la mappa.
+    if (tag == "img_city_bg" && command.height >= 768) Fill(target, {0, 0, 0, 255});
     const auto image = images_.find(tag);
     if (image == images_.end()) {
         if (tag != "img_blank" && !(user_draw_ && user_draw_(tag, target))) Missing(tag);

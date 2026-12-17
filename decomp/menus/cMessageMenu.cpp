@@ -8,8 +8,12 @@ cMessageMenu::cMessageMenu(std::string title, std::string text, std::function<vo
 void cMessageMenu::OnOpen() {
     if (Name() == "QuestMessageMenu") Stack().Sound("snd_questmessage");  // [Letto] cQuestMessageMenu::vf19
     SetText("str_heading", Game().Text(title_));
-    SetText("str_message", Game().Text(text_));
-    SetText("str_message2", "");  // [Ipotesi] il secondo testo del file serve solo a nomi di file
+    // [Letto] 0x00138c20: in `str_message` (carattere grande) il testo largo fino a 1300 punti (0x00297fe8), oltre in
+    // `str_message2` (piccolo). [Verificato in gioco] sull'avviso della Cittadella.
+    const std::string text = Game().Text(text_);
+    const bool small = Game().metrics && Layout().Find("str_message2") && Game().metrics->Width("font_button", text) > 1300;
+    SetText("str_message", small ? "" : text);
+    SetText("str_message2", small ? text : "");
 }
 
 void cMessageMenu::OnCommand(int /*id*/) {

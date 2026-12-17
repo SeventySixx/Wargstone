@@ -868,6 +868,7 @@ int main(int argc, char** argv) {
             };
             load_names();
             std::mt19937 name_random(shot.empty() ? static_cast<unsigned>(SDL_GetPerformanceCounter()) : 1u);
+            data->game.metrics = &graphics;
             data->game.random_name = [&](bool female) { return names[female ? 1 : 0].Make(name_random); };
             // Il nome dell'eroe nuovo si digita sulla tastiera (nel gioco c'è una tastiera a video).
             bool typing = false;  // si sta scrivendo il nome dell'eroe
