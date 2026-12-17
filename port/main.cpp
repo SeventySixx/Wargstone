@@ -29,6 +29,7 @@
 #include "Movies.hpp"
 #include "Names.hpp"
 #include "Puzzle.hpp"
+#include "SettingsOverlay.hpp"
 #include "menus/cCityMenu.hpp"
 #include "HeroPanel.hpp"
 #include "HeroProgress.hpp"
@@ -575,6 +576,8 @@ int main(int argc, char** argv) {
             // Le impostazioni stanno in un file nostro accanto al salvataggio (il gioco le tiene sulla memory card).
             const std::filesystem::path settings = data_folder / "save/port/settings.txt";
             std::string stored_hero;  // l'ultimo eroe usato, in UTF-8, sulla sua riga
+            // Le opzioni del porting (menu F1), nello stesso file.
+            bool fullscreen = false, vsync = true, intro_movies = true, wide = false;
             if (shot.empty()) {
                 std::ifstream in(settings);
                 cOptionsManager& options = data->game.options;
@@ -590,6 +593,10 @@ int main(int argc, char** argv) {
                     if (key == "tutorials") data->game.tutorials = value != 0;
                     if (key == "rumble") options.rumble = value != 0;
                     if (key == "autosave") options.autosave = value != 0;
+                    if (key == "fullscreen") fullscreen = value != 0;
+                    if (key == "vsync") vsync = value != 0;
+                    if (key == "movies") intro_movies = value != 0;
+                    if (key == "wide") wide = value != 0;
                 }
             }
             const auto save_settings = [&] {
@@ -599,9 +606,18 @@ int main(int argc, char** argv) {
                 std::ofstream out(settings);
                 const cOptionsManager& options = data->game.options;
                 out << "music " << options.music_volume << "\nsfx " << options.sfx_volume << "\ntutorials "
-                    << data->game.tutorials << "\nrumble " << options.rumble << "\nautosave " << options.autosave << "\n";
+                    << data->game.tutorials << "\nrumble " << options.rumble << "\nautosave " << options.autosave << "\n"
+                    << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
+                    << wide << "\n";
                 if (!data->game.last_hero.empty()) out << "hero " << Utf8(data->game.last_hero) << "\n";
             };
+            const auto apply_fullscreen = [&] {
+                if (!SDL_SetWindowFullscreen(window, fullscreen)) SDL_Log("schermo intero: %s", SDL_GetError());
+                else if (fullscreen) SDL_HideCursor();
+                else SDL_ShowCursor();
+            };
+            if (fullscreen) apply_fullscreen();
+            SDL_SetRenderVSync(renderer, vsync ? 1 : 0);
             if (!data->LoadHeroes(save_file)) SDL_Log("nessun salvataggio in %s", save_file.string().c_str());
             for (const SaveHero& hero : data->game.heroes) {  // se non c'è più, resta il primo
                 if (Utf8(hero.name) == stored_hero) data->game.last_hero = hero.name;
@@ -1205,7 +1221,66 @@ int main(int argc, char** argv) {
                 }
             };
             after_screens = [&] { sync_tutorial(); };
+            port::SettingsOverlay overlay;
+            {
+                cOptionsManager& options = data->game.options;
+                const auto yes_no = [&](std::string label, bool& flag, std::function<void()> apply = {}) {
+                    return port::OverlayRow{std::move(label), [&flag] { return std::string(flag ? "Sì" : "No"); },
+                                            [&flag, apply, &save_settings](int) {
+                                                flag = !flag;
+                                                if (apply) apply();
+                                                save_settings();
+                                            }};
+                };
+                const auto volume = [&](std::string label, int& level) {
+                    return port::OverlayRow{
+                        std::move(label),
+                        [&level] { return level ? std::to_string(level) + " / 5" : std::string("Muto"); },
+                        [&level, &save_settings](int step) {
+                            level = std::clamp(level + step, 0, kVolumeLevels - 1);
+                            save_settings();
+                        }};
+                };
+                auto quit_asked = std::make_shared<Uint64>(0);
+                overlay.SetTabs({
+                    {"Generale",
+                     {yes_no("Filmati all'avvio", intro_movies),
+                      {"Esci dal gioco",
+                       [quit_asked] {
+                           return std::string(SDL_GetTicks() < *quit_asked ? "Premi ancora per uscire" : "");
+                       },
+                       [quit_asked, &running](int step) {
+                           if (step != 0) return;
+                           if (SDL_GetTicks() < *quit_asked) running = false;
+                           *quit_asked = SDL_GetTicks() + 3000;
+                       },
+                       true}}},
+                    {"Video",
+                     {yes_no("Schermo intero", fullscreen, apply_fullscreen),
+                      yes_no("Sincronia verticale", vsync,
+                             [&vsync, renderer] { SDL_SetRenderVSync(renderer, vsync ? 1 : 0); }),
+                      {"Formato",
+                       [&wide] { return std::string(wide ? "16:9 (in arrivo)" : "4:3"); },
+                       [&wide, &save_settings](int) {
+                           wide = !wide;
+                           save_settings();
+                       },
+                       true}}},
+                    {"Suono", {volume("Musica", options.music_volume), volume("Effetti", options.sfx_volume)}},
+                    {"Gioco",
+                     {yes_no("Mostra i suggerimenti", data->game.tutorials), yes_no("Vibrazione", options.rumble),
+                      yes_no("Salvataggio automatico", options.autosave)}},
+                });
+            }
             const auto handle = [&](const std::string& key) {
+                if (key == "f1") {
+                    overlay.Toggle();
+                    return;
+                }
+                if (overlay.open()) {
+                    overlay.Key(key);
+                    return;
+                }
                 if (dynamic_cast<cSplashMenu*>(stack.Top())) {
                     if (key == "a") {
                         audio.Play("snd_buttdown");
@@ -1504,6 +1579,7 @@ int main(int argc, char** argv) {
                 // Aggiunta del porting: due anelli che girano nell'angolo in basso a destra dicono che si è appena
                 // salvato (versione, misura e posizione scelte dall'utente).
                 if (data->save_icon > 0) graphics.SaveIcon({kWidth - 68, kHeight - 68, 56, 56});
+                overlay.Draw(graphics);
             };
             stack.Open(std::make_unique<cMainMenu>());
             Track(stack, open);
@@ -1647,7 +1723,7 @@ int main(int argc, char** argv) {
             port::Movies movies;
             if (shot.empty()) {
                 open_splash();
-                movies.Start(data_folder);
+                if (intro_movies) movies.Start(data_folder);
             }
             Uint64 last = SDL_GetTicks();
             // [Letto] 0x001ea280: una direzione tenuta (croce o leva) si ripete ogni 300 ms.
@@ -1665,16 +1741,15 @@ int main(int argc, char** argv) {
             };
             // Aggiunta del porting: Alt+Invio passa dalla finestra allo schermo intero (quello del desktop, con le fasce
             // nere) e ritorno. Il tasto non arriva al gioco.
-            const auto switched = [window](const SDL_Event& event) {
+            const auto switched = [&](const SDL_Event& event) {
                 if (event.type != SDL_EVENT_KEY_DOWN || !(event.key.mod & SDL_KMOD_ALT) ||
                     (event.key.key != SDLK_RETURN && event.key.key != SDLK_KP_ENTER)) {
                     return false;
                 }
                 if (!event.key.repeat) {
-                    const bool full = !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
-                    if (!SDL_SetWindowFullscreen(window, full)) SDL_Log("schermo intero: %s", SDL_GetError());
-                    else if (full) SDL_HideCursor();
-                    else SDL_ShowCursor();
+                    fullscreen = !fullscreen;
+                    apply_fullscreen();
+                    save_settings();
                 }
                 return true;
             };
@@ -1701,15 +1776,20 @@ int main(int argc, char** argv) {
                     continue;
                 }
                 const SDL_FPoint push = HeldDirection(pads);
-                campaign.Steer(push.x, push.y);
+                // Col menu F1 aperto il gioco sta fermo (la musica continua).
+                campaign.Steer(overlay.open() ? 0 : push.x, overlay.open() ? 0 : push.y);
                 const Uint64 now = SDL_GetTicks();
-                update(static_cast<double>(std::min<Uint64>(now - last, 50)) / 1000.0);
+                if (!overlay.open()) update(static_cast<double>(std::min<Uint64>(now - last, 50)) / 1000.0);
                 hear(static_cast<double>(now - last) / 1000.0);
                 last = now;
                 for (SDL_Event event; SDL_PollEvent(&event);) {
                     if (switched(event)) continue;
                     if (event.type == SDL_EVENT_QUIT) running = false;
-                    if (typing && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
+                    if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1) {
+                        if (!event.key.repeat) handle("f1");
+                        continue;
+                    }
+                    if (typing && !overlay.open() && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
                         if (event.type == SDL_EVENT_TEXT_INPUT) {
                             // Solo Latin-1, come i caratteri del gioco.
                             const char* text = event.text.text;
@@ -1753,7 +1833,7 @@ int main(int argc, char** argv) {
                     static const SDL_GamepadButton kCross[4] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
                                                                 SDL_GAMEPAD_BUTTON_DPAD_LEFT,
                                                                 SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
-                    bool held = !typing && keys[kArrows[d]];
+                    bool held = (!typing || overlay.open()) && keys[kArrows[d]];
                     for (SDL_Gamepad* pad : pads) {
                         // La leva vale oltre un quarto della corsa, come nel gioco.
                         const int axis = SDL_GetGamepadAxis(pad, d < 2 ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_LEFTX);
@@ -1773,6 +1853,7 @@ int main(int argc, char** argv) {
                 SDL_RenderClear(renderer);
                 SDL_RenderTexture(renderer, page, nullptr, nullptr);
                 SDL_RenderPresent(renderer);
+                if (!vsync) SDL_Delay(4);  // senza sincronia il ciclo non deve girare a vuoto
             }
         }
     }
