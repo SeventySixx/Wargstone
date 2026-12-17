@@ -33,6 +33,10 @@ public:
     void Draw(const DrawImage& image);
     void Draw(const DrawText& text);
 
+    // Da qui in poi i punti (x, y) si disegnano in (x*scale + dx, y*scale + dy); le misure delle grafiche si scalano,
+    // le lettere no. Senza argomenti si torna alle coordinate normali.
+    void SetTransform(float scale = 1, float dx = 0, float dy = 0) { scale_ = scale, dx_ = dx, dy_ = dy; }
+
     // Primitive per le grafiche disegnate dal programma; i ritagli sono in pixel logici.
     void Blit(const std::string& bitmap, SDL_FRect source, const SDL_FRect& target);
     // Un'immagine scelta dal programma, col percorso del gioco (`Assets\\...\\nome.png`), larga 256 punti logici.
@@ -105,6 +109,10 @@ private:
     void DrawMist(const SDL_FRect& target);
     SDL_Texture* save_icon_ = nullptr;
 
+    SDL_FRect Map(const SDL_FRect& area) const {
+        return {area.x * scale_ + dx_, area.y * scale_ + dy_, area.w * scale_, area.h * scale_};
+    }
+    float scale_ = 1, dx_ = 0, dy_ = 0;
     SDL_Renderer* renderer_;
     std::filesystem::path data_;
     std::map<std::filesystem::path, Texture> textures_;
