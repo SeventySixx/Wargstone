@@ -10,12 +10,26 @@ namespace wargstone {
 
 namespace {
 
-// [Letta] tabella a 0x002c01b0: le figure di ogni edificio (la SiegeWorkshop e il Vault ne hanno due).
+// [Letta] tabella a 0x002c01b0 (voci di 0x20 byte: +0x14 quante, +0x18 i nomi): le figure di ogni edificio, che non
+// seguono il suo indice (le Towers e le Statues ne hanno due).
 const std::vector<const char*> kPictures[kBuildings] = {
-    {"icon_bld0"}, {"icon_bld1"}, {"icon_bld2"}, {"icon_bld3"}, {"icon_bld4a", "icon_bld4b"},
-    {"icon_bld5"}, {"icon_bld6"}, {"icon_bld7a", "icon_bld7b"}, {"icon_bld8"}};
+    {"icon_bld0"}, {"icon_bld2"}, {"icon_bld3"}, {"icon_bld1"}, {"icon_bld5"},
+    {"icon_bld6"}, {"icon_bld7a", "icon_bld7b"}, {"icon_bld8"}, {"icon_bld4a", "icon_bld4b"}};
+
+// Curva di Bézier quadratica fra tre valori, sul tempo dell'animazione di costruzione.
+float Bezier(float from, float control, float to, float seconds) {
+    const float t = std::clamp(seconds / BuildEffect::kSeconds, 0.0f, 1.0f);
+    return (1 - t) * (1 - t) * from + 2 * t * (1 - t) * control + t * t * to;
+}
 
 }  // namespace
+
+float BuildEffect::Scale(float seconds) { return Bezier(1, 2, 2.5f, seconds); }
+float BuildEffect::Alpha(float seconds) { return Bezier(255, 80, 0, seconds) / 255; }
+
+const std::vector<const char*>& cCityMenu::Pictures(Building building) {
+    return kPictures[static_cast<int>(building)];
+}
 
 // [Verificato in gioco] dopo un acquisto al Tempio la città si ridisegna con la riga generica (0x001058b0).
 void cCityMenu::ShowGeneralHelp() {
@@ -114,6 +128,7 @@ void cCityMenu::OnCommand(int id) {
         const BuildResult result = Build(Hero(), building, female);
         if (!result.built) return;
         stack.Sound("snd_buy");  // [Letto] cCityMenu::vf11
+        built_ = building;       // [Letto] 0x00105dc4 avvia l'animazione (0x00107118)
         stack.Ask({MenuRequest::Kind::SaveHeroes, hero_});
         Refresh();
         if (building == Building::Statues) {

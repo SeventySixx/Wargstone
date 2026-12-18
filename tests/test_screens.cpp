@@ -181,6 +181,15 @@ void CityScreens(const std::string& folder) {
     CHECK(city.Find("icon_connS1")->visible && city.Find("icon_bld0")->visible);
     stack.Press("butt_build0");
     CHECK(game.heroes[0].gold == 200 && !city.Find("butt_build8")->visible && !city.Find("icon_bld0")->visible);
+    // L'animazione di costruzione si chiede una volta sola; le curve vanno da 1 a 2,5 e da piena a trasparente.
+    auto* builder = dynamic_cast<cCityMenu*>(stack.Top());
+    CHECK(builder && builder->TakeBuilt() == static_cast<Building>(0) && !builder->TakeBuilt());
+    CHECK(BuildEffect::Scale(0) == 1 && BuildEffect::Scale(BuildEffect::kSeconds) == 2.5f);
+    CHECK(BuildEffect::Alpha(0) == 1 && BuildEffect::Alpha(BuildEffect::kSeconds) == 0);
+    // Le figure non seguono l'indice dell'edificio (tabella a 0x002c01b0): la Torre del Mago è la torre alta.
+    CHECK(cCityMenu::Pictures(Building::MageTower).front() == std::string("icon_bld2"));
+    CHECK(cCityMenu::Pictures(Building::Forge).front() == std::string("icon_bld1"));
+    CHECK(cCityMenu::Pictures(Building::Statues).front() == std::string("icon_bld4a"));
     stack.Press("gp_done");
     CHECK(stack.size() == 0);
 

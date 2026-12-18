@@ -762,6 +762,7 @@ int main(int argc, char** argv) {
             cSageMenu* drawing = nullptr;
             port::Campaign* campaign_shown = nullptr;
             double monster_shown = 0;  // secondi da quando è aperta la scheda del mostro
+            std::optional<std::pair<Building, float>> built;  // edificio appena eretto e secondi trascorsi
             std::unique_ptr<port::Puzzle> puzzle;
             const cHeadToHeadMenu* duel_shown = nullptr;  // la scheda mostra gli eroi scelti per la sfida
             graphics.SetUserDraw([&](const std::string& tag, const SDL_FRect& target) {
@@ -827,6 +828,23 @@ int main(int argc, char** argv) {
                     const float offset = 350 * static_cast<float>(std::max(0.0, 1 - monster_shown));
                     graphics.Sheet(portrait, {0, 0, 256, 256}, {-offset, kHeight - 350, 350, 350});
                     graphics.Sheet(portrait, {0, 0, 256, 256}, {kWidth - 350 + offset, kHeight - 350, 350, 350}, true);
+                    return true;
+                }
+                if (tag == "img_citybuildeffect") {
+                    if (!built || !drawing) return true;
+                    const float scale = BuildEffect::Scale(built->second);
+                    graphics.SetFade(BuildEffect::Alpha(built->second));
+                    for (const char* name : cCityMenu::Pictures(built->first)) {
+                        const Widget* figure = drawing->Layout().Find(name);
+                        if (!figure) continue;
+                        const int width = static_cast<int>(figure->width * scale);
+                        const int height = static_cast<int>(figure->height * scale);
+                        graphics.Draw(DrawImage{figure->graphic,
+                                                drawing->Layout().X() + figure->x - (width - figure->width) / 2,
+                                                drawing->Layout().Y() + figure->y - (height - figure->height) / 2,
+                                                width, height});
+                    }
+                    graphics.SetFade();
                     return true;
                 }
                 if (tag == "img_questpic") {
@@ -1688,6 +1706,12 @@ int main(int argc, char** argv) {
                 if (release > 0 && (release -= seconds) <= 0) audio.Play("snd_buttup");
                 monster_shown = stack.Top() && stack.Top()->Name() == "MonsterInfoMenu" ? monster_shown + seconds : 0;
                 if (!session.battle) bubble.reset();
+                if (auto* city = dynamic_cast<cCityMenu*>(stack.Find("CityMenu"))) {
+                    if (built && (built->second += static_cast<float>(seconds)) >= BuildEffect::kSeconds) built.reset();
+                    if (const auto building = city->TakeBuilt()) built.emplace(*building, 0.0f);
+                } else {
+                    built.reset();
+                }
                 data->save_icon = std::max(0.0, data->save_icon - seconds);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) {
                     const std::vector<std::string> calls = session.battle->TakeTutorialCalls();
@@ -1955,6 +1979,14 @@ int main(int argc, char** argv) {
                         for (int i = 0; i < 50; ++i) update(0.02);
                         return;
                     }
+                    if (key.rfind("tap:", 0) == 0) {
+                        // `tap:TASTO:N`: il tasto, poi solo N cinquantesimi (per fotografare un'animazione a metà).
+                        const std::size_t colon = key.find(':', 4);
+                        handle(key.substr(4, colon - 4));
+                        if (colon == std::string::npos) return;
+                        for (int i = std::atoi(key.c_str() + colon + 1); i > 0; --i) update(0.02);
+                        return;
+                    }
                     if (key.rfind("move:", 0) == 0) {
                         // La mossa suggerita, fotografata dopo N cinquantesimi senza aspettare la fine.
                         if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) game->PlayHero();
@@ -1997,6 +2029,13 @@ int main(int argc, char** argv) {
                     if (key.rfind("spawn:", 0) == 0) {  // senza aspettare: l'effetto va fotografato subito
                         campaign.ToggleEncounter(key.substr(6));
                         for (int i = 0; i < 20; ++i) update(0.02);
+                        return;
+                    }
+                    if (key.rfind("gold:", 0) == 0) {
+                        // L'oro dell'eroe corrente; va dato prima di aprire la schermata che lo mostra.
+                        for (SaveHero& hero : data->game.heroes) {
+                            if (hero.name == data->game.last_hero) hero.gold = std::atoi(key.c_str() + 5);
+                        }
                         return;
                     }
                     if (key.rfind("xp:", 0) == 0) {
