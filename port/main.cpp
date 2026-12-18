@@ -837,12 +837,11 @@ int main(int argc, char** argv) {
                     for (const char* name : cCityMenu::Pictures(built->first)) {
                         const Widget* figure = drawing->Layout().Find(name);
                         if (!figure) continue;
-                        const int width = static_cast<int>(figure->width * scale);
-                        const int height = static_cast<int>(figure->height * scale);
-                        graphics.Draw(DrawImage{figure->graphic,
-                                                drawing->Layout().X() + figure->x - (width - figure->width) / 2,
-                                                drawing->Layout().Y() + figure->y - (height - figure->height) / 2,
-                                                width, height});
+                        const SDL_FPoint source = graphics.SourceSize(figure->graphic);
+                        const auto place = BuildEffect::Place(
+                            drawing->Layout().X() + figure->x, drawing->Layout().Y() + figure->y,
+                            static_cast<int>(source.x), static_cast<int>(source.y), scale);
+                        graphics.Draw(DrawImage{figure->graphic, place.x, place.y, place.width, place.height});
                     }
                     graphics.SetFade();
                     return true;

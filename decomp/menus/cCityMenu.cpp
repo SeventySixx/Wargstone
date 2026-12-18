@@ -26,6 +26,11 @@ float Bezier(float from, float control, float to, float seconds) {
 
 float BuildEffect::Scale(float seconds) { return Bezier(1, 2, 2.5f, seconds); }
 float BuildEffect::Alpha(float seconds) { return Bezier(255, 80, 0, seconds) / 255; }
+BuildEffect::Rect BuildEffect::Place(int x, int y, int source_width, int source_height, float scale) {
+    const int width = static_cast<int>(source_width * scale);
+    const int height = static_cast<int>(source_height * scale);
+    return {x - (width - source_width) / 2, y - (height - source_height) / 2, width, height};
+}
 
 const std::vector<const char*>& cCityMenu::Pictures(Building building) {
     return kPictures[static_cast<int>(building)];

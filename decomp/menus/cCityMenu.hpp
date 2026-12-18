@@ -13,10 +13,18 @@ namespace wargstone {
 // L'animazione di costruzione (`img_citybuildeffect`, 0x00107230): le figure dell'edificio, che ormai si vede sullo sfondo,
 // restano sopra ingrandendosi attorno al proprio centro e sfumando. [Letto] 0x00107118: due curve di Bézier quadratiche
 // lunghe 0,8 s, ingrandimento 1 -> 2 -> 2,5 e opacità 255 -> 80 -> 0. [Verificato in gioco] fusione normale.
+// L'ingrandimento vale sul ritaglio della texture (metà circa della figura a schermo), posto nell'angolo del widget:
+// a 1 la copia è piccola e in alto a sinistra, e solo a 2 ha le misure dell'edificio.
 struct BuildEffect {
     static constexpr float kSeconds = 0.8f;
     static float Scale(float seconds);  // 1..2,5
     static float Alpha(float seconds);  // 1..0
+
+    struct Rect {
+        int x, y, width, height;
+    };
+    // [Letto] 0x001073e4: dove cade la copia, dall'angolo del widget e dalle misure del ritaglio.
+    static Rect Place(int x, int y, int source_width, int source_height, float scale);
 };
 
 class cCityMenu : public cSageMenu {
