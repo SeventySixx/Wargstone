@@ -10,3 +10,7 @@ target_link_libraries(wargstone PRIVATE wargstone_decomp SDL3::SDL3)
 target_compile_options(wargstone PRIVATE -Wall -Wextra)
 add_custom_command(TARGET wargstone POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:wargstone>)
+# Il logo del menu F1.
+add_custom_command(TARGET wargstone POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/assets/logo.png
+            $<TARGET_FILE_DIR:wargstone>/logo.png)

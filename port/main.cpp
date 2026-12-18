@@ -1403,6 +1403,10 @@ int main(int argc, char** argv) {
             };
             after_screens = [&] { sync_tutorial(); };
             port::SettingsOverlay overlay;
+            // Il logo sta accanto all'eseguibile (copiato dalla compilazione).
+            if (const char* base = SDL_GetBasePath()) {
+                overlay.SetLogo(std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "logo.png");
+            }
             {
                 cOptionsManager& options = data->game.options;
                 const auto yes_no = [&](std::string label, bool& flag, std::function<void()> apply = {}) {
@@ -1470,6 +1474,9 @@ int main(int argc, char** argv) {
                            *quit_asked = SDL_GetTicks() + 3000;
                        },
                        true}}},
+                    {"Game",
+                     {yes_no("Show tips", data->game.tutorials),
+                      yes_no("Autosave", options.autosave)}},
                     {"Video",
                      {yes_no("Full screen", fullscreen, apply_fullscreen),
                       yes_no("Vertical sync", vsync,
@@ -1483,9 +1490,6 @@ int main(int argc, char** argv) {
                        },
                        true}}},
                     {"Sound", {volume("Music", options.music_volume), volume("Effects", options.sfx_volume)}},
-                    {"Game",
-                     {yes_no("Show tips", data->game.tutorials),
-                      yes_no("Autosave", options.autosave)}},
                     {"Controls", std::move(controls)},
                 });
             }
