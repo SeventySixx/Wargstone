@@ -1,0 +1,2 @@
+// Icona dell'eseguibile e, tramite SDL, della finestra (da images/icona_wargstone.png).
+1 ICON "wargstone.ico"

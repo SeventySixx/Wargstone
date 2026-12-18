@@ -713,6 +713,9 @@ int main(int argc, char** argv) {
                     if (key == "tutorials") data->game.tutorials = value != 0;
                     if (key == "rumble") options.rumble = value != 0;
                     if (key == "autosave") options.autosave = value != 0;
+                    if (key == "difficulty") data->game.difficulty = std::clamp(value, 0, 2);
+                    if (key == "timelimit") data->game.time_limit = std::clamp(value, 0, 4);
+                    if (key == "duellimit") data->game.duel_time_limit = std::clamp(value, 0, 7);
                     if (key == "fullscreen") fullscreen = value != 0;
                     if (key == "vsync") vsync = value != 0;
                     if (key == "movies") intro_movies = value != 0;
@@ -730,6 +733,8 @@ int main(int argc, char** argv) {
                 const cOptionsManager& options = data->game.options;
                 out << "music " << options.music_volume << "\nsfx " << options.sfx_volume << "\ntutorials "
                     << data->game.tutorials << "\nrumble " << options.rumble << "\nautosave " << options.autosave << "\n"
+                    << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
+                    << "\nduellimit " << data->game.duel_time_limit << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
                     << wide << "\n";
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
@@ -1475,7 +1480,17 @@ int main(int argc, char** argv) {
                        },
                        true}}},
                     {"Game",
-                     {yes_no("Show tips", data->game.tutorials),
+                     {{"Difficulty",  // vale dalla battaglia successiva: quella in corso ha già la sua
+                       [&] { return data->game.Text("[AILEVEL" + std::to_string(data->game.difficulty) + "]"); },
+                       [&](int step) {
+                           data->game.difficulty = (data->game.difficulty + (step < 0 ? 2 : 1)) % 3;
+                           // La tendina di «Giocatore singolo», se è aperta, segue.
+                           if (auto* menu = dynamic_cast<cSinglePlayerMenu*>(stack.Find("SinglePlayerMenu"))) {
+                               menu->Retext(data->texts);
+                           }
+                           save_settings();
+                       }},
+                      yes_no("Show tips", data->game.tutorials),
                       yes_no("Autosave", options.autosave)}},
                     {"Video",
                      {yes_no("Full screen", fullscreen, apply_fullscreen),
