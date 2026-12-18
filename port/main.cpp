@@ -693,6 +693,9 @@ int main(int argc, char** argv) {
             std::string stored_hero;  // l'ultimo eroe usato, in UTF-8, sulla sua riga
             // Le opzioni del porting (menu F1), nello stesso file.
             bool fullscreen = false, vsync = true, intro_movies = true, wide = false;
+            // Velocità delle animazioni sul tabellone (battaglie e minigiochi): il timer del turno non cambia.
+            static constexpr double kSpeeds[] = {1, 1.5, 2};
+            int speed = 0;
             port::KeyBindings bindings;
             if (shot.empty()) {
                 std::ifstream in(settings);
@@ -720,6 +723,7 @@ int main(int argc, char** argv) {
                     if (key == "vsync") vsync = value != 0;
                     if (key == "movies") intro_movies = value != 0;
                     if (key == "wide") wide = value != 0;
+                    if (key == "speed") speed = std::clamp(value, 0, 2);
                     for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                         if (key == port::kBindings[i].setting) bindings.Assign(i, static_cast<SDL_Keycode>(value));
                     }
@@ -736,7 +740,7 @@ int main(int argc, char** argv) {
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
-                    << wide << "\n";
+                    << wide << "\nspeed " << speed << "\n";
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
                 }
@@ -1490,6 +1494,15 @@ int main(int argc, char** argv) {
                            }
                            save_settings();
                        }},
+                      {"Animation speed",
+                       [&speed] {
+                           static constexpr const char* kNames[] = {"Normal", "Fast", "Very fast"};
+                           return port::Tr(kNames[speed]);
+                       },
+                       [&speed, &save_settings](int step) {
+                           speed = (speed + (step < 0 ? 2 : 1)) % 3;
+                           save_settings();
+                       }},
                       yes_no("Show tips", data->game.tutorials),
                       yes_no("Autosave", options.autosave)}},
                     {"Video",
@@ -1747,7 +1760,7 @@ int main(int argc, char** argv) {
                     // I giochi senza avversario: animazioni, poi l'eventuale chiusura.
                     if (puzzle) {
                         if (auto* solo = dynamic_cast<cPuzzleMenu*>(stack.Top())) {
-                            puzzle->Update(seconds, *solo);
+                            puzzle->Update(seconds * kSpeeds[speed], *solo);
                             stack.Run([solo](cSageMenu&) { solo->Tick(); });
                         }
                     }
@@ -1767,7 +1780,7 @@ int main(int argc, char** argv) {
                 }
                 auto* game = dynamic_cast<cGameMenu*>(stack.Top());
                 if (!game && !session.menu_done) return;  // pausa
-                session.battle->Update(seconds);
+                session.battle->Update(seconds * kSpeeds[speed]);
                 if (game) game->SetStarting(session.battle->Starting());
                 if (game && session.battle->CountDown(seconds)) {
                     stack.Run([game](cSageMenu&) { game->Button(cGameMenu::Pad::Cancel); });
@@ -1793,7 +1806,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 if (game && !session.battle->Over() && !session.battle->Duel() && session.battle->Current() == 1) {
-                    session.pause -= seconds;
+                    session.pause -= seconds * kSpeeds[speed];
                     if (session.pause <= 0 && game->PrepareEnemy()) {
                         session.pause = 1.0;  // [Letto] 0x001aa1d8: l'anello rosso resta un secondo
                     } else if (session.pause <= 0) {
