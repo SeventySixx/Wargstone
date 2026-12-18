@@ -8,6 +8,9 @@ namespace wargstone {
 
 void cPuzzleMenu::OnOpen() {
     Show("icon_hint", false);  // [Ipotesi] la freccia del suggerimento, che il file mette in un punto fisso
+    // [Verificato] su PS2 i pulsanti riduci e chiudi non si vedono (scatto della forgia).
+    Show("butt_close", false);
+    Show("butt_mini", false);
     Refresh();
 }
 

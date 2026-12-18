@@ -198,11 +198,17 @@ void CityScreens(const std::string& folder) {
     stack.Open(std::make_unique<cShopMenu>(0));
     auto* shop = dynamic_cast<cShopMenu*>(stack.Top());
     CHECK(shop->buying() && shop->Layout().Find("str_title")->text == "[BUYITEMS]");
-    if (!shop->Rows().empty()) {
-        // ✕ chiede conferma per la riga scelta.
-        stack.Press("gp_action");
-        CHECK(stack.Top()->Name() == "YesNoMenu");
-        stack.Press("gp_no");
+    if (shop->Rows().size() > 1) {
+        // La riga 0 è l'intestazione. Senza oro non succede nulla; con l'oro la conferma dipende dal requisito.
+        game.heroes[0].gold = 0;
+        stack.Press("butt_buy1");
+        CHECK(stack.Top() == shop);
+        game.heroes[0].gold = 100000;
+        stack.Press("butt_buy1");
+        const bool allowed = shop->Rows()[1].allowed;
+        CHECK((stack.Top()->Name() == "YesNoMenu") == allowed);
+        if (allowed) stack.Press("gp_no");
+        game.heroes[0].gold = 500;
     }
     stack.Press("gp_mode");
     CHECK(!shop->buying() && shop->Layout().Find("str_noitems")->visible == shop->Rows().empty());
@@ -577,6 +583,10 @@ void Puzzles(const std::string& folder) {
     stack.Open(std::make_unique<cItemGameMenu>(u"x", forge, [&](bool won) { result = won; }));
     auto* screen = dynamic_cast<cItemGameMenu*>(stack.Top());
     CHECK(screen);
+    for (const char* name : {"butt_close", "butt_mini"}) {
+        const auto* button = screen->Layout().Find(name);
+        CHECK(!button || !button->visible);
+    }
     screen->Move(1, 0);
     CHECK(screen->x() == 5 && !screen->selected());
     screen->OnCommand(100);
