@@ -729,7 +729,6 @@ int main(int argc, char** argv) {
                     if (key == "sfx") options.sfx_volume = std::clamp(value, 0, 5);
                     if (key == "tutorials") data->game.tutorials = value != 0;
                     if (key == "rumble") options.rumble = value != 0;
-                    if (key == "autosave") options.autosave = value != 0;
                     if (key == "difficulty") data->game.difficulty = std::clamp(value, 0, 2);
                     if (key == "timelimit") data->game.time_limit = std::clamp(value, 0, 4);
                     if (key == "duellimit") data->game.duel_time_limit = std::clamp(value, 0, 7);
@@ -753,7 +752,7 @@ int main(int argc, char** argv) {
                 std::ofstream out(settings);
                 const cOptionsManager& options = data->game.options;
                 out << "music " << options.music_volume << "\nsfx " << options.sfx_volume << "\ntutorials "
-                    << data->game.tutorials << "\nrumble " << options.rumble << "\nautosave " << options.autosave << "\n"
+                    << data->game.tutorials << "\nrumble " << options.rumble << "\n"
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
@@ -1536,8 +1535,7 @@ int main(int argc, char** argv) {
                            data->game.instant_text = !data->game.instant_text;
                            save_settings();
                        }},
-                      yes_no("Show tips", data->game.tutorials),
-                      yes_no("Autosave", options.autosave)}},
+                      yes_no("Show tutorial", data->game.tutorials)}},
                     {"Video",
                      {yes_no("Full screen", fullscreen, apply_fullscreen),
                       yes_no("Vertical sync", vsync,
