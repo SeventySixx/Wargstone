@@ -199,6 +199,7 @@ private:
     std::vector<const Combatant*> owners_;  // chi porta ciascuno di `items_`
     std::function<void(int, int)> item_shown_;
     std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
+    bool battle_script_ = false;            // gli hook globali di battaglia puntano a questo oggetto
     std::vector<std::string> errors_;
     const SpellTable* spell_table_ = nullptr;
     const TextLibrary* texts_ = nullptr;

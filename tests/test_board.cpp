@@ -438,6 +438,24 @@ int main() {
     CHECK(host.errors().empty());
     CHECK(RunHooks(HookKind::ReceiveGold, 5, 0, caster, victim) == 5 && host.errors().size() == 1);
 
+    // Lo script di battaglia se ne va con il suo ScriptHost: la battaglia dopo non deve richiamarlo.
+    {
+        Combatant owner, other;
+        owner.life = 10, owner.max_life = 50, other.index = 1;
+        {
+            cDice sync(1);
+            ScriptHost lesson(sync);
+            CHECK(lesson.Load("LESSON", "LESSON = {Start = function(idx) ADD_LIFE(idx, 5) end}"));
+            BattleScript script;
+            script.table = "LESSON", script.start_battle = "Start";
+            lesson.SetBattleScript(script);
+            RunHooks(HookKind::StartBattle, 0, 0, owner, other);
+            CHECK(owner.life == 15);
+        }
+        RunHooks(HookKind::StartBattle, 0, 0, owner, other);
+        CHECK(owner.life == 15);
+    }
+
     // Funzioni di battaglia chiamate dagli script.
     cGridManager arena = board;
     arena.set(0, 8, RedSkull);

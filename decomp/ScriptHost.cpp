@@ -657,7 +657,11 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
     for (int i = 0; i < 5; ++i) Register(state_, this, kTutorialUi[i], TutorialUi, i);
 }
 
-ScriptHost::~ScriptHost() { lua_close(state_); }
+ScriptHost::~ScriptHost() {
+    // Gli hook globali dello script di battaglia puntano qui: non devono restare alla battaglia successiva.
+    if (battle_script_) SetBattleScript({});
+    lua_close(state_);
+}
 
 Combatant* ScriptHost::Find(int index) const {
     const auto found = combatants_.find(index);
@@ -754,6 +758,7 @@ bool ScriptHost::CastSpell(const std::string& code, Combatant& caster, Combatant
 }
 
 void ScriptHost::SetBattleScript(const BattleScript& script) {
+    battle_script_ = !script.table.empty();
     if (script.table.empty()) {
         SetBattleScriptHooks({});
         SetGemSource({});

@@ -1,6 +1,6 @@
 // Programma nativo, tappa 1 (docs/PORTING_PLAN.md): finestra 1024x768, pila dei menu, pad e tastiera.
 //
-// Uso: wargstone [--data CARTELLA] [--save FILE] [--saves CARTELLA] [--keys TASTI] [--shot FILE.png]
+// Uso: wargstone [--data CARTELLA] [--save FILE] [--saves CARTELLA] [--keys TASTI|-] [--shot FILE.png]
 // Il programma salva in file suoi nella cartella dell'utente (PcSave, D-014), o in quella di --saves.
 // FILE di --save: il file `BESLES-54995` estratto dalla memory card (tools/ps2_memcard.py), da cui importare la prima
 // volta; è solo letto.
@@ -15,6 +15,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <iterator>
 #include <memory>
 #include <sstream>
@@ -1520,9 +1521,11 @@ int main(int argc, char** argv) {
                 }
                 sync_tutorial();
                 if (tutorial.visible()) {
-                    if (key == "a" && tutorial.modal()) audio.Play("snd_buttdown");
+                    // Il ✕ che chiude un riquadro bloccante non arriva alla schermata sotto.
+                    const bool modal = tutorial.modal();
+                    if (key == "a" && modal) audio.Play("snd_buttdown");
                     if (key == "a") tutorial.Click();
-                    if (tutorial.modal() || (key == "a" && tutorial.visible())) return;
+                    if (modal || tutorial.modal() || (key == "a" && tutorial.visible())) return;
                 }
                 // [Letta] cOppTuteMenu::vf23: il fumetto di una mossa suggerita si chiude usando il tabellone.
                 if (key == "a" && session.battle && dynamic_cast<cGameMenu*>(stack.Top())) bubble.reset();
@@ -1947,17 +1950,17 @@ int main(int argc, char** argv) {
                         update(0.02);
                     }
                 };
-                for (std::string key; std::getline(list, key, ',');) {
+                const auto run_key = [&](const std::string& key) {
                     if (key == "wait") {
                         for (int i = 0; i < 50; ++i) update(0.02);
-                        continue;
+                        return;
                     }
                     if (key.rfind("move:", 0) == 0) {
                         // La mossa suggerita, fotografata dopo N cinquantesimi senza aspettare la fine.
                         if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) game->PlayHero();
                         solve();
                         for (int i = std::atoi(key.c_str() + 5); i > 0; --i) update(0.02);
-                        continue;
+                        return;
                     }
                     if (key.rfind("auto", 0) == 0) {
                         const int times = key.size() > 5 ? std::atoi(key.c_str() + 5) : 1;
@@ -1966,16 +1969,16 @@ int main(int argc, char** argv) {
                             solve();
                             settle();
                         }
-                        continue;
+                        return;
                     }
                     if (key == "tutorials") {
                         hints = true;
-                        continue;
+                        return;
                     }
                     if (key.rfind("tap:", 0) == 0) {  // il tasto senza aspettare: per fotografare il cammino
                         handle(key.substr(4));
                         for (int i = 0; i < 25; ++i) update(0.02);
-                        continue;
+                        return;
                     }
                     if (key.rfind("steer:", 0) == 0) {
                         // `steer:X:Y:S`: la spinta (X, Y) tenuta per S secondi, poi rilasciata.
@@ -1985,43 +1988,43 @@ int main(int argc, char** argv) {
                             for (int i = static_cast<int>(seconds / 0.02f); i > 0; --i) update(0.02);
                             campaign.Steer(0, 0);
                         }
-                        continue;
+                        return;
                     }
                     if (key.rfind("goto:", 0) == 0) {
                         campaign.Teleport(key.substr(5));
-                        continue;
+                        return;
                     }
                     if (key.rfind("spawn:", 0) == 0) {  // senza aspettare: l'effetto va fotografato subito
                         campaign.ToggleEncounter(key.substr(6));
                         for (int i = 0; i < 20; ++i) update(0.02);
-                        continue;
+                        return;
                     }
                     if (key.rfind("xp:", 0) == 0) {
                         campaign.SetExperience(std::atoi(key.c_str() + 3));
-                        continue;
+                        return;
                     }
                     if (key.rfind("intro:", 0) == 0) {  // l'incontro fotografato a metà dello stemma
                         if (campaign.active()) campaign.Meet(key.substr(6), true);
                         for (int i = 0; i < 80; ++i) update(0.02);
-                        continue;
+                        return;
                     }
                     if (key.rfind("meet:", 0) == 0) {
                         if (campaign.active()) campaign.Meet(key.substr(5), true);
                         settle();
-                        continue;
+                        return;
                     }
                     if (key == "splash") {  // la schermata del titolo, dopo i filmati
                         open_splash();
-                        continue;
+                        return;
                     }
                     if (key.rfind("scene:", 0) == 0) {
                         campaign.PlayScene("Assets/CutScenes/" + key.substr(6) + ".xml");
-                        continue;
+                        return;
                     }
                     if (key.rfind("capture:", 0) == 0) {  // la prova di cattura, senza la battaglia che la precede
                         capture_game(0, key.substr(8), [](bool) {});
                         settle();
-                        continue;
+                        return;
                     }
                     if (key == "bolt") {
                         if (session.battle) {
@@ -2029,7 +2032,7 @@ int main(int argc, char** argv) {
                             session.battle->ShowLightning(487, 221, 487, 571);
                             for (int i = 0; i < 8; ++i) update(0.02);
                         }
-                        continue;
+                        return;
                     }
                     if (key.rfind("fx:", 0) == 0) {
                         // L'effetto parte sul tabellone e sul ritratto nemico; la foto arriva dopo tre decimi.
@@ -2038,7 +2041,7 @@ int main(int argc, char** argv) {
                             session.battle->ShowEffect(key.substr(3), 790, 131);
                             for (int i = 0; i < 15; ++i) update(0.02);
                         }
-                        continue;
+                        return;
                     }
                     if (key.rfind("p1:", 0) == 0 || key.rfind("p2:", 0) == 0) {  // il tasto da un pad
                         virtual_pads = true;
@@ -2046,14 +2049,15 @@ int main(int argc, char** argv) {
                         handle(key.substr(3));
                         input_pad = -1;
                         settle();
-                        continue;
+                        return;
                     }
                     handle(key);
                     settle();
-                }
+                };
+                const auto snapshot = [&](int wait_ms) {
                 // Due fotogrammi, per vedere le dissolvenze concluse.
                 draw();
-                SDL_Delay(1600);
+                SDL_Delay(wait_ms);
                 draw();
                 const SDL_Rect used{0, 0, page_width, kHeight};
                 SDL_Surface* pixels = SDL_RenderReadPixels(renderer, &used);
@@ -2062,6 +2066,23 @@ int main(int argc, char** argv) {
                     result = 1;
                 }
                 SDL_DestroySurface(pixels);
+                };
+                if (keys != "-") {
+                    for (std::string key; std::getline(list, key, ',');) run_key(key);
+                    snapshot(1600);
+                } else {
+                    // Per giocare da riga di comando: ogni riga è una lista di tasti; dopo ciascuna si salva la
+                    // schermata e si scrive quale menu è in cima. `quit` chiude.
+                    for (std::string line; std::getline(std::cin, line) && line != "quit";) {
+                        std::istringstream keys_of(line);
+                        for (std::string key; std::getline(keys_of, key, ',');) run_key(key);
+                        snapshot(300);
+                        const cSageMenu* top = stack.Top();
+                        std::printf("top=%s focus=%s battle=%d\n", top ? top->Name().c_str() : "-",
+                                    top ? top->Focus().c_str() : "-", session.battle ? 1 : 0);
+                        std::fflush(stdout);
+                    }
+                }
                 running = false;
             }
             // All'avvio i filmati, poi il titolo; con --shot solo su richiesta (chiave `splash`).
