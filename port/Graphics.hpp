@@ -33,6 +33,11 @@ public:
 
     void Draw(const DrawImage& image);
     void Draw(const DrawText& text);
+    // Le misure del ritaglio di un'immagine di `Assets.xml` (zero se non c'è).
+    SDL_FPoint SourceSize(const std::string& tag) const {
+        const auto image = images_.find(tag);
+        return image == images_.end() ? SDL_FPoint{0, 0} : SDL_FPoint{image->second.source.w, image->second.source.h};
+    }
 
     // Da qui in poi i punti (x, y) si disegnano in (x*scale + dx, y*scale + dy); le misure delle grafiche si scalano,
     // le lettere no. Senza argomenti si torna alle coordinate normali.

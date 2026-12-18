@@ -186,6 +186,11 @@ void CityScreens(const std::string& folder) {
     CHECK(builder && builder->TakeBuilt() == static_cast<Building>(0) && !builder->TakeBuilt());
     CHECK(BuildEffect::Scale(0) == 1 && BuildEffect::Scale(BuildEffect::kSeconds) == 2.5f);
     CHECK(BuildEffect::Alpha(0) == 1 && BuildEffect::Alpha(BuildEffect::kSeconds) == 0);
+    // Misure prese dal gioco: la Forgia (ritaglio 133x89) parte nell'angolo del widget, larga quanto il ritaglio.
+    const auto first = BuildEffect::Place(740, 404, 133, 89, 1);
+    CHECK(first.x == 740 && first.y == 404 && first.width == 133 && first.height == 89);
+    const auto later = BuildEffect::Place(740, 404, 133, 89, BuildEffect::Scale(0.02f));
+    CHECK(later.width == 139 && later.x == 737);
     // Le figure non seguono l'indice dell'edificio (tabella a 0x002c01b0): la Torre del Mago è la torre alta.
     CHECK(cCityMenu::Pictures(Building::MageTower).front() == std::string("icon_bld2"));
     CHECK(cCityMenu::Pictures(Building::Forge).front() == std::string("icon_bld1"));
