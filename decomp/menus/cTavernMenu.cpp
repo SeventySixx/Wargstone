@@ -127,6 +127,9 @@ void cShopMenu::OnCommand(int id) {
         const std::size_t row = static_cast<std::size_t>(first_ + id - 10);
         if (row >= rows_.size() || rows_[row].heading) return;
         const ShopRow chosen = rows_[row];
+        // [Letta] 0x0014b560 (0x0014b6c4, 0x0014b6d0): senza oro o senza requisito non si chiede nemmeno conferma.
+        const int gold = Game().heroes.at(static_cast<std::size_t>(hero_)).gold;
+        if (buying_ && (!chosen.allowed || gold < chosen.price)) return;
         Stack().Open(std::make_unique<cYesNoMenu>(
             "[SHOP]", buying_ ? "[CONFIRM_BUY]" : "[CONFIRM_SELL]", [this, chosen](bool yes) {
                 if (!yes) return;
