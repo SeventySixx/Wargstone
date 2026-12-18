@@ -113,6 +113,10 @@ void cConversationMenu::Update(double seconds) {
     }
     if (More()) blink_ += seconds;
     if (Typed()) return;
+    if (Game().instant_text) {  // porting
+        typed_ = PageLetters();
+        return;
+    }
     constexpr double kLetter = kConversationLetterMs / 1000.0;
     for (clock_ += seconds; clock_ >= kLetter && !Typed(); clock_ -= kLetter) ++typed_;
 }

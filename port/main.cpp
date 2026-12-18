@@ -696,6 +696,10 @@ int main(int argc, char** argv) {
             // Velocità delle animazioni sul tabellone (battaglie e minigiochi): il timer del turno non cambia.
             static constexpr double kSpeeds[] = {1, 1.5, 2};
             int speed = 0;
+            // Suggerimento di mossa: spento, o dopo tanti secondi senza tasti nel proprio turno.
+            static constexpr double kHintAfter[] = {0, 5, 10};
+            int hint = 0;
+            double hint_idle = 0;
             port::KeyBindings bindings;
             if (shot.empty()) {
                 std::ifstream in(settings);
@@ -724,6 +728,8 @@ int main(int argc, char** argv) {
                     if (key == "movies") intro_movies = value != 0;
                     if (key == "wide") wide = value != 0;
                     if (key == "speed") speed = std::clamp(value, 0, 2);
+                    if (key == "hint") hint = std::clamp(value, 0, 2);
+                    if (key == "instanttext") data->game.instant_text = value != 0;
                     for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                         if (key == port::kBindings[i].setting) bindings.Assign(i, static_cast<SDL_Keycode>(value));
                     }
@@ -740,7 +746,8 @@ int main(int argc, char** argv) {
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
-                    << wide << "\nspeed " << speed << "\n";
+                    << wide << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
+                    << data->game.instant_text << "\n";
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
                 }
@@ -1503,6 +1510,21 @@ int main(int argc, char** argv) {
                            speed = (speed + (step < 0 ? 2 : 1)) % 3;
                            save_settings();
                        }},
+                      {"Move hint",
+                       [&hint] {
+                           static constexpr const char* kNames[] = {"No", "After 5 seconds", "After 10 seconds"};
+                           return port::Tr(kNames[hint]);
+                       },
+                       [&hint, &save_settings](int step) {
+                           hint = (hint + (step < 0 ? 2 : 1)) % 3;
+                           save_settings();
+                       }},
+                      {"Dialogue text",
+                       [&] { return port::Tr(data->game.instant_text ? "Instant" : "Letter by letter"); },
+                       [&](int) {
+                           data->game.instant_text = !data->game.instant_text;
+                           save_settings();
+                       }},
                       yes_no("Show tips", data->game.tutorials),
                       yes_no("Autosave", options.autosave)}},
                     {"Video",
@@ -1564,6 +1586,7 @@ int main(int argc, char** argv) {
                     return;
                 }
                 if (key.empty() || !allowed(input_pad, key)) return;
+                hint_idle = 0;
                 if (typing) {
                     edit_key(key);
                     return;
@@ -1781,6 +1804,12 @@ int main(int argc, char** argv) {
                 auto* game = dynamic_cast<cGameMenu*>(stack.Top());
                 if (!game && !session.menu_done) return;  // pausa
                 session.battle->Update(seconds * kSpeeds[speed]);
+                // Non nella sfida a due, né sopra i suggerimenti della lezione.
+                const bool waiting = hint != 0 && game && !bubble && !session.battle->Duel() && !session.battle->Over() &&
+                                     !session.battle->Busy() && !session.battle->Starting() &&
+                                     session.battle->Current() == 0;
+                hint_idle = waiting ? hint_idle + seconds : 0;
+                session.battle->SetHint(waiting && hint_idle >= kHintAfter[hint]);
                 if (game) game->SetStarting(session.battle->Starting());
                 if (game && session.battle->CountDown(seconds)) {
                     stack.Run([game](cSageMenu&) { game->Button(cGameMenu::Pad::Cancel); });

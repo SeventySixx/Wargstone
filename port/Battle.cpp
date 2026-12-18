@@ -838,7 +838,29 @@ void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
     if (wide_) graphics.SetTransform(wide::kScale, wide::kShiftX, wide::kShiftY);
     DrawGems(graphics, shown_.grid, movements_);
     if (menu) DrawCursor(graphics, *menu);
+    if (hint_) DrawHint(graphics);
     graphics.SetTransform();
+}
+
+void Battle::SetHint(bool shown) {
+    if (!shown) hint_.reset();
+    else if (!hint_) {
+        const BestMove move = loop_->Hint();
+        if (move.score > -10000) hint_ = move;
+    }
+}
+
+void Battle::DrawHint(Graphics& graphics) const {
+    const Uint8 alpha = static_cast<Uint8>(200 + 55 * std::sin(clock_ * 6));
+    // Un solo contorno attorno alle due caselle: chiaro fra due scuri, si vede su gemme di ogni colore.
+    const SDL_FRect pair{kGridX + static_cast<float>(hint_->x) * kCell, kGridY + static_cast<float>(hint_->y - 1) * kCell,
+                         hint_->horizontal ? 2 * kCell : kCell, hint_->horizontal ? kCell : 2 * kCell};
+    for (int inset = -2; inset < 8; inset += 2) {
+        const bool light = inset >= 0 && inset < 6;
+        const float by = static_cast<float>(inset);
+        graphics.Frame({pair.x + by, pair.y + by, pair.w - 2 * by, pair.h - 2 * by},
+                       light ? SDL_Color{255, 250, 120, alpha} : SDL_Color{0, 0, 0, alpha});
+    }
 }
 
 void Battle::FollowCursor(const cGameMenu& menu) {

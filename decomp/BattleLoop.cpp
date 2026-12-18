@@ -178,6 +178,17 @@ bool BattleLoop::CanCast(int slot) {
            scripts_.IsCastSpellLegal(spell->code, caster, Other());
 }
 
+BestMove BattleLoop::Hint() {
+    Combatant& active = Active();
+    std::vector<std::vector<std::array<int, 4>>> costs(1);
+    for (const std::string& code : active.spells) {
+        if (const Spell* spell = spells_.Find(code)) costs.back().push_back(spell->cost);
+    }
+    cDice dice(1);  // a parte: alla difficoltà 2 la valutazione non tira, i pesi sì
+    const AiWeights weights = InitAiWeights(costs, 2, dice);
+    return EvaluateBoard(grid_, weights, 2, AiOpponent{Other().is_character}, dice, BonusCurve(Skill(active, 5)));
+}
+
 Action BattleLoop::Suggest() {
     ToScripts();
     Combatant& active = Active();
