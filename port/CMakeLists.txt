@@ -6,6 +6,10 @@ if(NOT SDL3_FOUND)
 endif()
 
 add_executable(wargstone main.cpp Graphics.cpp HeroPanel.cpp Battle.cpp Audio.cpp Lists.cpp Campaign.cpp MapView.cpp Puzzle.cpp Scene.cpp Effects.cpp Tutorial.cpp Movies.cpp SettingsOverlay.cpp PcSave.cpp)
+if(WIN32)
+    enable_language(RC)
+    target_sources(wargstone PRIVATE assets/wargstone.rc)
+endif()
 target_link_libraries(wargstone PRIVATE wargstone_decomp SDL3::SDL3)
 target_compile_options(wargstone PRIVATE -Wall -Wextra)
 add_custom_command(TARGET wargstone POST_BUILD

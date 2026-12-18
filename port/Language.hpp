@@ -67,6 +67,7 @@ inline std::string Tr(const std::string& key) {
         {"Music", {"Musique", "Musik", "Musica", "Música"}},
         {"Effects", {"Effets", "Effekte", "Effetti", "Efectos"}},
         {"Muted", {"Muet", "Stumm", "Muto", "Silencio"}},
+        {"Difficulty", {"Difficulté", "Schwierigkeit", "Difficoltà", "Dificultad"}},
         {"Show tips", {"Afficher les conseils", "Tipps anzeigen", "Mostra i suggerimenti", "Mostrar consejos"}},
         {"Autosave", {"Sauvegarde auto", "Autom. speichern", "Salvataggio automatico", "Guardado automático"}},
         {"Yes", {"Oui", "Ja", "Sì", "Sí"}},
