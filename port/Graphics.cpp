@@ -294,6 +294,13 @@ void Graphics::Cover(const std::string& path, const SDL_FRect& target) {
     Render(texture->handle, &source, placed);
 }
 
+void Graphics::Logo(const std::filesystem::path& file, float x, float y, float height) {
+    const Texture* texture = LoadTexture(file);
+    if (!texture) return;
+    const float width = height * texture->width / texture->height;
+    Render(texture->handle, nullptr, Map({x - width / 2, y, width, height}));
+}
+
 void Graphics::Fill(const SDL_FRect& area, SDL_Color colour) {
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, Faded(colour.a));

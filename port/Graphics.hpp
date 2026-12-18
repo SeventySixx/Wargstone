@@ -33,6 +33,8 @@ public:
 
     void Draw(const DrawImage& image);
     void Draw(const DrawText& text);
+    // Un PNG del porting, fuori dai dati del gioco, alto `height` e centrato su `x`; nulla se il file manca.
+    void Logo(const std::filesystem::path& file, float x, float y, float height);
     // Le misure del ritaglio di un'immagine di `Assets.xml` (zero se non c'è).
     SDL_FPoint SourceSize(const std::string& tag) const {
         const auto image = images_.find(tag);

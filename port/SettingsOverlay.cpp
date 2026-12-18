@@ -10,7 +10,9 @@ namespace {
 constexpr float kTile = 64;
 constexpr int kColumns = 13, kLines = 10;  // il riquadro in pezzi della cornice
 constexpr int kVisible = 8, kStep = 42;    // le righe che ci stanno; le altre scorrono
-constexpr float kLeft = (1024 - kColumns * kTile) / 2, kTop = (768 - kLines * kTile) / 2;
+// Il riquadro sta più in basso del centro: sopra, fino al bordo dello schermo, c'è il logo.
+constexpr float kLeft = (1024 - kColumns * kTile) / 2, kTop = 768 - kLines * kTile - 16;
+constexpr float kLogoHeight = 92;
 
 }  // namespace
 
@@ -49,6 +51,8 @@ void SettingsOverlay::Key(const std::string& key) {
 void SettingsOverlay::Draw(Graphics& graphics) const {
     if (!open_ || tabs_.empty()) return;
     graphics.Fill({-256, 0, 1536, 768}, {0, 0, 0, 150});  // anche le fasce del 16:9
+    graphics.Draw(DrawImage{"img_mist", 0, 0, 1024, 768});  // la nebbia del gioco, in movimento
+    graphics.Logo(logo_, 512, (kTop - kLogoHeight) / 2, kLogoHeight);
     // La cornice delle finestre del gioco: nove pezzi `img_dlg_RC` (riga e colonna: inizio, mezzo, fine).
     for (int line = 0; line < kLines; ++line) {
         for (int column = 0; column < kColumns; ++column) {

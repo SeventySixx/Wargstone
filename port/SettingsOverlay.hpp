@@ -27,6 +27,7 @@ struct OverlayTab {
 class SettingsOverlay {
 public:
     void SetTabs(std::vector<OverlayTab> tabs) { tabs_ = std::move(tabs); }
+    void SetLogo(std::filesystem::path file) { logo_ = std::move(file); }
     bool open() const { return open_; }
     void Toggle();  // mentre aspetta un tasto, F1 annulla solo l'attesa
     // Aspetta il prossimo tasto della tastiera e lo passa a `done`; `what` è il comando da assegnare.
@@ -43,6 +44,7 @@ public:
 
 private:
     std::vector<OverlayTab> tabs_;
+    std::filesystem::path logo_;
     bool open_ = false;
     int tab_ = 0, row_ = 0;
     std::string what_;
