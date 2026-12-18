@@ -15,6 +15,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <iterator>
 #include <memory>
@@ -102,12 +103,18 @@ struct Data {
     MenuGame game;
     mutable std::optional<port::PcSave> store;  // vuoto = non si scrive
     mutable double save_icon = 0;               // secondi per cui resta il simbolo del salvataggio
+    mutable std::future<void> writing;          // dopo `store`: alla chiusura si aspetta prima di distruggerlo
 
+    // La scrittura arriva fino al disco e dura diversi millisecondi: va su un altro thread, con una copia dei dati,
+    // o il viaggio sulla mappa scatta a ogni tappa. Una alla volta, nell'ordine in cui sono chieste.
     void Save() const {
         if (!store) return;
-        std::string error;
-        if (store->Write(game.heroes, records[0].Save(), error)) save_icon = 3;
-        else SDL_Log("salvataggio non scritto: %s", error.c_str());
+        if (writing.valid()) writing.get();
+        writing = std::async(std::launch::async, [this, heroes = game.heroes, table = records[0].Save()] {
+            std::string error;
+            if (!store->Write(heroes, table, error)) SDL_Log("salvataggio non scritto: %s", error.c_str());
+        });
+        save_icon = 3;
     }
 
     // I testi della lingua scelta, anche al posto di un'altra: quelli di missioni e dialoghi già letti si rileggono.
@@ -696,6 +703,9 @@ int main(int argc, char** argv) {
             // Velocità delle animazioni sul tabellone (battaglie e minigiochi): il timer del turno non cambia.
             static constexpr double kSpeeds[] = {1, 1.5, 2};
             int speed = 0;
+            // Rendering migliorato: la pagina si disegna alla risoluzione della finestra invece che a 1024x768.
+            bool enhanced = true;
+            float scale = 1;  // punti della pagina per punto del gioco
             // Suggerimento di mossa: spento, o dopo tanti secondi senza tasti nel proprio turno.
             static constexpr double kHintAfter[] = {0, 5, 10};
             int hint = 0;
@@ -727,6 +737,7 @@ int main(int argc, char** argv) {
                     if (key == "vsync") vsync = value != 0;
                     if (key == "movies") intro_movies = value != 0;
                     if (key == "wide") wide = value != 0;
+                    if (key == "enhanced") enhanced = value != 0;
                     if (key == "speed") speed = std::clamp(value, 0, 2);
                     if (key == "hint") hint = std::clamp(value, 0, 2);
                     if (key == "instanttext") data->game.instant_text = value != 0;
@@ -746,7 +757,7 @@ int main(int argc, char** argv) {
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
-                    << wide << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
+                    << wide << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
                     << data->game.instant_text << "\n";
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
@@ -1538,7 +1549,13 @@ int main(int argc, char** argv) {
                            apply_wide();
                            save_settings();
                        },
-                       true}}},
+                       true},
+                      {"Rendering",
+                       [&enhanced] { return port::Tr(enhanced ? "Enhanced" : "Original"); },
+                       [&enhanced, &save_settings](int) {
+                           enhanced = !enhanced;
+                           save_settings();
+                       }}}},
                     {"Sound", {volume("Music", options.music_volume), volume("Effects", options.sfx_volume)}},
                     {"Controls", std::move(controls)},
                 });
@@ -1911,6 +1928,29 @@ int main(int argc, char** argv) {
                 const float shift =
                     wide && !backdrop && (session.battle || map_wide || minigame) ? port::wide::kShift : 0;
                 page_width = kWidth + static_cast<int>(shift);
+                scale = 1;
+                int out_width = 0, out_height = 0;
+                if (enhanced && SDL_GetRenderOutputSize(renderer, &out_width, &out_height) && out_width > 0 && out_height > 0) {
+                    scale = std::min(static_cast<float>(out_width) / static_cast<float>(page_width),
+                                     static_cast<float>(out_height) / kHeight);
+                }
+                // La pagina segue la finestra (ridimensionata, a schermo intero).
+                const int need_width = static_cast<int>(std::ceil(port::wide::kWidth * scale));
+                const int need_height = static_cast<int>(std::ceil(kHeight * scale));
+                float have_width = 0, have_height = 0;
+                SDL_GetTextureSize(page, &have_width, &have_height);
+                if (static_cast<int>(have_width) != need_width || static_cast<int>(have_height) != need_height) {
+                    if (SDL_Texture* resized = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                                                                 SDL_TEXTUREACCESS_TARGET, need_width, need_height)) {
+                        SDL_DestroyTexture(page);
+                        page = resized;
+                        SDL_SetRenderTarget(renderer, page);
+                        SDL_RenderClear(renderer);
+                    } else {
+                        scale = 1;  // troppo grande per la scheda video: si resta sulla pagina che c'è
+                    }
+                }
+                SDL_SetRenderScale(renderer, scale, scale);
                 if (session.battle) {
                     session.battle->SetWide(shift > 0);
                     session.battle->Draw(graphics, dynamic_cast<const cGameMenu*>(stack.Top()));
@@ -2158,7 +2198,8 @@ int main(int argc, char** argv) {
                 draw();
                 SDL_Delay(wait_ms);
                 draw();
-                const SDL_Rect used{0, 0, page_width, kHeight};
+                const SDL_Rect used{0, 0, static_cast<int>(page_width * scale), static_cast<int>(kHeight * scale)};
+                SDL_SetRenderScale(renderer, 1, 1);  // la lettura è in punti della pagina
                 SDL_Surface* pixels = SDL_RenderReadPixels(renderer, &used);
                 if (!pixels || !SDL_SavePNG(pixels, shot.c_str())) {
                     SDL_Log("immagine non salvata: %s", SDL_GetError());
@@ -2190,7 +2231,7 @@ int main(int argc, char** argv) {
                 open_splash();
                 if (intro_movies) movies.Start(data_folder);
             }
-            Uint64 last = SDL_GetTicks();
+            Uint64 last = SDL_GetTicksNS();
             // [Letto] 0x001ea280: una direzione tenuta (croce o leva) si ripete ogni 300 ms.
             constexpr Uint64 kRepeat = 300;
             static const char* const kDirections[4] = {"up", "down", "left", "right"};
@@ -2236,15 +2277,26 @@ int main(int argc, char** argv) {
                     movies.Draw(renderer, kWidth, kHeight);
                     SDL_RenderPresent(renderer);
                     SDL_Delay(5);
-                    last = SDL_GetTicks();
+                    last = SDL_GetTicksNS();
                     continue;
                 }
                 const SDL_FPoint push = HeldDirection(pads, bindings);
                 // Col menu F1 aperto il gioco sta fermo (la musica continua).
                 campaign.Steer(overlay.open() ? 0 : push.x, overlay.open() ? 0 : push.y);
-                const Uint64 now = SDL_GetTicks();
-                if (!overlay.open()) update(static_cast<double>(std::min<Uint64>(now - last, 50)) / 1000.0);
-                hear(static_cast<double>(now - last) / 1000.0);
+                const Uint64 now = SDL_GetTicksNS();
+                const double elapsed = static_cast<double>(now - last) / 1e9;
+                double step = elapsed;
+                // Lo schermo mostra i fotogrammi a ritmo costante, ma il ciclo si risveglia con un po' di anticipo o di
+                // ritardo: con la sincronia verticale il tempo di gioco va a periodi interi dello schermo, o la mappa
+                // scorre a scatti.
+                const SDL_DisplayMode* mode =
+                    vsync ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : nullptr;
+                if (mode && mode->refresh_rate > 0) {
+                    const double period = 1.0 / mode->refresh_rate, frames = std::round(elapsed / period);
+                    if (frames >= 1 && std::abs(elapsed - frames * period) < 0.3 * period) step = frames * period;
+                }
+                if (!overlay.open()) update(std::min(step, 0.05));
+                hear(elapsed);
                 last = now;
                 for (SDL_Event event; SDL_PollEvent(&event);) {
                     if (switched(event)) continue;
@@ -2359,7 +2411,7 @@ int main(int argc, char** argv) {
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
                 SDL_SetRenderLogicalPresentation(renderer, page_width, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-                const SDL_FRect used{0, 0, static_cast<float>(page_width), kHeight};
+                const SDL_FRect used{0, 0, static_cast<float>(page_width) * scale, kHeight * scale};
                 SDL_RenderTexture(renderer, page, &used, nullptr);
                 SDL_RenderPresent(renderer);
                 if (!vsync) SDL_Delay(4);  // senza sincronia il ciclo non deve girare a vuoto

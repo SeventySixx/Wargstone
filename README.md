@@ -96,7 +96,7 @@ holding `pak/`, `png/` and `lua_src/`), `--save FILE` (PS2 save to import), `--s
 What each pad button does is shown on screen. Keyboard keys can be changed in the "Controls" tab of the F1 menu; arrows,
 Enter, Esc and Backspace are fixed.
 
-The F1 menu has five tabs: General (language, intro movies, quit), Video (full screen, vertical sync, aspect ratio),
+The F1 menu has five tabs: General (language, intro movies, quit), Video (full screen, vertical sync, aspect ratio, original or enhanced rendering),
 Sound (volumes), Game (tips, autosave) and Controls (vibration, keys).
 
 ## Layout

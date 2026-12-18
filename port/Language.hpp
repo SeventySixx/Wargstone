@@ -50,6 +50,9 @@ inline std::string Tr(const std::string& key) {
     static const std::map<std::string, std::array<const char*, 4>> kTexts{
         {"Options", {"Options", "Optionen", "Opzioni", "Opciones"}},
         {"General", {"Général", "Allgemein", "Generale", "General"}},
+        {"Rendering", {"Rendu", "Darstellung", "Rendering", "Renderizado"}},
+        {"Original", {"D'origine", "Original", "Originale", "Original"}},
+        {"Enhanced", {"Amélioré", "Verbessert", "Migliorato", "Mejorado"}},
         {"Video", {"Vidéo", "Grafik", "Video", "Vídeo"}},
         {"Sound", {"Son", "Ton", "Suono", "Sonido"}},
         {"Game", {"Jeu", "Spiel", "Gioco", "Juego"}},
