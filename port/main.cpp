@@ -706,6 +706,9 @@ int main(int argc, char** argv) {
             // Rendering migliorato: la pagina si disegna alla risoluzione della finestra invece che a 1024x768.
             bool enhanced = true;
             float scale = 1;  // punti della pagina per punto del gioco
+            // Scheda «Migliorie»: dialoghi in 16:9 spenti, con i fondi del disco o con quelli ingranditi.
+            int dialogs = 0;
+            int dialogs_before = 0;  // la scelta a cui tornare se la rimasterizzazione non va a buon fine
             // Suggerimento di mossa: spento, o dopo tanti secondi senza tasti nel proprio turno.
             static constexpr double kHintAfter[] = {0, 5, 10};
             int hint = 0;
@@ -737,6 +740,7 @@ int main(int argc, char** argv) {
                     if (key == "movies") intro_movies = value != 0;
                     if (key == "wide") wide = value != 0;
                     if (key == "enhanced") enhanced = value != 0;
+                    if (key == "dialogs") dialogs = std::clamp(value, 0, 2);
                     if (key == "speed") speed = std::clamp(value, 0, 2);
                     if (key == "hint") hint = std::clamp(value, 0, 2);
                     if (key == "instanttext") data->game.instant_text = value != 0;
@@ -756,7 +760,7 @@ int main(int argc, char** argv) {
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
-                    << wide << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
+                    << wide << "\ndialogs " << dialogs << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
                     << data->game.instant_text << "\n";
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
@@ -783,6 +787,14 @@ int main(int argc, char** argv) {
                 if (Utf8(hero.name) == stored_hero) data->game.last_hero = hero.name;
             }
             std::u16string written_hero = data->game.last_hero;
+            // Porting: i fondi ingranditi stanno accanto ai salvataggi, generati da quelli del disco.
+            port::Remaster remaster;
+            const char* base = SDL_GetBasePath();
+            remaster.Setup({std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "upscaler",
+                            data_folder / "upscaler"},
+                           data_folder / "png/Assets/Conversations",
+                           saves_folder.empty() ? std::filesystem::path()
+                                                : saves_folder.parent_path() / "remaster/Conversations");
             port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
             for (const ShopItem& item : data->items) item_icons.emplace(item.code, item.icon);  // anche i forgiati
             cSageMenu* drawing = nullptr;
@@ -1474,7 +1486,7 @@ int main(int argc, char** argv) {
                                     },
                                     true});
                 overlay.SetTabs({
-                    {"General",
+                    {"Game",
                      {{"Language",
                        [] { return std::string(port::kLanguages[port::Language()].name); },
                        [&](int step) {
@@ -1490,18 +1502,7 @@ int main(int argc, char** argv) {
                            save_settings();
                        }},
                       yes_no("Intro movies", intro_movies),
-                      {"Quit game",
-                       [quit_asked] {
-                           return SDL_GetTicks() < *quit_asked ? port::Tr("Press again to quit") : std::string();
-                       },
-                       [quit_asked, &running](int step) {
-                           if (step != 0) return;
-                           if (SDL_GetTicks() < *quit_asked) running = false;
-                           *quit_asked = SDL_GetTicks() + 3000;
-                       },
-                       true}}},
-                    {"Game",
-                     {{"Difficulty",  // vale dalla battaglia successiva: quella in corso ha già la sua
+                      {"Difficulty",  // vale dalla battaglia successiva: quella in corso ha già la sua
                        [&] { return data->game.Text("[AILEVEL" + std::to_string(data->game.difficulty) + "]"); },
                        [&](int step) {
                            data->game.difficulty = (data->game.difficulty + (step < 0 ? 2 : 1)) % 3;
@@ -1535,7 +1536,17 @@ int main(int argc, char** argv) {
                            data->game.instant_text = !data->game.instant_text;
                            save_settings();
                        }},
-                      yes_no("Show tutorial", data->game.tutorials)}},
+                      yes_no("Show tutorial", data->game.tutorials),
+                      {"Quit game",
+                       [quit_asked] {
+                           return SDL_GetTicks() < *quit_asked ? port::Tr("Press again to quit") : std::string();
+                       },
+                       [quit_asked, &running](int step) {
+                           if (step != 0) return;
+                           if (SDL_GetTicks() < *quit_asked) running = false;
+                           *quit_asked = SDL_GetTicks() + 3000;
+                       },
+                       true}}},
                     {"Video",
                      {yes_no("Full screen", fullscreen, apply_fullscreen),
                       yes_no("Vertical sync", vsync,
@@ -1556,7 +1567,45 @@ int main(int argc, char** argv) {
                        }}}},
                     {"Sound", {volume("Music", options.music_volume), volume("Effects", options.sfx_volume)}},
                     {"Controls", std::move(controls)},
+                    {"Extras",
+                     {{"16:9 dialogues",
+                       [&] {
+                           static constexpr const char* kNames[] = {"Off", "Original art", "Remastered"};
+                           const std::string name = port::Tr(kNames[dialogs]);
+                           return dialogs && !wide ? name + " (" + port::Tr("16:9 only") + ")" : name;
+                       },
+                       [&](int step) {
+                           const int before = dialogs;
+                           dialogs = (dialogs + (step < 0 ? 2 : 1)) % 3;
+                           // La prima volta i fondi vanno preparati: la scelta si salva solo a lavoro riuscito.
+                           if (dialogs == 2 && !remaster.Ready()) {
+                               dialogs_before = before;
+                               remaster.Start();
+                           } else {
+                               save_settings();
+                           }
+                       }}}},
                 });
+                overlay.SetPopup(
+                    [&]() -> std::optional<port::OverlayPopup> {
+                        using State = port::Remaster::State;
+                        if (remaster.state() == State::Running) {
+                            return port::OverlayPopup{port::Tr("Improving backdrops"),
+                                                      std::to_string(remaster.done()) + " / " +
+                                                          std::to_string(remaster.total()),
+                                                      port::Tr("Esc cancels")};
+                        }
+                        if (remaster.state() != State::Failed) return std::nullopt;
+                        return port::OverlayPopup{
+                            port::Tr("Backdrops not improved"),
+                            port::Tr(remaster.missing_tool() ? "The upscaling tool is missing"
+                                                             : "This graphics card may not be supported"),
+                            port::Tr("Esc closes")};
+                    },
+                    [&] {
+                        remaster.Cancel();
+                        dialogs = dialogs_before;
+                    });
             }
             // Aggiunta del porting: il posto nell'elenco è il giocatore (0 il primo pad, 1 il secondo); uno staccato lascia
             // il posto vuoto, che il prossimo collegato riprende.
@@ -1923,8 +1972,13 @@ int main(int argc, char** argv) {
                         return widget.graphic == "img_backdrop_fading";
                     });
                 });
+                // Il dialogo in 16:9 copre tutto, qualunque schermata abbia sotto.
+                const bool talking = wide && dialogs > 0 && !session.battle && campaign.active() &&
+                                     dynamic_cast<cConversationMenu*>(stack.Top());
+                campaign.SetWideDialogs(talking, dialogs == 2 ? &remaster : nullptr);
+                remaster.Poll();
                 const float shift =
-                    wide && !backdrop && (session.battle || map_wide || minigame) ? port::wide::kShift : 0;
+                    talking || (wide && !backdrop && (session.battle || map_wide || minigame)) ? port::wide::kShift : 0;
                 page_width = kWidth + static_cast<int>(shift);
                 scale = 1;
                 int out_width = 0, out_height = 0;
@@ -2002,7 +2056,7 @@ int main(int argc, char** argv) {
                 }
                 sync_tutorial();
                 if (!session.battle && campaign.active()) {
-                    graphics.SetTransform(1, map_wide ? 0 : shift / 2);  // sulla mappa sono già punti dello schermo
+                    graphics.SetTransform(1, map_wide && !talking ? 0 : shift / 2);  // sulla mappa sono già punti dello schermo
                     campaign.DrawOverlay(graphics);
                     graphics.SetTransform(1, shift / 2);
                 }
@@ -2117,6 +2171,13 @@ int main(int argc, char** argv) {
                             campaign.Steer(x, y);
                             for (int i = static_cast<int>(seconds / 0.02f); i > 0; --i) update(0.02);
                             campaign.Steer(0, 0);
+                        }
+                        return;
+                    }
+                    if (key == "remaster") {  // aspetta la fine della rimasterizzazione
+                        while (remaster.state() == port::Remaster::State::Running) {
+                            SDL_Delay(50);
+                            remaster.Poll();
                         }
                         return;
                     }

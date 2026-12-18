@@ -7,3 +7,9 @@
 - Licenza MIT: `lua-5.0.2/COPYRIGHT`.
 - Contenuto: `include/`, `src/` e `src/lib/` senza modifiche; non copiati interpreti, test e script di build.
 - Configurazione (in `CMakeLists.txt`): `lua_Number` è `float`.
+
+## SDL 3
+- Solo il testo della licenza (`SDL3/LICENSE.txt`, dal pacchetto 3.4.22): la libreria sta fuori dal repository.
+
+## Real-ESRGAN
+- Solo i testi delle licenze: vedi `realesrgan/README.md` e `../THIRD_PARTY_LICENSES.md`.

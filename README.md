@@ -15,11 +15,38 @@ its minigames, shops, new hero, two-player duel, intro movies, music and sound, 
 screens have been compared on screen with the original running in PCSX2.
 
 Additions over the original:
+
+**Display**
 - **16:9** for map, battles and minigames (the other screens stay in 4:3 between black bars);
+- **enhanced rendering** (default): the game is drawn at the window or screen resolution instead of 1024x768, so pictures
+  larger than their place, such as portraits, keep their detail; "original" is one click away;
+- resizable window and full screen (Alt+Enter).
+
+**Extras** (the bolder changes, in their own tab of the F1 menu, off by default)
+- **16:9 dialogues**: the backdrop takes the whole width and the portraits grow with it, using either the original art or
+  a **remastered** version enlarged on your computer (see "Remastered backdrops").
+
+**Game** (all can be changed at any time, also in the middle of a campaign)
+- **difficulty**, which the original sets only from the single player menu;
+- **animation speed** on the board (1x, 1.5x, 2x); the turn timer stays in real time;
+- **move hint** after 5 or 10 seconds without input (off by default);
+- **dialogue text** letter by letter, as in the original, or all at once;
+- tutorial on or off.
+
+**Two-player duel**
+- one pad per player, and a distinct red cursor for the second one;
+- both players may use the same hero, and who starts is drawn at random;
+- its own turn time limit, with longer choices (20, 25, 30 seconds);
+- when it ends, back to the choice of heroes.
+
+**Languages and controls**
 - **five languages** (English, French, German, Italian, Spanish), switchable at any time;
 - **options menu** (F1) and remappable keyboard keys;
-- **PC save files**, one per hero, with a backup copy;
-- two-player duel with one pad per player, shorter turn time limits and a distinct cursor for the second player.
+- the pause menu opens on "Resume game".
+
+**Saving**
+- **PC save files**, one per hero, with a backup copy; an existing PS2 save can be imported;
+- the game always saves by itself (the original autosave switch is not shown), without stopping the animations.
 
 Still missing, among other things: a ready-to-run package (data preparation is manual) and a full test of a long
 campaign.
@@ -96,8 +123,25 @@ holding `pak/`, `png/` and `lua_src/`), `--save FILE` (PS2 save to import), `--s
 What each pad button does is shown on screen. Keyboard keys can be changed in the "Controls" tab of the F1 menu; arrows,
 Enter, Esc and Backspace are fixed.
 
-The F1 menu has five tabs: General (language, intro movies, quit), Video (full screen, vertical sync, aspect ratio, original or enhanced rendering),
-Sound (volumes), Game (difficulty, animation speed, move hint, dialogue text, tutorial) and Controls (vibration, keys).
+The F1 menu has five tabs:
+
+| Tab | Settings |
+|---|---|
+| Game | language, intro movies, difficulty, animation speed, move hint, dialogue text, tutorial, quit |
+| Video | full screen, vertical sync, aspect ratio, rendering (original or enhanced) |
+| Sound | music and effects volume |
+| Controls | vibration, keyboard keys |
+| Extras | 16:9 dialogues: off, with the original art, or remastered |
+
+Settings are kept between sessions.
+
+## Remastered backdrops
+Optional. The dialogue backdrops on the disc are 512x256. The "Remastered" choice enlarges them on your
+computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN): the first time, the game prepares them and keeps them
+next to the saves. It needs `realesrgan-ncnn-vulkan.exe` and its `models/` folder (from the
+[official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0)) in `analysis/upscaler/`, or in an
+`upscaler/` folder next to the program, and a graphics card with Vulkan. Without it the other choices work as usual. Licences:
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## Layout
 | Folder | Contents |
@@ -106,10 +150,11 @@ Sound (volumes), Game (difficulty, animation speed, move hint, dialogue text, tu
 | `port/` | native program |
 | `tools/` | data extraction, analysis, comparison with PCSX2 |
 | `tests/` | checks |
-| `third_party/` | Lua 5.0.2 (MIT licence) |
+| `third_party/` | Lua 5.0.2 sources; licence texts of the other components |
 | `original/`, `analysis/` | game image and extracted files, not versioned |
 
 ## Licence
 [MIT](LICENSE), Copyright (c) 2026 SeventySixx. It covers only the original contribution of this project: it grants no
 rights over the game, its names, assets, text, data or code, which remain with their respective owners, even where the
-project reconstructs their behaviour or quotes them. The code in `third_party/` keeps its own licence.
+project reconstructs their behaviour or quotes them. Third-party components keep their own licences: see
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

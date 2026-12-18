@@ -49,6 +49,18 @@ inline std::string Tr(const std::string& key) {
     // francese, tedesco, italiano, spagnolo
     static const std::map<std::string, std::array<const char*, 4>> kTexts{
         {"Options", {"Options", "Optionen", "Opzioni", "Opciones"}},
+        {"Extras", {"Extras", "Extras", "Migliorie", "Mejoras"}},
+        {"16:9 dialogues", {"Dialogues 16:9", "Dialoge 16:9", "Dialoghi 16:9", "Diálogos 16:9"}},
+        {"Off", {"Non", "Aus", "Off", "No"}},
+        {"Original art", {"D'origine", "Originale", "Originali", "Originales"}},
+        {"Remastered", {"Remastérisés", "Überarbeitet", "Rimasterizzati", "Remasterizados"}},
+        {"16:9 only", {"16:9 seulement", "nur 16:9", "solo in 16:9", "solo en 16:9"}},
+        {"Improving backdrops", {"Amélioration des décors", "Hintergründe werden verbessert", "Miglioramento sfondi in corso", "Mejorando los fondos"}},
+        {"Backdrops not improved", {"Décors non améliorés", "Hintergründe nicht verbessert", "Sfondi non migliorati", "Fondos sin mejorar"}},
+        {"The upscaling tool is missing", {"Outil d'agrandissement introuvable", "Vergrößerungsprogramm fehlt", "Manca lo strumento di miglioramento", "Falta la herramienta de mejora"}},
+        {"This graphics card may not be supported", {"Carte graphique non compatible ?", "Grafikkarte evtl. nicht unterstützt", "La scheda video potrebbe non essere compatibile", "La tarjeta gráfica quizá no es compatible"}},
+        {"Esc cancels", {"Échap : annuler", "Esc: abbrechen", "Esc / triangolo: annulla", "Esc: cancelar"}},
+        {"Esc closes", {"Échap : fermer", "Esc: schließen", "Esc / triangolo: chiudi", "Esc: cerrar"}},
         {"General", {"Général", "Allgemein", "Generale", "General"}},
         {"Rendering", {"Rendu", "Darstellung", "Rendering", "Renderizado"}},
         {"Original", {"D'origine", "Original", "Originale", "Original"}},
