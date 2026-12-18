@@ -15,6 +15,9 @@ void cOptionsMenu::OnOpen() {
     SetItems("drop_rumble", choice, Game().options.rumble);
     SetItems("drop_autosave", choice, Game().options.autosave);
     // [Verificato] col pad: i pulsanti di conferma e annulla sono i tasti (`gp_`).
+    // Porting: si salva sempre, quindi la scelta dell'autosalvataggio non si mostra (docs/analysis/screens.md).
+    Show("drop_autosave", false);
+    Show("str_autosave", false);
     Show("butt_okay", false);
     Show("butt_cancel", false);
     Show("butt_credits", false);

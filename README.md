@@ -97,7 +97,7 @@ What each pad button does is shown on screen. Keyboard keys can be changed in th
 Enter, Esc and Backspace are fixed.
 
 The F1 menu has five tabs: General (language, intro movies, quit), Video (full screen, vertical sync, aspect ratio, original or enhanced rendering),
-Sound (volumes), Game (tips, autosave) and Controls (vibration, keys).
+Sound (volumes), Game (difficulty, animation speed, move hint, dialogue text, tutorial) and Controls (vibration, keys).
 
 ## Layout
 | Folder | Contents |
