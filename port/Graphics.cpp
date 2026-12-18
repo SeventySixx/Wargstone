@@ -294,6 +294,14 @@ void Graphics::Cover(const std::string& path, const SDL_FRect& target) {
     Render(texture->handle, &source, placed);
 }
 
+void Graphics::Picture(const std::filesystem::path& file, const SDL_FRect& target) {
+    const Texture* texture = LoadTexture(file);
+    if (!texture) return;
+    const SDL_FRect source{0, 0, texture->width, std::min(texture->height, texture->width * target.h / target.w)};
+    const SDL_FRect placed = Map(target);
+    Render(texture->handle, &source, placed);
+}
+
 void Graphics::Logo(const std::filesystem::path& file, float x, float y, float height) {
     const Texture* texture = LoadTexture(file);
     if (!texture) return;

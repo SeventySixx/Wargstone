@@ -2,6 +2,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,10 +25,19 @@ struct OverlayTab {
     std::vector<OverlayRow> rows;
 };
 
+// Una finestra sopra il menu: un lavoro in corso o un avviso.
+struct OverlayPopup {
+    std::string title, line, hint;
+};
+
 class SettingsOverlay {
 public:
     void SetTabs(std::vector<OverlayTab> tabs) { tabs_ = std::move(tabs); }
     void SetLogo(std::filesystem::path file) { logo_ = std::move(file); }
+    // `popup` dice se c'è una finestra da mostrare; finché c'è, `dismiss` riceve il suo «annulla» o «chiudi».
+    void SetPopup(std::function<std::optional<OverlayPopup>()> popup, std::function<void()> dismiss) {
+        popup_ = std::move(popup), dismiss_ = std::move(dismiss);
+    }
     bool open() const { return open_; }
     void Toggle();  // mentre aspetta un tasto, F1 annulla solo l'attesa
     // Aspetta il prossimo tasto della tastiera e lo passa a `done`; `what` è il comando da assegnare.
@@ -49,6 +59,8 @@ private:
     int tab_ = 0, row_ = 0;
     std::string what_;
     std::function<void(SDL_Keycode)> done_;
+    std::function<std::optional<OverlayPopup>()> popup_;
+    std::function<void()> dismiss_;
 };
 
 }  // namespace wargstone::port

@@ -1,6 +1,7 @@
 // La mappa è disegnata da MapView; menu del luogo e finestra di dialogo sono semplificati ([Ipotesi] o
 // [Pianificato] dove detto).
 #include "Campaign.hpp"
+#include "WideLayout.hpp"
 #include "Language.hpp"
 
 #include <algorithm>
@@ -1033,8 +1034,13 @@ void Campaign::DrawOverlay(Graphics& graphics) {
     // parla, il luogo in alto e in basso «Continua» e «Ignora». [Letto] 0x0010b0c8 e 0x0010a5dc: i ritratti più larghi di
     // 256 occupano 512×512, e quando parla uno di loro il fumetto sta a (345 o 196, 148).
     const float opening = talk->Opening();
-    graphics.Fill({0, 0, kScreenWidth, 128}, {0, 0, 0, 255});
-    graphics.Fill({0, 640, kScreenWidth, 128}, {0, 0, 0, 255});
+    // Porting: in 16:9 il disegno (2:1) prende tutta la larghezza e le fasce si assottigliano; i ritratti crescono
+    // quanto lui, fumetto e scritte restano della loro grandezza.
+    const float side_room = wide_dialogs_ ? wide::kShift / 2 : 0;
+    const float left = -side_room, width = kScreenWidth + 2 * side_room, tall = width / 2;
+    const float art_top = (kScreenHeight - tall) / 2, art_bottom = art_top + tall, grow = width / kScreenWidth;
+    graphics.Fill({left, 0, width, art_top}, {0, 0, 0, 255});
+    graphics.Fill({left, art_bottom, width, kScreenHeight - art_bottom}, {0, 0, 0, 255});
     // [Letto] 0x0010a404: il fondo parte grande 32×16 sopra il luogo del dialogo (o dal centro) e in 400 ms riempie la
     // fascia; intanto si vede la schermata di sotto. [Ipotesi] il luogo è quello sullo schermo della mappa.
     SDL_FPoint from{kScreenWidth / 2, kScreenHeight / 2 + 30};
@@ -1044,7 +1050,12 @@ void Campaign::DrawOverlay(Graphics& graphics) {
         from.y = std::clamp(from.y, 0.0f, kScreenHeight - 1.0f);
     }
     const auto mix = [opening](float start, float end) { return start + (end - start) * opening; };
-    graphics.Cover(backdrop, {mix(from.x - 16, 0), mix(from.y - 46, 128), mix(32, kScreenWidth), mix(16, 512)});
+    const SDL_FRect art{mix(from.x - 16, left), mix(from.y - 46, art_top), mix(32, width), mix(16, tall)};
+    const std::filesystem::path better =
+        remaster_ ? remaster_->Find(std::filesystem::path(backdrop).filename().string() + ".png")
+                  : std::filesystem::path();
+    if (better.empty()) graphics.Cover(backdrop, art);
+    else graphics.Picture(better, art);
     if (opening >= 1) {
         bool large[2]{};
         for (int side = 0; side < 2; ++side) {
@@ -1052,16 +1063,21 @@ void Campaign::DrawOverlay(Graphics& graphics) {
             if (!character.present) continue;
             const std::string portrait = character.player ? Utf8(Hero().portrait) : character.portrait;
             large[side] = graphics.SheetWidth(Slashes(portrait)) > 256;
-            const float size = large[side] ? 512.0f : 256.0f;
-            graphics.Sheet(Slashes(portrait), {0, 0, size, size},
-                           {side ? kScreenWidth - size : 0.0f, 640 - size, size, size}, side == 1);
+            const float source = large[side] ? 512.0f : 256.0f, size = source * grow;
+            graphics.Sheet(Slashes(portrait), {0, 0, source, source},
+                           {side ? left + width - size : left, art_bottom - size, size, size}, side == 1);
         }
         // [Letto] 0x0010a7d0, stato 1: il fumetto sale di 50 punti mentre passa da 50 a 255 di opacità.
         const float entrance = talk->Entrance();
         const bool right = talk->Speaker() == 1;
         const bool big = large[right ? 1 : 0];
-        const float x = big ? (right ? 196.0f : 345.0f) : (right ? 396.0f : 145.0f);
-        const float top = big ? 148.0f : 294.0f;
+        const float base_x = big ? (right ? 196.0f : 345.0f) : (right ? 396.0f : 145.0f);
+        const float base_top = big ? 148.0f : 294.0f;
+        // La punta (35 punti dal suo lato, 128 dall'alto) resta sullo stesso punto del ritratto, che cresce.
+        const float tail = right ? 445.0f : 35.0f;
+        const float x = right ? left + width - (kScreenWidth - base_x - tail) * grow - tail
+                              : left + (base_x + tail) * grow - tail;
+        const float top = art_bottom - (640 - base_top - 128) * grow - 128;
         graphics.Sheet("Assets/Graphics/SpeechBubble.png", {0, 0, 480, 128}, {x, top + 50 * (1 - entrance), 480, 128}, right,
                        (50 + 205 * entrance) / 255);
         int row_y = static_cast<int>(top) + 10;
@@ -1073,12 +1089,18 @@ void Campaign::DrawOverlay(Graphics& graphics) {
         if (talk->Arrow()) {
             graphics.Sheet("Assets/Graphics/SpeechBubble.png", {496, 0, 16, 8}, {x + 450, top + 93, 16, 8});
         }
-        graphics.Text("font_button", PlaceName(scene_place_), 512, 80, kTextCenter);
+        graphics.Text("font_button", PlaceName(scene_place_), 512, wide_dialogs_ ? 8 : 80, kTextCenter);
     }
-    graphics.Draw(DrawImage{"img_gamepad_a", 496, 650, 32, 32});
-    graphics.Text("font_system", program_.game.Text("[PRESSCONT]"), 512, 682, kTextCenter);
-    graphics.Draw(DrawImage{"img_gamepad_b", 770, 658, 30, 30});
-    graphics.Text("font_button", program_.game.Text("[SKIP]"), 806, 658);
+    const std::string next = program_.game.Text("[PRESSCONT]");
+    if (wide_dialogs_) {  // tutto su una riga, nella fascia sottile
+        graphics.Draw(DrawImage{"img_gamepad_a", 512 - graphics.Width("font_system", next) / 2 - 38, 731, 32, 32});
+        graphics.Text("font_system", next, 512, 736, kTextCenter);
+    } else {
+        graphics.Draw(DrawImage{"img_gamepad_a", 496, 650, 32, 32});
+        graphics.Text("font_system", next, 512, 682, kTextCenter);
+    }
+    graphics.Draw(DrawImage{"img_gamepad_b", 770, wide_dialogs_ ? 732 : 658, 30, 30});
+    graphics.Text("font_button", program_.game.Text("[SKIP]"), 806, wide_dialogs_ ? 732 : 658);
 }
 
 }  // namespace wargstone::port

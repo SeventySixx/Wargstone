@@ -21,8 +21,12 @@ void SettingsOverlay::Toggle() {
         done_ = {};
         return;
     }
+    if (popup_ && popup_()) {
+        dismiss_();
+        return;
+    }
     open_ = !open_;
-    tab_ = 0;  // si parte sempre da «Generale»,
+    tab_ = 0;  // si parte sempre dalla prima scheda
     row_ = -1;  // dalla barra delle schede
 }
 
@@ -30,6 +34,10 @@ void SettingsOverlay::Key(const std::string& key) {
     if (tabs_.empty()) return;
     if (done_) {  // dal pad si può solo rinunciare
         if (key == "b" || key == "y") done_ = {};
+        return;
+    }
+    if (popup_ && popup_()) {
+        if (key == "a" || key == "b") dismiss_();
         return;
     }
     const int tabs = static_cast<int>(tabs_.size());
@@ -49,21 +57,29 @@ void SettingsOverlay::Key(const std::string& key) {
     }
 }
 
+namespace {
+
+// La cornice delle finestre del gioco: nove pezzi `img_dlg_RC` (riga e colonna: inizio, mezzo, fine).
+void Frame(Graphics& graphics, float left, float top, int columns, int lines) {
+    for (int line = 0; line < lines; ++line) {
+        for (int column = 0; column < columns; ++column) {
+            const int r = line == 0 ? 0 : line == lines - 1 ? 2 : 1;
+            const int c = column == 0 ? 0 : column == columns - 1 ? 2 : 1;
+            graphics.Draw(DrawImage{"img_dlg_" + std::to_string(r) + std::to_string(c),
+                                    static_cast<int>(left + column * kTile), static_cast<int>(top + line * kTile),
+                                    static_cast<int>(kTile), static_cast<int>(kTile)});
+        }
+    }
+}
+
+}  // namespace
+
 void SettingsOverlay::Draw(Graphics& graphics) const {
     if (!open_ || tabs_.empty()) return;
     graphics.Fill({-256, 0, 1536, 768}, {0, 0, 0, 150});  // anche le fasce del 16:9
     graphics.Draw(DrawImage{"img_mist", 0, 0, 1024, 768});  // la nebbia del gioco, in movimento
     graphics.Logo(logo_, 512, (kTop - kLogoHeight) / 2, kLogoHeight);
-    // La cornice delle finestre del gioco: nove pezzi `img_dlg_RC` (riga e colonna: inizio, mezzo, fine).
-    for (int line = 0; line < kLines; ++line) {
-        for (int column = 0; column < kColumns; ++column) {
-            const int r = line == 0 ? 0 : line == kLines - 1 ? 2 : 1;
-            const int c = column == 0 ? 0 : column == kColumns - 1 ? 2 : 1;
-            graphics.Draw(DrawImage{"img_dlg_" + std::to_string(r) + std::to_string(c),
-                                    static_cast<int>(kLeft + column * kTile), static_cast<int>(kTop + line * kTile),
-                                    static_cast<int>(kTile), static_cast<int>(kTile)});
-        }
-    }
+    Frame(graphics, kLeft, kTop, kColumns, kLines);
     graphics.Text("font_heading", Tr("Options"), 512, static_cast<int>(kTop) + 42, kTextCenter);
     constexpr int kTabWidth = 152, kTabHeight = 54;
     const int first = 512 - kTabWidth * static_cast<int>(tabs_.size()) / 2;
@@ -104,6 +120,15 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
                   done_ ? prompt : Tr("F1 close      L1/R1 change tab"),
                   512,
                   static_cast<int>(kTop + kLines * kTile) - 92, kTextCenter);
+    const std::optional<OverlayPopup> popup = popup_ ? popup_() : std::nullopt;
+    if (!popup) return;
+    constexpr int kWide = 11, kTall = 5;
+    const float px = 512 - kWide * kTile / 2, py = 384 - kTall * kTile / 2;
+    graphics.Fill({-256, 0, 1536, 768}, {0, 0, 0, 150});
+    Frame(graphics, px, py, kWide, kTall);
+    graphics.Text("font_heading", popup->title, 512, static_cast<int>(py) + 44, kTextCenter);
+    graphics.Text("font_system_yellow", popup->line, 512, static_cast<int>(py) + 120, kTextCenter);
+    graphics.Text("font_system", popup->hint, 512, static_cast<int>(py + kTall * kTile) - 80, kTextCenter);
 }
 
 }  // namespace wargstone::port

@@ -15,6 +15,7 @@
 #include "CityMenu.hpp"
 #include "Graphics.hpp"
 #include "MapView.hpp"
+#include "Remaster.hpp"
 #include "QuestHost.hpp"
 #include "Scene.hpp"
 #include "WorldMap.hpp"
@@ -78,6 +79,8 @@ public:
     // Disegno sotto le schermate (mappa) e sopra (menu del luogo, dialogo).
     void DrawMap(Graphics& graphics);
     void SetWide(bool wide) { view_.SetWide(wide); }
+    // Porting: il dialogo a tutta la larghezza del 16:9; con `remaster` i fondi ingranditi, se ci sono.
+    void SetWideDialogs(bool wide, const Remaster* remaster) { wide_dialogs_ = wide, remaster_ = remaster; }
     // Se il riquadro in alto (`right`: quello delle missioni) deve lasciar vedere la mappa sotto.
     bool MapUnder(const SDL_FRect& area, bool right) const {
         return !(right && quest_focus_ >= 0) && view_.Under(area);  // mentre si scelgono le missioni resta pieno
@@ -120,6 +123,8 @@ private:
     int hero_ = -1;
     std::string pointed_;
     MapView view_;
+    bool wide_dialogs_ = false;
+    const Remaster* remaster_ = nullptr;
     MapMarks marks_;
     bool marked_ = false;
     std::vector<Rumor> rumors_;

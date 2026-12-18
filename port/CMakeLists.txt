@@ -5,7 +5,7 @@ if(NOT SDL3_FOUND)
     return()
 endif()
 
-add_executable(wargstone main.cpp Graphics.cpp HeroPanel.cpp Battle.cpp Audio.cpp Lists.cpp Campaign.cpp MapView.cpp Puzzle.cpp Scene.cpp Effects.cpp Tutorial.cpp Movies.cpp SettingsOverlay.cpp PcSave.cpp)
+add_executable(wargstone main.cpp Graphics.cpp HeroPanel.cpp Battle.cpp Audio.cpp Lists.cpp Campaign.cpp MapView.cpp Puzzle.cpp Scene.cpp Effects.cpp Tutorial.cpp Movies.cpp SettingsOverlay.cpp PcSave.cpp Remaster.cpp)
 if(WIN32)
     enable_language(RC)
     target_sources(wargstone PRIVATE assets/wargstone.rc)
