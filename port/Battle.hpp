@@ -72,6 +72,8 @@ public:
     bool Play(const Action& action) override;
 
     void Update(double seconds);
+    // Porting: il suggerimento di mossa, due caselle che pulsano sul tabellone finché resta acceso.
+    void SetHint(bool shown);
     bool Starting() const { return intro_ > 0; }  // «Avvio della partita...»
     // I suggerimenti chiesti dallo script, a mosse finite di mostrare (`NOME arg,arg,...`).
     std::vector<std::string> TakeTutorialCalls() {
@@ -183,6 +185,7 @@ private:
     void DrawSkillsBox(Graphics& graphics, int side);
     void DrawBoard(Graphics& graphics, const cGameMenu* menu);
     void DrawCursor(Graphics& graphics, const cGameMenu& menu);
+    void DrawHint(Graphics& graphics) const;
     // Gli anelli che si allargano alla scelta e all'annullamento (seguono lo stato del cursore).
     void FollowCursor(const cGameMenu& menu);
     void CellEffect(const std::string& name, int x, int y);  // x, y da 1
@@ -243,6 +246,7 @@ private:
     double time_left_ = 0;
     double wait_ = 0, banner_time_ = 0, clock_ = 0;
     std::vector<Banner> banners_;
+    std::optional<BestMove> hint_;
     struct Resisted {
         int element = 0, side = 0;
         double age = 0;

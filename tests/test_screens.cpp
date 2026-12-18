@@ -652,6 +652,17 @@ void DialogueAndDuel(const std::string& folder) {
     CHECK(talking->Visible() == (std::vector<std::string>{"cinqu\xc3\xa8", "sei"}) && !talking->More());
     talking->Advance();
     CHECK(done && stack.size() == 0);
+    // Col testo immediato la pagina compare intera appena il fumetto è al suo posto.
+    game.instant_text = true;
+    stack.Open(std::make_unique<cConversationMenu>(speech, true, true, cConversationMenu::ScriptCall{}, [] {}));
+    talking = dynamic_cast<cConversationMenu*>(stack.Top());
+    talking->Update(0.4);
+    talking->Update(0.2);
+    CHECK(talking->Visible().empty());
+    talking->Update(0.01);
+    CHECK(talking->Visible().size() == 4 && talking->More());
+    stack.Close("ConversationMenu");
+    game.instant_text = false;
     stack.Open(std::make_unique<cHeadToHeadMenu>());
     auto* duel = dynamic_cast<cHeadToHeadMenu*>(stack.Top());
     CHECK(duel && duel->HeroOf(1) == 1);

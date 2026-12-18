@@ -72,6 +72,9 @@ public:
     bool CanCast(int slot);
     // La scelta del gioco per chi ha il turno: un incantesimo oppure lo scambio migliore.
     Action Suggest();
+    // Porting: lo scambio da suggerire a chi ha il turno, col criterio del mostro a difficoltà massima e i pesi dei
+    // suoi incantesimi. Non tocca i dadi della partita; `score` resta -10000 se non c'è alcuna mossa.
+    BestMove Hint();
     // Esegue la mossa e tutto ciò che segue fino al turno successivo. false se la mossa non è ammessa.
     bool Play(const Action& action);
     // [Letta] 0x001110a0: allo scadere del tempo il turno passa senza mosse.
