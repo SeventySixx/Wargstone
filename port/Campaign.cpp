@@ -334,8 +334,8 @@ void Campaign::Travel(const std::string& destination) {
     if (!journey_->valid()) {
         journey_.reset();
         road_.reset();
-        stack_.Open(std::make_unique<cMessageMenu>("[CITY_" + destination + "_NAME]", "[NOPATH]"));
-        return;
+        return;  // [Letta] 0x0016bf50: senza percorso non succede nulla, nessun avviso
+
     }
     const MapPlace& from = program_.map.places.at(hero.location);
     x0_ = x1_ = static_cast<float>(from.x);

@@ -45,7 +45,13 @@ void cGameMenu::PlayEnemy() {
 }
 
 void cGameMenu::PlayHero() {
-    if (HeroTurn()) Play(battle_.Suggest());
+    if (!HeroTurn()) return;
+    Action action = battle_.Suggest();
+    // Il suggerimento è quello dei mostri, che non hanno incantesimi con un bersaglio libero: se manca, il centro.
+    if (action.slot >= 0 && battle_.InputOf(action.slot) != SpellInput::None && action.input0 < 1) {
+        action.input0 = action.input1 = 4;
+    }
+    Play(action);
 }
 
 void cGameMenu::Cast(int slot) {
