@@ -22,7 +22,8 @@ void SettingsOverlay::Toggle() {
         return;
     }
     open_ = !open_;
-    row_ = -1;  // si parte dalla barra delle schede
+    tab_ = 0;  // si parte sempre da «Generale»,
+    row_ = -1;  // dalla barra delle schede
 }
 
 void SettingsOverlay::Key(const std::string& key) {
