@@ -159,7 +159,7 @@ PcSave::Content PcSave::Load() {
     std::optional<Unpacked> table = Read(records, kRecords);
     if (!table && HasData()) {
         table = Read(With(records, ".bak"), kRecords);
-        content.problems.push_back(std::string(kRecordsFile) + (table ? ": damaged, backup used" : ": rovinato"));
+        content.problems.push_back(std::string(kRecordsFile) + (table ? ": damaged, backup used" : ": damaged"));
     }
     if (table && !table->newer) content.records = std::move(table->payload);
     return content;
