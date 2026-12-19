@@ -1,4 +1,4 @@
-# Salva in PNG l'interno della finestra di PCSX2, anche se non e' in primo piano (non deve essere ridotta a icona).
+# Saves the inside of the PCSX2 window as PNG, even when it is not in the foreground (it must not be minimised).
 param([string]$Out)
 Add-Type -AssemblyName System.Drawing
 Add-Type @"

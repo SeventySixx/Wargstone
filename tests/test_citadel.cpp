@@ -1,4 +1,4 @@
-// Gli edifici della Cittadella.
+// The Citadel's buildings.
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -17,7 +17,7 @@ using namespace wargstone;
 int main() {
     SaveHero hero;
     hero.gold = 700;
-    CHECK(Unbuilt(hero).size() == 9 && !CanBuild(hero, Building::MageTower));  // manca la Segreta
+    CHECK(Unbuilt(hero).size() == 9 && !CanBuild(hero, Building::MageTower));  // the Dungeon is missing
     CHECK(Build(hero, Building::Dungeon, false).built && hero.gold == 450);
     CHECK(!Build(hero, Building::Dungeon, false).built && hero.gold == 450);
     CHECK(CanBuild(hero, Building::MageTower) && !CanBuild(hero, Building::Forge));  // 600 > 450

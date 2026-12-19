@@ -1,6 +1,6 @@
-// Esporta il decompilato di funzioni scelte, per studio locale (l'output NON va versionato).
-// Argomenti: file di output, poi indirizzi esadecimali o nomi di funzioni globali.
-//@category Wargstone
+// Exports the decompilation of chosen functions, for local study (the output must NOT be versioned). Arguments: output
+// file, then hexadecimal addresses or names of global functions.
+// @category Wargstone
 
 import java.io.PrintWriter;
 

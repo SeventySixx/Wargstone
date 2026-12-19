@@ -1,5 +1,5 @@
-// La Cittadella: i nove edifici, il loro prezzo e cosa danno. Nomi nostri (nel gioco: tabella a 0x002c01b0 e
-// cCityMenu). Evidenze: docs/analysis/citadel.md
+// The Citadel: the nine buildings, their price and what they give. Our names (in the game: table at 0x002c01b0 and
+// cCityMenu). Evidence: docs/analysis/citadel.md
 #pragma once
 
 #include <array>
@@ -10,46 +10,46 @@
 
 namespace wargstone {
 
-// Indice nel gioco e in `SaveHero::buildings` (+0x190).
+// Index in the game and in `SaveHero::buildings` (+0x190).
 enum class Building {
-    Dungeon,        // cattura dei nemici e cavalcature
-    MageTower,      // studio degli incantesimi dai prigionieri
-    Stable,         // addestramento delle cavalcature
-    Forge,          // creazione di oggetti
-    SiegeWorkshop,  // assedio delle città
-    Temple,         // abilità in cambio di oro
-    Towers,         // dimezza le ribellioni
-    Vault,          // rendita delle città +50%
-    Statues         // titolo di re o regina, morale +5
+    Dungeon,        // capture of enemies and mounts
+    MageTower,      // study of spells from prisoners
+    Stable,         // training of mounts
+    Forge,          // creation of items
+    SiegeWorkshop,  // city siege
+    Temple,         // skills in exchange for gold
+    Towers,         // halves rebellions
+    Vault,          // city income +50%
+    Statues         // title of king or queen, morale +5
 };
 
 constexpr int kBuildings = 9;
 
 struct BuildingInfo {
     int cost;
-    int requires_building;  // -1: nessuno
-    const char* name;       // chiave della libreria dei testi
+    int requires_building;  // -1: none
+    const char* name;       // key of the text library
     const char* help;
 };
 
-// [Letta] tabella a 0x002c01b0.
+// [Read] table at 0x002c01b0.
 const BuildingInfo& Info(Building building);
 bool IsBuilt(const SaveHero& hero, Building building);
-// [Letta] 0x001067d0: gli edifici non costruiti, nell'ordine dei pulsanti.
+// [Read] 0x001067d0: the buildings not built, in button order.
 std::vector<Building> Unbuilt(const SaveHero& hero);
-// [Letta] 0x001067d0: non costruito, edificio richiesto presente, oro sufficiente.
+// [Read] 0x001067d0: not built, required building present, enough gold.
 bool CanBuild(const SaveHero& hero, Building building);
 
 struct BuildResult {
     bool built = false;
-    // Statue: premio da aggiungere (il suo script dà il morale) e formato del nuovo nome dell'eroe.
+    // Statues: reward to add (its script gives the morale) and format of the hero's new name.
     std::string award, title_text;
 };
 
-// [Letta] 0x001059c0. `female`: dal ritratto dell'eroe.
+// [Read] 0x001059c0. `female`: from the hero's portrait.
 BuildResult Build(SaveHero& hero, Building building, bool female);
 
-// [Letta] 0x001059c0: oltre questo numero di oggetti creati la forgia non ne fa altri.
+// [Read] 0x001059c0: beyond this number of created items the forge makes no more.
 constexpr int kForgedItemLimit = 250;
 
 }  // namespace wargstone

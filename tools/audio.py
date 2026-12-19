@@ -1,11 +1,11 @@
-"""Suoni del gioco: ADPCM della PS2 (blocchi da 16 byte, 28 campioni, mono) dentro file chiamati `.wav` e `.ogg`.
+"""Game sounds: PS2 ADPCM (16-byte blocks, 28 samples, mono) inside files called `.wav` and `.ogg`.
 
-[Letto] 0x001f0128: i suoni dei tipi 2..5 iniziano con frequenza (u32), 16/28 (float) e numero di blocchi (u32); la musica
-(tipi 0 e 1) non ha intestazione ed è trasmessa a 44100 Hz. Registro: `Assets/ps2/Assets.xml`.
+[Read] 0x001f0128: the sounds of types 2..5 start with frequency (u32), 16/28 (float) and number of blocks (u32); the
+music (types 0 and 1) has no header and is streamed at 44100 Hz. Registry: `Assets/ps2/Assets.xml`.
 
-Uso: py -3.11 tools/audio.py                 converte tutto in analysis/audio/ (WAV PCM a 16 bit)
-     py -3.11 tools/audio.py --catalogue     riscrive docs/SOUNDS.md
-     py -3.11 tools/audio.py --check         confronta la decodifica con quella di ffmpeg
+Usage: py -3.11 tools/audio.py                 converts everything into analysis/audio/ (16-bit PCM WAV)
+     py -3.11 tools/audio.py --catalogue     rewrites docs/SOUNDS.md
+     py -3.11 tools/audio.py --check         compares the decoding with ffmpeg's
 """
 import struct
 import subprocess
@@ -22,8 +22,9 @@ FILTERS = ((0, 0), (60, 0), (115, -52), (98, -55), (122, -60))
 
 
 def decode(blocks):
-    """Campioni a 16 bit da blocchi PS-ADPCM. La predizione è troncata verso zero come in ffmpeg (`--check`: identici); il
-    blocco con flag 7 è il terminatore e non contiene suono. [Da chiarire] l'arrotondamento dell'SPU2 (scarto inudibile)."""
+    """16-bit samples from PS-ADPCM blocks. The prediction is truncated towards zero as in ffmpeg (`--check`:
+identical); the
+    block with flag 7 is the terminator and contains no sound. [Unclear] the SPU2 rounding (inaudible difference)."""
     samples = []
     previous = before = 0
     for at in range(0, len(blocks) - 15, 16):
@@ -42,7 +43,7 @@ def decode(blocks):
 
 
 def read(path):
-    """(frequenza, blocchi ADPCM) di un file estratto da DATA.PAK."""
+    """(frequency, ADPCM blocks) of a file extracted from DATA.PAK."""
     data = Path(path).read_bytes()
     if Path(path).suffix.lower() == ".ogg":
         return MUSIC_RATE, data
@@ -71,12 +72,12 @@ def convert():
 
 
 def check():
-    """Stessi blocchi dentro un'intestazione VAG, decodificati da ffmpeg: scarto massimo per file."""
+    """Same blocks inside a VAG header, decoded by ffmpeg: maximum difference per file."""
     OUT.mkdir(parents=True, exist_ok=True)
     temporary = OUT / "check.vag"
     worst = 0
     for path in files():
-        if path.stat().st_size > 200_000:  # bastano effetti e voci: la musica usa gli stessi blocchi
+        if path.stat().st_size > 200_000:  # effects and voices are enough: the music uses the same blocks
             continue
         rate, blocks = read(path)
         temporary.write_bytes(struct.pack(">4s4I12x16x", b"VAGp", 0x20, 0, len(blocks), rate) + blocks)

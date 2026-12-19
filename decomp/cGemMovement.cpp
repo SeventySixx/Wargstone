@@ -18,7 +18,7 @@ float Toward(int from, int to) { return from < to ? kSwapSpeed : from > to ? -kS
 void cGemMovementManager::AddGravity(int column, int from_row, int row, float roll) {
     Movement movement{Kind::Gravity, column, row};
     movement.y = static_cast<float>(from_row - row) * kCell;
-    movement.acceleration = (roll * 3.0f + 9.0f) * 100.0f;  // 0x001aa438: casuale in [9, 12], per 100
+    movement.acceleration = (roll * 3.0f + 9.0f) * 100.0f;  // 0x001aa438: random in [9, 12], per 100
     movements_.push_back(movement);
 }
 
@@ -49,7 +49,7 @@ void cGemMovementManager::AddManaDrain(int column, int row, float roll, int spee
 
 void cGemMovementManager::Step(Movement& m, float seconds) {
     switch (m.kind) {
-        case Kind::Gravity:  // 0x001a7498: il primo aggiornamento non muove
+        case Kind::Gravity:  // 0x001a7498: the first update does not move
             if (!m.started) {
                 m.started = true;
                 return;
@@ -57,10 +57,10 @@ void cGemMovementManager::Step(Movement& m, float seconds) {
             m.vy += seconds * m.acceleration;
             m.y = std::min(m.y + m.vy * seconds, 0.0f);
             return;
-        case Kind::ManaDrain:  // 0x001a7a78: la velocità è per fotogramma, non moltiplicata per il tempo
+        case Kind::ManaDrain:  // 0x001a7a78: the speed is per frame, not multiplied by the time
             m.vy = std::min(m.vy + seconds * m.acceleration, kDrainSpeedLimit);
             m.vx = std::min(m.vx, kDrainSpeedLimit);
-            // A 60 fotogrammi al secondo ([Ipotesi]) come l'originale, qualunque sia la frequenza dello schermo.
+            // At 60 frames per second ([Hypothesis]) like the original, whatever the screen's refresh rate.
             m.y += m.vy * seconds * 60.0f;
             m.x += m.vx * seconds * 60.0f;
             return;
@@ -74,7 +74,7 @@ void cGemMovementManager::Step(Movement& m, float seconds) {
                 m.vy = -m.vy;
             }
             [[fallthrough]];
-        case Kind::Swap:  // 0x001a7670: passata una cella, la cella avanza e lo scostamento riparte da zero
+        case Kind::Swap:  // 0x001a7670: past one cell, the cell advances and the offset restarts from zero
             m.x += m.vx * seconds;
             m.y += m.vy * seconds;
             if (m.vx > 0 && m.x > kCell) {

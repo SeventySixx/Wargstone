@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Ridisegna in HTML i menu aperti, leggendo dal gioco in esecuzione su PCSX2 l'albero delle finestre.
+"""Redraws in HTML the open menus, reading the window tree from the game running on PCSX2.
 
-Uso: py -3.11 tools/menu_screen.py            (scrive analysis/ui/menu.html)
-     py -3.11 tools/menu_screen.py --list     (elenca anche i widget nominati)
-     py -3.11 tools/menu_screen.py --watch    (a ogni pagina dell'eroe aperta salva la RAM in analysis/ui/ram/;
-                                               restare su ciascuna una ventina di secondi; Ctrl+C per finire)
-     py -3.11 tools/menu_screen.py --ram FILE (ridisegna da una RAM salvata in analysis/ui/FILE.html)
+Usage: py -3.11 tools/menu_screen.py            (writes analysis/ui/menu.html)
+     py -3.11 tools/menu_screen.py --list     (also lists the named widgets)
+     py -3.11 tools/menu_screen.py --watch    (at every hero page opened saves the RAM in analysis/ui/ram/;
+                                               stay on each about twenty seconds; Ctrl+C to finish)
+     py -3.11 tools/menu_screen.py --ram FILE (redraws from a saved RAM into analysis/ui/FILE.html)
 
-[Letto] La finestra comune sta in *0x002f7264; i figli si disegnano da +0x1c seguendo il fratello +0x10. Finestra:
-+0 visibile (byte), +6 stato (16 bit), +8..+0xe x, y, larghezza, altezza (x e y relative al genitore +0x20,
-0x00234d08 e 0x00234cc0), +0x24 testo, +0x28 nome, +0x60 vtable. Le grafiche e i caratteri hanno il proprio nome a
-+0, lo stesso di `Assets.xml`. I disegni per classe sono la voce 31 delle vtable (nomi originali dall'RTTI).
-Delle grafiche disegnate dal programma (`UserGraphic`) sono ricostruiti il fondo in dissolvenza, la nebbia, la
-scheda dell'eroe e la sua lista, la mappa e il riquadro delle missioni (map_draw.py) e le particelle; le altre sono
-elencate (quelle della battaglia le disegna battle_screen.py).
+[Read] The common window is at *0x002f7264; children are drawn from +0x1c following the sibling +0x10. Window:
++0 visible (byte), +6 state (16 bit), +8..+0xe x, y, width, height (x and y relative to the parent +0x20, 0x00234d08 and
+0x00234cc0), +0x24 text, +0x28 name, +0x60 vtable. Graphics and fonts have their own name at +0, the same as in
+`Assets.xml`. The drawings per class are entry 31 of the vtables (original names from the RTTI). Of the graphics drawn
+by the program (`UserGraphic`) the fading background, the mist, the hero sheet and its list, the map and the quest box
+(map_draw.py) and the particles are reconstructed; the others are listed (those of the battle are drawn by
+battle_screen.py).
 """
 import functools
 import re
@@ -33,12 +33,12 @@ STATIC_ICON, STATIC_STRING, GAMEPAD_BUTTON = 0x2CC6D0, 0x2CC808, 0x2CB638
 BUTTON, TEXT_BUTTON, DOUBLE_TEXT_BUTTON = 0x2CB8C0, 0x2CCA80, 0x2CC940
 CHECK_BOX, VERTICAL_SCROLLBAR = 0x2CBA00, 0x2CC440
 DROP_LIST, GAMEPAD_DROP_LIST, EDIT_BOX = 0x2CBC78, 0x2CB770, 0x2CBDB0
-HERO_DETAILS = 0x2F9318  # dati della lista di `img_herodetails`
+HERO_DETAILS = 0x2F9318  # list data of `img_herodetails`
 
 
 @functools.cache
 def assets():
-    """Da Assets/ps2/Assets.xml: file delle bitmap, ritagli, animazioni e grafiche del programma."""
+    """From Assets/ps2/Assets.xml: bitmap files, crops, animations and graphics of the program."""
     source = to_text(load("analysis/pak/Assets/ps2/Assets.xml")[0])
     bitmaps = dict(re.findall(r'<Bitmap tag="([^"]+)"[^>]*>([^<]+)</Bitmap>', source))
     images = {a["tag"]: a for a in (dict(re.findall(r'(\w+)="([^"]*)"', line))
@@ -50,7 +50,7 @@ def assets():
 
 
 def picture_file(bitmap):
-    """Il PNG estratto di una bitmap (la versione ps2, se c'è) con le sue misure."""
+    """The extracted PNG of a bitmap (the ps2 version, if any) with its size."""
     path = assets()[0][bitmap].replace(chr(92), "/").replace("English/", "Italian/")
     folder, _, name = path.rpartition("/")
     for candidate in (f"{folder}/ps2/{name}", path):
@@ -62,7 +62,7 @@ def picture_file(bitmap):
 
 @functools.cache
 def picture(bitmap):
-    """Il PNG di una bitmap e le sue misure logiche (alcune sono salvate a metà risoluzione)."""
+    """The PNG of a bitmap and its logical size (some are saved at half resolution)."""
     images = assets()[1]
     url, width, height = picture_file(bitmap)
     uses = [i for i in images.values() if i["bitmap"] == bitmap]
@@ -73,7 +73,7 @@ def picture(bitmap):
 
 
 def stretched(html, url, source, total, x, y, width, height, opacity=1.0):
-    """Il ritaglio `source` (x, y, larghezza, altezza) di un'immagine di misura `total`, steso su (x, y, width, height)."""
+    """The crop `source` (x, y, width, height) of an image of size `total`, stretched over (x, y, width, height)."""
     sx, sy, sw, sh = source
     fx, fy = width / sw, height / sh
     html.append(f"<div style='position:absolute;left:{x}px;top:{y}px;width:{width}px;height:{height}px;"
@@ -82,8 +82,8 @@ def stretched(html, url, source, total, x, y, width, height, opacity=1.0):
 
 
 def backdrop_fading(server, html, x, y, width, height):
-    """[Letto] 0x00157ef8: `bmp_skin_backdrop` a tutto schermo, con opacità che sale da 0 a 255 fra gli istanti
-    gp-0x7a24 e gp-0x7a20 (poi resta piena). Le fasce laterali (fuori dallo schermo 4:3) non sono disegnate."""
+    """[Read] 0x00157ef8: `bmp_skin_backdrop` full screen, with opacity rising from 0 to 255 between the instants
+    gp-0x7a24 and gp-0x7a20 (then it stays full). The side bands (outside the 4:3 screen) are not drawn."""
     start, end = server.word(battle.GP - 0x7A28), server.word(battle.GP - 0x7A24)
     done = server.read(battle.GP - 0x7A20, 1)[0]
     now = server.word(0x318E48)
@@ -93,9 +93,9 @@ def backdrop_fading(server, html, x, y, width, height):
 
 
 def mist(server, html, x, y, width, height):
-    """[Letto] 0x001317b8: due strati di quattro riquadri 1566x968 di `Mist.png` (ritaglio 1, 1, 254, 254), attorno ai
-    punti in movimento 0x002f55b8/bc e 0x002f55c0/c4; opacità da 0x002f55a8 a 0x002f55ac fra gli istanti
-    0x002f55b0 e 0x002f55b4 (orologio 0x002f7dbc)."""
+    """[Read] 0x001317b8: two layers of four 1566x968 boxes of `Mist.png` (crop 1, 1, 254, 254), around the
+    moving points 0x002f55b8/bc and 0x002f55c0/c4; opacity from 0x002f55a8 to 0x002f55ac between the instants
+    0x002f55b0 and 0x002f55b4 (clock 0x002f7dbc)."""
     low, high, start, end, ax, ay, bx, by = struct.unpack("<8i", server.read(0x2F55A8, 32))
     now = server.word(0x2F7DBC)
     alpha = low + (now - start) * (high - low) // (end - start) if start and now < end else 255
@@ -109,13 +109,13 @@ def mist(server, html, x, y, width, height):
 
 
 def blit(html, bitmap, source, x, y, width, height=None, opacity=1.0):
-    """Un ritaglio di una bitmap nominata, steso su un quadrato (o sulla misura data)."""
+    """A crop of a named bitmap, stretched over a square (or over the given size)."""
     url, total_w, total_h = picture(bitmap)
     stretched(html, url, source, (total_w, total_h), x, y, width, height or width, opacity)
 
 
 def hero_header(server, html, x, y, width=None, height=None, player=0):
-    """[Letto] 0x001a19e0 (`img_small_hero`): nome, ritratto, classe, livello, oro, esperienza e soglia seguente."""
+    """[Read] 0x001a19e0 (`img_small_hero`): name, portrait, class, level, gold, experience and next threshold."""
     hero = current_hero(server, player)
     if not hero:
         return
@@ -136,7 +136,7 @@ def hero_header(server, html, x, y, width=None, height=None, player=0):
     blit(html, "bmp_skin_dlgchar", (494, 288, 18, 18), x + 260, y + 107, 20)
     battle.text(html, word(0x80), x + 152, y + 102, "left", "font_system")
     battle.text(html, word(0x58), x + 282, y + 104, "left", "font_system")
-    # [Letto] cHero::vf21 (0x00189d00): soglia del livello seguente nella professione, +0x50 + 4 * livello (fino al 50)
+    # [Read] cHero::vf21 (0x00189d00): threshold of the next level in the profession, +0x50 + 4 * level (up to 50)
     if level < 50:
         threshold = server.word(entry + 0x50 + 4 * (level + 1))
         battle.text(html, battle.italian("[NEXTLEVEL_N]").replace("%d", str(threshold)), x + 380, y + 124,
@@ -144,8 +144,8 @@ def hero_header(server, html, x, y, width=None, height=None, player=0):
 
 
 def hero_sheet(server, html, x, y, width, height, player=0):
-    """[Letto] 0x001a20d0 (`img_large_hero`): l'intestazione, le sette abilità e battaglie e vittorie. [Ipotesi] i
-    valori sono quelli base (+0x34): il gioco li passa da un metodo che può aggiungere bonus (0x001868e0)."""
+    """[Read] 0x001a20d0 (`img_large_hero`): the header, the seven skills and battles and victories. [Hypothesis] the
+    values are the base ones (+0x34): the game passes them through a method that may add bonuses (0x001868e0)."""
     hero = current_hero(server, player)
     if not hero:
         return
@@ -165,11 +165,12 @@ def hero_sheet(server, html, x, y, width, height, player=0):
 
 
 def hero_details(server, html, x, y, width, height):
-    """[Letto] 0x0012ba10 (`img_herodetails`), dati a 0x002f9318: +0x50 prima voce, +0x54 voci visibili, +0x58 scelta,
-    +0x5c/+0x60/+0x64 colonne, +0x68 voci da 0x30 byte (+0/+4/+8 testi, +0xc -1 = titolo, +0x10/+0x11 colore,
-    +0x14 bitmap e +0x18 ritaglio dell'icona, +0x20..+0x2c quattro grafiche). Riquadro di aiuto (+0x78 e, col pad,
-    +0xb4): misure a +0x80, titolo e righe da +0x88; con +0x4c uguale a 1 (pagina degli incantesimi) c'è anche
-    la riga dei costi in mana (`spell_help`)."""
+    """[Read] 0x0012ba10 (`img_herodetails`), data at 0x002f9318: +0x50 first entry, +0x54 visible entries, +0x58
+chosen,
+    +0x5c/+0x60/+0x64 columns, +0x68 entries of 0x30 bytes (+0/+4/+8 texts, +0xc -1 = title, +0x10/+0x11 colour,
+    +0x14 bitmap and +0x18 crop of the icon, +0x20..+0x2c four graphics). Help box (+0x78 and, with the pad,
+    +0xb4): size at +0x80, title and lines from +0x88; with +0x4c equal to 1 (spell page) there is also
+    the line of the mana costs (`spell_help`)."""
     first, count, chosen, icon_x = struct.unpack("<4i", server.read(HERO_DETAILS + 0x50, 16))
     name_x, _, second_x = struct.unpack("<3H", server.read(HERO_DETAILS + 0x60, 6))
     items = server.word(HERO_DETAILS + 0x68)
@@ -179,7 +180,7 @@ def hero_details(server, html, x, y, width, height):
         grey, green, bitmap = raw[0x10], raw[0x11], struct.unpack_from("<I", raw, 0x14)[0]
         top = y + row * 26 + 8
         string = lambda address: battle.wide_string(server, address) if address else ""
-        if first + row == chosen:  # [Ipotesi] altezza e opacità della barra di selezione
+        if first + row == chosen:  # [Hypothesis] height and opacity of the selection bar
             blit(html, "bmp_skin_battlemisc", (0, 206, 200, 50), x - 12, top - 2, 400, 26, 0.5)
         if bitmap:
             source = struct.unpack_from("<4h", raw, 0x18)
@@ -191,7 +192,7 @@ def hero_details(server, html, x, y, width, height):
             continue
         font = ("font_system_green" if green else "font_system" if grey or kind < 0 else "font_system_red")
         if first + row == chosen and server.word(0x34145C) == 1:
-            font = "font_system"  # [Letto] con il gamepad la riga scelta è sempre chiara
+            font = "font_system"  # [Read] with the gamepad the chosen row is always light
         battle.text(html, string(text1), x + name_x, top, "left", font)
         value = string(text2)
         battle.text(html, value, x + second_x, top, "left", font)
@@ -211,8 +212,8 @@ def hero_details(server, html, x, y, width, height):
 
 
 def spell_help(server, html):
-    """[Letto] 0x0012ba10, ramo di +0x4c uguale a 1 (incantesimi): titolo, una riga di quattro costi in mana (icona di
-    bmp_skin_dlgchar da 20 pixel e cifra, a passi di 65 da -120 dal centro) e poi le righe di descrizione."""
+    """[Read] 0x0012ba10, branch of +0x4c equal to 1 (spells): title, a line of four mana costs (20-pixel icon of
+    bmp_skin_dlgchar and digit, in steps of 65 from -120 from the centre) and then the description lines."""
     x, y, width, height = struct.unpack("<4h", server.read(HERO_DETAILS + 0x80, 8))
     help_box(server, html, HERO_DETAILS + 0x80, [HERO_DETAILS + 0x88], ("font_system_dark", "font_system"))
     centre, top = x + width // 2, y + 25
@@ -231,8 +232,8 @@ def spell_help(server, html):
 
 
 def item_card(server, html, data, layout):
-    """Un riquadro «Altre info» della Bottega ([Letto] 0x0014f208): testa, una fascia per riga di descrizione e piede,
-    ciascuna in tre pezzi di bmp_skin_dlgmain; poi icona, titolo, nome, prezzo e descrizione."""
+    """A "More info" box of the Shop ([Read] 0x0014f208): head, one band per description line and foot,
+    each in three pieces of bmp_skin_dlgmain; then icon, title, name, price and description."""
     x, y, width = struct.unpack("<3h", server.read(data + layout["place"], 6))
     middle = struct.unpack("<h", server.read(data + layout["middle"], 2))[0]
     count = server.word(data + layout["count"])
@@ -257,7 +258,7 @@ def item_card(server, html, data, layout):
         battle.text(html, text_(lines + 4 * index), x + tx, y + ty + index * 0x18, "left", fonts_[3])
 
 
-# L'oggetto indicato (dati +0x68..+0x9c) e, accanto, quello già in uso nello stesso posto (+0xa4..+0xc8).
+# The pointed item (data +0x68..+0x9c) and, next to it, the one already in use in the same slot (+0xa4..+0xc8).
 ITEM_CARD = {"place": 0x70, "middle": 0x9C, "count": 0x78, "icon": 0x6C, "icon_at": (0x21, 0x44, 0x2C),
              "source_rows": ((0, 0x55), (0x55, 0x12), (0x67, 0x11)),
              "source_columns": ((0, 0x50), (0x50, 200), (0x118, 0x24)), "edges": (0x72, 0x33), "head": 140, "step": 30,
@@ -272,10 +273,10 @@ USED_CARD = {"place": 0xA6, "middle": 0xA0, "count": 0xB4, "icon": 0xB0, "icon_a
 
 
 def shop_list(server, html, x, y, width, height):
-    """[Letto] 0x0014f208 (`img_shoplist`), dati a 0x002f9cf0: +0x48..+0x4c voci da 0x1c byte, +0x58 prima, +0x5c
-    visibili, +0x60 scelta, +0xdc controlla l'oro. Voce: +0 tipo (0 intestazione, 1 oggetto, 2 altro), +4 nome, +8
-    categoria o indice dell'oggetto, +0x10 requisito (0 nessuno, 1 livello, 2 abilità +0x14), +0x16 valore, +0x18
-    prezzo. Con +0x64 acceso si aprono i riquadri «Altre info» (col pad solo se anche +0xe4)."""
+    """[Read] 0x0014f208 (`img_shoplist`), data at 0x002f9cf0: +0x48..+0x4c entries of 0x1c bytes, +0x58 first, +0x5c
+    visible, +0x60 chosen, +0xdc checks the gold. Entry: +0 type (0 header, 1 item, 2 other), +4 name, +8
+    category or item index, +0x10 requirement (0 none, 1 level, 2 skill +0x14), +0x16 value, +0x18
+    price. With +0x64 on the "More info" boxes open (with the pad only if +0xe4 too)."""
     hero = current_hero(server)
     data = 0x2F9CF0
     begin, end = struct.unpack("<2I", server.read(data + 0x48, 8))
@@ -299,7 +300,7 @@ def shop_list(server, html, x, y, width, height):
         if check_gold and server.word(hero + 0x80) < price:
             font = "font_system_gray"
         icon = None
-        if kind == 1:  # l'icona viene dalla tabella degli oggetti (0x28 byte, indice dell'immagine a +0xc)
+        if kind == 1:  # the icon comes from the item table (0x28 bytes, image index at +0xc)
             icon = struct.unpack("<h", server.read(items + which * 0x28 + 0xC, 2))[0]
             if not usable(server, hero, need, stat, value):
                 font = "font_system_red"
@@ -330,7 +331,8 @@ def shop_list(server, html, x, y, width, height):
 
 
 def usable(server, hero, need, stat, value):
-    """[Ipotesi] il gioco chiede a 0x0018bed0 se l'eroe può usare l'oggetto: qui si guarda il requisito della voce."""
+    """[Hypothesis] the game asks 0x0018bed0 whether the hero can use the item: here the entry's requirement is
+checked."""
     if need == 1:
         return server.word(hero + 0x54) >= value
     if need == 2 and 0 <= stat <= 6:
@@ -349,8 +351,9 @@ def text_width(value, font):
 
 
 def quest_list(server, html, x, y, width, height):
-    """[Letto] 0x0011cc08 (`img_getquestlist`), dati a 0x002f9228: +0x44 prima voce, +0x48 quante, +0x4c scelta, +0x50
-    voci da 0x70 byte (+4 icona, +0xc/+0xd/+0xe carattere, +0x10 nome). La scelta è un riquadro bianco."""
+    """[Read] 0x0011cc08 (`img_getquestlist`), data at 0x002f9228: +0x44 first entry, +0x48 how many, +0x4c chosen,
++0x50
+    entries of 0x70 bytes (+4 icon, +0xc/+0xd/+0xe font, +0x10 name). The chosen one is a white box."""
     first, count, chosen, entries = struct.unpack("<4i", server.read(0x2F9228 + 0x44, 16))
     string = lambda address: battle.wide_string(server, address)
     plain, second, third, fourth = (string(a) for a in (0x2D5E88, 0x2D5EA0, 0x2D5EC8, 0x2D5EE8))
@@ -362,22 +365,22 @@ def quest_list(server, html, x, y, width, height):
         top = y + i * 21
         if first + i == chosen:
             html.append(f"<div style='position:absolute;left:{x + 4}px;top:{top + 7}px;width:331px;height:21px;"
-                        "border:1.6px solid #fff;box-sizing:border-box'></div>")  # un pixel del GS, come le strade
+                        "border:1.6px solid #fff;box-sizing:border-box'></div>")  # one GS pixel, like the roads
         if 0 <= icon <= 2:
             named_graphic(html, string((0x2D5F10, 0x2D5F30, 0x2D5F50)[icon]), x + 12, top + 8, 20)
         battle.text(html, string(entry + 0x10), x + 36, top + 5, "left", font)
 
 
 def runtime_texture(server, texture):
-    """Percorso e misure di una texture caricata dal programma ([Letto] il puntatore va a un oggetto il cui primo campo
-    punta a [larghezza, altezza, ..., percorso a +8])."""
+    """Path and size of a texture loaded by the program ([Read] the pointer goes to an object whose first field
+    points to [width, height, ..., path at +8])."""
     record = server.word(texture)
     return battle.wide_string(server, record + 8), struct.unpack("<2H", server.read(record, 4))
 
 
 def runtime_piece(server, html, texture, source, x, y, width):
-    """Ritaglio `source` di una texture scelta dal programma, steso a `width` pixel (stessa scala in altezza).
-    Il file estratto può essere a metà risoluzione: si usano le misure dichiarate nella texture."""
+    """Crop `source` of a texture chosen by the program, stretched to `width` pixels (same scale in height).
+    The extracted file may be at half resolution: the sizes declared in the texture are used."""
     path, total = runtime_texture(server, texture)
     try:
         url, _ = asset_picture(path if path.lower().endswith(".png") else path + ".png")
@@ -387,13 +390,16 @@ def runtime_piece(server, html, texture, source, x, y, width):
 
 
 def companion_banner(server, html, *_):
-    """[Letto] 0x00107b80 → 0x001082a8 (`img_companions`, dati 0x002f8c68): per ogni compagno attivato (conteggio a +0x64,
-    voci da 0x2c byte a +0x68: record +0, x +4, y +8, alpha +0x10, visibile +0x14, finito +0x15, texture del ritratto
-    +0x28), nell'ordine: pannello 192×192 di `bmp_skin_dlgmain` (0x140,0xc1) a (x, y); quattro strisce (0,0xe0,50,20) larghe
-    200 a (x-4, y+0xc0), 252 a (x-30, y-30), 232 a (x-20, y-20), 212 a (x-10, y-10); nome (record+4, `font_button`) a
-    (x+0x60, y-0x18); ritratto (texture della voce) 128 px a (x+0x11, y+0x30); fumetto (0,0,480,128) di `bmp_speechbubble`
-    a (x+0x80, y+10) col discorso (record+0x14, `font_speech`, riquadro 0x1b8×0x6c da (x+0x94, y+0x14), flag 9); descrizione
-    (record+8, `font_system`, riquadro 200×200 da (x-4, y+0xc0), flag 0xc). [Verificato] contro `cmp2` (un compagno)."""
+    """[Read] 0x00107b80 → 0x001082a8 (`img_companions`, data 0x002f8c68): for every activated companion (count at
++0x64,
+    entries of 0x2c bytes at +0x68: record +0, x +4, y +8, alpha +0x10, visible +0x14, finished +0x15, portrait
+    texture +0x28), in order: 192×192 panel of `bmp_skin_dlgmain` (0x140,0xc1) at (x, y); four strips (0,0xe0,50,20) 200
+    wide at (x-4, y+0xc0), 252 at (x-30, y-30), 232 at (x-20, y-20), 212 at (x-10, y-10); name (record+4, `font_button`)
+    at
+    (x+0x60, y-0x18); portrait (entry texture) 128 px at (x+0x11, y+0x30); balloon (0,0,480,128) of `bmp_speechbubble`
+    at (x+0x80, y+10) with the speech (record+0x14, `font_speech`, box 0x1b8×0x6c from (x+0x94, y+0x14), flag 9);
+    description
+    (record+8, `font_system`, 200×200 box from (x-4, y+0xc0), flag 0xc). [Verified] against `cmp2` (one companion)."""
     menu = 0x2F8C68
     for index in range(server.word(menu + 0x64)):
         entry = menu + 0x68 + 0x2C * index
@@ -407,17 +413,18 @@ def companion_banner(server, html, *_):
         battle.text(html, text(4), x + 0x60, y - 0x18, "center", "font_button")
         runtime_piece(server, html, server.word(entry + 0x28), (0, 0, 256, 256), x + 0x11, y + 0x30, 0x80)
         blit(html, "bmp_speechbubble", (0, 0, 0x1E0, 0x80), x + 0x80, y + 10, 0x1E0, 0x80)
-        for line, row in enumerate(wrap(text(0x14), "font_speech", 0x1B8)):  # [Verificato] riga ogni 20 px
+        for line, row in enumerate(wrap(text(0x14), "font_speech", 0x1B8)):  # [Verified] a line every 20 px
             battle.text(html, row, x + 0x94, y + 0x14 + line * 20, "left", "font_speech")
         for line, row in enumerate(wrap(text(8), "font_system", 200)):
             battle.text(html, row, x - 4 + 100, y + 0xC0 + line * 20, "center", "font_system")
 
 
 def monster_pictures(server, html, *_):
-    """[Letto] 0x00139100 → 0x00139e90 (`img_mimpics`, dati 0x002f9810; schermata «informazioni sul mostro»): la
-    texture del ritratto (+0x64, 256×256) è disegnata due volte a 350×350 sul bordo inferiore: la prima (0x00223cc8)
-    a sinistra, rispecchiata, la seconda (0x00223de8) a destra, a destra del bordo. Scorrono dentro per `+0x6c` ms dopo
-    l'istante `+0x68` (scarto 350 → 0). [Verificato] contro `mon1` (scorrimento concluso)."""
+    """[Read] 0x00139100 → 0x00139e90 (`img_mimpics`, data 0x002f9810; "information about the monster" screen): the
+    portrait texture (+0x64, 256×256) is drawn twice at 350×350 on the bottom edge: the first (0x00223cc8)
+    on the left, mirrored, the second (0x00223de8) on the right, to the right of the edge. They slide in for `+0x6c` ms
+    after
+    the instant `+0x68` (offset 350 → 0). [Verified] against `mon1` (sliding finished)."""
     data = 0x2F9810
     texture = server.word(data + 0x64)
     if not texture:
@@ -426,7 +433,7 @@ def monster_pictures(server, html, *_):
     offset = 0
     if now < start + duration and duration:
         offset = 350 - (now - start) * 350 // duration
-    screen_width, screen_height, size = 1024, 768, 350  # [Letto] DAT_0032e018/1a (4:3)
+    screen_width, screen_height, size = 1024, 768, 350  # [Read] DAT_0032e018/1a (4:3)
     top = screen_height - size
     html.append(f"<div style='position:absolute;left:{-offset}px;top:{top}px;width:{size}px;height:{size}px;"
                 "transform:scaleX(-1)'>")
@@ -436,9 +443,9 @@ def monster_pictures(server, html, *_):
 
 
 def opening_scroll(server, html, *_):
-    """[Letto] 0x0013ed08 → 0x0013f940 (`img_openingscroll`, dati 0x002f99c8): +0xe0 pezzi di `Scroll.png` (texture
-    +0xec), ognuno con ritaglio a +0xc8 + 8*i e posizione assoluta (x, y, larghezza) a +0x80 + 8*i. L'apertura del
-    rotolo è un'animazione (i pezzi cambiano di fotogramma in fotogramma): qui si disegna lo stato catturato."""
+    """[Read] 0x0013ed08 → 0x0013f940 (`img_openingscroll`, data 0x002f99c8): +0xe0 pieces of `Scroll.png` (texture
+    +0xec), each with crop at +0xc8 + 8*i and absolute position (x, y, width) at +0x80 + 8*i. The opening of the
+    scroll is an animation (the pieces change from frame to frame): here the captured state is drawn."""
     data = 0x2F99C8
     for index in range(server.word(data + 0xE0)):
         source = struct.unpack("<4h", server.read(data + 0xC8 + 8 * index, 8))
@@ -450,8 +457,9 @@ _FONT_NAMES = {}
 
 
 def font_wrapper(server, inner):
-    """[Letto] Le funzioni di testo (0x00229688) ricevono l'oggetto interno del carattere, che il contenitore (col nome a +0)
-    tiene a +0x10: lo si cerca nella memoria (una sola volta per oggetto). Restituisce l'indirizzo del contenitore."""
+    """[Read] The text functions (0x00229688) receive the inner object of the font, which the container (with the
+name at +0)
+    holds at +0x10: it is searched in memory (only once per object). Returns the address of the container."""
     if inner not in _FONT_NAMES:
         pattern, found = struct.pack("<I", inner), 0
         for base in range(0, 0x2000000, 0x10000):
@@ -472,10 +480,12 @@ def font_wrapper(server, inner):
 
 
 def rumor_list(server, html, x, y, width, height):
-    """[Letto] 0x00158518 → 0x00159150 (`img_rumorlist`, dati 0x002fa060): voci (puntatori) a +0x50, prima +0x60, quante +0x64,
-    scelta +0x68; ogni voce ha il nome (chiave, +8) e il prezzo (+0x20). Riga alta 26 da y-1; nome a x+0x1c, prezzo («Gratis»
-    o «N Oro», `[FREE]`/`[NGOLD]`) a x+0x140; `font_system`, o `font_system_gray` se l'eroe ha meno oro (+0x80);
-    sulla scelta (col pad) la barra di `bmp_skin_battlemisc` (0,206,200,50) a metà opacità."""
+    """[Read] 0x00158518 → 0x00159150 (`img_rumorlist`, data 0x002fa060): entries (pointers) at +0x50, first +0x60,
+how many +0x64,
+    chosen +0x68; every entry has the name (key, +8) and the price (+0x20). Row 26 high from y-1; name at x+0x1c, price
+    ("Free"
+    or "N Gold", `[FREE]`/`[NGOLD]`) at x+0x140; `font_system`, or `font_system_gray` if the hero has less gold (+0x80);
+    on the chosen one (with the pad) the bar of `bmp_skin_battlemisc` (0,206,200,50) at half opacity."""
     data = 0x2FA060
     first, count, chosen = struct.unpack("<3i", server.read(data + 0x60, 12))
     entries = server.word(data + 0x50)
@@ -494,9 +504,10 @@ def rumor_list(server, html, x, y, width, height):
 
 
 def quest_reward(server, html, x, y, width, height):
-    """[Letto] 0x0013fb40 → 0x00142028 (`img_questreward`, dati 0x002f9ac0): voci da 0x44 byte tra +0x48 e +0x4c; per ognuna
-    il fondo 24×24 `bmp_skin_dlgchar` (ritaglio 0x1d5,0xc1) e l'icona (texture +0x14, ritaglio +0x28/+0x2c/+0x30/+0x34,
-    larga +0x38) in (+0x20, +0x24), poi il testo +0xc (carattere +0x10) in (+0x18, +0x1c), tutto relativo al widget."""
+    """[Read] 0x0013fb40 → 0x00142028 (`img_questreward`, data 0x002f9ac0): entries of 0x44 bytes between +0x48 and
++0x4c; for each
+    the 24×24 background `bmp_skin_dlgchar` (crop 0x1d5,0xc1) and the icon (texture +0x14, crop +0x28/+0x2c/+0x30/+0x34,
+    +0x38 wide) at (+0x20, +0x24), then the text +0xc (font +0x10) at (+0x18, +0x1c), all relative to the widget."""
     first, last = struct.unpack("<2I", server.read(0x2F9AC0 + 0x48, 8))
     for record in range(first, last, 0x44):
         half = lambda offset: struct.unpack("<h", server.read(record + offset, 2))[0]
@@ -510,18 +521,21 @@ def quest_reward(server, html, x, y, width, height):
 
 
 def conversation(server, html, x, y, width, height):
-    """[Letto] 0x00109a10 → 0x0010b0c8 (`img_conversationbg`, dati a 0x002f8e88): sfondo (+0xbe..+0xc4) dalla texture
-    scelta dal programma (`Assets\\Conversations\\Conv_*.jpg`), ritratti a sinistra (+0x94) e a destra (+0x98) di 256 o 512
-    pixel (+0x9c/+0x9d; il destro è speculare [Ipotesi]), poi il fumetto di `SpeechBubble.png` (0, 0, 480x128) in
-    (+0xc6, +0xc8), con la coda a destra se +0x64 vale 1. Testo: righe `+0x6c` (pagina +0x84 per 4), la riga corrente
-    (+0x88) mostra solo i primi +0x60+1 caratteri; in `font_speech`, a (+0x14, +10), altezza riga del carattere.
-    Il ritorno a capo è già nelle righe. Non disegnati: sfumature sopra e sotto, freccia del modo 4."""
+    """[Read] 0x00109a10 → 0x0010b0c8 (`img_conversationbg`, data at 0x002f8e88): background (+0xbe..+0xc4) from the
+texture
+    chosen by the program (`Assets\\Conversations\\Conv_*.jpg`), portraits on the left (+0x94) and on the right (+0x98)
+    of 256 or 512
+    pixels (+0x9c/+0x9d; the right one is mirrored [Hypothesis]), then the balloon of `SpeechBubble.png` (0, 0, 480x128)
+    at
+    (+0xc6, +0xc8), with the tail on the right if +0x64 is 1. Text: rows `+0x6c` (page +0x84 by 4), the current row
+    (+0x88) shows only the first +0x60+1 characters; in `font_speech`, at (+0x14, +10), row height of the font.
+    The wrapping is already in the rows. Not drawn: gradients above and below, arrow of mode 4."""
     data = 0x2F8E88
     half = lambda offset: struct.unpack("<h", server.read(data + offset, 2))[0]
     mode = server.word(data + 0x4C)
     background = server.word(0x2F5428)
     if background:
-        path, total = runtime_texture(server, background)  # il file estratto è a metà risoluzione: si usano le misure della texture
+        path, total = runtime_texture(server, background)  # the extracted file is at half resolution: the sizes of the texture are used
         for suffix in (".jpg", ".png"):
             try:
                 url, _ = asset_picture(path + suffix)
@@ -566,15 +580,17 @@ def conversation(server, html, x, y, width, height):
         if line == current:
             value = value[:typed + 1]
         battle.text(html, value, bubble_x + 0x14, top, "left", "font_speech")
-        top += struct.unpack("<h", server.read(server.word(0x2F5430) + 6, 2))[0]  # altezza riga del carattere
+        top += struct.unpack("<h", server.read(server.word(0x2F5430) + 6, 2))[0]  # row height of the font
 
 
 def tutorial(server, html, x, y, width, height):
-    """[Letto] 0x001df9a8 (`img_tutorial`, dati a 0x002ff9b0): +0x10dc fase (0 entra, 1 il testo appare, 2 fermo), +0x48
-    titolo, +0x4c righe (+0xcc quante). Da `InteractiveTutorial.png`: riquadro (0, 246, 512x186) steso a 768 in
-    (x+240, y+492) e consigliera (0, 0, 332x245) a 412 in (x-20, y+463); titolo (font_button) a (x+350, y+492), righe
-    (font_system) a (x+366, y+530), poi «Continua» a destra in (x+1000, y+683) preceduto dal pulsante. Le altezze sono
-    in proporzione ([Ipotesi]); la fase 0 non è disegnata; il riquadro evidenziato (+0x10f0) sì."""
+    """[Read] 0x001df9a8 (`img_tutorial`, data at 0x002ff9b0): +0x10dc phase (0 enters, 1 the text appears, 2 still),
++0x48
+    title, +0x4c lines (+0xcc how many). From `InteractiveTutorial.png`: box (0, 246, 512x186) stretched to 768 at
+    (x+240, y+492) and advisor (0, 0, 332x245) at 412 at (x-20, y+463); title (font_button) at (x+350, y+492), lines
+    (font_system) at (x+366, y+530), then "Continue" on the right at (x+1000, y+683) preceded by the button. The heights
+    are
+    proportional ([Hypothesis]); phase 0 is not drawn; the highlighted box (+0x10f0) is."""
     data = 0x2FF9B0
     if server.word(data + 0x10DC) not in (1, 2):
         return
@@ -586,23 +602,25 @@ def tutorial(server, html, x, y, width, height):
     for index in range(server.word(data + 0xCC)):
         battle.text(html, string(0x4C + 4 * index), x + 0x16E, y + 0x212 + index * 20, "left", "font_system")
     if server.read(data + 0x10F0, 1)[0] and server.word(data + 0x10DC) == 2:
-        # riquadro evidenziato: lucentezza (0, 0x1b5, 300x75) intorno a (+0x10f2, +0x10f4, +0x10f6 x +0x10f8); pulsa con la scala +0x10fc
+        # highlighted box: shine (0, 0x1b5, 300x75) around (+0x10f2, +0x10f4, +0x10f6 x +0x10f8); pulses with the scale
+        # +0x10fc
         scale = struct.unpack("<f", server.read(data + 0x10FC, 4))[0]
         rx, ry, rw, rh = struct.unpack("<4h", server.read(data + 0x10F2, 8))
         grow = min(int(rw * scale) - rw, int(rh * scale) - rh)
         piece(html, path, (0, 0x1B5, 300, 0x4B), x + rx - grow, y + ry - grow, rw + 2 * grow)
-    if server.word(data + 0x10DC) == 2 and server.read(server.word(data + 0x44) + 0x1D, 1)[0]:  # «Continua» solo a fase 2
+    if server.word(data + 0x10DC) == 2 and server.read(server.word(data + 0x44) + 0x1D, 1)[0]:  # "Continue" only at phase 2
         pad = server.word(0x34145C) == 1
         text_ = translate("[PRESSCONT]" if pad else "[CLICKCONT]")
-        battle.text(html, text_, x + 1000, y + 0x2AB, "right", "font_small", server.word(0x2F658C) / 255)  # alfa che pulsa
+        battle.text(html, text_, x + 1000, y + 0x2AB, "right", "font_small", server.word(0x2F658C) / 255)  # pulsing alpha
         if pad:
             named_graphic(html, "img_gamepad_a", x + 0x3CC - battle.measure(text_, "font_small"), y + 0x2A9, 24)
 
 
 def help_box(server, html, rect, texts, fonts_=("font_system_dark", "font_small"), step=None):
-    """Il riquadro di aiuto accanto a una lista ([Letto] 0x00143ab0, 0x001498f8, 0x00147ac0): fondo scuro all'80%,
-    bordo del colore di 0x0023cec0, titolo a +5 e righe da +35 ogni 20 (o, con `step`, ogni `step` dal titolo), centrati.
-    `texts`: indirizzi dei puntatori."""
+    """The help box next to a list ([Read] 0x00143ab0, 0x001498f8, 0x00147ac0): dark background at 80%,
+    border of the colour of 0x0023cec0, title at +5 and lines from +35 every 20 (or, with `step`, every `step` from the
+    title), centred.
+    `texts`: addresses of the pointers."""
     x, y, width, height = struct.unpack("<4h", server.read(rect, 8))
     blit(html, "bmp_skin_buttmisc", (462, 0, 50, 50), x, y, width, height, 0.8)
     for left, top, wide, tall in ((1, 1, width - 3, 1.6), (1, height - 2, width - 3, 1.6),
@@ -619,11 +637,13 @@ def help_box(server, html, rect, texts, fonts_=("font_system_dark", "font_small"
 
 def ability_help(data, visible, pad_flag, rect, title, subtitle, first_count, first_lines, second_title, second_count,
                  second_lines):
-    """Riquadro di aiuto delle abilità, [Letto] 0x00131318 (`img_help_lu`, dati 0x002f9478) e 0x00101320 (`img_help_bs`,
-    dati 0x002f8100, la schermata dei punti abilità): stesso disegno, campi a scarti diversi. Visibile se `visible` (e,
-    col pad, `pad_flag`); rettangolo (x, y, larghezza, altezza) a `rect`; fondo e bordo come `help_box`. Centrati: titolo
-    (`font_button`) a y+6, sottotitolo (`font_system_dark`) a y+0x2e, righe (`font_small`, ogni 24 da y+0x4c), poi il secondo
-    sottotitolo 12 pixel sotto e le sue righe (da 0x2a sotto l'ultima riga)."""
+    """Help box of the skills, [Read] 0x00131318 (`img_help_lu`, data 0x002f9478) and 0x00101320 (`img_help_bs`,
+    data 0x002f8100, the skill points screen): same drawing, fields at different offsets. Visible if `visible` (and,
+    with the pad, `pad_flag`); rectangle (x, y, width, height) at `rect`; background and border as `help_box`. Centred:
+    title
+    (`font_button`) at y+6, subtitle (`font_system_dark`) at y+0x2e, lines (`font_small`, every 24 from y+0x4c), then
+    the second
+    subtitle 12 pixels below and its lines (from 0x2a below the last line)."""
     def draw(server, html, *_):
         if not server.word(data + visible) or (server.word(0x34145C) == 1 and not server.read(data + pad_flag, 1)[0]):
             return
@@ -658,9 +678,9 @@ def help_shown(server, data, flag, pad_flag):
 
 
 def choice_list(data, pad_flag, rows):
-    """[Letto] 0x00143ab0 (cavalcature, 0x002f9b18) e 0x001498f8 (incantesimi, 0x002f9c60): +0x48/+0x4c le due colonne,
-    +0x50 voci da 0x30 byte (due testi), +0x60 prima, +0x64 quante, +0x68 scelta. Riquadro di aiuto: +0x6c e
-    `pad_flag`, misure a +0x74, titolo e `rows` righe da +0x7c."""
+    """[Read] 0x00143ab0 (mounts, 0x002f9b18) and 0x001498f8 (spells, 0x002f9c60): +0x48/+0x4c the two columns,
+    +0x50 entries of 0x30 bytes (two texts), +0x60 first, +0x64 how many, +0x68 chosen. Help box: +0x6c and
+    `pad_flag`, size at +0x74, title and `rows` lines from +0x7c."""
     def draw(server, html, x, y, width, height):
         column1, column2 = (struct.unpack("<H", server.read(data + o, 2))[0] for o in (0x48, 0x4C))
         entries = server.word(data + 0x50)
@@ -679,7 +699,7 @@ def choice_list(data, pad_flag, rows):
 
 
 def grid_board(server, html, x, y, width, height):
-    """La griglia dentro le schermate dei minigiochi: gemme e cursore come in battle_screen."""
+    """The grid inside the minigame screens: gems and cursor as in battle_screen."""
     grid = server.word(battle.gp_global(server, 0x1A87D0))
     cells = server.read(grid, 8 * 9 * 8)
     battle.board(server, html, cells)
@@ -689,8 +709,9 @@ def grid_board(server, html, x, y, width, height):
 
 
 def rune_list(server, html, x, y, width, height):
-    """[Letto] 0x00147ac0 (`img_runelist`, 0x002f9bb0): +0x48 colonna, +0x4c voci da 0x30 byte (+0 testo, +0xc -1 per le
-    intestazioni), +0x60 prima, +0x64 quante, +0x68 indicata, +0x6c/+0x70/+0x74 rune messe."""
+    """[Read] 0x00147ac0 (`img_runelist`, 0x002f9bb0): +0x48 column, +0x4c entries of 0x30 bytes (+0 text, +0xc -1
+for the
+    headers), +0x60 first, +0x64 how many, +0x68 pointed, +0x6c/+0x70/+0x74 runes placed."""
     data = 0x2F9BB0
     column = struct.unpack("<H", server.read(data + 0x48, 2))[0]
     entries = server.word(data + 0x4C)
@@ -716,18 +737,19 @@ def rune_list(server, html, x, y, width, height):
 
 
 def location_popup(server, html, *_):
-    """[Letto] 0x00101fc8 (`img_campaignpopup`): pezzi già posizionati a 0x002f81a8 (+0x50 quanti, 0x90 byte l'uno da
-    +0x54: tipo, x, y, larghezza, altezza, +0xf scelto, +0x10 testo). Tipi 9..11 cornice; 0..8 voci con icona."""
+    """[Read] 0x00101fc8 (`img_campaignpopup`): pieces already positioned at 0x002f81a8 (+0x50 how many, 0x90 bytes
+each from
+    +0x54: type, x, y, width, height, +0xf chosen, +0x10 text). Types 9..11 frame; 0..8 entries with icon."""
     count = struct.unpack("<h", server.read(0x2F81F8, 2))[0]
     for i in range(count):
         entry = 0x2F81FC + i * 0x90
         kind, x, y, width, height = struct.unpack("<i4h", server.read(entry, 12))
         item = kind < 9
         top, tall = (461 if server.read(entry + 0xF, 1)[0] else 434, 26) if item else (396 + 16 * (kind - 9), height)
-        # la barra delle voci, alta 26, è stirata sull'altezza della voce (nono argomento di 0x001f6ba0, [Verificato])
+        # the entry bar, 26 high, is stretched over the height of the entry (ninth argument of 0x001f6ba0, [Verified])
         if width == 256:
             blit(html, "bmp_skin_buttmisc", (256, top, 256, tall), x, y, 256, height)
-        else:  # sinistra, centro ripetuto, destra
+        else:  # left, repeated centre, right
             middle = (width >> 6) - 3
             blit(html, "bmp_skin_buttmisc", (256, top, 128, tall), x, y, 128, height)
             for n in range(middle):
@@ -758,9 +780,10 @@ USER_GRAPHICS = {"img_campaignpopup": location_popup, "img_shoplist": shop_list,
 
 
 def map_messages(server, html, *_):
-    """[Letto] 0x001375f0 (`img_tmsg_map`): lista della vista della mappa (0x002f9620) a +0x64..+0x68, voci da 0x34 byte con lo
-    stesso schema dei messaggi di battaglia (+4 testo, +8 colore -> carattere con 0x00136c60, +0x1c/+0x20 posizione, +0x2c
-    trasparenza); disegnate con 0x002296e8 (x = centro del testo)."""
+    """[Read] 0x001375f0 (`img_tmsg_map`): list of the map view (0x002f9620) at +0x64..+0x68, entries of 0x34 bytes
+with the
+    same scheme as the battle messages (+4 text, +8 colour -> font with 0x00136c60, +0x1c/+0x20 position, +0x2c
+    transparency); drawn with 0x002296e8 (x = centre of the text)."""
     for entry in battle.vector(server, 0x2F9620 + 0x64, 0x34):
         string, colour = struct.unpack_from("<Ii", entry, 4)
         x, y, alpha = struct.unpack_from("<2i", entry, 0x1C) + struct.unpack_from("<i", entry, 0x2C)
@@ -769,11 +792,15 @@ def map_messages(server, html, *_):
 
 
 def game_help(server, html, *_):
-    """[Letto] 0x00119858 (`img_help_gm`, dati `GameMenu` 0x002f9098): riquadro di aiuto della battaglia, visibile se +0x9c (col pad
-    +0x114) è acceso e il testo a +0xe4 non è vuoto; rettangolo a +0xa4 (x, y, larghezza, altezza a 16 bit), stato a +0xa0. [Verificato]
-    solo per l'aiuto di un incantesimo (stato 10..29, cattura `hg2`): fondo e bordo come `help_box`, titolo (+0xe4, `font_system_dark`)
-    centrato a y+2, poi le righe non vuote +0xec, +0xf0, +0xf4, +0xf8, +0xfc, +0x100 (`font_small`) centrate (nella cattura appaiono centrate: [Ipotesi] il ramo con +0x24 diverso da 1 di `FUN_0021b470`), la prima a y+0x20,
-    le altre ogni 26. Gli stati 0/1 (elenco delle sette abilità) e 2..9 (altri aiuti) non sono ricostruiti."""
+    """[Read] 0x00119858 (`img_help_gm`, data `GameMenu` 0x002f9098): battle help box, visible if +0x9c (with the pad
+    +0x114) is on and the text at +0xe4 is not empty; rectangle at +0xa4 (x, y, width, height at 16 bit), state at
+    +0xa0. [Verified]
+    only for the help of a spell (state 10..29, capture `hg2`): background and border as `help_box`, title (+0xe4,
+    `font_system_dark`)
+    centred at y+2, then the non-empty lines +0xec, +0xf0, +0xf4, +0xf8, +0xfc, +0x100 (`font_small`) centred (in the
+    capture they appear centred: [Hypothesis] the branch with +0x24 different from 1 of `FUN_0021b470`), the first at
+    y+0x20,
+    the others every 26. States 0/1 (list of the seven skills) and 2..9 (other helps) are not reconstructed."""
     data = 0x2F9098
     pad = server.word(0x34145C) == 1
     if not server.read(data + (0x114 if pad else 0x9C), 1)[0] or not server.word(data + 0xE4):
@@ -798,9 +825,10 @@ def game_help(server, html, *_):
 
 
 def travel_arrows(server, html, x, y, width, height):
-    """[Letto] 0x001376e0 (fine): con la vista (0x002f9620) +0xb0 accesa, intorno al nodo dell'eroe una freccia
-    (`bmp_skin_battlemisc` 480,0 32x32, ruotata di -angolo) per ogni angolo (float) del vettore +0xb4..+0xb8, a distanza
-    r = contatore/2 + 40 (contatore a 0x002f5614: +2 a ogni disegno, da 0 a 66): x = r·sin, y = -r·cos (angolo = direzione dal nord, in senso orario), meno 12 pixel."""
+    """[Read] 0x001376e0 (end): with view (0x002f9620) +0xb0 on, around the hero's node an arrow
+    (`bmp_skin_battlemisc` 480,0 32x32, rotated by -angle) for every angle (float) of vector +0xb4..+0xb8, at distance
+    r = counter/2 + 40 (counter at 0x002f5614: +2 at every drawing, from 0 to 66): x = r·sin, y = -r·cos (angle =
+    direction from north, clockwise), minus 12 pixels."""
     import math
     from map_draw import MAP_VIEW, features, HERO, CITY, MAP_MANAGER
     if not server.read(MAP_VIEW + 0xB0, 1)[0]:
@@ -810,7 +838,7 @@ def travel_arrows(server, html, x, y, width, height):
     manager = server.word(MAP_MANAGER)
     if end <= begin:
         return
-    # [Ipotesi] il nodo è la città dove si trova l'eroe (verificato con Bartonia); altrove, la posizione dell'eroe.
+    # [Hypothesis] the node is the city where the hero is (verified with Bartonia); elsewhere, the hero's position.
     location = server.word(current_hero(server) + 0x1B8)
     cities = server.word(server.word(0x2F5998))
     spot = None
@@ -835,8 +863,8 @@ def travel_arrows(server, html, x, y, width, height):
 
 
 def graphic(server, html, missing, address, x, y, width, height):
-    """Disegna la grafica all'indirizzo dato, stesa sulle misure del widget ([Letto] 0x00233590): immagine, primo
-    fotogramma di un'animazione, grafica del programma o segnaposto."""
+    """Draws the graphic at the given address, stretched to the widget's size ([Read] 0x00233590): image, first
+    frame of an animation, program graphic or placeholder."""
     if not address:
         return
     tag = battle.wide_string(server, server.word(address))
@@ -852,25 +880,25 @@ def graphic(server, html, missing, address, x, y, width, height):
         return
     entry = images[tag]
     source = tuple(int(entry[k]) for k in ("x", "y", "width", "height"))
-    # fondo e regole dei minigiochi tengono lo stesso nome di bitmap, ma il programma vi carica file diversi
+    # background and rules of the minigames keep the same bitmap name, but the program loads different files into it
     chosen_by_program = entry["bitmap"] in ("bmp_skin_backdrop", "bmp_rules")
     try:
         if chosen_by_program:
             raise FileNotFoundError
         url, total_w, total_h = picture(entry["bitmap"])
     except FileNotFoundError:
-        # bitmap il cui file è scelto dal programma: grafica +0x14, bitmap +0x14, texture con il percorso a +8
+        # bitmaps whose file is chosen by the program: graphic +0x14, bitmap +0x14, texture with the path at +8
         texture = server.word(server.word(server.word(address + 0x14) + 0x14))
         path = battle.wide_string(server, texture + 8)
         url, (total_w, total_h) = asset_picture(path if path.lower().endswith(".png") else path + ".png")
-        scale = 2 if source[0] + source[2] > total_w or source[1] + source[3] > total_h else 1  # salvata a metà
+        scale = 2 if source[0] + source[2] > total_w or source[1] + source[3] > total_h else 1  # saved at half
         stretched(html, url, source, (total_w * scale, total_h * scale), x, y, width, height)
         return
     stretched(html, url, source, (total_w, total_h), x, y, width, height)
 
 
 def wrap(value, font, width):
-    """Le righe di un testo in una casella: va a capo sugli spazi quando la riga supera la larghezza."""
+    """The lines of a text in a box: wraps on spaces when the line exceeds the width."""
     measure = lambda t: battle.measure(t, font)
     lines = []
     for paragraph in value.replace("\\n", "\n").split("\n"):
@@ -886,8 +914,8 @@ def wrap(value, font, width):
 
 
 def label(server, html, font_address, value, x, y, width, flags, tall):
-    """[Letto] 0x0022a068: flag 4 centrato, 2 a destra; 0x10 centrato in verticale, 0x20 in basso; senza il flag 0x800
-    va a capo nella larghezza e tiene al più le righe che stanno nell'altezza (almeno una, al più 32)."""
+    """[Read] 0x0022a068: flag 4 centred, 2 right; 0x10 vertically centred, 0x20 at the bottom; without flag 0x800
+    it wraps within the width and keeps at most the lines that fit in the height (at least one, at most 32)."""
     if not font_address or not value:
         return
     font = battle.wide_string(server, server.word(font_address))
@@ -895,7 +923,7 @@ def label(server, html, font_address, value, x, y, width, flags, tall):
         return
     align = "center" if flags & 4 else "right" if flags & 2 else "left"
     anchor = x + {"left": 0, "center": width // 2, "right": width}[align]
-    height = max(struct.unpack("<h", server.read(server.word(font_address + 0x10) + 6, 2))[0], 1)  # altezza di riga
+    height = max(struct.unpack("<h", server.read(server.word(font_address + 0x10) + 6, 2))[0], 1)  # line height
     lines = [value] if flags & 0x800 else wrap(value, font, width)[:max(min(tall // height, 32), 1)]
     if flags & 0x10:
         y += tall // 2 - (height * len(lines) >> 1)
@@ -907,9 +935,10 @@ def label(server, html, font_address, value, x, y, width, flags, tall):
 
 
 def edit_box(server, html, missing, address, x, y, width, height):
-    """[Letto] 0x002285a8 (cEditor): sfondo +0x64; col pad, se +0x5c non è vuoto, l'icona del pulsante +0x294 (misure
-    +0x298..+0x29e) sposta il testo di +0x29c. Il testo è nel buffer a +0x88, nel carattere di +0x80, con margini
-    +0x78/+0x7a e opzioni +0x84. Il cursore lampeggiante (+0x2a0) non è disegnato."""
+    """[Read] 0x002285a8 (cEditor): background +0x64; with the pad, if +0x5c is not empty, the button icon +0x294
+(size
+    +0x298..+0x29e) moves the text by +0x29c. The text is in the buffer at +0x88, in the font of +0x80, with margins
+    +0x78/+0x7a and options +0x84. The blinking cursor (+0x2a0) is not drawn."""
     half = lambda offset: struct.unpack("<h", server.read(address + offset, 2))[0]
     graphic(server, html, missing, server.word(address + 0x64), x, y, width, height)
     if server.word(0x34145C) == 1 and server.word(address + 0x5C) and server.word(address + 0x294):
@@ -921,7 +950,7 @@ def edit_box(server, html, missing, address, x, y, width, height):
     text_ = battle.wide_string(server, address + 0x88)
     font = battle.wide_string(server, server.word(server.word(address + 0x80)))
     if server.word(0x34145C) == 1 and half(6) == 2 and text_ and font in battle.fonts():
-        # cursore: copre l'ultimo carattere (almeno 8 pixel); lampeggia, qui lo si mostra sempre
+        # cursor: covers the last character (at least 8 pixels); it blinks, here it is always shown
         kept = text_[:max(half(0x7C), 0) or len(text_)]
         before = battle.measure(kept[:-1], font) if kept[:-1] else 0
         graphic(server, html, missing, server.word(address + 0x2A0), x + margin_x + before, y,
@@ -931,8 +960,8 @@ def edit_box(server, html, missing, address, x, y, width, height):
 
 
 def drop_list(server, html, missing, address, x, y, width, height, gamepad=False):
-    """[Letto] 0x00227868 (cDropList): grafica per stato (+0x6c), voce scelta (+0x92) centrata in altezza; aperta
-    (stato 2): testa, voci alte +0xf8 (+0x90 quella indicata) e fondo. +0x98 i testi, +0xfc/+0xfe i margini."""
+    """[Read] 0x00227868 (cDropList): graphic per state (+0x6c), chosen entry (+0x92) centred in height; open
+    (state 2): head, entries +0xf8 high (+0x90 the pointed one) and bottom. +0x98 the texts, +0xfc/+0xfe the margins."""
     half = lambda offset: struct.unpack("<h", server.read(address + offset, 2))[0]
     state, enabled = half(6), server.read(address + 1, 1)[0]
     base = 0x78 if not enabled else 0x6C + 4 * state if 0 <= state <= 2 else None
@@ -941,7 +970,7 @@ def drop_list(server, html, missing, address, x, y, width, height, gamepad=False
     left, margin = half(0xFC), half(0xFE)
     item = lambda index: battle.wide_string(server, server.word(address + 0x98 + 4 * index))
     shift = 0
-    if gamepad:  # cGamepadDropList ([Letto] 0x0021ee30): icona del pulsante a +0x114, il resto si sposta di +0x11c
+    if gamepad:  # cGamepadDropList ([Read] 0x0021ee30): button icon at +0x114, the rest moves by +0x11c
         if enabled:
             graphic(server, html, missing, server.word(address + 0x114), x + half(0x118), y + half(0x11A),
                     half(0x11C), half(0x11E))
@@ -952,7 +981,7 @@ def drop_list(server, html, missing, address, x, y, width, height, gamepad=False
               width - 2 * left, flags, tall)
 
     if half(0x92) >= 0:
-        if gamepad:  # [Letto] flag 0x801: allineato in alto, a +0xfe dal bordo
+        if gamepad:  # [Read] flag 0x801: aligned at the top, at +0xfe from the edge
             row(0x64, half(0x92), y + margin, height, 0x801)
         else:
             row(0x64, half(0x92), y + margin, height - 2 * margin)
@@ -995,20 +1024,20 @@ def window(server, html, missing, address, ox, oy, names):
             graphic(server, html, missing, word(0x6C + 4 * state), x, y, width, height)
         if kind == TEXT_BUTTON:
             label(server, html, word(0x84), value, x, y + half(0x8C) + 1 + (state == 2), width, word(0x88), height)
-    elif kind == DOUBLE_TEXT_BUTTON:  # [Letto] cDoubleTextButton 0x00234738: come un pulsante, più due testi (+0x24 e +0x94)
+    elif kind == DOUBLE_TEXT_BUTTON:  # [Read] cDoubleTextButton 0x00234738: like a button, plus two texts (+0x24 and +0x94)
         if 0 <= state <= 3:
             graphic(server, html, missing, word(0x6C + 4 * state), x, y, width, height)
         for text_pointer, font, dx, dy in ((0x24, 0x84, 0x98, 0x9A), (0x94, 0x90, 0x9C, 0x9E)):
             if word(text_pointer):
                 label(server, html, word(font), battle.wide_string(server, word(text_pointer)), x + half(dx),
                       y + half(dy) + 1 + (state == 2), width, 9, height)
-    elif kind == CHECK_BOX:  # [Letto] 0x00225708: grafiche per stato (spenta o accesa), testo dopo la casella
+    elif kind == CHECK_BOX:  # [Read] 0x00225708: graphics per state (off or on), text after the box
         base = 0x94 if word(0x34) else 0x6C
         if 0 <= state <= 3:
             graphic(server, html, missing, word(base + 4 * state), x, y, half(0x90), height)
         indent = half(0x90) + 4
         label(server, html, word(0x84), value, x + indent, y + half(0x8C), width - indent, word(0x88), height)
-    elif kind == VERTICAL_SCROLLBAR:  # [Letto] 0x002323c8: binario, frecce e cursore quadrato (+0x98 di lato)
+    elif kind == VERTICAL_SCROLLBAR:  # [Read] 0x002323c8: track, arrows and square cursor (+0x98 side)
         side, pressed, enabled = half(0x98), half(0x9A), raw[1]
         value_, low, high = (struct.unpack_from("<i", raw, offset)[0] for offset in (0x88, 0x8C, 0x90))
         up = 0x70 if pressed == 0 else 0x6C if low < value_ and enabled else 0x74
@@ -1029,7 +1058,7 @@ def window(server, html, missing, address, ox, oy, names):
 
 
 class Ram:
-    """Una copia dei 32 MB della memoria EE, con le stesse letture di `DebugServer`."""
+    """A copy of the 32 MB of the EE memory, with the same reads as `DebugServer`."""
 
     def __init__(self, path):
         self.data = Path(path).read_bytes()
@@ -1042,7 +1071,7 @@ class Ram:
 
 
 def watch():
-    """Salva la memoria ogni volta che la lista dell'eroe mostra una pagina non ancora vista."""
+    """Saves the memory every time the hero's list shows a page not yet seen."""
     server = DebugServer()
     folder = Path("analysis/ui/ram")
     folder.mkdir(parents=True, exist_ok=True)
@@ -1063,7 +1092,7 @@ def watch():
         if name and name not in seen and page() == name:
             data = b"".join(server.read(address, 0x10000) for address in range(0, 0x2000000, 0x10000))
             if page() != name:
-                continue  # pagina cambiata durante la copia
+                continue  # page changed during the copy
             seen.append(name)
             (folder / f"hero{len(seen)}.bin").write_bytes(data)
             print(f"salvata hero{len(seen)}.bin: {ascii(name)}", flush=True)

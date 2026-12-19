@@ -8,9 +8,9 @@ namespace wargstone::port {
 namespace {
 
 constexpr float kTile = 64;
-constexpr int kColumns = 13, kLines = 10;  // il riquadro in pezzi della cornice
-constexpr int kVisible = 8, kStep = 42;    // le righe che ci stanno; le altre scorrono
-// Il riquadro sta più in basso del centro: sopra, fino al bordo dello schermo, c'è il logo.
+constexpr int kColumns = 13, kLines = 10;  // the box in pieces of the frame
+constexpr int kVisible = 8, kStep = 42;    // the rows that fit; the others scroll
+// The box is lower than the centre: above it, up to the screen edge, there is the logo.
 constexpr float kLeft = (1024 - kColumns * kTile) / 2, kTop = 768 - kLines * kTile - 16;
 constexpr float kLogoHeight = 92;
 
@@ -26,13 +26,13 @@ void SettingsOverlay::Toggle() {
         return;
     }
     open_ = !open_;
-    tab_ = 0;  // si parte sempre dalla prima scheda
-    row_ = -1;  // dalla barra delle schede
+    tab_ = 0;  // always starts from the first tab
+    row_ = -1;  // from the tab bar
 }
 
 void SettingsOverlay::Key(const std::string& key) {
     if (tabs_.empty()) return;
-    if (done_) {  // dal pad si può solo rinunciare
+    if (done_) {  // from the pad you can only give up
         if (key == "b" || key == "y") done_ = {};
         return;
     }
@@ -49,7 +49,7 @@ void SettingsOverlay::Key(const std::string& key) {
         tab_ = (tab_ + (key == "left_bumper" ? tabs - 1 : 1)) % tabs;
         if (row_ >= 0) row_ = 0;
     } else if (key == "up" || key == "down") {
-        // Sopra la prima riga c'è la barra delle schede (-1); da lì in su si torna in fondo.
+        // Above the first row is the tab bar (-1); from there upwards you go back to the bottom.
         row_ = (row_ + 1 + (key == "up" ? rows : 1)) % (rows + 1) - 1;
     } else if (row_ < 0 && (key == "left" || key == "right")) {
         tab_ = (tab_ + (key == "left" ? tabs - 1 : 1)) % tabs;
@@ -60,7 +60,7 @@ void SettingsOverlay::Key(const std::string& key) {
 
 namespace {
 
-// La cornice delle finestre del gioco: nove pezzi `img_dlg_RC` (riga e colonna: inizio, mezzo, fine).
+// The frame of the game's windows: nine pieces `img_dlg_RC` (row and column: start, middle, end).
 void Frame(Graphics& graphics, float left, float top, int columns, int lines) {
     for (int line = 0; line < lines; ++line) {
         for (int column = 0; column < columns; ++column) {
@@ -77,8 +77,8 @@ void Frame(Graphics& graphics, float left, float top, int columns, int lines) {
 
 void SettingsOverlay::Draw(Graphics& graphics) const {
     if (!open_ || tabs_.empty()) return;
-    graphics.Fill({-256, 0, 1536, 768}, {0, 0, 0, 150});  // anche le fasce del 16:9
-    graphics.Draw(DrawImage{"img_mist", 0, 0, 1024, 768});  // la nebbia del gioco, in movimento
+    graphics.Fill({-256, 0, 1536, 768}, {0, 0, 0, 150});  // the 16:9 bands too
+    graphics.Draw(DrawImage{"img_mist", 0, 0, 1024, 768});  // the game's mist, moving
     graphics.Logo(logo_, 512, (kTop - kLogoHeight) / 2, kLogoHeight);
     Frame(graphics, kLeft, kTop, kColumns, kLines);
     graphics.Text("font_heading", Tr(title_), 512, static_cast<int>(kTop) + 42, kTextCenter);
@@ -88,7 +88,7 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
         const int x = first + i * kTabWidth, y = static_cast<int>(kTop) + 106;
         graphics.Draw(DrawImage{i == tab_ ? "img_buttsmall_hi" : "img_buttsmall_act", x + 4, y, kTabWidth - 8,
                                 kTabHeight});
-        const bool selected = i == tab_ && row_ < 0;  // giallo solo se la scelta è sulla barra
+        const bool selected = i == tab_ && row_ < 0;  // yellow only if the choice is on the bar
         graphics.Text(selected ? "font_button_yellow" : "font_button", Tr(tabs_[i].title), x + kTabWidth / 2,
                       y + (selected ? 9 : 13),
                       kTextCenter);

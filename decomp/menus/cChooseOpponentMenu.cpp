@@ -44,7 +44,7 @@ void cChooseOpponentMenu::OnOpen() {
     const SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
     opponents_.clear();
     if (Game().monsters) opponents_ = Opponents(*Game().monsters, hero);
-    // [Letta] 0x00177180: a caso fra quelli del livello dell'eroe; se non ce ne sono, il più forte.
+    // [Read] 0x00177180: at random among those of the hero's level; if there are none, the strongest.
     std::vector<int> fitting;
     int strongest = 0;
     for (int i = 0; i < static_cast<int>(opponents_.size()); ++i) {
@@ -76,7 +76,7 @@ void cChooseOpponentMenu::Refresh() {
         return;
     }
     const MonsterData& monster = *chosen->monster;
-    // Due numeri in un formato: si sostituiscono i due `%d` in ordine.
+    // Two numbers in one format: the two `%d` are replaced in order.
     const auto two = [&](const std::string& key, int first, int second) {
         std::string text = Game().Text(key);
         for (const int value : {first, second}) {
@@ -101,7 +101,7 @@ void cChooseOpponentMenu::Refresh() {
     SetText("str_difficulty", difficulty);
     SetText("str_victories", two("[VICTORIES_NN]", wins, battles));
     SetText("str_desc", Game().Text("[MONSTER_" + monster.code + "_DESC]"));
-    // [Letta] si cattura qui solo un mostro che qualche eroe ha già, se l'eroe scelto può ancora prenderlo.
+    // [Read] only a monster that some hero already has is captured here, if the chosen hero can still take it.
     const bool owned = std::any_of(Game().heroes.begin(), Game().heroes.end(),
                                    [&](const SaveHero& other) { return Owns(other, monster.code); });
     Show("gp_capture", owned && hero.CanCapture(monster));

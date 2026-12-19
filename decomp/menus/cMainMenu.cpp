@@ -25,11 +25,11 @@ void cMainMenu::OnCommand(int id) {
                 stack.Open(std::make_unique<cMessageMenu>("[BLANK]", "[ERROR_NOHERO1]"));
             } else {
                 Close();
-                stack.Open(std::make_unique<cHeadToHeadMenu>());  // [Verificata] su PS2 la sfida a due
+                stack.Open(std::make_unique<cHeadToHeadMenu>());  // [Verified] on PS2 the two-player duel
             }
             break;
         case 0:
-        case 100:  // nessun pulsante su PS2
+        case 100:  // no button on PS2
             stack.Open(std::make_unique<cYesNoMenu>("[QUIT]", "[QUITCONFIRM]", [&stack](bool yes) {
                 if (yes) stack.Ask({MenuRequest::Kind::Quit});
             }));

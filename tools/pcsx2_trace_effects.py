@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""Registra effetti di stato, turni extra e risoluzioni del tabellone durante una battaglia.
+"""Records status effects, extra turns and board resolutions during a battle.
 
-Scrive le righe S di pcsx2_trace_board.py (lette da tests/replay_board.cpp) e righe aggiuntive:
-  EVENTO nome argomenti        turn, add, clear, duration, extra, swap, after_swap (ingresso delle funzioni)
-  E giocatore consentiti vita vita_max mana[4] massimo[4] bonus[7] resistenze[4] CODICE:durata...
-  F jolly turno_extra moltiplicatori   (indicatori +0x384..+0x386 del tabellone)
-  Y valore_a_16_bit risultato  tiro del dado degli script (PERCENTILE_CHANCE_SYNC, GET_RANDOM_SYNC)
-  C valore_a_16_bit risultato  tiro del dado di probabilità del tabellone (+0x39c): turno extra e jolly casuali
-  I giocatore Llivello CODICE...  livello (+0x54) e oggetti equipaggiati (cCharacter +0x88, 4 indici)
-Con --inject CODICE:GIOCATORE:COPIE:DOPO_PASSI il gioco esegue la propria funzione di aggiunta effetto
-(0x001647f0, durata della definizione) all'inizio di una risoluzione, dopo quel numero di passi: serve
-per provare effetti che nessuna fonte del giocatore applica. Il resto dello stato è ripristinato.
-Con --keep CODICE:GIOCATORE l'effetto è riapplicato (una copia) all'inizio di ogni risoluzione in cui il giocatore non
-lo ha più: serve per effetti che scadono da soli, come Hidden dopo il primo colpo subito.
-Con --rune SLOT:CODICE:DOPO_PASSI il codice dell'oggetto equipaggiato dall'eroe nella posizione SLOT (0-3) è
-sostituito in memoria da quello di una runa ('J' + base + modificatore + potere); a fine registrazione i codici
-originali sono ripristinati (la memory card non viene toccata se non si salva). Le righe I seguenti mostrano la runa.
-Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
+Writes the S lines of pcsx2_trace_board.py (read by tests/replay_board.cpp) and additional lines:
+  EVENTO name arguments        turn, add, clear, duration, extra, swap, after_swap (entry of the functions)
+  E player allowed life life_max mana[4] maximum[4] bonus[7] resistances[4] CODE:duration...
+  F wildcard extra_turn multipliers   (board flags +0x384..+0x386)
+  Y 16_bit_value result        roll of the script die (PERCENTILE_CHANCE_SYNC, GET_RANDOM_SYNC)
+  C 16_bit_value result        roll of the board chance die (+0x39c): extra turn and random wildcards
+  I player Llevel CODE...      level (+0x54) and equipped items (cCharacter +0x88, 4 indices) With --inject
+  CODE:PLAYER:COPIES:AFTER_STEPS the game runs its own add-effect function (0x001647f0, duration of the definition) at
+  the start of a resolution, after that number of steps: it serves to test effects that no source of the player applies.
+  The rest of the state is restored. With --keep CODE:PLAYER the effect is reapplied (one copy) at the start of every
+  resolution in which the player no longer has it: needed for effects that expire by themselves, like Hidden after the
+  first hit taken. With --rune SLOT:CODE:AFTER_STEPS the code of the item equipped by the hero in position SLOT (0-3) is
+  replaced in memory with that of a rune ('J' + base + modifier + power); at the end of the recording the original codes
+  are restored (the memory card is not touched if you do not save). The following I lines show the rune. Requires PCSX2
+  with DebugServer (docs/TOOLS.md). SLES-54995 only.
 """
 import argparse
 import struct
@@ -25,43 +24,43 @@ import time
 from pcsx2_trace_board import STEP, raw_value, registers, step_state
 from pcsx2_watch_gold import DebugServer
 
-# Indirizzo di ingresso: (nome, registri degli argomenti dopo this)
+# Entry address: (name, argument registers after this)
 EVENTS = {
     0x00164318: ("turn", ()),
-    0x001647F0: ("add", ("a1", "a2", "a3")),  # personaggio, codice, durata
+    0x001647F0: ("add", ("a1", "a2", "a3")),  # character, code, duration
     0x00164DC8: ("clear", ("a1",)),
-    0x00164D40: ("duration", ("a1", "a2", "a3")),  # personaggio, indice, durata
-    0x00184708: ("extra", ("a1", "a2")),  # attivo, notifica
-    0x001A8DD8: ("swap", ("a1", "a2", "a3", "t0")),  # scambio di due gemme: x1 y1 x2 y2 (ingresso, prima della penalità)
-    0x0015EE90: ("ai_cast", ()),  # lancio del mostro (prima del costo e del tempo di attesa)
-    0x001A07E8: ("cast", ("a0",)),  # esecuzione di CastSpell: a0 = record dell'incantesimo (codice nei primi 4 byte)
-    0x001A92A0: ("after_swap", ()),  # fine dello scambio (anche dopo la penalità di mossa illecita)
+    0x00164D40: ("duration", ("a1", "a2", "a3")),  # character, index, duration
+    0x00184708: ("extra", ("a1", "a2")),  # active, notify
+    0x001A8DD8: ("swap", ("a1", "a2", "a3", "t0")),  # swap of two gems: x1 y1 x2 y2 (entry, before the penalty)
+    0x0015EE90: ("ai_cast", ()),  # monster's cast (before the cost and the cooldown)
+    0x001A07E8: ("cast", ("a0",)),  # execution of CastSpell: a0 = spell record (code in the first 4 bytes)
+    0x001A92A0: ("after_swap", ()),  # end of the swap (also after the illegal move penalty)
 }
 PLAYERS = 0x002F5A68
-ADD_EFFECT = 0x001647F0   # (giocatori, indice, codice, durata o -1)
-SAFE_RETURN = 0x001835C8  # cStatusEffectManager::vf01, mai raggiunto altrimenti: ritorno della chiamata
-SYNC_ROLLS = (0x001C13EC, 0x001C00CC)  # ritorno dell'estrazione in PERCENTILE_CHANCE_SYNC e GET_RANDOM_SYNC
-CHANCE_ROLLS = (0x001AD244, 0x001AD338)  # ritorno dei tiri di turno extra e di jolly in 0x001ac2d8
-# Scelta dell'incantesimo del mostro (0x0015ebb8): righe `A tipo valore`.
+ADD_EFFECT = 0x001647F0   # (players, index, code, duration or -1)
+SAFE_RETURN = 0x001835C8  # cStatusEffectManager::vf01, never reached otherwise: return of the call
+SYNC_ROLLS = (0x001C13EC, 0x001C00CC)  # return of the draw in PERCENTILE_CHANCE_SYNC and GET_RANDOM_SYNC
+CHANCE_ROLLS = (0x001AD244, 0x001AD338)  # return of the extra turn and wildcard rolls in 0x001ac2d8
+# Choice of the monster's spell (0x0015ebb8): lines `A type value`.
 AI_SITES = {
-    0x0015EBB8: "choose",   # ingresso: difficoltà (+0x44 dell'oggetto di gioco)
-    0x0015EDA4: "roll0",    # tiro 1..100 con difficoltà 0 (scarta se < 50)
-    0x0015EDD4: "roll1",    # tiro 1..100 con difficoltà 1 (scarta se < 25)
-    0x001BE804: "eval",     # valore di EVALUATE_BOARD
-    0x0015EE2C: "should",   # risposta di ShouldAICastSpell
-    # Valutazione del tabellone e scelta della mossa (0x0015e018).
-    0x0015E018: "board",    # ingresso: difficoltà, 10 pesi, flag e +0x1ae/+0x1b0 del giocatore 0, 72 celle (x, poi y)
-    0x0015E9D4: "gate",     # difficoltà 1: tiro 1..100 (< 40 aggiunge il disturbo)
-    0x0015E9F0: "noise",    # disturbo della difficoltà 0 o 1
-    0x0015EB0C: "hero",     # disturbo legato ai valori del giocatore 0
-    0x0015E914: "best",     # uscita: mossa trovata, x, y, orizzontale, punteggio
+    0x0015EBB8: "choose",   # entry: difficulty (+0x44 of the game object)
+    0x0015EDA4: "roll0",    # roll 1..100 with difficulty 0 (discards if < 50)
+    0x0015EDD4: "roll1",    # roll 1..100 with difficulty 1 (discards if < 25)
+    0x001BE804: "eval",     # value of EVALUATE_BOARD
+    0x0015EE2C: "should",   # answer of ShouldAICastSpell
+    # Board evaluation and choice of the move (0x0015e018).
+    0x0015E018: "board",    # entry: difficulty, 10 weights, flag and +0x1ae/+0x1b0 of player 0, 72 cells (x, then y)
+    0x0015E9D4: "gate",     # difficulty 1: roll 1..100 (< 40 adds the disturbance)
+    0x0015E9F0: "noise",    # disturbance of difficulty 0 or 1
+    0x0015EB0C: "hero",     # disturbance tied to the values of player 0
+    0x0015E914: "best",     # exit: move found, x, y, horizontal, score
 }
 AI_OBJECT = 0x002F5948
-GRID = 0x002F60B8  # puntatore al cGridManager
-SYNC_DICE_GP_OFFSET = -0x7178  # puntatore a un oggetto da 0x18 byte, dado a +4 (0x001b2958)
+GRID = 0x002F60B8  # pointer to cGridManager
+SYNC_DICE_GP_OFFSET = -0x7178  # pointer to a 0x18-byte object, die at +4 (0x001b2958)
 MANAGER_GP_OFFSET = -0x75A0  # cStatusEffectManager, 0x001836b0
-SPELL_MANAGER = 0x002F5D08  # *(*SPELL_MANAGER): tabella di record da 0x30 byte, primi 4 = codice
-ITEM_TABLE = 0x002F5AF8  # *(*ITEM_TABLE): record da 0x28 byte, i primi 4 sono il codice
+SPELL_MANAGER = 0x002F5D08  # *(*SPELL_MANAGER): table of 0x30-byte records, first 4 = code
+ITEM_TABLE = 0x002F5AF8  # *(*ITEM_TABLE): 0x28-byte records, the first 4 are the code
 
 
 def code_name(value):
@@ -96,7 +95,7 @@ def players_state(server, gp):
 
 
 def learned_lines(server):
-    """L giocatore CODICE...: elenco +0xd0 del personaggio (voci da 12 byte, codice a +0), gli incantesimi appresi."""
+    """L player CODE...: list +0xd0 of the character (12-byte entries, code at +0), the learned spells."""
     players = server.word(PLAYERS)
     begin, end = server.word(players), server.word(players + 4)
     lines = []
@@ -109,7 +108,8 @@ def learned_lines(server):
 
 
 def spell_line(server, index, data):
-    """K giocatore r0 r1 r2 r3 [CODICE:attesa_base:attesa_corrente ...]: resistenze +0x84 e incantesimi (+0x28/+0x38/+0x48)."""
+    """K player r0 r1 r2 r3 [CODE:base_cooldown:current_cooldown ...]: resistances +0x84 and spells
+(+0x28/+0x38/+0x48)."""
     word = lambda offset: struct.unpack_from("<i", data, offset)[0]
     table = server.word(server.word(SPELL_MANAGER))
     def vector(offset):
@@ -124,7 +124,7 @@ def spell_line(server, index, data):
 
 
 def call_game_function(server, address, arguments, timeout=5.0):
-    """Esegue una funzione del gioco dal punto in cui la CPU è ferma; poi ripristina i registri."""
+    """Runs a game function from the point where the CPU is stopped; then restores the registers."""
     regs = server.call("read_registers", category=0)["data"]["GPR"]["regs"]
     saved = [(index, r["value"]) for index, r in enumerate(regs)]
     pc = int(server.call("status")["data"]["pc"], 16)
@@ -157,7 +157,7 @@ def inject(server, code, player, copies):
 
 
 def set_item_code(server, character, slot, code):
-    """Scrive il codice (4 caratteri) del record dell'oggetto nella posizione `slot`; restituisce quello vecchio."""
+    """Writes the code (4 characters) of the record of the item in position `slot`; returns the old one."""
     table = server.word(server.word(ITEM_TABLE))
     index = struct.unpack("<4i", server.read(character + 0x88, 16))[slot]
     if index < 0:
@@ -169,7 +169,7 @@ def set_item_code(server, character, slot, code):
 
 
 def has_effect(server, gp, player, code):
-    """Vero se il giocatore ha l'effetto `code` (record giocatore +0x58..+0x5c, voci da 8 byte)."""
+    """True if the player has effect `code` (player record +0x58..+0x5c, 8-byte entries)."""
     definitions = server.word(server.word(gp + MANAGER_GP_OFFSET))
     record = server.word(server.word(PLAYERS)) + player * 0xA8
     begin, end = struct.unpack("<2I", server.read(record + 0x58, 8))

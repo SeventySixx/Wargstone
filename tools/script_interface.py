@@ -1,8 +1,8 @@
-"""Documenta l'interfaccia tra motore (C++) e script Lua, incrociando tre fonti locali:
+"""Documents the interface between engine (C++) and Lua scripts, crossing three local sources:
 
-- stringhe di errore referenziate dalle funzioni C++ (tools/ghidra/ExportLuaStrings.java);
-- chiamate e funzioni evento negli script decompilati (tools/decompile_lua.py);
-- presenza dei nomi degli eventi nell'eseguibile.
+- error strings referenced by the C++ functions (tools/ghidra/ExportLuaStrings.java);
+- calls and event functions in the decompiled scripts (tools/decompile_lua.py);
+- presence of the event names in the executable.
 """
 import argparse
 import re
@@ -16,7 +16,7 @@ TYPES = {"integer": "int", "string": "string", "floating point number": "float"}
 
 
 def split_call(text, start):
-    """Argomenti della chiamata la cui parentesi aperta è in `start` (stringhe già mascherate)."""
+    """Arguments of the call whose open parenthesis is at `start` (strings already masked)."""
     depth, count, empty = 0, 1, True
     for position in range(start, len(text)):
         char = text[position]
@@ -34,7 +34,7 @@ def split_call(text, start):
 
 
 def find_calls(text, names):
-    """Genera (nome, numero_argomenti, risultato_usato) per le chiamate alle funzioni note."""
+    """Yields (name, number_of_arguments, result_used) for the calls to the known functions."""
     masked = STRING.sub('""', text)
     for match in re.finditer(r"(?<![\w.:])([A-Z][A-Z0-9_]+)\(", masked):
         if match[1] not in names:
@@ -47,7 +47,7 @@ def read_checks(path):
     checks = defaultdict(dict)
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         name, text = line.split("\t", 1)
-        checks[name]  # registra anche le funzioni senza controlli
+        checks[name]  # records also the functions without checks
         match = CHECK.search(text)
         if match:
             checks[name].setdefault(int(match[1]), set()).add(TYPES[match[2]])

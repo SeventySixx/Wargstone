@@ -21,7 +21,7 @@ class CallsTest(unittest.TestCase):
         first, second = list(calls(words, 0x1000, 0))
         self.assertEqual(first[:3], (0x1000, 0x1010, 0x100))
         self.assertEqual((first[3][5], first[3][6]), (0x2FFFF0, 0x307DF0))
-        # Gli argomenti non sopravvivono alla chiamata precedente.
+        # The arguments do not survive the previous call.
         self.assertNotIn(5, second[3])
 
     def test_load_invalidates_register(self):

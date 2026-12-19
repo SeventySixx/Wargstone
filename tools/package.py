@@ -1,8 +1,8 @@
-"""Crea lo zip da distribuire: programma e licenze. Nessun dato del gioco.
+"""Creates the zip to distribute: program and licences. No game data.
 
-    py -3.11 tools/package.py [--build build] [--strip PERCORSO]
+    py -3.11 tools/package.py [--build build] [--strip PATH]
 
-Scrive build/dist/Wargstone-<commit>.zip. Entra solo ciò che è elencato qui sotto.
+Writes build/dist/Wargstone-<commit>.zip. Only what is listed below goes in.
 """
 import argparse
 import shutil
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Stessi percorsi del repository, così i collegamenti di THIRD_PARTY_LICENSES.md restano validi.
+# Same paths as the repository, so the links of THIRD_PARTY_LICENSES.md stay valid.
 LICENCES = [
     "LICENSE",
     "THIRD_PARTY_LICENSES.md",
@@ -69,7 +69,7 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as temporary:
-        # La copia distribuita non ha i simboli: pesa molto meno e non porta i percorsi di questo computer.
+        # The distributed copy has no symbols: it weighs much less and does not carry the paths of this computer.
         stripped = Path(temporary) / "wargstone.exe"
         subprocess.run([args.strip, "-o", str(stripped), str(files["wargstone.exe"])], check=True)
         files["wargstone.exe"] = stripped

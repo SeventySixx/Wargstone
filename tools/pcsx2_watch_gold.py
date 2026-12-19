@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Registra chi scrive l'oro dell'eroe, tramite il DebugServer di PCSX2-MCP.
+"""Records who writes the hero's gold, through the DebugServer of PCSX2-MCP.
 
-Cerca in memoria gli oggetti cHero (valore del vptr in +0xAC), mette un watchpoint in scrittura
-sull'oro (+0x80), a ogni arresto annota istruzione, valori e chiamanti, poi riprende il gioco.
-Richiede la copia di PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
+It looks in memory for the cHero objects (vptr value at +0xAC), puts a write watchpoint on the gold (+0x80), at every
+stop notes instruction, values and callers, then resumes the game. Requires the copy of PCSX2 with DebugServer
+(docs/TOOLS.md). SLES-54995 only.
 """
 import argparse
 import json
@@ -58,7 +58,7 @@ def describe_hit(server):
     regs = server.call("read_registers", category=0)["data"]["GPR"]["regs"]
     values = {r["name"]: int(r["value"][-8:], 16) for r in regs}
     hit = {"pc": f"0x{pc:08x}", "ra": f"0x{values['ra']:08x}"}
-    # Lo store può trovarsi nel delay slot dell'istruzione indicata dal PC.
+    # The store may be in the delay slot of the instruction indicated by the PC.
     for address in (pc, pc + 4):
         code = server.word(address)
         if code >> 26 in STORE_OPCODES:
@@ -79,11 +79,11 @@ def describe_hit(server):
 
 
 def watch(server, addresses, deadline, log, rescan):
-    """Attende gli arresti; se rescan, aggiorna i watchpoint quando l'eroe viene riallocato."""
+    """Waits for the stops; if rescan, updates the watchpoints when the hero is reallocated."""
     watched = set()
     next_scan = 0
     while time.monotonic() < deadline:
-        # In memoria possono esserci più oggetti cHero, anche creati dopo: riscansionare sempre.
+        # There may be several cHero objects in memory, also created later: always rescan.
         if rescan and time.monotonic() >= next_scan:
             addresses = find_gold_addresses(server)
             next_scan = time.monotonic() + 20
@@ -98,7 +98,7 @@ def watch(server, addresses, deadline, log, rescan):
             hit = describe_hit(server)
             target = int(hit.get("target", "0"), 16)
             if target not in watched:
-                # Arresto non causato dai watchpoint (per esempio pausa manuale): non intervenire.
+                # Stop not caused by the watchpoints (for example manual pause): do not intervene.
                 time.sleep(0.5)
                 continue
             hit["gold_before"] = server.word(target)
@@ -109,7 +109,7 @@ def watch(server, addresses, deadline, log, rescan):
         time.sleep(0.05)
     for address in watched:
         server.call("remove_memcheck", address=address, end=address + 4)
-    # Un watchpoint scattato durante la chiusura non deve lasciare il gioco in pausa.
+    # A watchpoint triggered during closing must not leave the game paused.
     time.sleep(0.2)
     if server.call("status")["data"]["paused"] and int(describe_hit(server).get("target", "0"), 16) in watched:
         server.call("resume")

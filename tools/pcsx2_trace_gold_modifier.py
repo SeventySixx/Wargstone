@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Registra il valore dell'oro prima e dopo il modificatore (vf09), con PCSX2 e DebugServer.
+"""Records the value of the gold before and after the modifier (vf09), with PCSX2 and DebugServer.
 
-Mette breakpoint sulla chiamata virtuale e sull'istruzione di ritorno nel tabellone
-(0x001ACD38) e a fine battaglia (cVictoryMenu::vf19). Solo SLES-54995.
+Puts breakpoints on the virtual call and on the return instruction in the board
+(0x001ACD38) and at the end of battle (cVictoryMenu::vf19). SLES-54995 only.
 """
 import argparse
 import json
@@ -42,7 +42,7 @@ def main():
             if pc in CALL_SITES:
                 record = {"event": "call", "site": CALL_SITES[pc], "type": values["a1"],
                           "value": values["a2"], "character": values["a3"]}
-                # s1 è l'oggetto del personaggio; +0x88 sono i quattro indici degli oggetti.
+                # s1 is the character object; +0x88 are the four item indices.
                 slots = server.call("read_memory", address=values["s1"] + 0x88, length=16)["hex"]
                 record["items"] = list(struct.unpack("<4i", bytes.fromhex(slots)))
             else:

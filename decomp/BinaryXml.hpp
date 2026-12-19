@@ -1,5 +1,5 @@
-// Lettore dei file `.xml` binari del gioco (docs/FORMATS.md). Classe originale del lettore: cXMLFile (RTTI);
-// caricatore 0x001f2dd0, rilocazione dei nodi 0x002a8958. I nomi di questo modulo sono nostri.
+// Reader of the game's binary `.xml` files (docs/FORMATS.md). Original reader class: cXMLFile (RTTI); loader
+// 0x001f2dd0, node relocation 0x002a8958. The names in this module are ours.
 #pragma once
 
 #include <optional>
@@ -10,22 +10,21 @@
 namespace wargstone {
 
 struct XmlElement {
-    std::string name;  // stringhe convertite da UTF-16LE a UTF-8
+    std::string name;  // strings converted from UTF-16LE to UTF-8
     std::vector<std::pair<std::string, std::string>> attributes;
-    std::string text;  // figli di tipo testo, concatenati
+    std::string text;  // text children, concatenated
     std::vector<XmlElement> children;
 
-    // Valore dell'attributo, o stringa vuota.
+    // Value of the attribute, or empty string.
     const std::string& Attribute(const std::string& key) const;
-    // Primo figlio con quel nome, o nullptr.
+    // First child with that name, or nullptr.
     const XmlElement* Child(const std::string& element_name) const;
 };
 
-// Restituisce il documento (il cui primo figlio è l'elemento radice); nessun valore se il file manca, è vuoto o non è
-// coerente.
+// Returns the document (whose first child is the root element); no value if the file is missing, empty or inconsistent.
 std::optional<XmlElement> LoadBinaryXml(const std::string& path);
 
-// [Letta] 0x002ac990 / 0x002ac470: conversione UTF-16 (con coppie surrogate) in UTF-8.
+// [Read] 0x002ac990 / 0x002ac470: conversion from UTF-16 (with surrogate pairs) to UTF-8.
 std::string Utf8FromUtf16(const std::u16string& text);
 
 }  // namespace wargstone

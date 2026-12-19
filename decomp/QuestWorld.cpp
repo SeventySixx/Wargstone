@@ -13,7 +13,7 @@ namespace {
 
 constexpr int kPartySize = 8;
 constexpr std::size_t kDoneRuins = 3;
-// L'ordine delle rovine nel gestore (cRuinManager), che il salvataggio registra. [Verificato] in memoria su PCSX2.
+// The order of the ruins in the manager (cRuinManager), which the save records. [Verified] in memory on PCSX2.
 constexpr const char* kRuins[] = {"RDST", "RBST", "RATO", "RICM", "RVOL", "RDSH", "RCBL", "RHAG", "RUML", "RDGV",
                                   "RMOL", "RSCV", "RSCC", "RTLH", "RWHV", "RTHC", "RWCV", "ROTO", "RSTR", "RWRO",
                                   "ROOU", "RGSE", "RDPS", "RWGS", "REGB", "RSLV", "RDCV", "RSKM"};
@@ -37,7 +37,7 @@ std::int32_t Word(const SaveBytes<20>& entry, std::size_t at) {
 
 void SetWord(SaveBytes<20>& entry, std::size_t at, std::int32_t value) { std::memcpy(entry.data() + at, &value, 4); }
 
-// La voce del luogo, creata se manca (0x0018c1c0).
+// The place's entry, created if missing (0x0018c1c0).
 SaveBytes<12>& Place(SaveHero& hero, const std::string& code) {
     auto entry = Find(hero.places, code);
     if (entry != hero.places.end()) return *entry;
@@ -209,7 +209,7 @@ bool DismissCompanion(SaveHero& hero, const CompanionData& companion) {
     for (SaveEntry& entry : hero.companions) {
         if (entry.code != companion.code || !CompanionSelected(hero, companion.code)) continue;
         const std::uint32_t count = (entry.value & 0xffff) + 1;
-        entry.value = (entry.value & 0xff000000u) | count;  // byte 6 a zero
+        entry.value = (entry.value & 0xff000000u) | count;  // byte 6 zero
         if (companion.uses > 0 && static_cast<int>(count) >= companion.uses) RemoveCompanion(hero, companion.code);
         return true;
     }

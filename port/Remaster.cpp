@@ -16,14 +16,14 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr const char* kProgram = "realesrgan-ncnn-vulkan.exe";
-constexpr const char* kModel = "realesrgan-x4plus";  // scelto dall'utente sul confronto: resta una pittura
+constexpr const char* kModel = "realesrgan-x4plus";  // chosen by the user on comparison: it remains a painting
 
-// Il rilascio ufficiale (v0.2.5.0 di xinntao/Real-ESRGAN): dimensione e SHA-256 di quello provato.
+// The official release (v0.2.5.0 of xinntao/Real-ESRGAN): size and SHA-256 of the one tried.
 constexpr const char* kUrl =
     "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip";
 constexpr std::uintmax_t kBytes = 45474481;
 constexpr const char* kSha256 = "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d";
-// I soli file che si estraggono (mai `vcomp140d.dll`); il programma per ultimo: la sua presenza dice «installato».
+// The only files extracted (never `vcomp140d.dll`); the program last: its presence says "installed".
 constexpr const char* kFiles[] = {"models/realesrgan-x4plus.bin", "models/realesrgan-x4plus.param", "vcomp140.dll",
                                   kProgram};
 
@@ -42,7 +42,7 @@ std::vector<fs::path> Images(const fs::path& folder) {
     return names;
 }
 
-// `curl` e `tar` di Windows (dal 10 in poi), per percorso intero: non si cercano nel PATH.
+// Windows' `curl` and `tar` (from 10 on), by full path: they are not looked for in the PATH.
 fs::path SystemTool(const char* name) {
 #ifdef _WIN32
     wchar_t folder[MAX_PATH];
@@ -138,10 +138,10 @@ void Remaster::Fail(Problem problem) {
     state_ = State::Failed;
 }
 
-// SDL_CreateProcess nasconde la finestra solo ai processi "in background", di cui però perde il codice d'uscita.
+// SDL_CreateProcess hides the window only for "background" processes, whose exit code it however loses.
 bool Remaster::Spawn(const std::vector<std::string>& args) {
 #ifdef _WIN32
-    // Tutti fra virgolette: sono percorsi di file (senza virgolette né barra finale) e opzioni.
+    // All between quotes: they are file paths (without quotes or trailing slash) and options.
     std::string line;
     for (const std::string& arg : args) line += (line.empty() ? "\"" : " \"") + arg + '"';
     std::wstring wide(static_cast<std::size_t>(MultiByteToWideChar(CP_UTF8, 0, line.c_str(), -1, nullptr, 0)), L'\0');
@@ -180,7 +180,7 @@ bool Remaster::Finished(int& code) {
 
 void Remaster::Download() {
     if (state_ != State::Confirm) return;
-    // Si lavora in una cartella a parte: uno scaricamento a metà non deve sembrare installato.
+    // Work is done in a separate folder: a half download must not look installed.
     staging_ = download_;
     staging_ += ".partial";
     std::error_code error;
@@ -230,7 +230,7 @@ void Remaster::Install() {
 }
 
 bool Remaster::Next() {
-    // Si scrive con un altro nome: un'immagine a metà non deve sembrare pronta.
+    // It is written under another name: a half image must not look ready.
     partial_ = output_ / "partial.png";
     const std::string program = Utf8(tool_), input = Utf8(sources_ / queue_.back()), result = Utf8(partial_),
                       models = Utf8(tool_.parent_path() / "models");
@@ -252,7 +252,7 @@ void Remaster::Poll() {
         return;
     }
     std::error_code error;
-    // Senza una scheda Vulkan adatta lo strumento esce con un errore o non scrive nulla.
+    // Without a suitable Vulkan card the tool exits with an error or writes nothing.
     if (code != 0 || fs::file_size(partial_, error) == 0 || error) {
         SDL_Log("rimasterizzazione non riuscita (%d): %s", code, Utf8(queue_.back()).c_str());
         fs::remove(partial_, error);

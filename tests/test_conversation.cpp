@@ -1,4 +1,4 @@
-// Dialoghi (cConversation): condizioni sull'eroe e lettura di tutti i file.
+// Dialogues (cConversation): conditions on the hero and reading of all files.
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -21,7 +21,7 @@ int main() {
     cConversation talk;
     CHECK(talk.Load(*LoadBinaryXml((folder / "Conv_Q0I2a.xml").string())));
     CHECK(talk.Characters()[0].player && talk.Characters()[1].name == "[Conv_Q0I2a_NAME1]");
-    talk.Start(false, false);  // eroina non giovane
+    talk.Start(false, false);  // non-young heroine
     const ConversationAction* first = talk.Next();
     CHECK(first && first->text == "[Conv_Q0I2a_0003]" && first->character == 1);
     CHECK(talk.Next()->kind == ConversationActionKind::Wait);

@@ -1,13 +1,13 @@
-"""Riproduttore degli effetti di `Assets/Effects` (formato in docs/analysis/ui.md, sezione Effetti).
+"""Player of the effects of `Assets/Effects` (format in docs/analysis/ui.md, section Effects).
 
-Uso: py -3.11 tools/effects.py            scrive analysis/ui/effects.html (tutti gli effetti, in ciclo)
-     py -3.11 tools/effects.py NOME...    solo gli effetti indicati
+Usage: py -3.11 tools/effects.py            writes analysis/ui/effects.html (all effects, looping)
+     py -3.11 tools/effects.py NAME...    only the stated effects
 
-Ogni effetto ha `Initialize` (valore iniziale di un parametro) e `Animate` (valore raggiunto al tempo assoluto `time`,
-interpolato in modo lineare dal punto precedente), più `Child` (altri effetti o particelle, con ritardo e posizione).
-I parametri sono: source_x/y/w/h (ritaglio di `bitmap`), dest_x/y/w/h (rettangolo rispetto all'origine), alpha, rotation
-(radianti, positivi in senso antiorario [Ipotesi], come l'anello del cursore) e color_r/g/b.
-Non riprodotti: le particelle (`Assets/Particles`), il metodo `discrete` e i colori che cambiano nel tempo.
+Every effect has `Initialize` (initial value of a parameter) and `Animate` (value reached at the absolute time `time`,
+interpolated linearly from the previous point), plus `Child` (other effects or particles, with delay and position). The
+parameters are: source_x/y/w/h (crop of `bitmap`), dest_x/y/w/h (rectangle relative to the origin), alpha, rotation
+(radians, positive counterclockwise [Hypothesis], like the cursor ring) and color_r/g/b. Not reproduced: the particles
+(`Assets/Particles`), the `discrete` method and colours that change over time.
 """
 import re
 import sys
@@ -27,7 +27,7 @@ def read_effect(name):
 
 
 def bitmap_file(identifier):
-    """`bmp_skin_battlemisc` -> Skin_Battle_Misc.png (cartelle ps2 prima, come in battle_screen.image)."""
+    """`bmp_skin_battlemisc` -> Skin_Battle_Misc.png (ps2 folders first, as in battle_screen.image)."""
     key = identifier.removeprefix("bmp_").replace("_", "").lower()
     for folder in ("Assets/Skin/ps2", "Assets/Skin", "Assets/Graphics/ps2", "Assets/Graphics"):
         for path in Path(f"analysis/png/{folder}").glob("*.png"):
@@ -37,7 +37,7 @@ def bitmap_file(identifier):
 
 
 def duration(name, seen=()):
-    """Durata totale: la propria o quella che finisce per ultima fra i figli."""
+    """Total duration: its own or that of the child that ends last."""
     effect = read_effect(name)
     end = float(effect.get("duration"))
     for child in effect.findall("Child"):
@@ -47,7 +47,7 @@ def duration(name, seen=()):
 
 
 def timeline(effect):
-    """Per ogni parametro: punti (tempo, valore) con il valore iniziale a 0."""
+    """For every parameter: points (time, value) with the initial value at 0."""
     points = {p: [(0.0, None)] for p in PARAMETERS + ("color_r", "color_g", "color_b")}
     for init in effect.findall("Initialize"):
         points[init.get("parameter")][0] = (0.0, float(init.get("value")))
@@ -57,7 +57,7 @@ def timeline(effect):
 
 
 def value_at(points, time):
-    """Interpolazione lineare; prima del primo punto vale il primo, dopo l'ultimo resta l'ultimo."""
+    """Linear interpolation; before the first point the first applies, after the last the last stays."""
     for (t0, v0), (t1, v1) in zip(points, points[1:]):
         if t0 <= time <= t1:
             return v1 if t1 == t0 else v0 + (v1 - v0) * (time - t0) / (t1 - t0)
@@ -65,8 +65,9 @@ def value_at(points, time):
 
 
 def child_origin(line, child, age, ox, oy):
-    """[Letto] 0x001b2510: un figlio `global` resta dove nasce (origine + dest del padre in quel momento + x, y); gli altri
-    seguono il punto del padre senza lo scostamento."""
+    """[Read] 0x001b2510: a `global` child stays where it is born (origin + dest of the parent at that moment + x,
+y); the others
+    follow the parent's point without the offset."""
     fixed = child.get("position") == "global"
     moment = float(child.get("time")) if fixed else age
     dx, dy = ((value_at(line[p], moment) if line[p][0][1] is not None else 0) for p in ("dest_x", "dest_y"))
@@ -75,7 +76,7 @@ def child_origin(line, child, age, ox, oy):
 
 
 def layers(name, start, ox, oy, cycle, out, counter, skipped, depth=0):
-    """Aggiunge a `out` gli strati (div, regola @keyframes) dell'effetto `name` iniziato a `start` secondi."""
+    """Adds to `out` the layers (div, @keyframes rule) of effect `name` started at `start` seconds."""
     effect = read_effect(name)
     length = float(effect.get("duration"))
     source = bitmap_file(effect.get("bitmap")) if effect.get("bitmap") else None
@@ -90,7 +91,7 @@ def layers(name, start, ox, oy, cycle, out, counter, skipped, depth=0):
         for time in sorted(t for t in times if 0 <= t <= cycle):
             local = min(max(time - start, 0.0), length)
             v = {p: value_at(line[p], local) for p in PARAMETERS}
-            opacity = v["alpha"] if start <= time <= start + length else 0  # fuori dalla vita: scatto a 0, senza sfumare
+            opacity = v["alpha"] if start <= time <= start + length else 0  # outside the life: jump to 0, without fading
             dx, dy, dw, dh = v["dest_x"], v["dest_y"], v["dest_w"], v["dest_h"]
             sw, sh = v["source_w"], v["source_h"]
             frames.append(f"{time / cycle * 100:.3f}%{{opacity:{max(opacity, 0):.3f};transform:translate({dx + dw / 2:.2f}px,"
@@ -102,7 +103,7 @@ def layers(name, start, ox, oy, cycle, out, counter, skipped, depth=0):
                     f"transform-origin:0 0;opacity:0;animation:{ident} {cycle:.2f}s linear infinite'></div>",
                     f"@keyframes {ident}{{{''.join(frames)}}}"))
     for child in effect.findall("Child"):
-        if child.get("type") == "effect" and depth == 0:  # i figli di un figlio non partono
+        if child.get("type") == "effect" and depth == 0:  # the children of a child do not start
             layers(child.get("name"), start + float(child.get("time")),
                    *child_origin(line, child, float(child.get("time")), ox, oy), cycle, out, counter, skipped, 1)
         elif child.get("type") == "particle":
@@ -110,8 +111,9 @@ def layers(name, start, ox, oy, cycle, out, counter, skipped, depth=0):
 
 
 def snapshot(name, elapsed, ox, oy, start=0.0, depth=0):
-    """Gli strati (div) dell'effetto `name` nato `elapsed` secondi fa, con origine in (ox, oy): lo stato fermo a quell'istante,
-    figli compresi (ritardo `time`, posizione `x`/`y`). Quelli fuori dalla loro vita non compaiono."""
+    """The layers (div) of effect `name` born `elapsed` seconds ago, with origin in (ox, oy): the still state at that
+instant,
+    children included (delay `time`, position `x`/`y`). Those outside their life do not appear."""
     effect = read_effect(name)
     length = float(effect.get("duration"))
     source = bitmap_file(effect.get("bitmap")) if effect.get("bitmap") else None

@@ -1,14 +1,14 @@
-"""Riproduttore delle particelle di `Assets/Particles` (decodifica in docs/analysis/ui.md, sezione Particelle).
+"""Player of the particles of `Assets/Particles` (decoding in docs/analysis/ui.md, section Particles).
 
-Uso: py -3.11 tools/particles.py            scrive analysis/ui/particles.html (tutti gli emettitori, in ciclo)
-     py -3.11 tools/particles.py NOME...    solo quelli indicati
+Usage: py -3.11 tools/particles.py            writes analysis/ui/particles.html (all emitters, looping)
+     py -3.11 tools/particles.py NAME...    only the stated ones
 
-La simulazione in JavaScript segue il codice del gioco ([Letto]):
-- aggiornamento dell'emettitore `0x0020bb40`, creazione `0x0020da70` (posizione dello schermo / 100, y verso l'alto),
-  caricamento del file `0x0020e1f8`, casuali `0x0020aab0` `0x0020ab88` `0x0020ac18` `0x0020ae80`,
-  interpolatori lineari `0x00209b50` `0x00209bd0`, quadrati `0x001e6dc8`.
-[Ipotesi]: 1 unità = 100 punti della tela 1024x768; colore del vertice moltiplicato per la texture senza il raddoppio
-della PS2; fusione additiva = sorgente*alfa + destinazione. Da confrontare con il gioco.
+The simulation in JavaScript follows the game's code ([Read]):
+- emitter update `0x0020bb40`, creation `0x0020da70` (screen position / 100, y upwards),
+  file loading `0x0020e1f8`, randoms `0x0020aab0` `0x0020ab88` `0x0020ac18` `0x0020ae80`,
+  linear interpolators `0x00209b50` `0x00209bd0`, squares `0x001e6dc8`.
+[Hypothesis]: 1 unit = 100 points of the 1024x768 canvas; vertex colour multiplied by the texture without the PS2
+doubling; additive blending = source*alpha + destination. To be compared with the game.
 """
 import base64
 import json
@@ -27,7 +27,7 @@ TEXTURES = Path("analysis/png/Assets/Particles")
 def read_particle(name):
     document = load(PARTICLES / f"{name}.xml")[0]
     text = to_text(next(c for c in document["children"] if isinstance(c, dict)))
-    text = re.sub(r' 0="[^"]*"', "", text)  # NewRuin.xml: attributo spurio sul tag Number, ignorato dal gioco
+    text = re.sub(r' 0="[^"]*"', "", text)  # NewRuin.xml: spurious attribute on the Number tag, ignored by the game
     return ElementTree.fromstring(text)
 
 
@@ -36,7 +36,7 @@ def number(node, key, default=0.0):
 
 
 def definition(name):
-    """Valori letti da `0x0020e1f8` (tag e attributi dell'XML) in un dizionario per il JavaScript."""
+    """Values read by `0x0020e1f8` (tags and attributes of the XML) into a dictionary for JavaScript."""
     root = read_particle(name)
     get = lambda tag: root.find(tag)  # noqa: E731
     number_, graphics, animation = get("Number"), get("Graphics"), get("Animation")

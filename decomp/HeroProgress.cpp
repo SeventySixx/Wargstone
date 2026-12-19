@@ -10,7 +10,7 @@ HeroState HeroProgress::State() const {
     state.skills = skills;
     state.base_life = base_life;
     for (const ClassSpell& spell : spells) {
-        // Le voci con origine diversa da 0 (studiate dai prigionieri) costano la metà in più (0x001a0948).
+        // Entries with a source other than 0 (studied from prisoners) cost half as much again (0x001a0948).
         if (spell.source == 0) state.learned_spells.push_back(spell.code);
         if (spell.equipped) state.spells.push_back(spell.code);
     }
@@ -118,7 +118,7 @@ std::array<HandicapBonus, 2> Handicap(const std::array<HandicapHero, 2>& heroes)
         int total = 0;
         for (std::size_t k = 0; k < 7; ++k) total += weight[k] = hero.skills[k] * hero.profession->skill_cost[k];
         if (total == 0) return bonus;
-        int carried = 0;  // il resto passa all'abilità seguente
+        int carried = 0;  // the rest goes on to the next skill
         for (std::size_t k = 0; k < 7; ++k) {
             const int cost = hero.profession->skill_cost[k];
             if (cost == 0) continue;

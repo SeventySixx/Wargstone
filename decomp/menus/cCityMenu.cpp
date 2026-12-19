@@ -10,13 +10,13 @@ namespace wargstone {
 
 namespace {
 
-// [Letta] tabella a 0x002c01b0 (voci di 0x20 byte: +0x14 quante, +0x18 i nomi): le figure di ogni edificio, che non
-// seguono il suo indice (le Towers e le Statues ne hanno due).
+// [Read] table at 0x002c01b0 (entries of 0x20 bytes: +0x14 how many, +0x18 the names): the figures of each building,
+// which do not follow its index (the Towers and the Statues have two).
 const std::vector<const char*> kPictures[kBuildings] = {
     {"icon_bld0"}, {"icon_bld2"}, {"icon_bld3"}, {"icon_bld1"}, {"icon_bld5"},
     {"icon_bld6"}, {"icon_bld7a", "icon_bld7b"}, {"icon_bld8"}, {"icon_bld4a", "icon_bld4b"}};
 
-// Curva di Bézier quadratica fra tre valori, sul tempo dell'animazione di costruzione.
+// Quadratic Bézier curve between three values, over the time of the construction animation.
 float Bezier(float from, float control, float to, float seconds) {
     const float t = std::clamp(seconds / BuildEffect::kSeconds, 0.0f, 1.0f);
     return (1 - t) * (1 - t) * from + 2 * t * (1 - t) * control + t * t * to;
@@ -36,7 +36,7 @@ const std::vector<const char*>& cCityMenu::Pictures(Building building) {
     return kPictures[static_cast<int>(building)];
 }
 
-// [Verificato in gioco] dopo un acquisto al Tempio la città si ridisegna con la riga generica (0x001058b0).
+// [Verified in game] after a purchase at the Temple the city is redrawn with the generic line (0x001058b0).
 void cCityMenu::ShowGeneralHelp() {
     SetText("str_help", Game().Text("[BLDHELP_1]"));
     SetText("str_gold", Format("[YOUHAVEGOLD]", Hero().gold));
@@ -47,8 +47,8 @@ SaveHero& cCityMenu::Hero() { return Game().heroes.at(static_cast<std::size_t>(h
 void cCityMenu::OnOpen() { Refresh(); }
 
 void cCityMenu::OnFocusBack() {
-    if (offered_.empty()) SetFocus("butt_forge");  // con edifici da erigere non è verificato
-    // [Verificato in gioco] la riga di aiuto resta quella della schermata appena chiusa.
+    if (offered_.empty()) SetFocus("butt_forge");  // with buildings still to erect it is not verified
+    // [Verified in game] the help line stays that of the screen just closed.
     const Widget* help = Layout().Find("str_help");
     const std::string before = help ? help->text : std::string();
     Refresh();
@@ -58,11 +58,11 @@ void cCityMenu::OnFocusBack() {
 void cCityMenu::Refresh() {
     const SaveHero& hero = Hero();
     offered_ = Unbuilt(hero);
-    // [Ipotesi] il file non indica il pulsante iniziale (e con tutto costruito il primo è nascosto).
+    // [Hypothesis] the file does not state the initial button (and with everything built the first is hidden).
     if (Focus().empty() || (offered_.empty() && Focus().rfind("butt_build", 0) == 0)) {
         SetFocus(offered_.empty() ? "butt_forge" : "butt_build0");
     }
-    // [Letta] le figure si vedono finché l'edificio non è costruito.
+    // [Read] the figures are shown until the building is built.
     for (int i = 0; i < kBuildings; ++i) {
         for (const char* picture : kPictures[i]) Show(picture, !IsBuilt(hero, static_cast<Building>(i)));
     }
@@ -70,14 +70,14 @@ void cCityMenu::Refresh() {
         const std::string number = std::to_string(i);
         const bool used = i < static_cast<int>(offered_.size());
         Show("butt_build" + number, used);
-        // Il collegamento (lungo o corto) verso l'edificio richiesto, se non è ancora costruito.
+        // The link (long or short) towards the required building, if not yet built.
         Show("icon_connS" + number, false);
         Show("icon_connL" + number, false);
         if (!used) continue;
         const Building building = offered_[static_cast<std::size_t>(i)];
         SetText("butt_build" + number, Game().Text(Info(building).name));
         Enable("butt_build" + number, CanBuild(hero, building));
-        // [Letta] 0x001067d0 (tabella a 0x002c01b0): la seconda colonna del pulsante è il costo.
+        // [Read] 0x001067d0 (table at 0x002c01b0): the second column of the button is the cost.
         if (Widget* button = Layout().Find("butt_build" + number)) {
             button->attributes["text2"] = std::to_string(Info(building).cost);
         }
@@ -100,8 +100,8 @@ void cCityMenu::Refresh() {
     Enable("butt_improve", IsBuilt(hero, Building::Temple));
 }
 
-// [Verificato in gioco] sopra la descrizione del pulsante scelto e sotto l'oro. [Ipotesi] le voci HELP0 (edificio
-// mancante) e le descrizioni degli edifici da erigere: nella partita provata è tutto costruito.
+// [Verified in game] above the description of the chosen button and below the gold. [Hypothesis] the HELP0 entries
+// (missing building) and the descriptions of the buildings to erect: in the game tried everything is built.
 void cCityMenu::Describe() {
     static const struct {
         const char* button;
@@ -132,8 +132,8 @@ void cCityMenu::OnCommand(int id) {
         const bool female = profession != Game().professions.end() && profession->second.Female(Hero().portrait_variant);
         const BuildResult result = Build(Hero(), building, female);
         if (!result.built) return;
-        stack.Sound("snd_buy");  // [Letto] cCityMenu::vf11
-        built_ = building;       // [Letto] 0x00105dc4 avvia l'animazione (0x00107118)
+        stack.Sound("snd_buy");  // [Read] cCityMenu::vf11
+        built_ = building;       // [Read] 0x00105dc4 starts the animation (0x00107118)
         stack.Ask({MenuRequest::Kind::SaveHeroes, hero_});
         Refresh();
         if (building == Building::Statues) {

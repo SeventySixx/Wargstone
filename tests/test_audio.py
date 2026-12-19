@@ -18,7 +18,7 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(samples[:3], [1, -1, 0])
 
     def test_filter_uses_previous_sample(self):
-        samples = decode(block(0, 1, 0, [0x01]))  # 4096, poi 4096*60/64
+        samples = decode(block(0, 1, 0, [0x01]))  # 4096, then 4096*60/64
         self.assertEqual(samples[:3], [4096, 3840, 3600])
 
     def test_terminator_block_is_skipped(self):

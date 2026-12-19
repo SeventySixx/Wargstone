@@ -24,7 +24,7 @@ struct Reader {
         if (size) std::memcpy(out, data.data() + at, size);
         at += size;
     }
-    // Il numero di voci non può superare i byte rimasti.
+    // The number of entries cannot exceed the bytes left.
     std::size_t Count(std::size_t current) {
         std::int32_t count = static_cast<std::int32_t>(current);
         Raw(&count, 4);
@@ -47,7 +47,7 @@ struct Writer {
     }
 };
 
-// Un solo elenco dei campi per le due direzioni.
+// A single list of the fields for both directions.
 template <class S, class T>
     requires std::is_arithmetic_v<T>
 void Io(S& s, T& value) {
@@ -234,7 +234,7 @@ HeroSetup SaveHero::Setup() const {
     for (const SaveEntry& item : inventory) {
         if (item.value & 0xff) setup.items.push_back(item.code);
     }
-    for (const SaveEntry& companion : companions) {  // solo quelli nel gruppo (0x00193a98, byte 6)
+    for (const SaveEntry& companion : companions) {  // only those in the group (0x00193a98, byte 6)
         if ((companion.value >> 16) & 0xff) setup.companions.push_back(companion.code);
     }
     return setup;

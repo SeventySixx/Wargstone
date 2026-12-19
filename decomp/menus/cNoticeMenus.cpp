@@ -12,7 +12,7 @@ void cMonsterInfoMenu::OnOpen() {
     SetText("str_message2", Game().Text(setup_.source == Source::RuneKeeper ? "[RUNEKEEPER_HELP]" : setup_.speech));
     for (const char* button : {"butt_okay", "butt_cancel", "butt_capture", "butt_avoid"}) Show(button, false);
     Show("gp_capture", setup_.capturable);
-    // [Ipotesi] un incontro si evita se la cavalcatura usata supera il livello del nemico.
+    // [Hypothesis] an encounter is avoided if the mount used exceeds the enemy's level.
     bool avoid = false;
     if (setup_.source == Source::Encounter && hero.mount >= 0 && hero.mount < static_cast<int>(hero.mounts.size())) {
         avoid = setup_.level < static_cast<int>(hero.mounts[static_cast<std::size_t>(hero.mount)].value & 0xffff);
@@ -29,7 +29,7 @@ void cMonsterInfoMenu::OnCommand(int id) {
 
 void cQuestRewardMenu::OnOpen() {
     SetText("str_title", Game().Text(title_));
-    // [Verificato in gioco] il titolo grande e «Hai ricevuto:» restano quelli del file.
+    // [Verified in game] the large title and "You have received:" stay those of the file.
     SetText("str_message", Game().Text(text_));
     Show("butt_done", false);
 }

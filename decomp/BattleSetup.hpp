@@ -1,5 +1,5 @@
-// Prepara i combattenti dai file di gioco e carica i loro script nell'host.
-// Non è la ricostruzione del codice originale: riunisce quanto in GameData, ScriptHost e Spells.
+// Prepares the fighters from the game files and loads their scripts into the host.
+// It is not the reconstruction of the original code: it brings together what is in GameData, ScriptHost and Spells.
 #pragma once
 
 #include <functional>
@@ -17,43 +17,44 @@ namespace wargstone {
 struct HeroSetup {
     HeroState state;
     std::string profession;  // PKNI, PWIZ, PWAR, PDRU
-    std::string mount;       // codice del mostro cavalcato, vuoto se a piedi; il suo incantesimo si aggiunge da sé
+    std::string mount;       // code of the ridden monster, empty if on foot; its spell is added by itself
     std::vector<std::string> items, companions;
 };
 
 class BattleSetup {
 public:
-    // data_dir: i file estratti (.xml); script_dir: i sorgenti Lua. Entrambi non versionati.
+    // data_dir: the extracted files (.xml); script_dir: the Lua sources. Neither is versioned.
     BattleSetup(ScriptHost& scripts, SpellTable& spells, std::string data_dir = "analysis/pak/Assets",
                 std::string script_dir = "analysis/lua_src/Assets");
 
-    // Script comuni ed effetti di stato. Va chiamata per prima.
+    // Common scripts and status effects. To be called first.
     bool Load();
 
-    // Indossa un oggetto nella casella della sua posizione, o una runa nella prima casella libera ([Da chiarire]
-    // quale sia nel gioco). false se non si carica o se non c'è posto.
+    // Wears an item in the slot of its position, or a rune in the first free slot ([Unclear] which one it is in the
+    // game). false if it does not load or if there is no room.
     bool Equip(Combatant& combatant, const std::string& code);
-    // [Letta] cHero::vf09 (0x00193a98): di un compagno si usa solo OnStartBattle, dopo gli oggetti.
+    // [Read] cHero::vf09 (0x00193a98): of a companion only OnStartBattle is used, after the items.
     bool AddCompanion(Combatant& combatant, const std::string& code);
-    bool LoadSpell(const std::string& code);  // dati e script
-    bool AddSpell(Combatant& combatant, const std::string& code);  // nel prossimo slot, senza attesa
+    bool LoadSpell(const std::string& code);  // data and scripts
+    bool AddSpell(Combatant& combatant, const std::string& code);  // in the next slot, without cooldown
 
-    // Combattente completo, con i valori di inizio battaglia. L'eroe ha indice 0, il mostro 1.
+    // Complete fighter, with the start-of-battle values. The hero has index 0, the monster 1.
     const std::string& data_dir() const { return data_; }
-    // `extra` sono oggetti aggiunti ai suoi, che sostituiscono quelli nella stessa posizione.
+    // `extra` are items added to their own, replacing those in the same position.
     std::optional<Combatant> Monster(const std::string& code, int level, bool force = false,
                                      const std::vector<std::string>& extra = {},
                                      const std::vector<std::string>& extra_spells = {},
                                      const std::function<void(Combatant&, const MonsterData&)>& adjust = {});
     std::optional<Combatant> Hero(const HeroSetup& hero);
-    // La sfida a due con «Handicap»: aggiunge i bonus ai due eroi appena preparati e ne rifà i valori di inizio.
+    // The two-player duel with "Handicap": adds the bonuses to the two heroes just prepared and redoes their starting
+    // values.
     bool Handicap(Combatant& first, const HeroSetup& first_hero, Combatant& second, const HeroSetup& second_hero);
 
 private:
     ScriptHost& scripts_;
     SpellTable& spells_;
     std::string data_, source_;
-    std::set<std::string> loaded_;  // tabelle Lua già caricate
+    std::set<std::string> loaded_;  // Lua tables already loaded
     bool LoadTable(const std::string& table, const std::string& folder);
 };
 

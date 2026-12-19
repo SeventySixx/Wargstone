@@ -1,4 +1,4 @@
-// Salvataggio per PC (port/PcSave, D-014): scrittura, rilettura, copie di sicurezza e cancellazione.
+// PC save (port/PcSave, D-014): writing, rereading, backup copies and deletion.
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -46,17 +46,17 @@ int main() {
     CHECK(save.HasData());
     CHECK(fs::exists(folder / "hero-1.wshero") && !fs::exists(folder / "hero-1.wshero.bak"));
 
-    // Riletti nello stesso ordine; il record è quello del gioco.
+    // Reread in the same order; the record is the game's.
     auto content = port::PcSave(folder).Load();
     CHECK(content.problems.empty() && content.records == records && content.heroes.size() == 2);
     CHECK(WriteHero(content.heroes[0]) == WriteHero(Hero(u"Uno", 1)) && content.heroes[1].name == u"Due");
 
-    // La copia è la versione di prima, e riscrivere senza cambiamenti non la tocca.
+    // The copy is the previous version, and rewriting without changes does not touch it.
     CHECK(save.Write({Hero(u"Uno", 10), Hero(u"Due", 2)}, records, error));
     CHECK(save.Write({Hero(u"Uno", 10), Hero(u"Due", 2)}, records, error));
     CHECK(fs::exists(folder / "hero-1.wshero.bak") && !fs::exists(folder / "hero-2.wshero.bak"));
 
-    // File rovinato: si usa la copia, e la scrittura dopo non la sostituisce con quello rotto.
+    // Damaged file: the copy is used, and the next write does not replace it with the broken one.
     Spoil(folder / "hero-1.wshero");
     port::PcSave damaged(folder);
     content = damaged.Load();
@@ -66,7 +66,7 @@ int main() {
     Spoil(folder / "hero-1.wshero");
     CHECK(port::PcSave(folder).Load().heroes.at(0).gold == 1);
 
-    // Cancellato: non ricompare, resta da parte, e il suo nome di file non si riusa.
+    // Deleted: does not reappear, stays aside, and its file name is not reused.
     port::PcSave erase(folder);
     content = erase.Load();
     CHECK(erase.Write({content.heroes[1]}, records, error));
@@ -76,7 +76,7 @@ int main() {
     CHECK(erase.Write({content.heroes[0], Hero(u"Tre", 3)}, records, error));
     CHECK(fs::exists(folder / "hero-3.wshero") && !fs::exists(folder / "hero-1.wshero"));
 
-    // Un file senza copia e illeggibile resta dov'è.
+    // A file without a copy and unreadable stays where it is.
     Spoil(folder / "hero-9.wshero");
     port::PcSave other(folder);
     content = other.Load();

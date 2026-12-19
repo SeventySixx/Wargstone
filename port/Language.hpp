@@ -1,5 +1,5 @@
-// Aggiunta del porting: la lingua scelta. I dati del disco ne hanno cinque, ognuna nella sua cartella; i pochi testi del
-// porting (menu F1) sono qui, con la chiave in inglese.
+// Port addition: the chosen language. The disc data have five, each in its folder; the few texts of the port (F1 menu)
+// are here, keyed by the English one.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -11,9 +11,9 @@
 namespace wargstone::port {
 
 struct LanguageInfo {
-    const char* folder;  // la cartella in `pak/` e `png/`
-    const char* code;    // ISO 639-1, come la dà il sistema
-    const char* name;    // nella lingua stessa
+    const char* folder;  // the folder in `pak/` and `png/`
+    const char* code;    // ISO 639-1, as the system gives it
+    const char* name;    // in the language itself
 };
 
 inline constexpr std::array<LanguageInfo, 5> kLanguages{{{"English", "en", "English"},
@@ -28,7 +28,7 @@ inline std::size_t& Language() {
 }
 inline std::string LanguageFolder() { return kLanguages[Language()].folder; }
 
-// La lingua del sistema operativo fra le cinque; altrimenti l'inglese.
+// The operating system's language among the five; otherwise English.
 inline std::size_t SystemLanguage() {
     std::size_t found = 0;
     int count = 0;
@@ -44,9 +44,9 @@ inline std::size_t SystemLanguage() {
     return found;
 }
 
-// Il testo del porting nella lingua scelta; `key` è quello inglese.
+// The port's text in the chosen language; `key` is the English one.
 inline std::string Tr(const std::string& key) {
-    // francese, tedesco, italiano, spagnolo
+    // French, German, Italian, Spanish
     static const std::map<std::string, std::array<const char*, 4>> kTexts{
         {"Options", {"Options", "Optionen", "Opzioni", "Opciones"}},
         {"Extras", {"Extras", "Extras", "Migliorie", "Mejoras"}},

@@ -1,6 +1,6 @@
-// Lo studio di un incantesimo con l'eroe del salvataggio (righe e colonne 1..8, direzioni s d a g):
-//   play_study CODICE [--seed N] [--auto]
-// Con --auto sceglie ogni volta lo scambio che fa avanzare di più gli obiettivi.
+// The study of a spell with the hero of the save (rows and columns 1..8, directions s d a g):
+//   play_study CODE [--seed N] [--auto]
+// With --auto it chooses every time the swap that advances the targets the most.
 #include <cstdio>
 #include <iostream>
 #include <sstream>
@@ -64,7 +64,8 @@ int main(int argc, char** argv) {
                     for (const bool across : {true, false}) {
                         const int to_x = x + across, to_y = y + !across;
                         if (to_x > 7 || to_y > 8 || !study.grid().IsLegalMove(x, y, to_x, to_y)) continue;
-                        // Prova su una copia, dadi compresi: sa già come andrà (serve solo a provare le regole).
+                        // Tries on a copy, dice included: it already knows how it will go (it only serves to test the
+                        // rules).
                         SpellStudy trial = study;
                         trial.Play(x, y, to_x, to_y);
                         const int score = Total(trial.progress()) + 10 * (trial.progress()[4] - study.progress()[4]) +

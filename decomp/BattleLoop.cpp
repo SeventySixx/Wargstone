@@ -28,7 +28,7 @@ BattleLoop::BattleLoop(ScriptHost& scripts, const SpellTable& spells, Combatant&
     battle_.chance_dice = &chance_dice_;
     battle_.combatants = {&hero, &monster};
     scripts_.SetBattle(&battle_);
-    // [Letta] 0x001be7e8: ogni EVALUATE_BOARD rifà la valutazione del tabellone.
+    // [Read] 0x001be7e8: every EVALUATE_BOARD redoes the board evaluation.
     scripts_.SetBoardEvaluator([this] {
         const AiOpponent opponent{combatants_[0]->is_character};
         return EvaluateBoard(grid_, weights_, difficulty_, opponent, ai_dice_, BonusCurve(Skill(Active(), 5))).score;
@@ -65,7 +65,7 @@ void BattleLoop::Report() {
     }
 }
 
-// [Letta] 0x001a8d50: la coda è rigenerata a ogni scambio o incantesimo (0x001a92a0) e alla fine di ogni caduta
+// [Read] 0x001a8d50: the queue is regenerated at every swap or spell (0x001a92a0) and at the end of every fall
 // (0x001aa438).
 void BattleLoop::Refill() { queue_ = MakeIncomingGems(grid_dice_); }
 
@@ -85,8 +85,8 @@ void BattleLoop::NewBoard() {
     Step(BattleStep::Fallen);
 }
 
-// [Letta] fine della preparazione (0x00166268): giocatori e OnStartBattle (0x001636d8), pesi del mostro (0x0015c368),
-// tabellone (0x001a8ac0), chi inizia (0x00183e90), inizio turno del primo (0x00184070).
+// [Read] end of the preparation (0x00166268): players and OnStartBattle (0x001636d8), monster weights (0x0015c368),
+// board (0x001a8ac0), who starts (0x00183e90), start of the first player's turn (0x00184070).
 void BattleLoop::Start(int starter) {
     players_.clear();
     for (int p = 0; p < 2; ++p) {
@@ -114,15 +114,15 @@ void BattleLoop::Start(int starter) {
     NewBoard();
 
     turns_.Begin(players_);
-    if (starter >= 0) turns_.order = {starter, 1 - starter};  // porting: sfida a due
-    // [Letta] 0x00184070: il primo turno è il numero 0.
+    if (starter >= 0) turns_.order = {starter, 1 - starter};  // port: two-player duel
+    // [Read] 0x00184070: the first turn is number 0.
     turns_.round = 0;
     turns_.position = 0;
     ToScripts();
     const int first = turns_.Current();
     StartTurn(*combatants_[first], *combatants_[1 - first], 0);
     FromScripts();
-    // La risoluzione del tabellone iniziale chiama il passaggio del turno, che al round 0 non cambia giocatore.
+    // Resolving the initial board calls the turn change, which in round 0 does not change player.
     turns_.EndTurn(players_, [](int, int) {});
     ToScripts();
     Report();
@@ -154,7 +154,7 @@ void BattleLoop::Finish() {
     Combatant& hero = *combatants_[0];
     Combatant& monster = *combatants_[1];
     ToScripts();
-    // [Letta] 0x00164e30: OnVictory per chi è vivo, OnDefeat per chi è morto.
+    // [Read] 0x00164e30: OnVictory for whoever is alive, OnDefeat for whoever is dead.
     for (int p = 0; p < 2; ++p) {
         const HookKind kind = players_[p].alive ? HookKind::Victory : HookKind::Defeat;
         RunHooks(kind, 0, 0, *combatants_[p], *combatants_[1 - p]);
@@ -184,7 +184,7 @@ BestMove BattleLoop::Hint() {
     for (const std::string& code : active.spells) {
         if (const Spell* spell = spells_.Find(code)) costs.back().push_back(spell->cost);
     }
-    cDice dice(1);  // a parte: alla difficoltà 2 la valutazione non tira, i pesi sì
+    cDice dice(1);  // apart: at difficulty 2 the evaluation does not roll, the weights do
     const AiWeights weights = InitAiWeights(costs, 2, dice);
     return EvaluateBoard(grid_, weights, 2, AiOpponent{Other().is_character}, dice, BonusCurve(Skill(active, 5)));
 }
@@ -194,7 +194,7 @@ Action BattleLoop::Suggest() {
     Combatant& active = Active();
     Combatant& other = Other();
     Action action;
-    // [Letta] 0x001aa1d8: prima la scelta dell'incantesimo, poi la mossa.
+    // [Read] 0x001aa1d8: first the choice of the spell, then the move.
     action.slot = ChooseMonsterSpell(active, spells_, difficulty_, ai_dice_, [&](const Spell& spell) {
         return scripts_.ShouldAICastSpell(spell.code, active, other) != 0;
     });
@@ -219,7 +219,7 @@ void BattleLoop::Pass() {
     ToScripts();
     consecutive_ = 0;
     Log(std::string(Name(turns_.Current())) + ": tempo scaduto");
-    // [Verificato in gioco] 0x00110060: 5 danni, come per una mossa illecita ma senza l'indicatore che la spegne.
+    // [Verified in game] 0x00110060: 5 damage, as for an illegal move but without the flag that turns it off.
     RewardFlags flags = battle_.flags;
     flags.illegal_move_damage = true;
     ApplyIllegalMovePenalty(Active(), flags);
@@ -243,7 +243,8 @@ bool BattleLoop::Play(const Action& action) {
         scripts_.SetInputData(1, action.input1);
         Log(std::string(Name(player)) + " lancia " + spell.code);
         std::vector<Combatant*> enemies{&other};
-        // [Letta] 0x001634e0 ricalcola le resistenze ogni 1000 millisecondi circa: al lancio sono quelle correnti.
+        // [Read] 0x001634e0 recomputes the resistances about every 1000 milliseconds: at casting time they are the
+        // current ones.
         RefreshResistance(other);
         const std::array<int, 4> cost = SpellCost(caster, spell);
         const CastOutcome outcome = CastSlot(caster, other, enemies, spell, action.slot, resist_dice_, [&] {
@@ -262,21 +263,21 @@ bool BattleLoop::Play(const Action& action) {
         const int x1 = action.x1 - 1, x2 = action.x2 - 1, y1 = action.y1, y2 = action.y2;
         const auto inside = [](int x, int y) { return x >= 0 && x < cGridManager::kWidth && y >= 1 && y < cGridManager::kRows; };
         if (!inside(x1, y1) || !inside(x2, y2) || std::abs(x1 - x2) + std::abs(y1 - y2) != 1) return false;
-        // Nei messaggi prima la riga, poi la colonna.
+        // In the messages the row comes first, then the column.
         Log(std::string(Name(player)) + " scambia (" + std::to_string(action.y1) + "," + std::to_string(action.x1) +
             ") con (" + std::to_string(action.y2) + "," + std::to_string(action.x2) + ")");
         Refill();
         if (grid_.IsLegalMove(x1, y1, x2, y2)) {
             grid_.Swap(x1, y1, x2, y2);
             Step(BattleStep::Swapped);
-        } else {  // le gemme tornano al loro posto e il turno passa
+        } else {  // the gems go back to their places and the turn passes
             const int damage = ApplyIllegalMovePenalty(Active(), battle_.flags);
             Log("Mossa illecita: -" + std::to_string(damage));
             Report();
             Step(BattleStep::Refused);
         }
-        // [Verificata] dopo lo scambio c'è sempre un giro di caduta (0x001aa438), che anche senza nulla da far cadere
-        // rigenera la coda.
+        // [Verified] after the swap there is always a fall pass (0x001aa438), which regenerates the queue even with
+        // nothing to drop.
         Fall();
     }
     Resolve();
@@ -302,19 +303,19 @@ void BattleLoop::ResolveMatches(const std::vector<Match>& matches) {
             Log("Turno extra");
             battle_.extra_turn = true;
         }
-        // [Letto] 0x001acd38: la scritta compare solo se il jolly trova la casella libera.
+        // [Read] 0x001acd38: the text appears only if the wildcard finds the cell free.
         for (int k = 0; k < reward.wildcards; ++k) gain.wildcard |= grid_.PlaceChanceWildcard(match, grid_dice_);
         gains_.push_back(std::move(gain));
         std::vector<ExplodedGain> exploded;
         ResolveExplosion(grid_, match.line.red_skulls, matches, active, other, &exploded);
-        // [Letto] ogni gemma esplosa è premiata come un gruppo a sé, con la sua scritta.
+        // [Read] every exploded gem is rewarded as a group of its own, with its own text.
         for (const ExplodedGain& one : exploded) gains_.push_back({{{one.x, one.y}}, one.shown});
     }
     if (++consecutive_ == kConsecutiveBonusStep) ApplyConsecutiveBonus(active, other);
 }
 
 void BattleLoop::Drain() {
-    // [Letta] 0x001a9e78: senza mosse possibili tutti perdono il mana e il tabellone viene rifatto.
+    // [Read] 0x001a9e78: with no possible moves everyone loses their mana and the board is redone.
     Log("Nessuna mossa possibile: mana azzerato, nuovo tabellone");
     for (Combatant* combatant : combatants_) combatant->mana = {};
     grid_ = {};

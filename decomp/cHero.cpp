@@ -4,7 +4,7 @@ namespace wargstone {
 
 namespace {
 
-// addu/subu del MIPS vanno in overflow senza errore; in C++ si passa da unsigned.
+// MIPS addu/subu overflow without error; in C++ go through unsigned.
 std::int32_t WrapAdd(std::int32_t a, std::int32_t b) {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b));
 }
@@ -21,10 +21,10 @@ std::int32_t ApplyReceiveGoldHooks(std::int32_t amount, std::int32_t character_i
         const std::optional<ScriptResult> result =
             hook(static_cast<float>(amount), static_cast<float>(character_index));
         if (!result) {
-            continue;  // nessun OnReceiveGold: valore invariato
+            continue;  // no OnReceiveGold: value unchanged
         }
-        // Un risultato non numerico produce un errore nello script e il valore diventa 0.
-        // La conversione tronca verso zero; fuori dall'intervallo di int32 non è modellata.
+        // A non-numeric result produces an error in the script and the value becomes 0.
+        // The conversion truncates towards zero; outside the int32 range it is not modelled.
         amount = result->returned_number ? static_cast<std::int32_t>(result->value) : 0;
     }
     return amount;

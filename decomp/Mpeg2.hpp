@@ -1,6 +1,6 @@
-// Decodificatore video MPEG-2 (ISO/IEC 13818-2, profilo Main, 4:2:0, immagini a fotogramma) per i filmati `.pss`.
-// Sostituisce libmpeg/IPU della PS2 (`docs/analysis/movies.md`). Scritto dallo standard, non dal codice del gioco;
-// le tabelle dei codici sono in `Mpeg2Tables.inc`. Non gestisce: immagini a campo, dual prime, scalabilità, 4:2:2/4:4:4.
+// MPEG-2 video decoder (ISO/IEC 13818-2, Main profile, 4:2:0, frame pictures) for the `.pss` movies. Replaces
+// libmpeg/IPU of the PS2 (`docs/analysis/movies.md`). Written from the standard, not from the game's code; the code
+// tables are in `Mpeg2Tables.inc`. Does not handle: field pictures, dual prime, scalability, 4:2:2/4:4:4.
 #pragma once
 
 #include <cstdint>
@@ -10,7 +10,7 @@
 namespace wargstone {
 
 struct YuvFrame {
-    int width = 0;   // dimensioni codificate (multipli di 16); `y` ha passo `width`
+    int width = 0;   // coded dimensions (multiples of 16); `y` has stride `width`
     int height = 0;
     std::vector<std::uint8_t> y;  // width * height
     std::vector<std::uint8_t> u;  // (width / 2) * (height / 2)
@@ -19,14 +19,14 @@ struct YuvFrame {
 
 class Mpeg2Decoder {
 public:
-    // `stream`: flusso elementare video (sequenza di codici di avvio e dati).
+    // `stream`: video elementary stream (sequence of start codes and data).
     explicit Mpeg2Decoder(std::vector<std::uint8_t> stream);
     ~Mpeg2Decoder();
     Mpeg2Decoder(const Mpeg2Decoder&) = delete;
     Mpeg2Decoder& operator=(const Mpeg2Decoder&) = delete;
 
-    // Il fotogramma successivo in ordine di visualizzazione; nullptr alla fine. Lancia std::runtime_error se il flusso
-    // è corrotto o usa funzioni non gestite.
+    // The next frame in display order; nullptr at the end. Throws std::runtime_error if the stream is corrupt or uses
+    // unsupported features.
     std::shared_ptr<const YuvFrame> Next();
 
 private:

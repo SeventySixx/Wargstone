@@ -26,7 +26,7 @@ using namespace wargstone;
 int main() {
     CHECK(Crc32(reinterpret_cast<const std::uint8_t*>("123456789"), 9) == 0xcbf43926u);
 
-    // Record inventato: scrittura, rilettura, stessi byte.
+    // Made-up record: writing, rereading, same bytes.
     SaveHero hero;
     hero.name = u"Test";
     hero.profession = "PKNI";
@@ -45,7 +45,7 @@ int main() {
     CHECK(!ParseHero(longer));
     CHECK(!ParseHero({bytes.begin(), bytes.end() - 1}));
 
-    // File intero: scritto, riletto, stesso record.
+    // Whole file: written, reread, same record.
     const auto file = BuildSaveFile({}, {hero});
     CHECK(file && file->size() == 12 + 11 * (4 + 0x40 + 0x2000));
     const std::string saved = (std::filesystem::temp_directory_path() / "wargstone_save.bin").string();
@@ -61,7 +61,7 @@ int main() {
     CHECK(setup.items.size() == 1 && setup.items[0] == "IMSH" && setup.companions.size() == 1);
     CHECK(setup.state.spells.size() == 1 && setup.state.learned_spells.size() == 2 && setup.state.base_life == 50);
 
-    // Cattura: Segreta, 3 vittorie, non un boss, non già presa.
+    // Capture: Dungeon, 3 victories, not a boss, not already taken.
     SaveHero hunter;
     hunter.monster_record = {{"MWLF", (3u << 16) | 4u}, {"MRAT", (2u << 16) | 9u}};
     MonsterData wolf, rat;
@@ -74,7 +74,7 @@ int main() {
     hunter.AddCaptured(wolf);
     CHECK(!hunter.CanCapture(wolf) && hunter.mounts.size() == 1 && hunter.captured.empty());
 
-    // Studio: obiettivi di SCHG (costi 6 6 6 6, score 600) e incantesimo appreso che costa la metà in più.
+    // Study: targets of SCHG (costs 6 6 6 6, score 600) and learned spell that costs half as much again.
     Spell charge;
     charge.cost = {6, 6, 6, 6};
     charge.score = 600;
@@ -89,7 +89,7 @@ int main() {
     CHECK(hunter.Studiable({teacher}).empty() && hunter.class_spells.back().source == 2);
     CHECK(hunter.Progress().State().learned_spells.empty() && hunter.Progress().State().spells.size() == 1);
 
-    // Forgia: difficoltà, punti da fare e oggetto creato.
+    // Forge: difficulty, points to make and item created.
     RuneTable runes;
     runes.Add(RuneTable::Base{'0', 1, "UDAG", 100, 1});
     runes.Add(RuneTable::Modifier{'2', 1, 1, 0, 1.25f, "UGOB", 0, 1.4f});
@@ -109,7 +109,7 @@ int main() {
     CHECK(hunter.inventory.back().code == "J020" && hunter.inventory.back().value == 0);
     CHECK(hunter.inventory.size() == 1 || hunter.inventory[hunter.inventory.size() - 2].code != "J020");
 
-    // Missioni: condizioni, registro e stato salvato.
+    // Quests: conditions, record and saved state.
     QuestData errand;
     errand.code = "Q1D4";
     errand.location = "CGLK";
@@ -132,7 +132,7 @@ int main() {
     CHECK(WriteQuestState(quester, {1, 300, 0}));
     CHECK((ReadQuestState(quester, 3) == std::vector<std::int32_t>{1, 300, 0}) && quester.quest_state[1] == 0xff);
 
-    // Script di una missione: eventi, richieste, stato e conclusione.
+    // A quest's script: events, requests, state and completion.
     const std::string script = (std::filesystem::temp_directory_path() / "wargstone_quest.lua").string();
     std::ofstream(script) << "local s = 0\n"
                              "local function OnLoad() s = QUEST_LOAD_INT() end\n"
@@ -143,7 +143,7 @@ int main() {
                              " QUEST_ADD_COMPANION('NDRO'); QUEST_COMPLETE('QT00') end end\n"
                              "QT00 = {OnLoad = OnLoad, OnSave = OnSave, OnQueryAction = OnQueryAction,"
                              " OnExecuteAction = OnExecuteAction, OnCompleteAction = OnCompleteAction}\n";
-    // Un oggetto indossato che raddoppia l'esperienza, e le soglie di livello.
+    // A worn item that doubles the experience, and the level thresholds.
     const std::filesystem::path scripts = std::filesystem::temp_directory_path() / "wargstone_scripts";
     std::filesystem::create_directories(scripts / "Items");
     std::ofstream(scripts / "Items" / "IT00.lua")
@@ -172,7 +172,7 @@ int main() {
     std::filesystem::remove(script);
     std::filesystem::remove_all(scripts);
 
-    // Rovine: l'indice registrato è quello del gestore; le concluse sono al massimo tre.
+    // Ruins: the recorded index is the manager's; the completed ones are at most three.
     SaveHero world;
     AddRuin(world, "RWHV");
     AddRuin(world, "RWHV");
@@ -188,7 +188,7 @@ int main() {
           world.more_ruins[0][2] == 'G' && world.more_ruins[0][16] == 1);
 
     SetCityStatus(world, "CBAR", 3);
-    CHECK(world.places.empty());  // lo stato si scrive solo su un luogo già presente
+    CHECK(world.places.empty());  // the state is written only on a place already present
     SetVisible(world, "CBAR", true);
     SetCityStatus(world, "CBAR", 3);
     CHECK(IsVisible(world, "CBAR") && world.places[0][6] == 3);
@@ -201,7 +201,7 @@ int main() {
     RemoveEncounter(world, "EAHG");
     CHECK(world.encounters.empty());
 
-    // QUEST_COMPLETE_PART: OnCompleteAction arriva dopo; con due soli argomenti non succede nulla.
+    // QUEST_COMPLETE_PART: OnCompleteAction arrives later; with only two arguments nothing happens.
     const std::string part_script = (std::filesystem::temp_directory_path() / "wargstone_part.lua").string();
     std::ofstream(part_script) << "local seen = ''\n"
                                   "local function OnEnterLocation(l) QUEST_COMPLETE_PART('QT01', l, 1) end\n"
@@ -219,7 +219,7 @@ int main() {
     CHECK(!parts.ResumePart() && parts.error().empty());
     std::filesystem::remove(part_script);
 
-    // Negozio: la merce segue il seme, i posseduti non compaiono, si vende a un quarto.
+    // Shop: the goods follow the seed, those owned do not appear, you sell at a quarter.
     ItemTable wares;
     for (int i = 0; i < 40; ++i) wares.push_back({"I" + std::to_string(100 + i), i / 10, 100 + i, 1 + i % 3, 0, 0, 0});
     SaveHero buyer;
@@ -232,7 +232,7 @@ int main() {
         CHECK(stock[i - 1].location < stock[i].location || stock[i].heading || stock[i - 1].price <= stock[i].price);
     }
     CHECK(Buy(buyer, stock[1], wares) && buyer.gold == 1000 - stock[1].price);
-    CHECK(buyer.inventory.size() == 1 && buyer.inventory[0].value == 1);  // posizione libera: subito indossato
+    CHECK(buyer.inventory.size() == 1 && buyer.inventory[0].value == 1);  // free position: worn at once
     CHECK(!Buy(buyer, stock[1], wares) && ShopStock(buyer, wares).size() < stock.size() && ShopSales(buyer, wares).empty());
     CHECK(Buy(buyer, stock[2], wares) && buyer.inventory[1].value == 0);
     const auto sales = ShopSales(buyer, wares);
@@ -240,7 +240,7 @@ int main() {
     CHECK(sales.size() == 2 && sales[1].price == stock[2].price / 4 && Sell(buyer, sales[1]));
     CHECK(buyer.gold == gold + stock[2].price / 4 && buyer.inventory.size() == 1);
 
-    // Compagni: congedo, ritorno solo a casa sua, limite di usi e gruppo di 8.
+    // Companions: dismissal, return only at their home, limit of uses and group of 8.
     const CompanionData drong{"NDRO", "WDRT", 0}, brief{"NSER", "CBAR", 2};
     SaveHero band;
     AddCompanion(band, "NDRO");
@@ -252,12 +252,12 @@ int main() {
     CHECK(StatusOf(band, drong) == CompanionStatus::CanRejoin && RejoinCompanion(band, drong));
     CHECK(band.companions[0].value == 0x10002 && CompanionSelected(band, "NDRO"));
     AddCompanion(band, "NSER");
-    CHECK(DismissCompanion(band, brief) && !HasCompanion(band, "NSER"));  // due usi: se ne va per sempre
+    CHECK(DismissCompanion(band, brief) && !HasCompanion(band, "NSER"));  // two uses: they go away for good
     CHECK(DismissCompanion(band, drong));
     for (int i = 0; i < 8; ++i) AddCompanion(band, "N00" + std::to_string(i));
     CHECK(StatusOf(band, drong) == CompanionStatus::PartyFull && !RejoinCompanion(band, drong));
 
-    // Mappa: percorso più corto fra luoghi visibili, giorni, rendite e un viaggio con incontro perso.
+    // Map: shortest path between visible places, days, incomes and a journey with a lost encounter.
     WorldMap atlas;
     atlas.places["CA00"] = {PlaceKind::City, 0, 0, true, 0, 100};
     atlas.places["W001"] = {PlaceKind::Waypoint, 100, 0, true, 0, 0};
@@ -294,7 +294,7 @@ int main() {
     traveller.level = 5;
     AddEncounter(traveller, "ET00");
     QuestHost road(traveller, travel);
-    CHECK(!Journey(road, atlas, "CB00", 0).valid());  // la città chiede il livello 10
+    CHECK(!Journey(road, atlas, "CB00", 0).valid());  // the city requires level 10
     Journey lost(road, atlas, "W001", 0);
     CHECK(lost.Next().event == Journey::Event::Encounter && road.encounter_monster() == "MGOB");
     lost.Resolve(false);
@@ -307,7 +307,7 @@ int main() {
     CHECK(won.Next().days == 2 && traveller.location == "W001" && traveller.encounters.empty() && road.error().empty());
     std::filesystem::remove_all(lanes);
 
-    // Assedio: edificio 4 per una città nuova, sempre per una in rivolta, mai se chiusa.
+    // Siege: building 4 for a new city, always for one in revolt, never if closed.
     SaveHero besieger;
     CHECK(!CanSiege(besieger, atlas, "CA00") && !CanSiege(besieger, atlas, "W001"));
     besieger.buildings[4] = 1;
@@ -322,7 +322,7 @@ int main() {
     besieger.places[0][6] = 3;
     CHECK(!CanSiege(besieger, atlas, "CA00"));
 
-    // Mostro di missione: la crescita si conta dal livello base, le modifiche restano.
+    // Quest monster: the growth is counted from the base level, the changes stay.
     MonsterData grunt;
     grunt.base_level = 5;
     grunt.level_to = 20;
@@ -334,7 +334,7 @@ int main() {
     GrowMonster(tuned, grunt, 10);
     CHECK(tuned.level == 8 && tuned.max_life == 20);
 
-    // Menu del luogo e Taverna.
+    // Place menu and Tavern.
     const std::vector<Rumor> gossip{{"U1", "CA00", false, 5, Rumor::Condition::None, ""},
                                     {"U2", "", true, 0, Rumor::Condition::Rumor, "U1"},
                                     {"U3", "CA00", false, 0, Rumor::Condition::Level, "99"}};
@@ -349,13 +349,13 @@ int main() {
     CHECK(HearRumor(patron, gossip[0]) && patron.gold == 0 && HearRumor(patron, gossip[1]));
     CHECK(patron.rumors[0].code == "U2" && patron.rumors[1].code == "U1" && RumorsAt(patron, gossip, atlas, "CA00").empty());
     ResolveSiege(patron, "CA00", true);
-    patron.places[0][5] = 1;  // in rivolta: solo l'assedio e l'inventario
+    patron.places[0][5] = 1;  // in revolt: only the siege and the inventory
     CHECK((PlaceActions(patron, atlas, gossip, {}, "CA00", true) == std::vector<PlaceAction>{Siege, Inventory}));
     patron.places[0][5] = 0;
     patron.places[0][6] = 4;
     CHECK((PlaceActions(patron, atlas, gossip, {}, "CA00", false) == std::vector<PlaceAction>{Citadel, GetQuests, Inventory}));
 
-    // Custodi delle rune: serve la Forgia, e la runa non si cerca due volte.
+    // Rune keepers: the Forge is needed, and the rune is not searched for twice.
     const std::vector<RuneSite> sites{{"UEAR", "MZOM", "WSKE", 14}};
     SaveHero seeker;
     CHECK(!RuneToSeek(seeker, sites, "WSKE"));
@@ -364,7 +364,7 @@ int main() {
     CHECK(WinRune(seeker, "UEAR") && !WinRune(seeker, "UEAR") && seeker.runes.size() == 1);
     CHECK(!RuneToSeek(seeker, sites, "WSKE"));
 
-    // Salvataggio vero (non versionato): ogni record si rilegge e si riscrive identico.
+    // Real save (not versioned): every record is reread and rewritten identical.
     const char* path = "analysis/save/pq/BESLES-54995/BESLES-54995";
     if (std::filesystem::exists(path)) {
         const auto records = ReadSaveRecords(path);

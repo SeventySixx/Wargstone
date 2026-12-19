@@ -30,7 +30,7 @@ std::optional<WidgetKind> Kind(const std::string& name) {
     return found->second;
 }
 
-// [Letta] 0x00214210: `multiline` diverso da "on" tiene una riga sola.
+// [Read] 0x00214210: `multiline` other than "on" keeps a single line.
 int StringFlags(const Widget& widget) {
     int flags = widget.Attribute("multiline") == "on" ? 0 : kTextSingleLine;
     const std::string justify = widget.Attribute("justify"), vertical = widget.Attribute("vjustify");
@@ -143,10 +143,10 @@ bool cMenu::Load(const XmlElement& document) {
         widget.graphic = widget.Attribute("graphic");
         switch (widget.kind) {
             case WidgetKind::String: widget.flags = StringFlags(widget); break;
-            // [Verificate] in memoria (+0x88 dei pulsanti con testo, +0x78 di quelli del pad).
+            // [Verified] in memory (+0x88 of the buttons with text, +0x78 of the pad ones).
             case WidgetKind::TextButton: widget.flags = kTextCenter | kTextVCenter; break;
             case WidgetKind::GamepadButton: widget.flags = kTextLeft | kTextVCenter; break;
-            case WidgetKind::Checkbox: widget.flags = kTextLeft | kTextVCenter; break;  // [Ipotesi]
+            case WidgetKind::Checkbox: widget.flags = kTextLeft | kTextVCenter; break;  // [Hypothesis]
             default: break;
         }
         widgets_.push_back(std::move(widget));
@@ -202,7 +202,7 @@ void cMenu::DrawWidget(const Widget& w, std::vector<DrawCommand>& commands) cons
         case WidgetKind::Button:
             image(Asset(w.graphic, kStateNames[state]), x, y, w.width, w.height);
             break;
-        case WidgetKind::TextButton:  // [Letta] 0x00234738: il testo scende di un punto quando è premuto
+        case WidgetKind::TextButton:  // [Read] 0x00234738: the text goes down one point when pressed
             image(Asset(w.graphic, kStateNames[state]), x, y, w.width, w.height);
             text(w.font, w.text, x, y + w.Number("textoffsety") + 1 + pushed, w.width, w.height, w.flags);
             break;
@@ -213,54 +213,54 @@ void cMenu::DrawWidget(const Widget& w, std::vector<DrawCommand>& commands) cons
             text(w.Attribute("font2"), w.Attribute("text2"), x + w.Number("offX2"),
                  y + w.Number("offY2") + 1 + pushed, w.width, w.height, 9);
             break;
-        case WidgetKind::Checkbox: {  // [Letta] 0x00225708
+        case WidgetKind::Checkbox: {  // [Read] 0x00225708
             const int box = w.Number("buttonwidth");
             image(Asset(w.Attribute(w.checked ? "graphic_on" : "graphic_off"), kStateNames[state]), x, y, box,
                   w.height);
             text(w.font, w.text, x + box + 4, y + w.Number("textoffsety"), w.width - box - 4, w.height, w.flags);
             break;
         }
-        case WidgetKind::GamepadButton:  // [Letta]: si disegna solo nello stato normale
+        case WidgetKind::GamepadButton:  // [Read]: drawn only in the normal state
             if (w.state != WidgetState::Normal || !w.enabled) break;
             image(w.Attribute("graphic_button"), x, y, w.Number("buttonwidth"), w.height);
             text(w.font, w.text, x + w.Number("textoffsetx"), y + w.Number("textoffsety"),
                  w.width - w.Number("textoffsetx"), w.height, w.flags);
             break;
         case WidgetKind::Droplist:
-        case WidgetKind::GamepadDroplist:  // [Letta] 0x00227868, lista chiusa
+        case WidgetKind::GamepadDroplist:  // [Read] 0x00227868, closed list
             image(Asset(w.graphic, kStateNames[state]), x, y, w.width, w.height);
             {
-                // Con il pad il testo si sposta dopo l'icona.
+                // With the pad the text moves after the icon.
                 const int shift =
                     w.kind == WidgetKind::GamepadDroplist ? w.Number("buttonx") + w.Number("buttonwidth") : 0;
                 text(w.font, w.text, x + shift + w.Number("leftedge"), y + w.Number("topedge"),
                      w.width - 2 * w.Number("leftedge"), w.height - 2 * w.Number("topedge"),
                      kTextVCenter | kTextSingleLine);
             }
-            // [Letta] 0x0021ee30: con il pad l'icona del pulsante a (buttonx, buttony).
+            // [Read] 0x0021ee30: with the pad the button's icon at (buttonx, buttony).
             if (w.kind == WidgetKind::GamepadDroplist && w.enabled) {
                 image(w.Attribute("graphic_button"), x + w.Number("buttonx"), y + w.Number("buttony"),
                       w.Number("buttonwidth"), w.Number("buttonheight"));
             }
             break;
-        case WidgetKind::Editor: {  // [Letta] 0x002285a8; il cursore lo disegna il programma
+        case WidgetKind::Editor: {  // [Read] 0x002285a8; the cursor is drawn by the program
             image(w.graphic, x, y, w.width, w.height);
-            // Col pad l'icona del cerchio sposta il testo.
+            // With the pad the circle icon moves the text.
             image(w.Attribute("graphic_button"), x + w.Number("buttonx"), y + w.Number("buttony"),
                   w.Number("buttonwidth"), w.Number("buttonheight"));
-            const int shift = 2 * w.Number("buttonx") + w.Number("buttonwidth");  // [Verificato in gioco]
+            const int shift = 2 * w.Number("buttonx") + w.Number("buttonwidth");  // [Verified in game]
             text(w.font, w.text, x + shift + w.Number("textx"), y + w.Number("texty"), w.width - 2 * w.Number("textx"),
                  w.height - 2 * w.Number("texty"), kTextSingleLine | kTextVCenter);
             break;
         }
-        default: break;  // Scrollbar, Listbox e Pad: li disegna o li usa il programma
+        default: break;  // Scrollbar, Listbox and Pad: drawn or used by the program
     }
 }
 
 std::vector<DrawCommand> cMenu::Draw() const {
     std::vector<DrawCommand> commands;
-    // [Verificato in gioco] nella scheda del mostro i comandi del pad stanno sopra le due figure grandi
-    // (`img_mimpics`), che nell'ordine del file verrebbero per ultime.
+    // [Verified in game] in the monster page the pad commands sit above the two large figures (`img_mimpics`), which in
+    // file order would come last.
     bool pictures = false;
     for (const Widget& widget : widgets_) pictures = pictures || widget.graphic == "img_mimpics";
     for (const bool buttons : {false, true}) {

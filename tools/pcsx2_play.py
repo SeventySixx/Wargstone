@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Preme i pulsanti del pad nel gioco in esecuzione su PCSX2 e fotografa la finestra, senza tastiera né mouse.
+"""Presses the pad buttons in the game running on PCSX2 and photographs the window, without keyboard or mouse.
 
-Uso: py -3.11 tools/pcsx2_play.py PASSO...
-     passo = nome di un pulsante (cross circle square triangle up down left right l1 r1 l2 r2 start select),
-             `NOME*N` (lo tiene premuto N fotogrammi, per i cursori che si muovono a scatti), `wait:SECONDI`, `shot:NOME` (salva analysis/ui/shots/NOME.png, solo l'immagine di gioco) o `ram:NOME`
-             (i 32 MB in analysis/ui/ram/NOME.bin, da ridisegnare con `menu_screen.py --ram`), `freeze` e `unfreeze`
-             (ferma e riprende l'emulatore: cattura e copia della RAM dello stesso istante).
-Esempio: py -3.11 tools/pcsx2_play.py triangle wait:1 down cross shot:cittadella
+Usage: py -3.11 tools/pcsx2_play.py STEP...
+     step = name of a button (cross circle square triangle up down left right l1 r1 l2 r2 start select),
+             `NAME*N` (holds it for N frames, for cursors that move in steps), `wait:SECONDS`, `shot:NAME` (saves
+             analysis/ui/shots/NAME.png, only the game image) or `ram:NAME`
+             (the 32 MB into analysis/ui/ram/NAME.bin, to redraw with `menu_screen.py --ram`), `freeze` and `unfreeze`
+             (stops and resumes the emulator: capture and RAM copy of the same instant). Example: py -3.11
+             tools/pcsx2_play.py triangle wait:1 down cross shot:cittadella
 
-[Letto] 0x001e9f18 legge il pad con 0x00239e90, che compone in 0x00360760 (porta 0) un byte di pressione per pulsante
-da +4 a +0x13; subito dopo (0x001ea104) il gioco li usa. Qui ci si ferma lì e si scrive il pulsante voluto.
+[Read] 0x001e9f18 reads the pad with 0x00239e90, which composes at 0x00360760 (port 0) one pressure byte per button from
++4 to +0x13; right after (0x001ea104) the game uses them. Here we stop there and write the wanted button.
 """
 import subprocess
 import sys
@@ -21,7 +22,7 @@ from pcsx2_watch_gold import DebugServer
 AFTER_READ, PAD = 0x1EA104, 0x360760
 BUTTONS = {"l3": 4, "r3": 5, "start": 6, "select": 7, "up": 8, "down": 9, "left": 10, "right": 11, "l1": 12,
            "r1": 13, "l2": 14, "r2": 15, "cross": 16, "square": 17, "circle": 18, "triangle": 19}
-HELD_FRAMES = 4  # fotogrammi in cui il pulsante resta premuto
+HELD_FRAMES = 4  # frames for which the button stays pressed
 SHOTS = Path("analysis/ui/shots")
 
 
@@ -46,7 +47,7 @@ def press(server, button, frames=HELD_FRAMES, port=0):
 
 
 def screenshot(name):
-    """L'immagine di gioco: 4:3, al centro della finestra, tolte la barra dei menu e quella di stato."""
+    """The game image: 4:3, in the centre of the window, without the menu bar and the status bar."""
     from PIL import Image
     SHOTS.mkdir(parents=True, exist_ok=True)
     out = (SHOTS / f"{name}.png").resolve()
@@ -82,10 +83,10 @@ def main():
         elif step.startswith("ram:"):
             dump(server, step[4:])
         else:
-            port = 1 if step.startswith("p2:") else 0  # `p2:cross` preme sul secondo pad
-            button, _, frames = step.lower().removeprefix("p2:").partition("*")  # `right*40` tiene premuto 40 fotogrammi
+            port = 1 if step.startswith("p2:") else 0  # `p2:cross` presses on the second pad
+            button, _, frames = step.lower().removeprefix("p2:").partition("*")  # `right*40` holds for 40 frames
             press(server, button, int(frames) if frames else HELD_FRAMES, port)
-            time.sleep(0.6)  # lascia finire l'animazione del menu
+            time.sleep(0.6)  # lets the menu animation finish
 
 
 if __name__ == "__main__":

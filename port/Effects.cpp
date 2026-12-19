@@ -10,7 +10,7 @@ Effects::Effects(const std::filesystem::path& data)
     : particles_([this](float low, float high) { return std::uniform_real_distribution<float>(low, high)(random_); }) {
     effects_.LoadDirectory((data / "pak/Assets/Effects").string());
     particles_.LoadDirectory((data / "pak/Assets/Particles").string());
-    // Porting: per il secondo giocatore della sfida gli anelli sono rossi (lo stesso ritaglio di `SwapGemAI`).
+    // Port: for the second player of the duel the rings are red (the same crop as `SwapGemAI`).
     for (const char* name : {"SpellSelectGem0", "SpellSelectGem1", "SpellDeselectGem", "SwapGem"}) {
         effects_.Variant(name, std::string(name) + "P2", 91);
     }
@@ -31,8 +31,8 @@ void Effects::Trail(const std::string& name, float x1, float y1, float x2, float
     trails_.push_back({name, x1, y1, x2, y2, time_, seconds, time_});
 }
 
-// [Letto] 0x00115440: punti = clamp(max(|dx|, |dy|) / 50, 3, 24); gli intermedi di ogni spezzata g spostati di
-// ±(4+g) in x e ±2 in y, poi ogni 60 ms di x ±1 e y ±(4 + g/2), cumulativo.
+// [Read] 0x00115440: points = clamp(max(|dx|, |dy|) / 50, 3, 24); the intermediate ones of each polyline g moved by
+// ±(4+g) in x and ±2 in y, then every 60 ms by x ±1 and y ±(4 + g/2), cumulative.
 void Effects::Lightning(int x1, int y1, int x2, int y2, float seconds) {
     Bolt bolt;
     const int count = std::clamp(std::max(std::abs(x2 - x1), std::abs(y2 - y1)) / 50, 3, 24);
@@ -70,10 +70,10 @@ void Effects::Update(double seconds) {
         particles_.Stop(emitter.first);
         return true;
     });
-    // Fa partire i figli anche fra un disegno e l'altro (i rettangoli qui non si disegnano).
+    // Starts the children between one drawing and the next too (the rectangles are not drawn here).
     effects_.Update(static_cast<int>(time_ * 1000), 0, 0, *this);
-    // [Letto] 0x00115440: nel punto raggiunto nasce una particella `Message<Colore>`, che resta e sfuma.
-    // [Ipotesi] un fotogramma del gioco = 20 ms (PAL, 50 al secondo).
+    // [Read] 0x00115440: at the point reached a `Message<Colour>` particle is born, which stays and fades. [Hypothesis]
+    // one game frame = 20 ms (PAL, 50 per second).
     std::erase_if(trails_, [this](Moving& trail) {
         const double end = trail.start + trail.seconds;
         for (; trail.next <= std::min(time_, end); trail.next += 0.02) {
@@ -90,8 +90,8 @@ void Effects::Update(double seconds) {
 void Effects::Draw(Graphics& graphics) {
     graphics_ = &graphics;
     effects_.Update(static_cast<int>(time_ * 1000), 0, 0, *this);
-    // [Letto] 0x00115800: ogni segmento è una striscia verticale di Skin_Buttons_Misc alta 80, lunga 1,4 volte il
-    // segmento; strisce, colori e posizione come in tools/battle_screen.py (verificato in gioco).
+    // [Read] 0x00115800: every segment is a vertical strip of Skin_Buttons_Misc 80 high, 1.4 times as long as the
+    // segment; strips, colours and position as in tools/battle_screen.py (verified in game).
     static const int kStrips[5] = {2, 1, 1, 0, 0};
     int variant = 0;
     for (const Bolt& bolt : bolts_) {
@@ -117,7 +117,7 @@ void Effects::Draw(Graphics& graphics) {
         }
     }
     for (const ParticleQuad& quad : particles_.Quads()) {
-        // Il file dà il solo nome dell'immagine, nella cartella delle particelle.
+        // The file gives only the image name, in the particles folder.
         graphics.Glow("Assets/Particles/" + quad.definition->texture, {quad.x - quad.side / 2, quad.y - quad.side / 2, quad.side, quad.side},
                       quad.color, quad.definition->additive);
     }

@@ -14,9 +14,9 @@ namespace wargstone::port {
 namespace {
 
 constexpr int kMusicRate = 44100;
-constexpr float kFadeSeconds = 2;  // [Letto] Assets.xml: fade="2" per la musica
+constexpr float kFadeSeconds = 2;  // [Read] Assets.xml: fade="2" for the music
 
-// ADPCM della PS2: blocchi da 16 byte, 28 campioni (come `decode` di tools/audio.py, verificato con ffmpeg).
+// PS2 ADPCM: 16-byte blocks, 28 samples (like `decode` of tools/audio.py, verified with ffmpeg).
 std::vector<std::int16_t> Decode(const std::uint8_t* blocks, std::size_t size) {
     static constexpr int kFilters[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
     std::vector<std::int16_t> samples;
@@ -77,7 +77,7 @@ bool Audio::Open(const std::filesystem::path& data) {
 
 std::string Audio::FileOf(const std::string& tag) const {
     const SoundEntry* entry = registry_.Find(tag);
-    // Senza voce nel registro, un percorso di file (le voci delle scene).
+    // Without an entry in the registry, a file path (the voices of the scenes).
     if (!entry && tag.find('/') == std::string::npos) return {};
     std::string path = entry ? entry->file : tag;
     std::replace(path.begin(), path.end(), '\\', '/');
@@ -94,7 +94,7 @@ Audio::Sound Audio::Read(const std::filesystem::path& pak, const std::string& pa
     }
     std::ifstream in(pak / file, std::ios::binary);
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    // [Letto] 0x001f0128: gli effetti hanno frequenza, 16/28 e numero di blocchi; la musica (`.ogg`) solo i blocchi.
+    // [Read] 0x001f0128: the effects have frequency, 16/28 and number of blocks; the music (`.ogg`) only the blocks.
     if (path.ends_with(".ogg")) {
         sound.rate = kMusicRate;
         sound.samples = Decode(bytes.data(), bytes.size());
@@ -118,7 +118,7 @@ const Audio::Sound* Audio::Track(const std::string& tag) {
     }
     const auto found = sounds_.find(tag);
     if (found != sounds_.end()) return &found->second;
-    // Uno alla volta: se è in corso quello di prima, il nuovo parte quando ha finito.
+    // One at a time: if the previous one is playing, the new one starts when it has finished.
     if (!decoding_.valid()) {
         decoding_tag_ = tag;
         decoding_ = std::async(std::launch::async, Read, pak_, FileOf(tag));
@@ -148,7 +148,7 @@ void Audio::PlayFile(const std::string& path) { Play(path); }
 
 void Audio::Start(const std::string& tag) {
     if (tag.empty()) return;
-    // La voce `music_theme` del registro indica un file che non esiste: vale il tema scelto.
+    // The `music_theme` entry of the registry points to a file that does not exist: the chosen theme applies.
     next_ = tag == "music_theme" ? theme_ : tag;
 }
 
@@ -157,7 +157,7 @@ void Audio::SetConversation(const std::vector<std::string>& portraits) {
     std::replace(theme.begin(), theme.end(), '\\', '/');
     const bool changed = theme != theme_;
     theme_ = std::move(theme);
-    // Un tema diverso prende il posto di quello in corso (stessa priorità).
+    // A different theme takes the place of the current one (same priority).
     if (changed && manager_.Current() == MusicState::ConversationTheme) Start("music_theme");
 }
 
@@ -167,7 +167,7 @@ void Audio::RequestMusic(MusicState state) {
 
 void Audio::Update(const MusicSituation& situation, double seconds) {
     if (!device_ || !music_) return;
-    // [Letto] 0x00177900: con la musica a 0 il brano si ferma; rialzato il volume se ne sceglie un altro.
+    // [Read] 0x00177900: with music at 0 the track stops; when the volume is raised again another one is chosen.
     if (music_gain_ <= 0) {
         manager_.Disable();
         SDL_ClearAudioStream(music_);
@@ -176,20 +176,20 @@ void Audio::Update(const MusicSituation& situation, double seconds) {
         return;
     }
     MusicState wanted = cMusicManager::Choose(situation);
-    // [Verificato] le schermate chiedono il brano quando si aprono; «sta per vincere o perdere» si calcola solo a brano
-    // finito (0x0013a518 non ha altri chiamanti). I brani non si ripetono: finito uno, si ricalcola.
+    // [Verified] the screens ask for the track when they open; "about to win or lose" is computed only when a track
+    // ends (0x0013a518 has no other callers). Tracks are not repeated: when one ends, it is recomputed.
     if (wanted == MusicState::AboutToWin || wanted == MusicState::AboutToLose) wanted = MusicState::Background;
     if (wanted < manager_.Current()) {
         Start(manager_.Request(wanted, dice_));
     } else if (next_.empty() && manager_.Current() != MusicState::None && (!playing_ || Idle(music_))) {
-        // Anche un brano non letto conta come finito: non deve bloccare la priorità.
+        // A track that was not read counts as finished too: it must not block the priority.
         playing_ = false;
         Start(manager_.TrackFinished(situation, dice_));
     }
     if (next_.empty()) return;
-    // La lettura comincia subito, durante la dissolvenza.
+    // Reading starts at once, during the fade.
     const Sound* sound = Track(next_);
-    // [Letto] 0x001f0b40: il brano nuovo aspetta la fine della dissolvenza del precedente.
+    // [Read] 0x001f0b40: the new track waits for the end of the previous one's fade.
     if (playing_) {
         fade_ = std::max(0.0f, fade_ - static_cast<float>(seconds) / kFadeSeconds);
         SDL_SetAudioStreamGain(music_, music_gain_ * fade_);

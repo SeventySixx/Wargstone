@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Mostra il cursore del tabellone e la gemma sotto di esso; con --set cambia quella gemma.
+"""Shows the board cursor and the gem under it; with --set changes that gem.
 
-Cursore (verificato su 4 posizioni): colonna con base 0 a 0x002f919c, riga con base 1 a 0x002f91a0 (stessa convenzione
-delle celle: cella (x, y) a grid + x*0x48 + y*8, grid = *0x002f60b8). Valido a tabellone fermo sul turno del giocatore.
---cell COLONNA RIGA usa quella cella al posto del cursore. --set accetta un nome (terra, fuoco, aria, acqua, teschio, stella, oro, rosso) o un numero. La gemma è scritta nella
-tabella delle celle: l'immagine sullo schermo può aggiornarsi solo alla mossa successiva.
-Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
+Cursor (verified on 4 positions): 0-based column at 0x002f919c, 1-based row at 0x002f91a0 (same convention as the cells:
+cell (x, y) at grid + x*0x48 + y*8, grid = *0x002f60b8). Valid with the board still on the player's turn.
+--cell COLUMN ROW uses that cell instead of the cursor. --set accepts a name (terra, fuoco, aria, acqua, teschio,
+stella, oro, rosso) or a number. The gem is written into the cell table: the picture on screen may update only at the
+next move. Requires PCSX2 with DebugServer (docs/TOOLS.md). SLES-54995 only.
 """
 import argparse
 import struct

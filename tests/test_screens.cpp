@@ -1,4 +1,4 @@
-// Le schermate: apertura, fuoco del pad e comandi, sui file di disposizione veri.
+// The screens: opening, pad focus and commands, on the real layout files.
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -47,7 +47,7 @@ void MainAndSinglePlayer(const std::string& folder) {
     CHECK(stack.Top()->Name() == "MainMenu" && stack.Top()->Focus() == "butt_singleplayer");
     stack.Move("down");
     CHECK(stack.Top()->Focus() == "butt_multiplayer");
-    stack.Activate();  // senza eroi: avviso
+    stack.Activate();  // without heroes: notice
     CHECK(stack.Top()->Name() == "MessageMenu" && stack.size() == 2);
     CHECK(stack.Press("gp_okay") && stack.Top()->Name() == "MainMenu");
 
@@ -69,7 +69,7 @@ void MainAndSinglePlayer(const std::string& folder) {
     CHECK(!layout.Find("gp_levelup")->visible && !stack.Button("y"));
     CHECK(stack.Button("left_bumper") && single->Hero() == 1);
 
-    stack.Press("butt_citadel");  // in una città non conquistata
+    stack.Press("butt_citadel");  // in a city not conquered
     CHECK(stack.Top()->Name() == "MessageMenu");
     stack.Press("gp_okay");
     game.heroes[1].places.push_back({'C', 'B', 'A', 'R', 1});
@@ -105,7 +105,7 @@ void OptionsAndPause(const std::string& folder) {
     cMenuStack stack(game, LoadFrom(folder));
     stack.Open(std::make_unique<cPauseMenu>());
     CHECK(stack.Top()->Layout().Find("butt_quit")->text == "[EXITGAME]");
-    CHECK(stack.Top()->Focus() == "butt_resume");  // porting: la pausa si apre su «Riprendi gioco»
+    CHECK(stack.Top()->Focus() == "butt_resume");  // port: the pause opens on "Resume game"
     stack.Press("butt_settings");
     cMenu& layout = stack.Top()->Layout();
     CHECK(stack.Top()->Name() == "OptionsMenu" && !layout.Find("butt_rescan")->visible);
@@ -133,7 +133,7 @@ void SkillScreens(const std::string& folder) {
     hero.skill_points = 3;
     game.heroes = {hero};
     cMenuStack stack(game, LoadFrom(folder));
-    // Dal livello 3 senza oggetti il passaggio di livello consiglia la Bottega, una volta sola.
+    // From level 3 without items the level up advises the Shop, only once.
     stack.Open(std::make_unique<cLevelUpMenu>(0));
     CHECK(stack.size() == 2 && stack.Top()->Name() != "LevelUpMenu");
     stack.Close(stack.Top()->Name());
@@ -177,21 +177,21 @@ void CityScreens(const std::string& folder) {
     stack.Open(std::make_unique<cCityMenu>(0));
     cMenu& city = stack.Top()->Layout();
     CHECK(city.Find("butt_build8")->visible && !city.Find("butt_forge")->enabled);
-    CHECK(city.Find("butt_build0")->enabled && !city.Find("butt_build1")->enabled);  // serve la Segreta
+    CHECK(city.Find("butt_build0")->enabled && !city.Find("butt_build1")->enabled);  // the Dungeon is needed
     CHECK(city.Find("icon_connS1")->visible && city.Find("icon_bld0")->visible);
     stack.Press("butt_build0");
     CHECK(game.heroes[0].gold == 200 && !city.Find("butt_build8")->visible && !city.Find("icon_bld0")->visible);
-    // L'animazione di costruzione si chiede una volta sola; le curve vanno da 1 a 2,5 e da piena a trasparente.
+    // The construction animation is requested only once; the curves go from 1 to 2.5 and from solid to transparent.
     auto* builder = dynamic_cast<cCityMenu*>(stack.Top());
     CHECK(builder && builder->TakeBuilt() == static_cast<Building>(0) && !builder->TakeBuilt());
     CHECK(BuildEffect::Scale(0) == 1 && BuildEffect::Scale(BuildEffect::kSeconds) == 2.5f);
     CHECK(BuildEffect::Alpha(0) == 1 && BuildEffect::Alpha(BuildEffect::kSeconds) == 0);
-    // Misure prese dal gioco: la Forgia (ritaglio 133x89) parte nell'angolo del widget, larga quanto il ritaglio.
+    // Measurements taken from the game: the Forge (crop 133x89) starts in the widget's corner, as wide as the crop.
     const auto first = BuildEffect::Place(740, 404, 133, 89, 1);
     CHECK(first.x == 740 && first.y == 404 && first.width == 133 && first.height == 89);
     const auto later = BuildEffect::Place(740, 404, 133, 89, BuildEffect::Scale(0.02f));
     CHECK(later.width == 139 && later.x == 737);
-    // Le figure non seguono l'indice dell'edificio (tabella a 0x002c01b0): la Torre del Mago è la torre alta.
+    // The figures do not follow the building's index (table at 0x002c01b0): the Mage's Tower is the tall tower.
     CHECK(cCityMenu::Pictures(Building::MageTower).front() == std::string("icon_bld2"));
     CHECK(cCityMenu::Pictures(Building::Forge).front() == std::string("icon_bld1"));
     CHECK(cCityMenu::Pictures(Building::Statues).front() == std::string("icon_bld4a"));
@@ -213,7 +213,7 @@ void CityScreens(const std::string& folder) {
     auto* shop = dynamic_cast<cShopMenu*>(stack.Top());
     CHECK(shop->buying() && shop->Layout().Find("str_title")->text == "[BUYITEMS]");
     if (shop->Rows().size() > 1) {
-        // La riga 0 è l'intestazione. Senza oro non succede nulla; con l'oro la conferma dipende dal requisito.
+        // Row 0 is the header. Without gold nothing happens; with gold the confirmation depends on the requirement.
         game.heroes[0].gold = 0;
         stack.Press("butt_buy1");
         CHECK(stack.Top() == shop);
@@ -231,7 +231,7 @@ void CityScreens(const std::string& folder) {
     stack.Open(std::make_unique<cGetQuestMenu>(0, "CBAR"));
     auto* list = dynamic_cast<cGetQuestMenu*>(stack.Find("GetQuestMenu"));
     CHECK(list && list->Rows().size() == 3 && list->Rows()[0].quest->code == "Q003" && list->Rows()[2].locked);
-    CHECK(stack.Top()->Name() == "GetQuestConfirmMenu");  // la scheda della prima si apre da sé
+    CHECK(stack.Top()->Name() == "GetQuestConfirmMenu");  // the sheet of the first opens by itself
     stack.Press("gp_okay");
     CHECK(stack.size() == 0 && QuestActive(game.heroes[0], "Q003"));
 
@@ -289,7 +289,7 @@ void HeroAndOpponent(const std::string& folder) {
     stack.Press("gp_yes");
     CHECK(stack.size() == 0 && !CompanionSelected(game.heroes[0], "NSER"));
     stack.Open(std::make_unique<cCompanionMenu>(0, companions[0]));
-    stack.Press("gp_action");  // è a casa sua: torna
+    stack.Press("gp_action");  // is at their home: comes back
     CHECK(CompanionSelected(game.heroes[0], "NSER"));
 }
 
@@ -327,7 +327,7 @@ void CitadelChoices(const std::string& folder) {
 
     stack.Open(std::make_unique<cSelectRuneMenu>(0));
     auto* forge = dynamic_cast<cSelectRuneMenu*>(stack.Top());
-    // Tre intestazioni e una runa per tipo; nessuna è scelta finché non la si sceglie.
+    // Three headers and one rune per type; none is chosen until it is chosen.
     CHECK(forge && forge->Rows().size() == 6 && forge->Rows()[1].code == "UAAA" && !forge->Recipe());
     CHECK(!stack.Press("butt_list0") && stack.Press("butt_list1") && !forge->Recipe());
     CHECK(stack.Press("butt_list3") && stack.Press("butt_list5") && forge->Recipe());
@@ -336,11 +336,11 @@ void CitadelChoices(const std::string& folder) {
     requests = stack.TakeRequests();
     CHECK(requests.size() == 1 && requests[0].kind == MenuRequest::Kind::ForgeItem);
 
-    // I suoni chiesti dalle schermate: si svuotano quando il programma li prende.
+    // The sounds requested by the screens: they are emptied when the program takes them.
     stack.Sound("snd_buy");
     CHECK(stack.TakeSounds().back() == "snd_buy" && stack.TakeSounds().empty());
 
-    // L'oggetto già posseduto: domanda, e solo con «Sì» si gioca lo stesso.
+    // The item already owned: a question, and only with "Yes" you play anyway.
     game.heroes[0].AddItem("JABC");
     stack.Open(std::make_unique<cSelectRuneMenu>(0));
     CHECK(stack.Press("butt_list1") && stack.Press("butt_list3") && stack.Press("butt_list5"));
@@ -417,7 +417,7 @@ void Inventory(const std::string& folder) {
     CHECK(game.heroes[0].inventory[0].value == 0 && game.heroes[0].inventory[1].value == 1);
     stack.Press("gp_nextmode");
     CHECK(details->Tab() == HeroTab::Spells);
-    stack.Press("chk_6");  // sei già scelti
+    stack.Press("chk_6");  // six already chosen
     CHECK(!game.heroes[0].class_spells[6].equipped);
     stack.Press("chk_0");
     stack.Press("chk_6");
@@ -483,7 +483,7 @@ void Map(const std::string& folder) {
     CHECK(popup && popup->Entries().back().cancel && popup->Entries().size() >= 2);
     popup->OnCommand(static_cast<int>(popup->Entries().size()) - 1);
     CHECK(stack.Top() == screen);
-    // Due missioni con un'azione nello stesso luogo: due voci, ognuna con la sua missione.
+    // Two quests with an action in the same place: two entries, each with its quest.
     game.quest_actions = [](int, const std::string&) {
         return std::vector<PlaceQuest>{{"QAAA", "[FIRST]"}, {"QBBB", "[SECOND]"}};
     };
@@ -524,7 +524,7 @@ struct FakeBattle : BattleControl {
     int EffectCount(bool) const override { return effects; }
 };
 
-// Sopra il primo incantesimo il fuoco sale fra le voci del pannello, saltando le caselle vuote.
+// Above the first spell the focus goes up among the panel entries, skipping the empty cells.
 void PanelFocus(const std::string& folder) {
     using Mode = cGameMenu::Mode;
     using Part = cGameMenu::Part;
@@ -542,13 +542,13 @@ void PanelFocus(const std::string& folder) {
     CHECK(at(Part::Resistances, 1));
     screen->Move(0, -1);
     CHECK(at(Part::Items, 0));
-    screen->Move(1, 0);  // la casella accanto è vuota
+    screen->Move(1, 0);  // the box next to it is empty
     CHECK(at(Part::Items, 0));
-    screen->Move(0, 1);  // sotto non c'è nulla: di nuovo le resistenze
+    screen->Move(0, 1);  // there is nothing below: the resistances again
     CHECK(at(Part::Resistances, 1));
     screen->Move(0, -1);
     screen->Move(0, -1);
-    CHECK(at(Part::Skills, 0));  // senza effetti attivi
+    CHECK(at(Part::Skills, 0));  // without active effects
     battle.effects = 2;
     screen->Move(0, 1);
     CHECK(at(Part::Effects, 0));
@@ -575,7 +575,7 @@ void BattleScreen(const std::string& folder) {
     screen->Move(1, 0);
     CHECK(battle.played.size() == 1 && battle.played[0].x1 == 5 && battle.played[0].x2 == 6);
     screen->Button(cGameMenu::Pad::HeroSpells);
-    screen->Button(cGameMenu::Pad::Confirm);  // il primo non è pronto
+    screen->Button(cGameMenu::Pad::Confirm);  // the first is not ready
     CHECK(screen->mode() == cGameMenu::Mode::Spells);
     screen->Move(0, 1);
     screen->Button(cGameMenu::Pad::Confirm);
@@ -621,7 +621,7 @@ void DialogueAndDuel(const std::string& folder) {
     stack.Open(std::make_unique<cConversationMenu>(empty, true, true, cConversationMenu::ScriptCall{},
                                                    [&] { done = true; }));
     CHECK(done && stack.size() == 0);
-    // Una battuta di sei righe (senza misure dei caratteri ogni paragrafo è una riga): due pagine, lettera per lettera.
+    // A line of six rows (without character measures every paragraph is one row): two pages, letter by letter.
     XmlElement action{"Action", {{"type", "talk"}, {"text", "uno\ndue\ntre\nquattro\ncinqu\xc3\xa8\nsei"}}, "", {}};
     XmlElement actions{"Actions", {}, "", {action}};
     XmlElement root{"Conversation", {}, "", {actions}};
@@ -632,27 +632,27 @@ void DialogueAndDuel(const std::string& folder) {
                                                    [&] { done = true; }));
     auto* talking = dynamic_cast<cConversationMenu*>(stack.Top());
     CHECK(talking && talking->Visible().empty() && talking->Opening() == 0);
-    talking->Advance();  // durante l'apertura il tasto non fa nulla
+    talking->Advance();  // during the opening the button does nothing
     talking->Update(0.2);
     CHECK(talking->Opening() == 0.5f && talking->Entrance() == 0);
     talking->Update(0.2);
     talking->Update(0.1);
     CHECK(talking->Opening() == 1 && talking->Entrance() == 0.5f && talking->Visible().empty());
     talking->Update(0.1);
-    talking->Update(0.11);  // quattro lettere: la prima riga e una della seconda
+    talking->Update(0.11);  // four letters: the first row and one of the second
     CHECK(talking->Visible() == (std::vector<std::string>{"uno", "d"}));
-    talking->Advance();  // completa la pagina
+    talking->Advance();  // completes the page
     CHECK(talking->Visible().size() == 4 && talking->Visible()[3] == "quattro" && talking->More());
     CHECK(talking->Arrow());
     talking->Update(0.6);
-    CHECK(!talking->Arrow());  // lampeggia
+    CHECK(!talking->Arrow());  // blinks
     talking->Advance();
     CHECK(talking->Visible().empty() && !talking->More() && !done);
-    talking->Update(1.0);  // la seconda pagina non ha una nuova entrata
+    talking->Update(1.0);  // the second page has no new entrance
     CHECK(talking->Visible() == (std::vector<std::string>{"cinqu\xc3\xa8", "sei"}) && !talking->More());
     talking->Advance();
     CHECK(done && stack.size() == 0);
-    // Col testo immediato la pagina compare intera appena il fumetto è al suo posto.
+    // With instant text the page appears whole as soon as the balloon is in place.
     game.instant_text = true;
     stack.Open(std::make_unique<cConversationMenu>(speech, true, true, cConversationMenu::ScriptCall{}, [] {}));
     talking = dynamic_cast<cConversationMenu*>(stack.Top());
@@ -667,10 +667,10 @@ void DialogueAndDuel(const std::string& folder) {
     auto* duel = dynamic_cast<cHeadToHeadMenu*>(stack.Top());
     CHECK(duel && duel->HeroOf(1) == 1);
     duel->NextHero(1, -1);
-    CHECK(duel->HeroOf(1) == 0);  // porting: anche lo stesso eroe del primo
+    CHECK(duel->HeroOf(1) == 0);  // port: also the same hero as the first
     duel->NextHero(1, -1);
     CHECK(duel->HeroOf(1) == 2);
-    // «Liv. Succ.» solo con punti da spendere e finché non si è pronti.
+    // "Level Up" only with points to spend and until ready.
     CHECK(!duel->OpenLevelUp(1));
     game.heroes[2].skill_points = 4;
     duel->SetReady(1, true);

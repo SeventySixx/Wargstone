@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Registra ogni riproduzione di suono al livello più basso (0x00210788) con il chiamante (ra).
+"""Records every sound playback at the lowest level (0x00210788) with the caller (ra).
 
-Uso: py -3.11 -u tools/pcsx2_trace_play.py [--log FILE] [--minutes N]
-I suoni passati per nome (0x00212b70) hanno ra=0x00212ba8; gli altri non passano da lì. [Verificato] 2026-12-16.
+Usage: py -3.11 -u tools/pcsx2_trace_play.py [--log FILE] [--minutes N]
+The sounds passed by name (0x00212b70) have ra=0x00212ba8; the others do not go through there. [Verified] 2026-12-16.
 """
 import argparse
 import sys

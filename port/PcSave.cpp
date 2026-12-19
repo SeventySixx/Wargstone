@@ -34,7 +34,7 @@ fs::path With(const fs::path& path, const char* suffix) {
 struct Unpacked {
     std::uint32_t order = 0;
     std::vector<std::uint8_t> payload;
-    bool newer = false;  // scritto da una versione successiva: non si tocca
+    bool newer = false;  // written by a later version: not touched
 };
 
 std::vector<std::uint8_t> Pack(std::uint32_t kind, std::uint32_t order, const std::vector<std::uint8_t>& payload) {
@@ -52,7 +52,7 @@ std::vector<std::uint8_t> Bytes(const fs::path& path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
-// nullopt se manca, è troncato, il CRC non torna o il tipo è un altro.
+// nullopt if missing, truncated, the CRC does not match or the type is another.
 std::optional<Unpacked> Read(const fs::path& path, std::uint32_t kind) {
     const std::vector<std::uint8_t> bytes = Bytes(path);
     if (bytes.size() < kHeader + 4) return std::nullopt;
@@ -65,7 +65,7 @@ std::optional<Unpacked> Read(const fs::path& path, std::uint32_t kind) {
     return Unpacked{header[3], {bytes.begin() + kHeader, bytes.end() - 4}, false};
 }
 
-// Scrive i byte e li porta sul disco prima che il file prenda il nome definitivo.
+// Writes the bytes and takes them to disk before the file takes its final name.
 bool WriteThrough(const fs::path& path, const std::vector<std::uint8_t>& bytes) {
 #ifdef _WIN32
     std::FILE* file = _wfopen(path.c_str(), L"wb");
@@ -87,14 +87,14 @@ bool Replace(const fs::path& path, std::uint32_t kind, std::uint32_t order, cons
     const std::vector<std::uint8_t> bytes = Pack(kind, order, payload);
     std::error_code code;
     const bool exists = fs::exists(path, code);
-    if (exists && Bytes(path) == bytes) return true;  // invariato: la copia resta quella della versione di prima
+    if (exists && Bytes(path) == bytes) return true;  // unchanged: the copy stays that of the previous version
     const fs::path temporary = With(path, ".tmp");
     if (!WriteThrough(temporary, bytes)) {
         error = "scrittura non riuscita: " + path.filename().string();
         return false;
     }
     if (exists) {
-        // Un file rovinato non deve prendere il posto di una copia buona: lo si mette da parte.
+        // A damaged file must not take the place of a good copy: it is set aside.
         if (Read(path, kind)) fs::copy_file(path, With(path, ".bak"), fs::copy_options::overwrite_existing, code);
         else fs::rename(path, With(path, ".bad"), code);
         if (code) {
@@ -169,7 +169,7 @@ fs::path PcSave::NewHeroPath() const {
     std::error_code code;
     for (int number = 1;; ++number) {
         const fs::path path = folder_ / ("hero-" + std::to_string(number) + kHeroExtension);
-        // Neppure i resti di un eroe cancellato o rovinato si riusano.
+        // Not even the leftovers of a deleted or damaged hero are reused.
         bool taken = false;
         for (const char* suffix : {"", ".bak", ".bad", ".deleted"}) taken = taken || fs::exists(With(path, suffix), code);
         if (!taken) return path;
@@ -194,7 +194,7 @@ bool PcSave::Write(const std::vector<SaveHero>& heroes, const std::vector<std::u
         ok = Replace(path, kHero, static_cast<std::uint32_t>(i), WriteHero(heroes[i]), error) && ok;
         files_.push_back({heroes[i].name, path});
     }
-    // Quelli rimasti sono stati cancellati. La `.bak` si toglie perché non li faccia ricomparire.
+    // The remaining ones have been deleted. The `.bak` is removed so that it does not bring them back.
     for (const File& gone : before) {
         fs::rename(gone.path, With(gone.path, ".deleted"), code);
         if (code) {
@@ -205,7 +205,7 @@ bool PcSave::Write(const std::vector<SaveHero>& heroes, const std::vector<std::u
             fs::remove(With(gone.path, ".bak"), code);
         }
     }
-    // Per ultima: se la scrittura si interrompe, l'importazione dal salvataggio PS2 si rifà.
+    // Last: if writing is interrupted, the import from the PS2 save is redone.
     if (ok && !records.empty()) ok = Replace(folder_ / kRecordsFile, kRecords, 0, records, error);
     return ok;
 }

@@ -11,7 +11,7 @@ namespace wargstone {
 void cSelectMenu::OnOpen() {
     rows_ = Fill();
     first_ = 0;
-    // [Letta] col pad la prima riga è già scelta.
+    // [Read] with the pad the first row is already chosen.
     selected_ = -1;
     Show("butt_okay", false);
     Show("butt_cancel", false);
@@ -29,7 +29,7 @@ void cSelectMenu::Pick(int row) { selected_ = row; }
 
 void cSelectMenu::Refresh() {
     first_ = std::clamp(first_, 0, std::max(0, static_cast<int>(rows_.size()) - visible_));
-    Show("sbar_list", true);  // [Verificato in gioco] resta anche quando non scorre
+    Show("sbar_list", true);  // [Verified in game] stays even when it does not scroll
     for (int i = 0; i < visible_; ++i) {
         const std::string button = "butt_list" + std::to_string(i);
         const std::size_t row = static_cast<std::size_t>(first_ + i);
@@ -62,7 +62,7 @@ void cSelectMenu::OnCommand(int id) {
 
 void cSelectSpellMenu::OnOpen() {
     cSelectMenu::OnOpen();
-    if (rows_.empty()) {  // [Letta]: niente da imparare
+    if (rows_.empty()) {  // [Read]: nothing to learn
         cMenuStack& stack = Stack();
         Close();
         stack.Open(std::make_unique<cMessageMenu>("[RESEARCHSPELLS]", "[LEARNTALLSPELLS]"));
@@ -77,8 +77,8 @@ std::vector<cSelectMenu::Row> cSelectSpellMenu::Fill() {
             if (monster.code == captured.code) prisoners.push_back(monster);
         }
     }
-    // [Verificato in gioco] una riga per ogni prigioniero che insegna l'incantesimo, anche ripetuto; a destra il
-    // nome del prigioniero con la difficoltà.
+    // [Verified in game] one row for every prisoner that teaches the spell, even repeated; on the right the prisoner's
+    // name with the difficulty.
     std::vector<Row> rows;
     for (const MonsterData& monster : prisoners) {
         for (const std::string& code : monster.teaches) {
@@ -87,10 +87,10 @@ std::vector<cSelectMenu::Row> cSelectSpellMenu::Fill() {
                 continue;
             }
             const Spell* spell = Game().spells ? Game().spells->Find(code) : nullptr;
-            // [Letta] 0x001482c0: punteggio meno 5 per ogni maschera e chiave, soglie 250, 500 e 800.
+            // [Read] 0x001482c0: score minus 5 for every mask and key, thresholds 250, 500 and 800.
             const int score = spell ? spell->score - 5 * (spell->masks + spell->keys) : 0;
             const int difficulty = score < 250 ? 0 : score < 500 ? 1 : score < 800 ? 2 : 3;
-            // Il testo della difficoltà contiene il nome: "%s (moderata)".
+            // The difficulty text contains the name: "%s (moderate)".
             const std::string name = Game().Text("[MONSTER_" + monster.code + "_NAME]");
             std::string detail = Game().Text("[SPELLDIFF" + std::to_string(difficulty) + "]");
             const std::size_t at = detail.find("%s");
@@ -129,7 +129,7 @@ void cSelectMountMenu::Confirm() {
         return;
     }
     const int chosen = hero_;
-    // [Verificato in gioco] il livello dell'avversario e i secondi per turno, «No» (Cittadella) o «Sì» (battaglia).
+    // [Verified in game] the opponent's level and the seconds per turn, "No" (Citadel) or "Yes" (battle).
     int base = 1;
     if (Game().monsters) {
         for (const MonsterData& monster : *Game().monsters) {
@@ -143,7 +143,7 @@ void cSelectMountMenu::Confirm() {
         stack.Ask({MenuRequest::Kind::TrainMount, chosen, row.code});
     }));
     cSageMenu* question = stack.Top();
-    Close();  // sotto la domanda: la città non riprende il fuoco e tiene la sua riga ([Verificato in gioco])
+    Close();  // under the question: the city does not take the focus back and keeps its line ([Verified in game])
     if (cSageMenu* message = question = stack.Top()) {
         if (Widget* text = message->Layout().Find("str_message")) {
             for (const int value : {level, TrainingTurnSeconds(row.value)}) {
@@ -170,7 +170,7 @@ std::vector<cSelectMenu::Row> cSelectRuneMenu::Fill() {
     return rows;
 }
 
-// [Verificato in gioco] all'apertura non è scelta nessuna runa; la difficoltà mostrata è la più bassa.
+// [Verified in game] on opening no rune is chosen; the difficulty shown is the lowest.
 void cSelectRuneMenu::Preselect() { SetText("str_target", Game().Text("[FORGEITEMS_TARGET0]")); }
 
 void cSelectRuneMenu::OnCommand(int id) {
@@ -185,7 +185,7 @@ void cSelectRuneMenu::OnCommand(int id) {
     Refresh();
 }
 
-// [Letta] ogni scelta vale per il suo tipo.
+// [Read] each choice applies to its type.
 void cSelectRuneMenu::Pick(int row) {
     if (rows_[static_cast<std::size_t>(row)].code.empty()) return;
     selected_ = row;
@@ -205,7 +205,7 @@ void cSelectRuneMenu::Confirm() {
     const MenuRequest request{MenuRequest::Kind::ForgeItem, hero_, recipe_->item};
     for (const SaveEntry& item : Hero().inventory) {
         if (item.code != recipe_->item) continue;
-        // [Letto] 0x00146830: l'oggetto c'è già; con «Sì» si gioca lo stesso, senza avere un secondo oggetto.
+        // [Read] 0x00146830: the item is already there; with "Yes" you play anyway, without getting a second item.
         stack.Open(std::make_unique<cYesNoMenu>("[RUNEDUP_HEADING]", "[RUNEDUP_TEXT]",
                                                 [this, &stack, request](bool yes) {
             if (!yes) return;

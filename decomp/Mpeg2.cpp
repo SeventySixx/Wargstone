@@ -20,7 +20,7 @@ struct Code {
 
 #include "Mpeg2Tables.inc"
 
-// Tabella di ricerca: i primi `width` bit del flusso danno valori e lunghezza del codice.
+// Lookup table: the first `width` bits of the stream give values and code length.
 class Vlc {
 public:
     struct Entry {
@@ -64,7 +64,7 @@ struct Tables {
 
     Tables() : dct_first(FirstTable()) {}
 
-    // Primo coefficiente di un blocco non intra: «1s» al posto di «11s» e senza fine blocco.
+    // First coefficient of a non-intra block: "1s" instead of "11s" and no end of block.
     static std::vector<Code> FirstTable() {
         std::vector<Code> codes;
         for (const Code& code : kDctB14)
@@ -96,7 +96,7 @@ constexpr std::array<std::uint8_t, 64> kDefaultIntra = {
 constexpr std::array<int, 32> kNonLinearScale = {0,  1,  2,  3,  4,  5,  6,  7,  8,  10, 12, 14, 16, 18, 20, 22,
                                                  24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 72, 80, 88, 96, 104, 112};
 
-// Coseni della DCT inversa: kCos[x][u] = c(u)/2 * cos((2x + 1) u pi / 16).
+// Cosines of the inverse DCT: kCos[x][u] = c(u)/2 * cos((2x + 1) u pi / 16).
 const std::array<std::array<double, 8>, 8>& CosTable() {
     static const auto table = [] {
         std::array<std::array<double, 8>, 8> t{};
@@ -108,11 +108,11 @@ const std::array<std::array<double, 8>, 8>& CosTable() {
     return table;
 }
 
-// DCT inversa 8x8 (coefficienti in ordine di riga); risultato arrotondato.
+// 8x8 inverse DCT (coefficients in row order); result rounded.
 void InverseDct(const int* coefficients, int* out) {
     const auto& cos_table = CosTable();
     double rows[64];
-    for (int v = 0; v < 8; ++v) {  // trasformata sulle righe
+    for (int v = 0; v < 8; ++v) {  // transform on the rows
         for (int x = 0; x < 8; ++x) {
             double sum = 0;
             for (int u = 0; u < 8; ++u) sum += cos_table[x][u] * coefficients[v * 8 + u];
@@ -135,7 +135,7 @@ public:
     void Reset(const std::vector<std::uint8_t>* data) {
         data_ = data;
         position_ = 0;
-        size_ = data->size() - 16;  // il flusso ha 16 byte di margine a zero
+        size_ = data->size() - 16;  // the stream has 16 bytes of zero margin
     }
     std::uint32_t Peek(int count) const {
         const std::size_t byte = position_ >> 3;
@@ -156,7 +156,7 @@ public:
     void Seek(std::size_t position) { position_ = position; }
     void Align() { position_ = (position_ + 7) & ~std::size_t{7}; }
 
-    // Porta il lettore subito dopo il prossimo codice di avvio e ne restituisce il byte; -1 se finiti i dati.
+    // Moves the reader just past the next start code and returns its byte; -1 if the data are over.
     int NextStartCode() {
         Align();
         std::size_t at = position_ >> 3;
@@ -189,12 +189,12 @@ struct Mpeg2Decoder::Impl {
     BitReader bits;
     const Tables& tables = GetTables();
 
-    // Sequenza
+    // Sequence
     int width = 0, height = 0, mb_width = 0, mb_height = 0;
-    std::array<int, 64> intra_matrix{}, non_intra_matrix{};  // in ordine di riga
+    std::array<int, 64> intra_matrix{}, non_intra_matrix{};  // in row order
     bool have_sequence = false;
 
-    // Immagine
+    // Picture
     struct Picture {
         int coding_type = 0;
         int f_code[2][2] = {{15, 15}, {15, 15}};
@@ -205,17 +205,17 @@ struct Mpeg2Decoder::Impl {
         bool active = false;
     } picture;
     std::shared_ptr<YuvFrame> current;
-    std::shared_ptr<YuvFrame> older, newer;  // riferimenti: precedente e successivo
-    std::shared_ptr<YuvFrame> held;          // riferimento decodificato, in attesa di essere mostrato
+    std::shared_ptr<YuvFrame> older, newer;  // references: previous and next
+    std::shared_ptr<YuvFrame> held;          // decoded reference, waiting to be shown
     std::deque<std::shared_ptr<const YuvFrame>> ready;
 
-    // Fetta
+    // Slice
     int quantiser_scale = 0;
     int dc_pred[3] = {0, 0, 0};
     int pmv[2][2][2] = {};
-    // Ultimo movimento (per i macroblock saltati nelle B)
+    // Last motion (for the skipped macroblocks in B pictures)
     int last_modes = 0, last_motion_type = kMotionFrame;
-    int vector[2][2][2] = {};        // [r][s][t] in unità della propria predizione
+    int vector[2][2][2] = {};        // [r][s][t] in units of its own prediction
     int field_select[2][2] = {};     // [r][s]
 
     explicit Impl(std::vector<std::uint8_t> stream) : data(std::move(stream)) {
@@ -232,7 +232,7 @@ struct Mpeg2Decoder::Impl {
         return e.a;
     }
 
-    // ---- intestazioni ----
+    // ---- headers ----
     void SequenceHeader() {
         width = static_cast<int>(bits.Get(12));
         height = static_cast<int>(bits.Get(12));
@@ -250,16 +250,16 @@ struct Mpeg2Decoder::Impl {
     }
     void Extension() {
         const int id = static_cast<int>(bits.Get(4));
-        if (id == 1) {  // sequenza
-            bits.Skip(8);  // profilo e livello
+        if (id == 1) {  // sequence
+            bits.Skip(8);  // profile and level
             bits.Skip(1);  // progressive_sequence
             if (bits.Get(2) != 1) Fail("solo 4:2:0");
-        } else if (id == 3) {  // matrici
+        } else if (id == 3) {  // matrices
             if (bits.Get1()) LoadMatrix(intra_matrix);
             if (bits.Get1()) LoadMatrix(non_intra_matrix);
             if (bits.Get1()) bits.Skip(64 * 8);
             if (bits.Get1()) bits.Skip(64 * 8);
-        } else if (id == 8) {  // codifica dell'immagine
+        } else if (id == 8) {  // picture coding
             for (auto& s : picture.f_code)
                 for (int& f : s) f = static_cast<int>(bits.Get(4));
             picture.intra_dc_precision = static_cast<int>(bits.Get(2));
@@ -284,14 +284,14 @@ struct Mpeg2Decoder::Impl {
         if (!have_sequence) Fail("immagine prima della sequenza");
         picture.active = true;
         current = std::make_shared<YuvFrame>();
-        current->width = mb_width * 16;  // dimensioni codificate (multipli di 16)
+        current->width = mb_width * 16;  // coded dimensions (multiples of 16)
         current->height = mb_height * 16;
         current->y.assign(static_cast<std::size_t>(mb_width) * 16 * mb_height * 16, 0);
         current->u.assign(static_cast<std::size_t>(mb_width) * 8 * mb_height * 8, 0);
         current->v = current->u;
     }
 
-    // Fine dell'immagine corrente: riferimenti e ordine di visualizzazione.
+    // End of the current picture: references and display order.
     void FinishPicture() {
         if (!picture.active) return;
         picture.active = false;
@@ -312,7 +312,7 @@ struct Mpeg2Decoder::Impl {
         held.reset();
     }
 
-    // ---- decodifica ----
+    // ---- decoding ----
     int QuantiserScale(int code) const {
         if (code == 0) Fail("quantiser_scale_code nullo");
         return picture.q_scale_type ? kNonLinearScale[code] : code * 2;
@@ -366,7 +366,7 @@ struct Mpeg2Decoder::Impl {
             Predict(address, kForward, kMotionFrame);
             last_modes = kForward;
             last_motion_type = kMotionFrame;
-        } else {  // B: stessi modi e vettori del precedente
+        } else {  // B: same modes and vectors as the previous one
             Predict(address, last_modes & (kForward | kBackward), last_motion_type);
         }
     }
@@ -391,10 +391,10 @@ struct Mpeg2Decoder::Impl {
             if (modes & kForward) MotionVectors(0, motion_type);
             if (modes & kBackward) MotionVectors(1, motion_type);
             if (!(modes & (kForward | kBackward))) {
-                // P senza vettore: predizione nulla dal riferimento
+                // P without vector: zero prediction from the reference
                 ResetMotion();
                 vector[0][0][0] = vector[0][0][1] = 0;
-                modes |= kForward;  // solo per la predizione; il bit non è tra i codici della tabella
+                modes |= kForward;  // only for the prediction; the bit is not among the codes of the table
                 motion_type = kMotionFrame;
             }
             last_modes = modes & (kForward | kBackward);
@@ -404,7 +404,7 @@ struct Mpeg2Decoder::Impl {
         const bool intra = modes & kIntra;
         if (!intra) {
             Predict(address, modes & (kForward | kBackward), motion_type);
-            ResetDc();  // un macroblock non intra azzera i predittori del DC
+            ResetDc();  // a non-intra macroblock resets the DC predictors
         }
         DecodeBlocks(address, intra, dct_interlaced, modes);
     }
@@ -429,12 +429,12 @@ struct Mpeg2Decoder::Impl {
         return frame;
     }
 
-    // Una unità del flusso. false = fine dei dati.
+    // One unit of the stream. false = end of data.
     bool Step() {
         const int code = bits.NextStartCode();
         if (code < 0) return false;
         if (code == 0x00 || code == 0xB3 || code == 0xB8 || code == 0xB7) {
-            if (picture.active) {  // il nuovo gruppo chiude l'immagine in corso
+            if (picture.active) {  // the new group closes the current picture
                 bits.Seek(bits.position() - 32);
                 FinishPicture();
                 return true;
@@ -449,7 +449,7 @@ struct Mpeg2Decoder::Impl {
     }
 };
 
-// ---- vettori di movimento ----
+// ---- motion vectors ----
 int Mpeg2Decoder::Impl::DecodeComponent(int f_code, int prediction) {
     const Vlc::Entry& e = tables.motion.At(bits.Peek(tables.motion.width()));
     if (e.len == 0) Fail("codice di movimento non valido");
@@ -478,7 +478,7 @@ void Mpeg2Decoder::Impl::MotionVectors(int s, int motion_type) {
         pmv[0][s][1] = pmv[1][s][1] = y;
         vector[0][s][0] = x;
         vector[0][s][1] = y;
-    } else {  // campo: due vettori, uno per campo
+    } else {  // field: two vectors, one per field
         for (int r = 0; r < 2; ++r) {
             field_select[r][s] = bits.Get1();
             const int x = DecodeComponent(picture.f_code[s][0], pmv[r][s][0]);
@@ -491,9 +491,9 @@ void Mpeg2Decoder::Impl::MotionVectors(int s, int motion_type) {
     }
 }
 
-// ---- predizione ----
-// Blocco w x h a (x, y) nel piano, spostato di (mvx, mvy) in mezzi campioni. Con `field` si legge il campo `parity_src`
-// (le righe y sono righe di campo); altrimenti il fotogramma.
+// ---- prediction ----
+// Block w x h at (x, y) in the plane, moved by (mvx, mvy) in half samples. With `field` the field `parity_src` is read
+// (rows y are field rows); otherwise the frame.
 void Mpeg2Decoder::Impl::PredictBlock(const YuvFrame& ref, int plane, int x, int y, int mvx, int mvy, int parity_src,
                                       bool field, int w, int h, std::uint8_t* out, int out_stride, bool average) {
     const std::vector<std::uint8_t>& source = plane == 0 ? ref.y : (plane == 1 ? ref.u : ref.v);
@@ -530,7 +530,7 @@ void Mpeg2Decoder::Impl::Predict(int address, int directions, int motion_type) {
     for (int s = 0; s < 2; ++s) {
         if (!(directions & (s == 0 ? kForward : kBackward))) continue;
         const std::shared_ptr<YuvFrame>& ref = (picture.coding_type == kPFrame) ? newer : (s == 0 ? older : newer);
-        // In una P il riferimento è l'ultimo I/P decodificato (`newer` prima che questa immagine lo sostituisca).
+        // In a P picture the reference is the last decoded I/P (`newer` before this picture replaces it).
         if (!ref) Fail("riferimento mancante");
         const bool average = !first;
         first = false;
@@ -559,9 +559,9 @@ void Mpeg2Decoder::Impl::Predict(int address, int directions, int motion_type) {
     }
 }
 
-// ---- blocchi ----
+// ---- blocks ----
 void Mpeg2Decoder::Impl::DecodeBlocks(int address, bool intra, bool dct_interlaced, int modes) {
-    int cbp = 63;  // intra: tutti i sei blocchi
+    int cbp = 63;  // intra: all six blocks
     if (!intra) cbp = (modes & kPattern) ? Lookup(tables.cbp) : 0;
     for (int block = 0; block < 6; ++block) {
         if (!(cbp & (32 >> block))) continue;
@@ -595,7 +595,7 @@ void Mpeg2Decoder::Impl::Block(int address, int index, bool intra, bool interlac
         const Vlc::Entry& e = use.At(bits.Peek(use.width()));
         if (e.len == 0) Fail("codice DCT non valido");
         bits.Skip(e.len);
-        if (e.a == 64) break;  // fine blocco
+        if (e.a == 64) break;  // end of block
         int run, level;
         if (e.a == 65) {  // escape
             run = static_cast<int>(bits.Get(6));
@@ -619,12 +619,12 @@ void Mpeg2Decoder::Impl::Block(int address, int index, bool intra, bool interlac
         sum += value;
         ++position;
     }
-    if (!(sum & 1)) coefficients[63] += (coefficients[63] & 1) ? -1 : 1;  // controllo del disadattamento
+    if (!(sum & 1)) coefficients[63] += (coefficients[63] & 1) ? -1 : 1;  // mismatch control
 
     int samples[64];
     InverseDct(coefficients, samples);
 
-    // destinazione
+    // destination
     std::vector<std::uint8_t>* plane;
     int stride, x0, y0, row_step = 1;
     const int mbx = address % mb_width, mby = address / mb_width;

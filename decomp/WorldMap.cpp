@@ -38,7 +38,7 @@ WorldMap LoadWorldMap(const std::string& assets) {
             const bool city = std::string(folder) == "/Cities";
             const XmlElement* root = document->Child(city ? "City" : "Ruin");
             const XmlElement* data = root ? root->Child("Data") : nullptr;
-            if (!data) continue;  // Roads.xml e Waypoints.xml hanno un'altra radice
+            if (!data) continue;  // Roads.xml and Waypoints.xml have another root
             MapPlace place{city ? PlaceKind::City : PlaceKind::Ruin, Int(*data, "x"), Int(*data, "y"),
                            data->Attribute("visible") == "yes", city ? Int(*data, "level") : 0,
                            city ? Int(*data, "income") : 0, {}, {}};
@@ -84,7 +84,7 @@ bool PlaceVisible(const SaveHero& hero, const WorldMap& map, const std::string& 
 std::vector<std::string> FindPath(const SaveHero& hero, const WorldMap& map, const std::string& from,
                                   const std::string& to) {
     if (from == to || !PlaceVisible(hero, map, from) || !PlaceVisible(hero, map, to)) return {};
-    // La ricerca parte dalla destinazione, così i genitori danno il percorso già nell'ordine di marcia.
+    // The search starts from the destination, so the parents give the path already in marching order.
     struct Node {
         int cost = 0, estimate = 0;
         std::string parent;
@@ -129,7 +129,7 @@ std::string AdvanceDays(SaveHero& hero, const WorldMap& map, int days, cDice& di
     const std::int32_t before = hero.date;
     hero.date = static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{before} + days, 2000000000));
     if (before % kYear / kMonth == hero.date % kYear / kMonth) return "";
-    // Voci dei luoghi: byte 4 conquistata, byte 5 ribellata, byte 6 stato, byte 8-9 rendita da ritirare.
+    // Place entries: byte 4 conquered, byte 5 rebelled, byte 6 state, byte 8-9 income to collect.
     const auto earns = [](const SaveBytes<12>& e) { return e[4] != 0 && e[5] == 0 && e[6] != 1; };
     for (SaveBytes<12>& entry : hero.places) {
         const auto city = map.places.find(Code(entry.data()));
@@ -141,7 +141,7 @@ std::string AdvanceDays(SaveHero& hero, const WorldMap& map, int days, cDice& di
             entry[9] = static_cast<std::uint8_t>(income >> 8);
         }
     }
-    const int chance = hero.buildings[kRevoltBuilding] ? 25 : 50;  // su 10000
+    const int chance = hero.buildings[kRevoltBuilding] ? 25 : 50;  // out of 10000
     for (SaveBytes<12>& entry : hero.places) {
         if (!earns(entry) || dice.Roll(1, 10000) > chance) continue;
         entry[5] = 1;
@@ -172,7 +172,7 @@ std::optional<Combatant> CityDefenders(BattleSetup& setup, const WorldMap& map, 
 }
 
 void ResolveSiege(SaveHero& hero, const std::string& city, bool won) {
-    SetVisible(hero, city, true);  // crea la voce, se manca
+    SetVisible(hero, city, true);  // creates the entry, if missing
     for (SaveBytes<12>& entry : hero.places) {
         if (Code(entry.data()) != city) continue;
         entry[4] = won;
@@ -217,7 +217,7 @@ Journey::Step Journey::Next() {
             if ((e[8] | e[9] << 8) > owed[Code(e.data())]) step.accrued.push_back(Code(e.data()));
         }
     }
-    for (SaveBytes<12>& entry : hero.places) {  // [Letta] 0x0016bc20: la rendita si ritira passando
+    for (SaveBytes<12>& entry : hero.places) {  // [Read] 0x0016bc20: the income is collected by passing through
         const int pending = entry[8] | entry[9] << 8;
         if (Code(entry.data()) != to || pending <= 0 || map_.places.at(to).kind != PlaceKind::City) continue;
         const int before = hero.gold;
@@ -236,7 +236,7 @@ Journey::Step Journey::Next() {
 
 void Journey::Resolve(bool won) {
     if (encounter_.empty()) return;
-    // QUEST_ENCOUNTER_CONTINUE o QUEST_ENCOUNTER_TURNBACK; senza risposta il viaggio prosegue.
+    // QUEST_ENCOUNTER_CONTINUE or QUEST_ENCOUNTER_TURNBACK; without an answer the journey goes on.
     turned_back_ = host_.CallEncounter(encounter_, "OnComplete", won ? 1 : 0) < 0;
     encounter_.clear();
 }

@@ -1,4 +1,4 @@
-// La cattura dei mostri: un tabellone fisso da svuotare del tutto (battaglia di modalità 2).
+// Monster capture: a fixed board to be cleared completely (battle of mode 2).
 #pragma once
 
 #include <vector>
@@ -8,21 +8,21 @@
 
 namespace wargstone {
 
-// [Letta] 0x00169040: il tabellone è quello del file del mostro (righe 1-8), la coda delle gemme in arrivo è vuota e
-// sono spenti gli indicatori +0x384..+0x38b: niente gemme nuove, jolly, turni extra, linee lunghe, mosse del mostro né
-// penalità per gli scambi che non formano linee.
+// [Read] 0x00169040: the board is the one in the monster's file (rows 1-8), the queue of incoming gems is empty and
+// flags +0x384..+0x38b are off: no new gems, wildcards, extra turns, long lines, monster moves or penalties for swaps
+// that form no lines.
 class CapturePuzzle {
 public:
     explicit CapturePuzzle(const MonsterData& monster);
 
-    // Scambia due celle adiacenti (x 0..7, y 1..8) e risolve. false, senza cambiare nulla, se non forma una linea.
+    // Swaps two adjacent cells (x 0..7, y 1..8) and resolves. false, changing nothing, if it forms no line.
     bool Play(int x1, int y1, int x2, int y2);
-    // [Letta] 0x001ab608: la prova finisce quando non restano mosse; [Letta] 0x001a9a38: riesce se il tabellone è vuoto.
+    // [Read] 0x001ab608: the trial ends when no moves are left; [Read] 0x001a9a38: it succeeds if the board is empty.
     bool Over() const { return !grid_.HasLegalMove(); }
     bool Captured() const;
     const cGridManager& grid() const { return grid_; }
     void Watch(BoardObserver watch) { watch_ = std::move(watch); }
-    // Gli annunci del passo appena comunicato a chi guarda.
+    // The announcements of the step just reported to the watcher.
     const std::vector<BoardNote>& notes() const { return notes_; }
 
 private:

@@ -1,6 +1,6 @@
-// Prova lo script globale di battaglia con i quest tutorial originali (non versionati, in analysis/):
-// carica Q0T1 e Q0T2 e collega le funzioni che QUEST_BATTLE_CUSTOM passa al gioco.
-// Uso: check_tutorial [Assets]
+// Tests the global battle script with the original tutorial quests (not versioned, in analysis/):
+// loads Q0T1 and Q0T2 and connects the functions that QUEST_BATTLE_CUSTOM passes to the game.
+// Usage: check_tutorial [Assets]
 #include <cstdio>
 #include <set>
 #include <string>
@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     check(min == 1 && max == 7, "T1_Gem restituisce gemme da 1 a 7");
     check(RandomInitialGem(grid_dice) >= Gem::Fire || true, "gemma iniziale");
 
-    // Primo turno: T1_StartTurn spegne gli indicatori e usa funzioni del tutorial non ancora ricostruite.
+    // First turn: T1_StartTurn turns the flags off and uses tutorial functions not reconstructed yet.
     RunHooks(HookKind::StartTurn, 1, 0, hero, monster);
     std::set<std::string> missing;
     for (const std::string& error : host.errors()) missing.insert(error);
@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     check(!battle.flags.multipliers && !battle.flags.extra_turn_chance && !battle.flags.wildcard_chance &&
               !battle.flags.long_lines && !battle.flags.illegal_move_damage,
           "T1_StartTurn spegne i cinque indicatori al primo turno");
-    // TUTORIAL_GAME_SET_GEMS (0x001c3948) ha riempito le righe 1..8 con i testi dello script.
+    // TUTORIAL_GAME_SET_GEMS (0x001c3948) filled rows 1..8 with the texts of the script.
     {
         const char* rows[8] = {"R**BO*RS", "*BYOBYYR", "GRGSSOS*", "YGBROBR*", "OOYR*BSO", "*YBGRRGB", "O*YGGBRY", "GRSR*YBB"};
         bool same = true;
@@ -64,14 +64,14 @@ int main(int argc, char** argv) {
                   arena.at(4, 1) == Gem::Gold && arena.at(7, 1) == Gem::Skull && arena.at(0, 3) == Gem::Earth,
               "R**BO*RS e GRGSSOS*");
     }
-    // Primo turno con la griglia del tutorial: lo script suggerisce prima uno scambio di teschi, poi apre il testo
-    // Quest_T1 (nessun menu aperto, quindi niente evidenziazione).
+    // First turn with the tutorial grid: the script first suggests a skull swap, then opens the text Quest_T1 (no menu
+    // open, so no highlighting).
     check(host.tutorial_calls().size() == 2, "due chiamate di interfaccia al primo turno");
     if (host.tutorial_calls().size() == 2) {
         int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
         check(std::sscanf(host.tutorial_calls()[0].c_str(), "TUTORIAL_OPPTUTE_SWAP %d,%d,%d,%d", &x1, &y1, &x2, &y2) == 4,
               "il primo suggerimento è uno scambio");
-        // Le coordinate dello script partono da 1.
+        // The script coordinates start from 1.
         cGridManager copy = arena;
         copy.Swap(x1 - 1, y1, x2 - 1, y2);
         bool skulls = false;
@@ -93,10 +93,11 @@ int main(int argc, char** argv) {
         RunHooks(HookKind::StartBattle, 0, 0, hero2, monster2);
         for (int turn = 1; turn <= 12; ++turn) RunHooks(HookKind::StartTurn, turn, 0, hero2, monster2);
         for (const std::string& error : host.errors()) std::printf("script: %s\n", error.c_str());
-        // Sequenza dei suggerimenti sulla stessa griglia: tre sui teschi, poi verde, rosso, giallo e blu, infine Quest_T2a.
+        // Sequence of the hints on the same grid: three on the skulls, then green, red, yellow and blue, finally
+        // Quest_T2a.
         const char* keys[] = {"[OT_MATCH_SKULLS3]", "[OT_MATCH_SKULLS4]", "[OT_MATCH_SKULLS5]", "[OT_MATCH_GREEN1]",
                               "[OT_MATCH_RED1]", "[OT_MATCH_YELLOW1]", "[OT_MATCH_BLUE1]"};
-        const int totals_index[] = {4, 4, 4, 0, 1, 2, 3};  // teschi, terra, fuoco, aria, acqua
+        const int totals_index[] = {4, 4, 4, 0, 1, 2, 3};  // skulls, earth, fire, air, water
         const auto& calls = host.tutorial_calls();
         check(calls.size() == 9 && calls[1] == "TUTORIAL_OPEN Quest_T2" && calls.back() == "TUTORIAL_OPEN Quest_T2a",
               "Q0T2: nove chiamate, da Quest_T2 a Quest_T2a");
@@ -114,7 +115,7 @@ int main(int argc, char** argv) {
                 check(formed, "Q0T2: lo scambio suggerito forma la linea del tipo annunciato");
             }
         }
-        // Con un incantesimo lanciabile i suggerimenti sull'incantesimo precedono quelli sui colori.
+        // With a castable spell the hints on the spell precede those on the colours.
         SpellTable table;
         table.Add({"SFBA", {0, 9, 6, 0}, SpellInput::Grid, 1});
         host.SetSpellTable(&table);

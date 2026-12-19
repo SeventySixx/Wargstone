@@ -1,6 +1,6 @@
-// Carica con il codice ricostruito tutti i testi di una lingua (analysis/pak, non versionati) e controlla che le chiavi
-// scritte per esteso negli script (GET_TEXT, GET_TEXT_FORMAT_INT) esistano.
-// Uso: check_texts [Lingua] (predefinita Italian). Va eseguito dalla radice del progetto.
+// Loads with the reconstructed code all the texts of a language (analysis/pak, not versioned) and checks that the keys
+// written out in the scripts (GET_TEXT, GET_TEXT_FORMAT_INT) exist.
+// Usage: check_texts [Language] (default Italian). To be run from the project root.
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
     for (const auto& entry : fs::recursive_directory_iterator(folder)) {
         if (entry.path().extension() != ".xml") continue;
         if (texts.Load(entry.path().string())) ++files;
-        else ++skipped;  // file vuoti o di altro tipo (font, scene)
+        else ++skipped;  // empty files or of another kind (font, scenes)
     }
     const std::regex call(R"(GET_TEXT(?:_FORMAT_INT)?\("(\[[^"]*\])\")");
     std::set<std::string> keys;

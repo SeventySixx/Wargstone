@@ -1,7 +1,7 @@
-// Rifà con il codice ricostruito una battaglia registrata da tools/pcsx2_trace_battle.py.
-// Uso: replay_battle FILE [--log]   (la registrazione resta in analysis/, non versionata)
-// Ogni mossa riparte dallo stato del gioco, così una differenza non si trascina sulle successive; il risultato si
-// confronta con lo stato registrato prima della mossa seguente.
+// Redoes with the reconstructed code a battle recorded by tools/pcsx2_trace_battle.py.
+// Usage: replay_battle FILE [--log]   (the recording stays in analysis/, not versioned)
+// Every move restarts from the game's state, so a difference does not carry over to the following ones; the result is
+// compared with the state recorded before the next move.
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -61,7 +61,7 @@ std::vector<Move> Read(const char* path) {
             if (name.empty() || hex.size() != cDice::kWords * 8) continue;
             for (std::size_t i = 0; i < cDice::kWords; ++i) {
                 std::uint32_t value = 0;
-                for (int b = 3; b >= 0; --b) {  // parole little endian
+                for (int b = 3; b >= 0; --b) {  // little endian words
                     value = value << 8 | static_cast<std::uint32_t>(std::stoul(hex.substr(i * 8 + b * 2, 2), nullptr, 16));
                 }
                 dice.state[i] = value;
@@ -99,7 +99,7 @@ cGridManager Grid(const Move& move) {
     return grid;
 }
 
-// Porta il combattente allo stato registrato.
+// Brings the fighter to the recorded state.
 void Apply(Combatant& c, std::map<std::string, Words>& values, BattleSetup& setup, ScriptHost& scripts) {
     const Words& stats = values["stats"];
     c.max_life = Int(stats, 0);
@@ -167,7 +167,7 @@ std::vector<int> Vector(const Array& values) {
     return {values.begin(), values.end()};
 }
 
-// Quanti tiri separano lo stato di partenza da quello raggiunto (-1 se oltre il limite).
+// How many rolls separate the starting state from the one reached (-1 if beyond the limit).
 int Draws(const Dice& start, cDice reached) {
     std::array<std::uint32_t, 4> wanted{};
     for (auto& value : wanted) value = reached.Next();
@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
     if (argc < 2) return 2;
     const bool verbose = argc > 2 && std::string(argv[2]) == "--log";
     std::vector<Move> moves = Read(argv[1]);
-    // Uno stato incompleto (per esempio letto fuori battaglia) non si può usare.
+    // An incomplete state (for example read outside battle) cannot be used.
     std::erase_if(moves, [](const Move& move) {
         return Int(move.turns, 4) != 2 || move.grid.size() < 80 || move.dice.size() != 3 || move.players[0].empty() ||
                move.players[1].empty();
@@ -209,7 +209,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    // L'eroe (giocatore 0) si riempie dallo stato; il mostro parte dal suo file, per i tipi.
+    // The hero (player 0) is filled from the state; the monster starts from its file, for the types.
     std::array<Combatant, 2> combatants;
     for (int p = 0; p < 2; ++p) {
         auto& values = moves[0].players[p];
@@ -314,7 +314,7 @@ int main(int argc, char** argv) {
                 compare(who + "vita", {c.life, c.max_life}, {Int(stats, 3), Int(stats, 0)});
                 compare(who + "mana", Vector(c.mana), Ints(stats, 4, 4));
                 compare(who + "mana massimo", Vector(c.max_mana), Ints(stats, 8, 4));
-                if (!last) {  // a fine battaglia il nostro codice ha già dato il premio
+                if (!last) {  // at the end of the battle our code has already given the reward
                     compare(who + "esperienza e oro", {c.xp, c.gold}, {Int(stats, 2), Int(stats, 12)});
                     compare(who + "abilità temporanee", Vector(c.skill_bonus), Ints(values["bonus"], 0, 7));
                     compare(who + "attese", c.spell_cooldown, Ints(values["cooldown"], 0, c.spells.size()));
@@ -339,7 +339,7 @@ int main(int argc, char** argv) {
                                               std::to_string(theirs));
                     }
                 };
-                // Il dado degli script è riseminato a ogni mossa e non si confronta.
+                // The script die is reseeded at every move and is not compared.
                 dice('g', loop.grid_dice(), "dado delle gemme");
                 dice('c', loop.chance_dice(), "dado del turno extra");
             }

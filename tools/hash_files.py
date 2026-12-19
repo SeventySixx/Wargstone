@@ -1,4 +1,4 @@
-"""Calcola dimensione, CRC32, MD5, SHA-1 e SHA-256 dei file (sola lettura)."""
+"""Computes size, CRC32, MD5, SHA-1 and SHA-256 of the files (read only)."""
 import hashlib
 import sys
 import zlib

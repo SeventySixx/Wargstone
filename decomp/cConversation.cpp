@@ -8,7 +8,7 @@ namespace wargstone {
 bool cConversation::Load(const XmlElement& document) {
     const XmlElement* root = document.Child("Conversation");
     if (!root) return false;
-    // sesso, età (0 = qualsiasi, 1 = il primo, 2 = il secondo)
+    // sex, age (0 = any, 1 = the first, 2 = the second)
     static const std::map<std::string, std::pair<int, int>> talks = {
         {"talk", {0, 0}},          {"talk_male", {1, 0}},      {"talk_female", {2, 0}},
         {"talk_young", {0, 1}},    {"talk_old", {0, 2}},       {"talk_youngmale", {1, 1}},
@@ -49,7 +49,7 @@ bool cConversation::Load(const XmlElement& document) {
                     action.object = child.Attribute("object");
                     action.function = child.Attribute("function");
                 } else {
-                    continue;  // il gioco ignora i tipi sconosciuti
+                    continue;  // the game ignores unknown types
                 }
                 actions_.push_back(std::move(action));
             }

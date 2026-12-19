@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Gioca qualche mossa in una battaglia in corso, senza intervento: cerca uno scambio che formi una fila di 3 e lo fa
-col pad (come `pcsx2_play.py`). Serve a portare il gioco a vittoria/sconfitta per fotografare le schermate di fine battaglia.
+"""Plays a few moves in a battle in progress, without intervention: looks for a swap that forms a row of 3 and makes
+it with the pad (like `pcsx2_play.py`). It serves to take the game to victory/defeat to photograph the
+end-of-battle screens.
 
-Uso: py -3.11 tools/play_battle.py [MOSSE]   (predefinito 6)
-[Letto] Griglia: 8 colonne da 9 righe da 8 byte, tipo della gemma al primo byte, riga 0 fuori schermo (`battle_screen.board`);
-la cella segnata (byte +4) è il cursore. Una pressione di 8 fotogrammi sposta il cursore di una cella ([Verificato]).
+Usage: py -3.11 tools/play_battle.py [MOVES]   (default 6)
+[Read] Grid: 8 columns of 9 rows of 8 bytes, gem type in the first byte, row 0 off screen (`battle_screen.board`); the
+marked cell (byte +4) is the cursor. A press of 8 frames moves the cursor by one cell ([Verified]).
 """
 import sys
 import time
@@ -36,8 +37,8 @@ def has_match(board, kind=None):
     return False
 
 
-PORT = 0  # porta del pad usato (1 = secondo pad)
-SKULL = 5  # [Verificato] tipo del teschio nella griglia
+PORT = 0  # pad port used (1 = second pad)
+SKULL = 5  # [Verified] type of the skull in the grid
 
 
 def find_swap(board):

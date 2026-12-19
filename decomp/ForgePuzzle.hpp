@@ -1,4 +1,4 @@
-// La forgia: creazione di un oggetto runico (battaglia di modalità 5, senza avversario).
+// The forge: creation of a runic item (battle of mode 5, without opponent).
 #pragma once
 
 #include <utility>
@@ -9,28 +9,28 @@
 
 namespace wargstone {
 
-// [Letta] 0x001476a0: difficoltà = (somma dei diff_add delle tre rune) x (prodotto dei diff_mult).
-// [Letta] 0x0012c790: martelli da distruggere = (difficoltà - 100) / 55, fra 1 e 21.
+// [Read] 0x001476a0: difficulty = (sum of the diff_add of the three runes) x (product of the diff_mult). [Read]
+// 0x0012c790: hammers to destroy = (difficulty - 100) / 55, between 1 and 21.
 int ForgeTarget(int difficulty);
-// [Letta] 0x001476a0: indice del testo FORGEITEMS_TARGET0..9 mostrato nella scelta delle rune.
+// [Read] 0x001476a0: index of the text FORGEITEMS_TARGET0..9 shown when choosing the runes.
 int ForgeDifficultyLabel(int difficulty);
 
-// [Letta] 0x0016a640 (preparazione), 0x001ac2d8 (linee lunghe), 0x0012e830 (punti). Tre martelli sul tabellone
-// iniziale, altri fra le gemme in arrivo; nessun jolly, turno extra o penalità. Distruggere martelli dà un punto
-// ciascuno e, se l'obiettivo non è raggiunto, svuota tutto il tabellone. Una linea da 4 distrugge la riga o la
-// colonna; una da 5 anche tutte le gemme del suo tipo.
+// [Read] 0x0016a640 (preparation), 0x001ac2d8 (long lines), 0x0012e830 (points). Three hammers on the initial board,
+// others among the incoming gems; no wildcard, extra turn or penalty. Destroying hammers gives one point each and, if
+// the target is not reached, empties the whole board. A line of 4 destroys the row or the column; one of 5 also all the
+// gems of its type.
 class ForgePuzzle {
 public:
     ForgePuzzle(int target, unsigned seed);
 
-    // Scambia due celle adiacenti (x 0..7, y 1..8) e risolve. false, senza cambiare nulla, se non forma una linea.
+    // Swaps two adjacent cells (x 0..7, y 1..8) and resolves. false, changing nothing, if it forms no line.
     bool Play(int x1, int y1, int x2, int y2);
     bool Forged() const { return score_ >= target_; }
-    // Riuscito, oppure senza più mosse (fallito).
+    // Succeeded, or out of moves (failed).
     bool Over() const { return Forged() || !grid_.HasLegalMove(); }
     const cGridManager& grid() const { return grid_; }
     void Watch(BoardObserver watch) { watch_ = std::move(watch); }
-    // Gli annunci del passo appena comunicato a chi guarda.
+    // The announcements of the step just reported to the watcher.
     const std::vector<BoardNote>& notes() const { return notes_; }
     int score() const { return score_; }
     int target() const { return target_; }

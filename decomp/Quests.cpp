@@ -120,14 +120,14 @@ bool QuestAvailable(const QuestData& quest, const SaveHero& hero, const std::str
     if (!quest.not_companion.empty() && CompanionSelected(hero, quest.not_companion)) return false;
     const auto has_award = [&](const std::string& code) { return !code.empty() && HasAward(hero, code); };
     if (!quest.award.empty() && !has_award(quest.award)) return false;
-    // Difetto originale: il divieto confronta i premi con `award` invece che con `notaward`.
+    // Original defect: the ban compares the awards with `award` instead of `notaward`.
     if (!quest.not_award.empty() && has_award(quest.award)) return false;
     return true;
 }
 
 bool AcceptQuest(SaveHero& hero, const std::string& code) {
     if (hero.active_quests.size() >= kActiveQuests || QuestActive(hero, code) || code.size() != 4) return false;
-    SaveBytes<8> entry{};  // codice, percentuale (16 bit), due byte non usati
+    SaveBytes<8> entry{};  // code, percentage (16 bit), two unused bytes
     std::memcpy(entry.data(), code.data(), 4);
     hero.active_quests.push_back(entry);
     return true;
@@ -137,8 +137,8 @@ void FinishQuest(SaveHero& hero, const std::string& code, bool success) {
     const auto active = std::find_if(hero.active_quests.begin(), hero.active_quests.end(),
                                      [&](const SaveBytes<8>& entry) { return ActiveCode(entry) == code; });
     if (active != hero.active_quests.end()) hero.active_quests.erase(active);
-    // [Letta] 0x0018b0e8: tentativi nei 16 bit bassi, successi in quelli alti, voci in ordine di missione
-    // ([Ipotesi] l'ordine del gestore è quello dei codici).
+    // [Read] 0x0018b0e8: attempts in the low 16 bits, successes in the high ones, entries in quest order ([Hypothesis]
+    // the manager's order is that of the codes).
     auto entry = std::find_if(hero.quests.begin(), hero.quests.end(),
                               [&](const SaveEntry& quest) { return quest.code >= code; });
     if (entry == hero.quests.end() || entry->code != code) entry = hero.quests.insert(entry, {code, 0});
@@ -162,7 +162,7 @@ std::vector<std::int32_t> ReadQuestState(const SaveHero& hero, std::size_t count
 }
 
 bool WriteQuestState(SaveHero& hero, const std::vector<std::int32_t>& values) {
-    // I byte dopo l'ultimo valore restano quelli di prima.
+    // The bytes after the last value stay as before.
     auto bytes = hero.quest_state;
     std::size_t at = 0;
     for (const std::int32_t value : values) {

@@ -1,10 +1,10 @@
-"""La mappa del mondo, letta dalla memoria del gioco: usata da menu_screen.py per le grafiche `img_campaign_map` e
+"""The world map, read from the game's memory: used by menu_screen.py for the graphics `img_campaign_map` and
 `img_questpic`.
 
-[Letto] Gestore della mappa *0x002f5b20: +0x3c lista degli elementi (nodo +0 successivo, +8 oggetto), +0x78 colonne,
-+0x7c/+0x80 misure di una piastrella, +0x84..+0x88 piastrelle da 16 byte (riga, colonna, nome del file, texture).
-Vista a 0x002f9620: +0x4c/+0x50 angolo in alto a sinistra, in punti mappa.
-Elemento (`cFeature`): +6 visibile, +8 segnale di missione, +0xc/+0xe centro, +0x10/+0x12 angolo, +0x30 vtable.
+[Read] Map manager *0x002f5b20: +0x3c list of the elements (node +0 next, +8 object), +0x78 columns, +0x7c/+0x80 size of
+a tile, +0x84..+0x88 tiles of 16 bytes (row, column, file name, texture). View at 0x002f9620: +0x4c/+0x50 top left
+corner, in map points.
+Element (`cFeature`): +6 visible, +8 quest signal, +0xc/+0xe centre, +0x10/+0x12 corner, +0x30 vtable.
 """
 import functools
 import struct
@@ -14,13 +14,13 @@ import battle_screen as battle
 from xml_binary import load
 
 MAP_MANAGER, MAP_VIEW = 0x2F5B20, 0x2F9620
-DEST_W, DEST_H = 102, 130  # [Ipotesi] misurati sulla cattura `nd1` (sorgente 85x106)
+DEST_W, DEST_H = 102, 130  # [Hypothesis] measured on the `nd1` capture (source 85x106)
 CITY, ENCOUNTER, HERO, ROAD, RUIN, WAYPOINT = 0x2CAA90, 0x2CAAD0, 0x2CAB10, 0x2CAB50, 0x2CAB90, 0x2CABD0
 
 
 @functools.cache
 def asset_picture(path):
-    """Il PNG estratto di un file del gioco (la versione ps2, se c'è) e le sue misure logiche."""
+    """The extracted PNG of a game file (the ps2 version, if any) and its logical size."""
     folder, _, name = path.replace(chr(92), "/").rpartition("/")
     full, console = Path(f"analysis/png/{folder}/{name}.png"), Path(f"analysis/png/{folder}/ps2/{name}.png")
     used = console if console.exists() else full
@@ -29,7 +29,7 @@ def asset_picture(path):
 
 
 def piece(html, path, source, x, y, width=None, height=None):
-    """Il ritaglio (x, y, larghezza, altezza) di un'immagine, disegnato in (x, y)."""
+    """The crop (x, y, width, height) of an image, drawn at (x, y)."""
     url, (total_w, total_h) = asset_picture(path)
     sx, sy, sw, sh = source
     width, height = width or sw, height or sh
@@ -40,10 +40,10 @@ def piece(html, path, source, x, y, width=None, height=None):
 
 @functools.cache
 def all_texts():
-    """Tutte le chiavi di testo italiane, di tutti i file."""
+    """All the Italian text keys, of all files."""
     texts = {}
     root = Path("analysis/pak/Italian")
-    for file in sorted(root.rglob("*.xml")):  # comprese le sottocartelle (ps2/PlatformText.xml)
+    for file in sorted(root.rglob("*.xml")):  # including the subfolders (ps2/PlatformText.xml)
         tree = load(str(file))
         for node in battle.elements(tree[0], "Text") if tree else ():
             if "tag" in node:
@@ -70,7 +70,8 @@ def features(server, manager):
 
 
 def sprite_object(server, html, address, x, y, angle):
-    """[Letto] 0x001dbbf8 e 0x001dc108: figura animata (+0 definizione con il file a +4, +4 animazione, +0xc tempo)."""
+    """[Read] 0x001dbbf8 and 0x001dc108: animated figure (+0 definition with the file at +4, +4 animation, +0xc
+time)."""
     definition, animation, time_ = (server.word(address + o) for o in (0, 4, 0xC))
     if not definition or not animation:
         return
@@ -90,14 +91,14 @@ def sprite_object(server, html, address, x, y, angle):
             break
     index, _, off_x, off_y, scale = chosen
     column, row = (index, turn) if raw[0x2C] else (turn, index)
-    grow_x, grow_y = width * scale - width, height * scale - height  # [Letto] 0x001dc108: troncati verso zero
+    grow_x, grow_y = width * scale - width, height * scale - height  # [Read] 0x001dc108: truncated towards zero
     w, h = width + int(grow_x), height + int(grow_y)
     piece(html, path, (sx + column * step_x, sy + row * step_y, width, height),
           x + off_x - anchor_x - int(grow_x * 0.5), y + off_y - anchor_y - int(grow_y * 0.5), w, h)
 
 
 def city(server, html, obj, raw, layer, cx, cy, manager, here):
-    """[Letto] cFeatureCity::vf02 (0x001d9c50)."""
+    """[Read] cFeatureCity::vf02 (0x001d9c50)."""
     state, flag = struct.unpack_from("<i", raw, 0x78)[0], raw[0x7C]
     variant, animation, bob = (struct.unpack_from("<i", raw, o)[0] for o in (0x84, 0x8C, 0x94))
     marker = struct.unpack_from("<i", raw, 8)[0]
@@ -125,7 +126,7 @@ def city(server, html, obj, raw, layer, cx, cy, manager, here):
 
 
 def place_name(server, html, obj, x, y, cx, cy, manager, font):
-    """Il nome (testo a +0x34 dell'elemento), centrato e tenuto ad almeno 60 punti dai bordi della mappa."""
+    """The name (text at +0x34 of the element), centred and kept at least 60 points from the map's edges."""
     name = battle.wide_string(server, obj + 0x34)
     if not name:
         return
@@ -139,7 +140,8 @@ def place_name(server, html, obj, x, y, cx, cy, manager, font):
 
 
 def roads(server, html, objects, cx, cy):
-    """[Letto] cFeatureRoad::vf02 (0x001daf60): un segmento, con spessore e colore ARGB secondo lo stato (+0x48)."""
+    """[Read] cFeatureRoad::vf02 (0x001daf60): a segment, with thickness and ARGB colour according to the state
+(+0x48)."""
     html.append("<svg style='position:absolute;left:0;top:0;overflow:visible' width='1' height='1'>")
     for obj, raw, kind in objects:
         if kind != ROAD:
@@ -150,20 +152,20 @@ def roads(server, html, objects, cx, cy):
             continue
         width = struct.unpack("<f", server.read(0x2F645C + 4 * state, 4))[0]
         colour = server.word(0x2F6450 + 4 * state)
-        alpha, rgb = min((colour >> 24) / 128, 1), colour & 0xFFFFFF  # per le linee 128 è pieno ([Verificato])
-        width = max(width * 0.5, 1.6)  # [Ipotesi] il minimo è un pixel del GS (640 di larghezza), non un punto del gioco
+        alpha, rgb = min((colour >> 24) / 128, 1), colour & 0xFFFFFF  # for the lines 128 is full ([Verified])
+        width = max(width * 0.5, 1.6)  # [Hypothesis] the minimum is one GS pixel (640 wide), not one game point
         html.append(f"<line x1='{x1 - cx}' y1='{y1 - cy}' x2='{x2 - cx}' y2='{y2 - cy}' stroke='#{rgb:06x}' "
                     f"stroke-opacity='{alpha:.3f}' stroke-width='{width}'/>")
     html.append("</svg>")
 
 
 def campaign_map(server, html, x, y, width, height):
-    """[Letto] 0x001376e0: piastrelle, strade, elementi e segnali. Le frecce del viaggio (+0xb0) non sono disegnate."""
+    """[Read] 0x001376e0: tiles, roads, elements and signals. The travel arrows (+0xb0) are not drawn."""
     manager = server.word(MAP_MANAGER)
     if not manager:
         return
     scroll_x, scroll_y = struct.unpack("<2i", server.read(MAP_VIEW + 0x4C, 8))
-    cx, cy = scroll_x - x, scroll_y - y  # da punti mappa a punti schermo
+    cx, cy = scroll_x - x, scroll_y - y  # from map points to screen points
     tile_w, tile_h = server.word(manager + 0x7C), server.word(manager + 0x80)
     html.append(f"<div style='position:absolute;left:0;top:0;width:1024px;height:768px;clip-path:inset({y}px 0 "
                 f"{max(768 - y - height, 0)}px 0)'>")
@@ -179,8 +181,8 @@ def campaign_map(server, html, x, y, width, height):
             objects.append((obj, raw, struct.unpack_from("<I", raw, 0x30)[0]))
     roads(server, html, objects, cx, cy)
     location = server.word(current_hero(server) + 0x1B8)
-    hovered = server.word(0x2F9680)  # il nodo indicato dal cursore
-    cities = server.word(server.word(0x2F5998))  # tabella delle città, 0x480 byte l'una, codice in testa
+    hovered = server.word(0x2F9680)  # the node pointed by the cursor
+    cities = server.word(server.word(0x2F5998))  # table of the cities, 0x480 bytes each, code at the head
     word = lambda raw, offset: struct.unpack_from("<I", raw, offset)[0]
     for layer in (1, 2):
         for obj, raw, kind in objects:
@@ -190,12 +192,12 @@ def campaign_map(server, html, x, y, width, height):
                 city(server, html, obj, raw, layer, cx, cy, manager, here)
             elif layer != 1:
                 continue
-            elif kind == RUIN:  # [Letto] cFeatureRuin::vf02 (0x001db378)
+            elif kind == RUIN:  # [Read] cFeatureRuin::vf02 (0x001db378)
                 n = struct.unpack_from("<i", raw, 0x78)[0]
                 piece(html, "Assets\\Graphics\\Sites.png", ((n % 4) * 128 + (64 if raw[0x7C] else 0),
                       (n // 4) * 64 + 228, 64, 64), left - cx, top - cy)
                 place_name(server, html, obj, x_, y_ - 50, cx, cy, manager, "font_quest_medium")
-            elif kind == WAYPOINT:  # [Letto] cFeatureWaypoint::vf02 (0x001db890): il nome solo se indicato
+            elif kind == WAYPOINT:  # [Read] cFeatureWaypoint::vf02 (0x001db890): the name only if pointed
                 look, frame = word(raw, 0x74), word(raw, 0x80)
                 piece(html, "Assets\\Graphics\\Sites.png", (frame * 28 + look * 112, 484, 28, 28), left - cx,
                       top - cy)
@@ -203,7 +205,7 @@ def campaign_map(server, html, x, y, width, height):
                     place_name(server, html, obj, x_, y_ + 12, cx, cy, manager, "font_quest_small")
             elif kind == ENCOUNTER and word(raw, 0x34):  # cFeatureEncounter::vf02 (0x001da4b8)
                 sprite_object(server, html, word(raw, 0x34), x_ - cx, y_ - cy, 3.1415927)
-            elif kind == HERO:  # cFeatureHero::vf02 (0x001daac8): prima la cavalcatura (+0x44), poi l'eroe (+0x34)
+            elif kind == HERO:  # cFeatureHero::vf02 (0x001daac8): first the mount (+0x44), then the hero (+0x34)
                 angle = struct.unpack_from("<f", raw, 0x3C)[0]
                 for offset in (0x44, 0x34):
                     if word(raw, offset):
@@ -212,9 +214,9 @@ def campaign_map(server, html, x, y, width, height):
 
 
 def current_hero(server, player=0):
-    """[Letto] 0x001a1920 e 0x0016e5a0: la chiave in *0x002fa648 nella mappa del singleton 0x002f5ad0 (+4 testa; nodi:
-    +8 sinistra, +0xc destra, +0x10 chiave, +0x14 personaggio)."""
-    key = server.word(0x2FA648 + 4 * player)  # [Letto] 0x001a1920: chiave del giocatore `player` (0..4)
+    """[Read] 0x001a1920 and 0x0016e5a0: the key in *0x002fa648 in the map of singleton 0x002f5ad0 (+4 head; nodes:
+    +8 left, +0xc right, +0x10 key, +0x14 character)."""
+    key = server.word(0x2FA648 + 4 * player)  # [Read] 0x001a1920: key of player `player` (0..4)
     node = server.word(server.word(server.word(0x2F5AD0) + 4) + 4)
     while node:
         other = server.word(node + 0x10)
@@ -225,10 +227,10 @@ def current_hero(server, player=0):
 
 
 def node_picture(server, html, x, y):
-    """[Letto] fine di 0x001366b0: con la vista +0x60 (nodo indicato) il ritaglio (indice%6·85, indice/6·106, 85x106) di
-    `bmp_cities` (Cities.jpg 512x512) in (x-8, y-8). Indice: tipo 1 (città) `*0x002f5998 + n·0x480 + 0x450`, n a +0x74;
-    tipo 2 `*0x002f5c60 + n·0x458 + 0x444`, n a +0x74; tipo 3 `*0x002f5d98 + n·0x458 + 0x450`, n a +0x78
-    (n e il tipo sono letti dall'oggetto indicato, il suo primo campo)."""
+    """[Read] end of 0x001366b0: with view +0x60 (pointed node) the crop (index%6·85, index/6·106, 85x106) of
+    `bmp_cities` (Cities.jpg 512x512) at (x-8, y-8). Index: type 1 (city) `*0x002f5998 + n·0x480 + 0x450`, n at +0x74;
+    type 2 `*0x002f5c60 + n·0x458 + 0x444`, n at +0x74; type 3 `*0x002f5d98 + n·0x458 + 0x450`, n at +0x78
+    (n and the type are read from the pointed object, its first field)."""
     node = server.word(MAP_VIEW + 0x60)
     kind = server.word(node)
     if kind == 1:
@@ -246,9 +248,10 @@ def node_picture(server, html, x, y):
 
 
 def quest_box(server, html, x, y, width, height):
-    """[Letto] 0x001366b0: la data (già composta dal gioco in 0x002fa1b0) e le quattro righe delle missioni in corso
-    (personaggio +0x1bc quante, +0x1c0 voci da 8 byte: missione, percentuale a +4). La figura mostrata al posto
-    dell'elenco (vista +0x60) non è disegnata."""
+    """[Read] 0x001366b0: the date (already composed by the game in 0x002fa1b0) and the four lines of the quests in
+progress
+    (character +0x1bc how many, +0x1c0 entries of 8 bytes: quest, percentage at +4). The figure shown in place
+    of the list (view +0x60) is not drawn."""
     hero = current_hero(server)
     state = server.word(MAP_VIEW + 0xA0)
     if not hero:

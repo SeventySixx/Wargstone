@@ -1,9 +1,9 @@
-"""Fa eseguire 0x0010cd08 (QUEST_ROLL_CREDITS) al gioco con un piccolo trampolino in RAM.
+"""Makes the game run 0x0010cd08 (QUEST_ROLL_CREDITS) with a small trampoline in RAM.
 
-Il server di debug non sposta il PC (write_register su `pc` non ha effetto, [Verificato]), quindi si
-sostituisce la `jal 0x00239e90` della lettura del pad (0x001ea0fc) con una `jal` al trampolino, che
-salva i registri degli argomenti, chiama 0x0010cd08(0), li ripristina e salta alla funzione originale.
-Alla prima esecuzione del trampolino l'istruzione originale viene rimessa a posto."""
+The debug server does not move the PC (write_register on `pc` has no effect, [Verified]), so the `jal 0x00239e90` of the
+pad read (0x001ea0fc) is replaced with a `jal` to the trampoline, which saves the argument registers, calls
+0x0010cd08(0), restores them and jumps to the original function. On the first run of the trampoline the original
+instruction is put back."""
 import struct, sys, time
 sys.path.insert(0, ".")
 from pcsx2_watch_gold import DebugServer

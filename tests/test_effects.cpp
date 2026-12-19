@@ -1,4 +1,5 @@
-// Interpolazione e vita degli effetti (cSpecialEffectManager); con i dati estratti legge e percorre tutti gli effetti.
+// Interpolation and life of the effects (cSpecialEffectManager); with the extracted data it reads and walks all
+// effects.
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -58,7 +59,7 @@ int main() {
     const cSpecialEffect& effect = *manager.Find("a");
     CHECK(effect.ValueAt(kDestX, 0.25f) == 15);
     CHECK(effect.ValueAt(kDestX, 0.5f) == 20);
-    CHECK(effect.ValueAt(kDestX, 0.7f) == 20);  // discrete: cambia solo al suo tempo
+    CHECK(effect.ValueAt(kDestX, 0.7f) == 20);  // discrete: changes only at its time
     CHECK(effect.ValueAt(kDestX, 0.9f) == 0);
     CHECK(effect.ValueAt(kAlpha, 0.0f) == 255);
 

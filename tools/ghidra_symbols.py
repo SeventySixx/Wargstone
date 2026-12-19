@@ -1,6 +1,6 @@
-"""Genera da analysis/classes.json l'elenco dei simboli da applicare in Ghidra.
+"""Generates from analysis/classes.json the list of symbols to apply in Ghidra.
 
-Colonne TSV: tipo, indirizzo, classe, nome, commento. Solo i nomi di classe sono originali.
+TSV columns: type, address, class, name, comment. Only the class names are original.
 """
 import argparse
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def class_name(mangled):
-    """Toglie il prefisso di lunghezza ai nomi semplici; gli altri restano in forma mangled."""
+    """Removes the length prefix from simple names; the others stay in mangled form."""
     match = re.fullmatch(r"(\d+)([A-Za-z_]\w*)", mangled)
     return match[2] if match and int(match[1]) == len(match[2]) else mangled
 
@@ -19,7 +19,7 @@ def methods(record):
 
 
 def introducer(classes, node, slot):
-    """Classe più alta della catena che ha lo stesso puntatore nello stesso slot."""
+    """Highest class of the chain that has the same pointer in the same slot."""
     pointer = methods(classes[node])[slot]
     found, current = node, classes[node]["base"]
     while current in classes:
@@ -40,11 +40,11 @@ def symbols(classes):
             rows.append(("label", vtable["address"], name, "vtable",
                          f"[Ricostruito] vtable di {name} (nome di classe originale da RTTI)"))
         for function in record["typeinfo_functions"]:
-            # La stessa funzione registra anche le basi: conta solo la classe propria.
+            # The same function registers the bases too: only its own class counts.
             rows.append(("function", function, name, "typeinfo_fn",
                          f"[Ricostruito] funzione typeinfo di {name}"))
         for slot, pointer in enumerate(methods(record)):
-            # Indice nella vtable: la voce 0 è quella di typeinfo.
+            # Index in the vtable: entry 0 is the typeinfo one.
             uses.setdefault(pointer, set()).add((introducer(classes, node, slot), slot + 1))
     for pointer, owners in uses.items():
         listed = sorted((class_name(classes[node]["name"]), index) for node, index in owners)

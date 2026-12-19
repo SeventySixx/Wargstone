@@ -17,7 +17,7 @@ class MovieAudioTest(unittest.TestCase):
 
     def test_private_packets_are_joined_without_prefix(self):
         stream = b"SShd" + struct.pack("<5I", 24, 1, 44100, 2, 2) + bytes(8) + b"SSbd" + struct.pack("<I", 4) + b"LLRR"
-        header = b"\x80\x00\x00"  # intestazione PES senza campi aggiuntivi
+        header = b"\x80\x00\x00"  # PES header without additional fields
         data = packet(0xBD, header + b"\xff\xa0\0\0" + stream[:10]) + packet(0xE0, b"video") \
             + packet(0xBD, header + b"\xff\xa0\0\0" + stream[10:])
         self.assertEqual(audio(data), (44100, 2, b"LLRR"))

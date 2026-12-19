@@ -23,7 +23,7 @@ void Keep(SaveHero& hero, const HeroProgress& progress) {
 void cLevelUpMenu::OnOpen() {
     SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
     start_ = hero.skills;
-    // [Letto] cLevelUpMenu::vf19: se il nuovo livello dà un incantesimo lo annuncia la voce.
+    // [Read] cLevelUpMenu::vf19: if the new level gives a spell the voice announces it.
     const auto profession = Game().professions.find(hero.profession);
     if (hero.unknown_1a4 == 0 && profession != Game().professions.end()) {
         for (const auto& spell : profession->second.spells) {
@@ -33,14 +33,14 @@ void cLevelUpMenu::OnOpen() {
             }
         }
     }
-    // [Letto] 0x0012f958: dal livello 3, senza oggetti, al primo passaggio si consiglia la Bottega.
+    // [Read] 0x0012f958: from level 3, without items, on the first pass the Shop is advised.
     const bool advise = hero.unknown_1a4 == 0 && hero.level > 2 && hero.inventory.empty();
     hero.unknown_1a4 = 1;
     SetText("str_name", Utf8(hero.name));
     Show("butt_done", false);
     Show("butt_help", false);
     Refresh();
-    SetFocus("butt_skill0");  // [Verificato in gioco] «Altre info» risponde subito
+    SetFocus("butt_skill0");  // [Verified in game] "More info" responds at once
     if (advise) Stack().Open(std::make_unique<cMessageMenu>("[NOITEMS0]", "[NOITEMS1]"));
 }
 
@@ -66,7 +66,7 @@ void cLevelUpMenu::OnCommand(int id) {
         HeroProgress progress = hero.Progress();
         if (RaiseSkill(progress, profession, id - 50)) {
             Keep(hero, progress);
-            Stack().Sound("snd_buttup");  // [Letto] cLevelUpMenu::vf23
+            Stack().Sound("snd_buttup");  // [Read] cLevelUpMenu::vf23
         }
         Refresh();
     } else if (id >= 60 && id < 67) {
@@ -89,7 +89,7 @@ void cBuyStatsMenu::OnOpen() {
     Show("butt_done", false);
     Show("butt_help", false);
     Refresh();
-    SetFocus("butt_skill0");  // [Verificato in gioco]
+    SetFocus("butt_skill0");  // [Verified in game]
 }
 
 void cBuyStatsMenu::Refresh() {
@@ -116,7 +116,7 @@ void cBuyStatsMenu::OnCommand(int id) {
         HeroProgress progress = hero.Progress();
         if (BuySkill(progress, Game().professions.at(hero.profession), id - 50)) {
             Keep(hero, progress);
-            Stack().Sound("snd_donategold");  // [Letto] cBuyStatsMenu::vf11
+            Stack().Sound("snd_donategold");  // [Read] cBuyStatsMenu::vf11
             if (auto* city = dynamic_cast<cCityMenu*>(Stack().Find("CityMenu"))) city->ShowGeneralHelp();
             Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
         }

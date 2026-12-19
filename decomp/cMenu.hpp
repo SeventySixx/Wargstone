@@ -1,7 +1,7 @@
-// Menu dai file `Assets/Screens/ps2/*.xml`: finestre, testi, grafiche e spostamento col pad. La finestra di base è
-// cWindow (RTTI), con le sottoclassi cStaticIcon, cStaticString, cButton, cTextButton, cDoubleTextButton,
-// cCheckBox, cDropList, cEditor, cScrollbar e cGamepadButton; qui un solo tipo con il genere. Nomi di metodi e campi
-// nostri. Il modulo calcola cosa disegnare; immagini, caratteri e azioni restano a chi lo usa.
+// Menus from the `Assets/Screens/ps2/*.xml` files: windows, texts, graphics and movement with the pad. The base window
+// is cWindow (RTTI), with the subclasses cStaticIcon, cStaticString, cButton, cTextButton, cDoubleTextButton,
+// cCheckBox, cDropList, cEditor, cScrollbar and cGamepadButton; here a single type with the kind. Method and field
+// names are ours. The module computes what to draw; images, fonts and actions are left to whoever uses it.
 #pragma once
 
 #include <map>
@@ -12,7 +12,7 @@
 
 namespace wargstone {
 
-// Opzioni di testo: [Letta] 0x00214210 (lettura) e 0x0022a068 (disegno).
+// Text options: [Read] 0x00214210 (reading) and 0x0022a068 (drawing).
 enum TextFlag {
     kTextLeft = 1, kTextRight = 2, kTextCenter = 4, kTextTop = 8, kTextVCenter = 0x10, kTextBottom = 0x20,
     kTextSingleLine = 0x800
@@ -23,22 +23,22 @@ enum class WidgetKind {
     Listbox, GamepadButton, Pad
 };
 
-// Stato di un pulsante: indice della grafica.
+// State of a button: index of the graphic.
 enum class WidgetState { Normal, Highlighted, Pressed, Disabled };
 
 struct Widget {
     WidgetKind kind = WidgetKind::Icon;
     std::string name;
     int id = 0;
-    int x = 0, y = 0, width = 0, height = 0;  // rispetto al menu
-    std::string text;  // come nel file (`[CHIAVE]` della libreria dei testi), sostituibile dal programma
-    std::string key, shown;  // porting: chiave e testo dato all'apertura, per cambiare lingua
+    int x = 0, y = 0, width = 0, height = 0;  // relative to the menu
+    std::string text;  // as in the file (`[KEY]` of the text library), replaceable by the program
+    std::string key, shown;  // port: key and text given on opening, to change language
     std::string font, graphic;
     int flags = 0;
     bool visible = true, enabled = true, checked = false;
     WidgetState state = WidgetState::Normal;
-    std::map<std::string, std::string> attributes;  // tutti gli attributi del file
-    std::vector<std::string> items;  // voci di una tendina, riempite dal programma
+    std::map<std::string, std::string> attributes;  // all the attributes of the file
+    std::vector<std::string> items;  // entries of a drop-down, filled by the program
     int selection = -1;
 
     int Number(const std::string& key) const;
@@ -46,7 +46,7 @@ struct Widget {
 };
 
 struct DrawImage {
-    std::string tag;  // grafica di `Assets.xml`
+    std::string tag;  // graphic of `Assets.xml`
     int x, y, width, height;
 };
 
@@ -68,13 +68,13 @@ public:
     virtual int LineHeight(const std::string& font) const = 0;
 };
 
-// Riga di testo con il punto da cui allinearla secondo `flags`.
+// Line of text with the point from which to align it according to `flags`.
 struct TextLine {
     std::string text;
     int x, y;
 };
 
-// [Letta] 0x0022a068: a capo sugli spazi, numero di righe limitato dall'altezza, allineamento verticale.
+// [Read] 0x0022a068: wraps on spaces, number of lines limited by the height, vertical alignment.
 std::vector<TextLine> LayoutText(const DrawText& text, const cTextMetrics& metrics);
 
 class cMenu {
@@ -86,17 +86,17 @@ public:
     int Width() const { return width_; }
     int Height() const { return height_; }
     bool Modal() const { return modal_; }
-    // Nell'ordine di disegno: l'inverso dell'ordine nel file.
+    // In drawing order: the reverse of the order in the file.
     const std::vector<Widget>& Widgets() const { return widgets_; }
     std::vector<Widget>& Widgets() { return widgets_; }
     Widget* Find(const std::string& name);
-    // Widget scelto all'apertura (`gp_entry`), o vuoto.
+    // Widget chosen on opening (`gp_entry`), or empty.
     const std::string& Entry() const { return entry_; }
-    // Vicino di `from` in quella direzione (`up`, `down`, `left`, `right`), seguendo quelli nascosti o spenti; vuoto
-    // se non c'è ([Ipotesi] il salto dei nascosti).
+    // Neighbour of `from` in that direction (`up`, `down`, `left`, `right`), following the hidden or disabled ones;
+    // empty if there is none ([Hypothesis] the skipping of the hidden ones).
     std::string Neighbour(const std::string& from, const std::string& direction) const;
     std::vector<DrawCommand> Draw() const;
-    // Grafica di un <Button> o <Drop> di <Assets>, altrimenti il nome stesso.
+    // Graphic of a <Button> or <Drop> of <Assets>, otherwise the name itself.
     std::string Asset(const std::string& name, const std::string& key) const;
 
 private:

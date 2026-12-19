@@ -1,4 +1,4 @@
-// Le fasce dei fogli `Messages*.png`: annunci che scorrono sopra la schermata ([Letto] 0x0010f548, 0x00116498).
+// The bands of the `Messages*.png` sheets: announcements that scroll over the screen ([Read] 0x0010f548, 0x00116498).
 #pragma once
 
 #include <algorithm>
@@ -9,10 +9,10 @@
 namespace wargstone::port {
 
 struct Banner {
-    float row;             // riga della fascia nel foglio, alta 100
-    float x1, y1, x2, y2;  // il centro va da (x1, y1) a (x2, y2)
+    float row;             // row of the band in the sheet, 100 high
+    float x1, y1, x2, y2;  // the centre goes from (x1, y1) to (x2, y2)
     double age = 0, life = 2;
-    float column = 0, width = 512;  // le due «Cominci ...» si dividono una riga
+    float column = 0, width = 512;  // the two "Your turn ..." share a row
 };
 
 inline void UpdateBanners(std::vector<Banner>& banners, double seconds) {
@@ -20,7 +20,7 @@ inline void UpdateBanners(std::vector<Banner>& banners, double seconds) {
     std::erase_if(banners, [](const Banner& banner) { return banner.age > banner.life; });
 }
 
-// Svaniscono nella seconda metà.
+// They fade out in the second half.
 inline void DrawBannerList(Graphics& graphics, const char* sheet, const std::vector<Banner>& banners) {
     for (const Banner& banner : banners) {
         const float life = static_cast<float>(banner.age / banner.life);

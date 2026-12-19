@@ -7,8 +7,8 @@ namespace wargstone {
 
 namespace {
 
-constexpr int kScrolls = 4;        // obiettivo delle pergamene
-constexpr int kScrollTotal = 8;    // voce delle pergamene in LineMatch::totals
+constexpr int kScrolls = 4;        // target of the scrolls
+constexpr int kScrollTotal = 8;    // scroll entry in LineMatch::totals
 
 }  // namespace
 
@@ -51,7 +51,7 @@ void SpellStudy::Resolve() {
     while (!Learned()) {
         const auto matches = grid_.FindMatches(BonusCurve(Skill(hero_, 5)));
         if (matches.empty()) break;
-        // Prima si svuotano tutte le linee, poi se ne applicano gli effetti.
+        // First all the lines are cleared, then their effects are applied.
         for (const Match& match : matches) grid_.ClearLine(match, grid_dice_, false);
         for (const Match& match : matches) {
             const int length = match.line.length, middle = (length - 1) / 2;
@@ -65,7 +65,7 @@ void SpellStudy::Resolve() {
                 return;
             }
         }
-        // [Letta] 0x001ab6d8 e 0x00153708: alla quinta cascata di fila spariscono teschi, stelle e oro.
+        // [Read] 0x001ab6d8 and 0x00153708: at the fifth cascade in a row skulls, stars and gold disappear.
         if (++cascades == 5) {
             notes_.push_back({BoardNote::Kind::HeroicEffort});
             ClearUseless();
@@ -88,7 +88,7 @@ void SpellStudy::ResolveLine(const Match& match, const std::vector<Match>& match
         scroll(3);
     }
     const float long_factor = length >= 5 ? 3.0f : length == 4 ? 2.0f : 1.0f;
-    // Stesso ordine delle voci dei premi in battaglia: mana, oro, stelle, teschi, poi teschi rossi e pergamene.
+    // Same order as the battle reward entries: mana, gold, stars, skulls, then red skulls and scrolls.
     for (const int kind : {0, 1, 2, 3, 5, 6, 4, 7, kScrollTotal}) {
         const int value = match.line.totals[kind];
         if (value < 1) continue;
@@ -98,7 +98,7 @@ void SpellStudy::ResolveLine(const Match& match, const std::vector<Match>& match
             const int amount = factor != 1.0f ? static_cast<int>(factor * static_cast<float>(value) + 0.99f) : value;
             Count(kind < 4 ? kind : kScrolls, amount);
         }
-        // Jolly casuale dall'abilità, come in battaglia (i turni extra qui non ci sono).
+        // Random wildcard from the skill, as in battle (there are no extra turns here).
         if (kind < 7 && length < 5 &&
             chance_dice_.Roll(1, 100) < static_cast<int>(ChanceCurve(Skill(hero_, kind)) * 0.125f)) {
             grid_.PlaceChanceWildcard(match, grid_dice_);
@@ -118,7 +118,7 @@ void SpellStudy::ClearUseless() {
     }
 }
 
-// [Letta] 0x001acd38 (voce 7): le gemme colpite contano una a una, senza moltiplicatori.
+// [Read] 0x001acd38 (entry 7): the gems hit count one by one, without multipliers.
 void SpellStudy::Explode(const std::vector<std::pair<int, int>>& red_skulls, const std::vector<Match>& matches) {
     if (red_skulls.empty()) return;
     for (const cGridManager::Caught& caught : grid_.Blast(red_skulls, matches)) {

@@ -1,10 +1,10 @@
-"""Legge Assets/Runes/Runes.xml (XML binario del gioco, stringhe UTF-16LE) e stampa le tabelle.
+"""Reads Assets/Runes/Runes.xml (the game's binary XML, UTF-16LE strings) and prints the tables.
 
-Uso: py -3.11 tools/rune_data.py FILE_Runes.xml [FILE_RunesText.xml]
-[Verificato] Dopo l'intestazione di 8 byte (u32 byte dei nodi, u32 byte delle stringhe) il blocco delle
-stringhe inizia a 8 + primo u32 ed è una sequenza di stringhe terminate da zero: ogni elemento è il suo nome
-seguito da coppie nome/valore dei suoi attributi (valore vuoto = stringa nulla). [Ipotesi] La struttura dei nodi
-non è decodificata: i record si ricostruiscono dall'ordine delle stringhe.
+Usage: py -3.11 tools/rune_data.py FILE_Runes.xml [FILE_RunesText.xml]
+[Verified] After the 8-byte header (u32 bytes of the nodes, u32 bytes of the strings) the string block starts at 8 +
+first u32 and is a sequence of zero-terminated strings: every element is its name followed by name/value pairs of its
+attributes (empty value = null string). [Hypothesis] The node structure is not decoded: the records are rebuilt from the
+order of the strings.
 """
 import struct
 import sys

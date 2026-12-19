@@ -25,7 +25,7 @@ std::u16string ReadText(const std::uint8_t* data, std::size_t characters) {
     return text;
 }
 
-// Lascia sempre il terminatore.
+// Always leaves the terminator.
 void WriteText(std::uint8_t* data, std::size_t characters, const std::u16string& text) {
     for (std::size_t i = 0; i < std::min(text.size(), characters - 1); ++i) {
         data[2 * i] = static_cast<std::uint8_t>(text[i] & 0xff);

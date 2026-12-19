@@ -1,7 +1,7 @@
-"""Lettore dei file `.xml` binari del gioco (formato in docs/FORMATS.md; caricatore 0x001f2dd0, rilocazione 0x002a8958).
+"""Reader of the game's binary `.xml` files (format in docs/FORMATS.md; loader 0x001f2dd0, relocation 0x002a8958).
 
-Uso: py -3.11 tools/xml_binary.py FILE        stampa il documento come XML testuale
-     py -3.11 tools/xml_binary.py --check DIR legge tutti i .xml e riassume
+Usage: py -3.11 tools/xml_binary.py FILE        prints the document as textual XML
+     py -3.11 tools/xml_binary.py --check DIR reads all the .xml and summarises
 """
 import struct
 import sys
@@ -12,7 +12,7 @@ ATTRIBUTE, ELEMENT, TEXT = 1, 2, 3
 
 
 def load(path):
-    """Restituisce (documento, byte dei nodi usati, byte dei nodi, byte oltre i dati); None se il file è vuoto."""
+    """Returns (document, node bytes used, node bytes, bytes beyond the data); None if the file is empty."""
     raw = Path(path).read_bytes()
     if len(raw) < 8:
         return None

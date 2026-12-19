@@ -1,4 +1,4 @@
-// Posizioni portate da `tools/menu_screen.py` (hero_header, hero_sheet), confrontato col gioco.
+// Positions carried over from `tools/menu_screen.py` (hero_header, hero_sheet), compared with the game.
 #include "HeroPanel.hpp"
 
 #include <string>
@@ -12,7 +12,7 @@ const SaveHero* CurrentHero(const MenuGame& game) {
     return game.heroes.empty() ? nullptr : &game.heroes.front();
 }
 
-// [Letta] 0x001a19e0: nome, ritratto, classe, livello, oro, esperienza e soglia del livello seguente.
+// [Read] 0x001a19e0: name, portrait, class, level, gold, experience and threshold of the next level.
 void DrawHeroHeader(Graphics& graphics, const MenuGame& game, const SaveHero& hero, int x, int y) {
     const auto format = [&game](const std::string& key, int value) {
         return game.texts ? game.texts->FormatInt(key, value) : key;
@@ -26,18 +26,18 @@ void DrawHeroHeader(Graphics& graphics, const MenuGame& game, const SaveHero& he
     graphics.Blit("bmp_skin_dlgchar", {494, 288, 18, 18}, {x + 260.f, y + 107.f, 20, 20});
     graphics.Text("font_system", std::to_string(hero.gold), x + 152, y + 102);
     graphics.Text("font_system", std::to_string(hero.xp), x + 282, y + 104);
-    // [Letta] cHero::vf21 (0x00189d00): soglia del livello seguente nella professione, fino al 50.
+    // [Read] cHero::vf21 (0x00189d00): threshold of the next level in the profession, up to 50.
     const auto profession = game.professions.find(hero.profession);
     if (profession != game.professions.end() && hero.level >= 0 && hero.level < 50) {
         graphics.Text("font_small_dark",
                       format("[NEXTLEVEL_N]", profession->second.xp[static_cast<std::size_t>(hero.level) + 1]),
                       x + 380, y + 124, kTextRight);
-    } else if (hero.level >= 50) {  // [Letto] 0x001a19e0
+    } else if (hero.level >= 50) {  // [Read] 0x001a19e0
         graphics.Text("font_small_dark", game.Text("[HERO_LEVEL_CAP]"), x + 380, y + 124, kTextRight);
     }
 }
 
-// [Letta] 0x001a20d0: l'intestazione, le sette abilità, battaglie e vittorie. [Ipotesi] valori base (+0x34).
+// [Read] 0x001a20d0: the header, the seven skills, battles and victories. [Hypothesis] base values (+0x34).
 void DrawHeroSheet(Graphics& graphics, const MenuGame& game, const SaveHero& hero, int x, int y) {
     DrawHeroHeader(graphics, game, hero, x, y);
     const char* const keys[] = {"EARTHMASTERY", "FIREMASTERY", "AIRMASTERY", "WATERMASTERY",

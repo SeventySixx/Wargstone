@@ -50,8 +50,8 @@ ScriptHost& Host(lua_State* L) {
 
 int Number(lua_State* L, int position) { return static_cast<int>(luaL_checknumber(L, position)); }
 
-// [Letta] 0x001beee8, 0x001bf008: se un argomento non è un numero l'originale scrive nel registro e non restituisce
-// valori, e lo script continua (SKLO e SDDI passano variabili inesistenti).
+// [Read] 0x001beee8, 0x001bf008: if an argument is not a number the original writes in the log and returns no values,
+// and the script goes on (SKLO and SDDI pass nonexistent variables).
 bool HasNumbers(lua_State* L, int count) {
     for (int i = 1; i <= count; ++i) {
         if (!lua_isnumber(L, i)) return false;
@@ -75,7 +75,7 @@ Battle& CurrentBattle(lua_State* L) {
     return *battle;
 }
 
-// Coordinate degli script: x 1-8, y com'è. A differenza dell'originale si controllano i limiti.
+// Script coordinates: x 1-8, y as it is. Unlike the original, the limits are checked.
 std::pair<int, int> Cell(lua_State* L) {
     const int x = Number(L, 1) - 1, y = Number(L, 2);
     if (x < 0 || x >= cGridManager::kWidth || y < 0 || y >= cGridManager::kRows) luaL_error(L, "cella fuori limite");
@@ -84,20 +84,20 @@ std::pair<int, int> Cell(lua_State* L) {
 
 constexpr int kCap = 99999;
 
-// [Letta] 0x001bce78 e simili: passa da OnReceiveMana, poi limita al massimo.
+// [Read] 0x001bce78 and similar: goes through OnReceiveMana, then caps at the maximum.
 int AddMana(lua_State* L) {
     GiveMana(Argument(L), Element(L), Number(L, 2));
     return 0;
 }
 
-// [Letta] 0x001c2998 e simili: nessun modificatore, non sotto zero.
+// [Read] 0x001c2998 and similar: no modifier, not below zero.
 int SubtractMana(lua_State* L) {
     int& mana = Argument(L).mana[Element(L)];
     mana = std::max(mana - Number(L, 2), 0);
     return 0;
 }
 
-// [Letta] 0x001c1cc0: limite al massimo soltanto.
+// [Read] 0x001c1cc0: cap at the maximum only.
 int SetMana(lua_State* L) {
     Combatant& combatant = Argument(L);
     combatant.mana[Element(L)] = std::min(Number(L, 2), combatant.max_mana[Element(L)]);
@@ -116,7 +116,7 @@ int GetSkill(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001bc968: nessun modificatore.
+// [Read] 0x001bc968: no modifier.
 int AddLife(lua_State* L) {
     Combatant& combatant = Argument(L);
     combatant.life = std::min(combatant.life + Number(L, 2), combatant.max_life);
@@ -125,7 +125,7 @@ int AddLife(lua_State* L) {
 
 int AddMaxLife(lua_State* L) { Argument(L).max_life += Number(L, 2); return 0; }
 
-// [Letta] 0x001c2670: (bersaglio, quantità, origine), solo OnReceiveDamage del bersaglio.
+// [Read] 0x001c2670: (target, amount, source), only the target's OnReceiveDamage.
 int SubtractLife(lua_State* L) {
     Combatant& target = Argument(L);
     Combatant& source = Argument(L, 3);
@@ -134,7 +134,7 @@ int SubtractLife(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001be300 e 0x001bc820.
+// [Read] 0x001be300 and 0x001bc820.
 int AddXp(lua_State* L) {
     Combatant& c = Argument(L);
     c.xp = std::min(c.xp + RunHooks(HookKind::ReceiveXp, Number(L, 2), 0, c, c), kCap);
@@ -153,7 +153,7 @@ int SubtractXp(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001c13c8 e 0x001c0040: stesso dado.
+// [Read] 0x001c13c8 and 0x001c0040: same die.
 int EvaluateBoard(lua_State* L) { Push(L, Host(L).board_evaluation()); return 1; }
 int PercentileChance(lua_State* L) { Push(L, Host(L).sync_dice().Roll(1, 100)); return 1; }
 int RandomSync(lua_State* L) {
@@ -162,7 +162,7 @@ int RandomSync(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001be830 e 0x00184708: (attivo, notifica a OnExtraTurn).
+// [Read] 0x001be830 and 0x00184708: (active, notify OnExtraTurn).
 int ExtraTurn(lua_State* L) {
     Battle& battle = CurrentBattle(L);
     battle.extra_turn = Number(L, 1) != 0;
@@ -172,13 +172,13 @@ int ExtraTurn(lua_State* L) {
     }
     return 0;
 }
-// [Letta] 0x001846f8: (personaggio, turni).
+// [Read] 0x001846f8: (character, turns).
 int MissTurns(lua_State* L) {
     const int character = Number(L, 1);
     CurrentBattle(L).missed_turns[character] = Number(L, 2);
     return 0;
 }
-// [Letta] 0x001c0ec8 con 0x0024aee0: restituisce un booleano (in Lua 5.0 anche 0 è vero).
+// [Read] 0x001c0ec8 with 0x0024aee0: returns a boolean (in Lua 5.0 0 is true too).
 int IsGameOver(lua_State* L) {
     lua_pushboolean(L, CurrentBattle(L).game_over);
     return 1;
@@ -201,8 +201,8 @@ int SetGem(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001c3948: otto testi, uno per riga (1..8 dall'alto), otto caratteri ciascuno. Se un argomento non è
-// una stringa l'originale scrive un messaggio nel registro e non modifica nulla.
+// [Read] 0x001c3948: eight texts, one per row (1..8 from the top), eight characters each. If an argument is not a
+// string the original writes a message in the log and changes nothing.
 int TutorialSetGems(lua_State* L) {
     Battle& battle = CurrentBattle(L);
     if (!battle.grid) luaL_error(L, "nessun tabellone");
@@ -215,7 +215,7 @@ int TutorialSetGems(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001a95a8: la gemma è risolta come una linea di una cella per il personaggio di turno.
+// [Read] 0x001a95a8: the gem is resolved as a line of one cell for the character on turn.
 int DestroyGem(lua_State* L) {
     const auto [x, y] = Cell(L);
     Battle& battle = CurrentBattle(L);
@@ -230,8 +230,8 @@ int DestroyGem(lua_State* L) {
     }
     const Match match = battle.grid->SingleGem(x, y);
     battle.grid->ClearLine(match, *battle.grid_dice, battle.flags.long_lines);
-    // La stessa funzione dei premi delle linee (0x001ac2d8): valgono gli indicatori impostati dagli script, il turno
-    // extra già in attesa e il jolly casuale. [Verificata] SDIV distrugge le stelle con i tiri spenti.
+    // The same function as the rewards of the lines (0x001ac2d8): the flags set by the scripts, the extra turn already
+    // pending and the random wildcard apply. [Verified] SDIV destroys the stars with the rolls off.
     const RewardResult reward = ApplyLineRewards(match.line, *active, *enemy, *battle.chance_dice, battle.flags,
                                                  battle.extra_turn);
     if (reward.extra_turn) battle.extra_turn = true;
@@ -243,13 +243,13 @@ int DestroyGem(lua_State* L) {
     return 0;
 }
 
-// Effetti di stato ([Letta] 0x001bd5f0, 0x001c0c70, 0x001c0410, 0x001c23e0).
+// Status effects ([Read] 0x001bd5f0, 0x001c0c70, 0x001c0410, 0x001c23e0).
 int ApplyEffect(lua_State* L) {
     if (!Host(L).AddEffect(Argument(L), luaL_checkstring(L, 2))) luaL_error(L, "effetto non definito");
     return 0;
 }
 
-// [Letta] 0x001bd828.
+// [Read] 0x001bd828.
 int ApplyEffectFor(lua_State* L) {
     if (!Host(L).AddEffect(Argument(L), luaL_checkstring(L, 2), Number(L, 3))) {
         luaL_error(L, "effetto non definito");
@@ -274,7 +274,7 @@ int GetEffectIndex(lua_State* L) {
     return 1;
 }
 
-// A differenza dell'originale, un indice inesistente è un errore.
+// Unlike the original, a nonexistent index is an error.
 int SetEffectDuration(lua_State* L) {
     Combatant& combatant = Argument(L);
     const int index = Number(L, 2);
@@ -290,7 +290,7 @@ int TempSkill(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001bd1d8.
+// [Read] 0x001bd1d8.
 int TempResistance(lua_State* L) {
     const int element = Number(L, 2);
     if (element < 0 || element > 3) luaL_error(L, "resistenza inesistente");
@@ -303,7 +303,7 @@ int CharacterId(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001be5b8 (0x00164dc8): toglie tutti gli effetti e riabilita gli incantesimi.
+// [Read] 0x001be5b8 (0x00164dc8): removes all the effects and enables the spells again.
 int ClearEffects(lua_State* L) {
     Combatant& combatant = Argument(L);
     combatant.effects.clear();
@@ -311,14 +311,14 @@ int ClearEffects(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001be7c0: vale per il personaggio di turno.
+// [Read] 0x001be7c0: applies to the character on turn.
 int DisallowSpells(lua_State* L) {
     Combatant* current = Host(L).Find(CurrentBattle(L).current);
     if (current) current->spells_allowed = false;
     return 0;
 }
 
-// [Ipotesi] 0x001beee8 con due sole squadre: l'n-esimo avversario vivo, altrimenti sé stesso.
+// [Hypothesis] 0x001beee8 with only two teams: the n-th living opponent, otherwise itself.
 int GetEnemy(lua_State* L) {
     if (!HasNumbers(L, 2)) return 0;
     const int self = Number(L, 1);
@@ -333,15 +333,15 @@ int GetEnemy(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001c24f0, 0x001c1650, 0x001c15e0, 0x001c1570.
+// [Read] 0x001c24f0, 0x001c1650, 0x001c15e0, 0x001c1570.
 template <bool RewardFlags::*Flag>
 int SetRewardFlag(lua_State* L) {
     CurrentBattle(L).flags.*Flag = Number(L, 1) != 0;
     return 0;
 }
 
-// [Letta] 0x001becc0: (RUNE_BASE|RUNE_MODIFIER|RUNE_POWER) -> carattere del codice dell'oggetto corrente
-// (byte 1, 2 o 3 della parola). Senza numero segnala un errore e non restituisce nulla.
+// [Read] 0x001becc0: (RUNE_BASE|RUNE_MODIFIER|RUNE_POWER) -> character of the current item's code (byte 1, 2 or 3 of
+// the word). Without a number it reports an error and returns nothing.
 int RuneCode(lua_State* L) {
     if (!lua_isnumber(L, 1)) luaL_error(L, "GET_CURRENT_RUNE_CODE richiede un numero");
     const std::string& item = Host(L).current_item();
@@ -350,7 +350,7 @@ int RuneCode(lua_State* L) {
     lua_pushlstring(L, &character, character ? 1 : 0);
     return 1;
 }
-// [Letta] 0x001beba8 e 0x001bedd0.
+// [Read] 0x001beba8 and 0x001bedd0.
 int RuneBaseData(lua_State* L) {
     Push(L, Host(L).runes().BaseData(Host(L).current_item()));
     return 1;
@@ -360,16 +360,16 @@ int RunePowerData(lua_State* L) {
     return 1;
 }
 
-// Grafica, suono e testi: nessun effetto sulle regole.
-// [Letta] 0x001bfe20: numero di incantesimi del personaggio, (fine - inizio) / 4 del vettore +0x28.
+// Graphics, sound and texts: no effect on the rules.
+// [Read] 0x001bfe20: number of the character's spells, (end - start) / 4 of the vector +0x28.
 int GetNumSpells(lua_State* L) {
     Push(L, static_cast<int>(Argument(L).spells.size()));
     return 1;
 }
 
-// [Letta] 0x001c1020: copia il record dell'incantesimo dello slot, con la maggiorazione del costo ([Letta]
-// 0x001a0948) per i personaggi con il controllo, e restituisce (booleano, [Ipotesi] 0x0024aee0 = lua_pushboolean) se
-// i mana coprono il costo e il blocco +0x14 è spento. Non guarda il tempo di attesa dello slot.
+// [Read] 0x001c1020: copies the spell record of the slot, with the cost surcharge ([Read] 0x001a0948) for characters
+// with control, and returns (boolean, [Hypothesis] 0x0024aee0 = lua_pushboolean) whether the mana covers the cost and
+// the block +0x14 is off. It does not look at the slot's cooldown.
 int IsSpellCastable(lua_State* L) {
     const Combatant& caster = Argument(L);
     const int slot = Number(L, 2);
@@ -384,12 +384,12 @@ int IsSpellCastable(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001c3100.
+// [Read] 0x001c3100.
 int TutorialActive(lua_State* L) { Push(L, Host(L).tutorial_active() ? 1 : 0); return 1; }
 
-// Funzioni di interfaccia del tutorial: 0x001c35c8 OPEN, 0x001c32b0 GLOW_WIDGET, 0x001c49c0 OPPTUTE_GEM,
-// 0x001c4c80 OPPTUTE_SPELL, 0x001c4ef8 OPPTUTE_SWAP (quest Q0T1 e Q0T2). [Letta] aprono finestre o suggerimenti
-// (0x0013b0d8) senza toccare lo stato di gioco; qui si registrano gli argomenti.
+// Tutorial interface functions: 0x001c35c8 OPEN, 0x001c32b0 GLOW_WIDGET, 0x001c49c0 OPPTUTE_GEM, 0x001c4c80
+// OPPTUTE_SPELL, 0x001c4ef8 OPPTUTE_SWAP (quests Q0T1 and Q0T2). [Read] they open windows or hints (0x0013b0d8) without
+// touching the game state; here the arguments are recorded.
 const char* const kTutorialUi[] = {"TUTORIAL_OPEN", "TUTORIAL_GLOW_WIDGET", "TUTORIAL_OPPTUTE_GEM",
                                    "TUTORIAL_OPPTUTE_SPELL", "TUTORIAL_OPPTUTE_SWAP"};
 int TutorialUi(lua_State* L) {
@@ -402,8 +402,8 @@ int TutorialUi(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001cd5e8: cerca il menu per nome (0x00212e80) e restituisce il byte +0x0a, [Ipotesi] come booleano
-// (0x0024aee0 = lua_pushboolean). Senza interfaccia nessun menu è aperto.
+// [Read] 0x001cd5e8: looks for the menu by name (0x00212e80) and returns byte +0x0a, [Hypothesis] as a boolean
+// (0x0024aee0 = lua_pushboolean). Without an interface no menu is open.
 int IsMenuOpen(lua_State* L) {
     const std::string& open = Host(L).open_menu();
     lua_pushboolean(L, !open.empty() && lua_isstring(L, 1) && open == lua_tostring(L, 1));
@@ -411,7 +411,7 @@ int IsMenuOpen(lua_State* L) {
 }
 
 int Ignore(lua_State*) { return 0; }
-// [Letto] 0x00114688: un oggetto che si attiva si fa sentire ([Ipotesi] il collegamento con questa funzione).
+// [Read] 0x00114688: an item that triggers makes itself heard ([Hypothesis] the link with this function).
 int NotifyItem(lua_State* L) {
     Host(L).ItemActivated();
     return 0;
@@ -425,7 +425,7 @@ int PlaySoundTag(lua_State* L) {
     if (lua_isstring(L, 1)) Host(L).PlaySound(lua_tostring(L, 1));
     return 0;
 }
-// [Letta] gli argomenti: (x, y, nome) sulla griglia, (combattente, nome) su un ritratto.
+// [Read] the arguments: (x, y, name) on the grid, (fighter, name) on a portrait.
 int GridEffect(lua_State* L, bool animated) {
     if (lua_isnumber(L, 1) && lua_isnumber(L, 2) && lua_isstring(L, 3)) {
         Host(L).ShowEffect(lua_tostring(L, 3), static_cast<int>(lua_tonumber(L, 1)), static_cast<int>(lua_tonumber(L, 2)),
@@ -443,7 +443,7 @@ int GridParticles(lua_State* L) { return GridEffect(L, false); }
 int GridAnimation(lua_State* L) { return GridEffect(L, true); }
 int CharacterParticles(lua_State* L) { return CharacterEffect(L, false); }
 int CharacterAnimation(lua_State* L) { return CharacterEffect(L, true); }
-// [Letta] gli argomenti dagli script: (testo, durata, colore) e (combattente, testo, durata, colore).
+// [Read] the arguments from the scripts: (text, duration, colour) and (fighter, text, duration, colour).
 int CentreMessage(lua_State* L) {
     if (lua_type(L, 1) == LUA_TSTRING) Host(L).ShowMessage(lua_tostring(L, 1), -1, static_cast<int>(lua_tonumber(L, 3)));
     return 0;
@@ -454,7 +454,7 @@ int CharacterMessage(lua_State* L) {
     }
     return 0;
 }
-// Punti dello schermo per gli effetti; senza chi li fornisce valgono zero.
+// Screen points for the effects; without someone providing them they are zero.
 int PointValue(lua_State* L, bool grid, bool vertical) {
     const int first = lua_isnumber(L, 1) ? static_cast<int>(lua_tonumber(L, 1)) : 0;
     const ScriptHost::Point point =
@@ -474,8 +474,8 @@ int Lightning(lua_State* L) {
     Host(L).ShowLightning({at(1), at(2)}, {at(3), at(4)}, static_cast<float>(lua_tonumber(L, 5)));
     return 0;
 }
-// Non è la tabella dei testi del gioco (non ricostruita): restituisce la chiave, per riconoscere i messaggi negli script.
-// [Letta] 0x001c07b8: testo della chiave (la chiave se manca); con un argomento non stringa nessun risultato.
+// It is not the game's text table (not reconstructed): returns the key, to recognise the messages in the scripts.
+// [Read] 0x001c07b8: text of the key (the key if missing); with a non-string argument no result.
 int GetText(lua_State* L) {
     if (!lua_isstring(L, 1)) return 0;
     const std::string key = lua_tostring(L, 1);
@@ -485,7 +485,7 @@ int GetText(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001c08c8: come sopra, con il testo usato da formato per l'intero (secondo argomento, troncato).
+// [Read] 0x001c08c8: as above, with the text used as a format for the integer (second argument, truncated).
 int GetTextFormatInt(lua_State* L) {
     if (!lua_isstring(L, 1) || !lua_isnumber(L, 2)) return 0;
     const std::string key = lua_tostring(L, 1);
@@ -495,8 +495,8 @@ int GetTextFormatInt(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001be448 e 0x001651b8: 0 per chi ha il controllo (record +0x10); per un mostro 1 se il nome è vuoto o è
-// uno dei suoi tipi (0x0019b338). [Da chiarire] se il confronto distingue le maiuscole.
+// [Read] 0x001be448 and 0x001651b8: 0 for whoever has control (record +0x10); for a monster 1 if the name is empty or
+// is one of its types (0x0019b338). [Unclear] whether the comparison is case sensitive.
 int CheckType(lua_State* L) {
     const Combatant& target = Argument(L);
     const std::string type = luaL_checkstring(L, 2);
@@ -505,34 +505,34 @@ int CheckType(lua_State* L) {
     return 1;
 }
 
-int IsMonster(lua_State* L) {  // [Letta] 0x001c0f90: record +0x10 nullo
+int IsMonster(lua_State* L) {  // [Read] 0x001c0f90: record +0x10 null
     Push(L, Argument(L).is_character ? 0 : 1);
     return 1;
 }
 
-int GetNumEnemies(lua_State* L) {  // nella battaglia a due c'è un solo avversario
+int GetNumEnemies(lua_State* L) {  // in the two-fighter battle there is only one opponent
     Argument(L);
     Push(L, 1);
     return 1;
 }
 
-int GetNumEffects(lua_State* L) {  // [Letta] 0x001bfec8
+int GetNumEffects(lua_State* L) {  // [Read] 0x001bfec8
     Push(L, static_cast<int>(Argument(L).effects.size()));
     return 1;
 }
 
-int GetGold(lua_State* L) {  // [Letta] 0x001bf500
+int GetGold(lua_State* L) {  // [Read] 0x001bf500
     Push(L, Argument(L).gold);
     return 1;
 }
 
-int SubtractGold(lua_State* L) {  // [Letta] 0x001c2560: non scende sotto 0
+int SubtractGold(lua_State* L) {  // [Read] 0x001c2560: does not go below 0
     Combatant& target = Argument(L);
     target.gold = std::max(target.gold - Number(L, 2), 0);
     return 0;
 }
 
-int SetMaxMana(lua_State* L) {  // [Letta] 0x001c21d0: anche il mana corrente è limitato al nuovo massimo
+int SetMaxMana(lua_State* L) {  // [Read] 0x001c21d0: the current mana is also capped at the new maximum
     Combatant& target = Argument(L);
     const int element = static_cast<int>(lua_tonumber(L, lua_upvalueindex(2)));
     target.max_mana[element] = Number(L, 2);
@@ -540,7 +540,7 @@ int SetMaxMana(lua_State* L) {  // [Letta] 0x001c21d0: anche il mana corrente è
     return 0;
 }
 
-// [Letta] 0x001be630, 0x001a9570: svuota la cella, senza premi.
+// [Read] 0x001be630, 0x001a9570: empties the cell, without rewards.
 int DeleteGem(lua_State* L) {
     const auto [x, y] = Cell(L);
     Battle& battle = CurrentBattle(L);
@@ -555,7 +555,7 @@ int HandleSpellCost(lua_State* L) {
     return 0;
 }
 
-int FreeSpell(lua_State* L) {  // [Letta] 0x001c1350
+int FreeSpell(lua_State* L) {  // [Read] 0x001c1350
     Host(L).MarkSpellPaid();
     return 0;
 }
@@ -570,7 +570,7 @@ int LuaSetInputData(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001bf370: codice dell'oggetto nella casella (+0x88), testo vuoto se non c'è.
+// [Read] 0x001bf370: code of the item in the slot (+0x88), empty text if there is none.
 int GetItem(lua_State* L) {
     const Combatant& target = Argument(L);
     const int slot = Number(L, 2);
@@ -579,7 +579,7 @@ int GetItem(lua_State* L) {
     return 1;
 }
 
-// [Letta] 0x001c1890: scrive nella casella l'oggetto con quel codice; i valori di inizio battaglia non si rifanno.
+// [Read] 0x001c1890: writes the item with that code into the slot; the start-of-battle values are not redone.
 int SetItem(lua_State* L) {
     Combatant& target = Argument(L);
     const int slot = Number(L, 2);
@@ -601,7 +601,7 @@ void Register(lua_State* L, ScriptHost* host, const std::string& name, lua_CFunc
 }  // namespace
 
 ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_dice) {
-    // Niente librerie di file o di sistema.
+    // No file or system libraries.
     luaopen_base(state_);
     luaopen_table(state_);
     luaopen_string(state_);
@@ -647,7 +647,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
         {"GET_NUM_STATUS_EFFECTS", GetNumEffects}, {"GET_GOLD", GetGold}, {"SUBTRACT_GOLD", SubtractGold},
         {"DELETE_GEM", DeleteGem}, {"HANDLE_SPELL_COST", HandleSpellCost}, {"NOTIFY_OF_FREE_SPELL", FreeSpell},
         {"GET_INPUT_DATA", LuaGetInputData}, {"SET_INPUT_DATA", LuaSetInputData},
-        // Solo interfaccia.
+        // Interface only.
         {"ACTIVATE_COMPANION", CompanionActivated}, {"ADD_TEXT_MESSAGE", Ignore}, {"ADD_TEXT_MESSAGE_TO_CHARACTER2", Ignore},
         {"ADD_ANIMEFFECT_TO_GRID", GridAnimation}, {"GET_GRID_X", GridPointX}, {"GET_GRID_Y", GridPointY},
         {"GET_ITEM", GetItem}, {"SET_ITEM", SetItem}};
@@ -658,7 +658,7 @@ ScriptHost::ScriptHost(cDice& sync_dice) : state_(lua_open()), sync_dice_(sync_d
 }
 
 ScriptHost::~ScriptHost() {
-    // Gli hook globali dello script di battaglia puntano qui: non devono restare alla battaglia successiva.
+    // The global hooks of the battle script point here: they must not survive into the next battle.
     if (battle_script_) SetBattleScript({});
     lua_close(state_);
 }
@@ -769,9 +769,9 @@ void ScriptHost::SetBattleScript(const BattleScript& script) {
         if (function.empty()) return;
         hooks.push_back({kind, [this, table = script.table, function, kind](int value, int, Combatant& owner,
                                                                          Combatant& other) {
-                             // StartTurn passa (personaggio, turno); gli altri solo il personaggio. [Verificato in
-                             // gioco] la lezione scritta per il turno 1 compare al primo turno dell'eroe, anche quando
-                             // inizia lui: il turno 0 vale 1 ([Ipotesi] il punto in cui l'originale lo fa).
+                             // StartTurn passes (character, turn); the others only the character. [Verified in
+                             // game] the lesson written for turn 1 appears at the hero's first turn, even when
+                             // the hero starts: turn 0 counts as 1 ([Hypothesis] the point where the original does it).
                              const int turn = kind == HookKind::StartTurn ? std::max(value, 1) : value;
                              CallBattleFunction(table, function, owner.index, turn, kind == HookKind::StartTurn,
                                                 false, &owner, &other);
@@ -796,7 +796,7 @@ void ScriptHost::SetBattleScript(const BattleScript& script) {
 
 std::vector<Hook> ScriptHost::Hooks(const std::string& code) {
     std::vector<Hook> hooks;
-    const int top = lua_gettop(state_);  // può essere chiamata durante l'esecuzione di uno script
+    const int top = lua_gettop(state_);  // may be called while a script is running
     const std::string table = code.size() == 4 && code[0] == 'J' ? "JXXX" : code;
     for (const HookKind kind : kKinds) {
         lua_pushstring(state_, table.c_str());
@@ -848,11 +848,11 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
                        kind == HookKind::Match5 || kind == HookKind::StartBattle || kind == HookKind::Victory ||
                        kind == HookKind::Defeat || kind == HookKind::CastSpell || kind == HookKind::EnemyCastSpell;
     if (!event) push(value);
-    if (event) {  // (personaggio) o (personaggio, turno)
+    if (event) {  // (character) or (character, turn)
         push(owner.index);
         if (kind == HookKind::StartTurn) push(value);
-        if (kind == HookKind::EnemyCastSpell) push(other.index);  // (personaggio, avversario)
-    } else if (kind == HookKind::ReceiveDamage) {  // (danno, attaccante, bersaglio)
+        if (kind == HookKind::EnemyCastSpell) push(other.index);  // (character, opponent)
+    } else if (kind == HookKind::ReceiveDamage) {  // (damage, attacker, target)
         push(other.index);
         push(owner.index);
     } else if (kind == HookKind::GiveDamage) {
@@ -867,9 +867,9 @@ int ScriptHost::Call(const std::string& code, HookKind kind, int value, int elem
 
     int result = value;
     if (lua_pcall(state_, arguments, 1, 0) != 0) {
-        errors_.emplace_back(lua_tostring(state_, -1));  // il valore resta invariato
+        errors_.emplace_back(lua_tostring(state_, -1));  // the value stays unchanged
     } else if (!event) {
-        // [Letta] per l'oro: troncato a intero; un risultato non numerico vale 0.
+        // [Read] for gold: truncated to an integer; a non-numeric result counts as 0.
         result = lua_isnumber(state_, -1) ? static_cast<int>(lua_tonumber(state_, -1)) : 0;
     }
     lua_settop(state_, top);

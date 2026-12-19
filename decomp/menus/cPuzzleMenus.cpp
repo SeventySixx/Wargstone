@@ -7,8 +7,8 @@
 namespace wargstone {
 
 void cPuzzleMenu::OnOpen() {
-    Show("icon_hint", false);  // [Ipotesi] la freccia del suggerimento, che il file mette in un punto fisso
-    // [Verificato] su PS2 i pulsanti riduci e chiudi non si vedono (scatto della forgia).
+    Show("icon_hint", false);  // [Hypothesis] the hint arrow, which the file puts in a fixed point
+    // [Verified] on PS2 the minimise and close buttons are not visible (forge shot).
     Show("butt_close", false);
     Show("butt_mini", false);
     Refresh();
@@ -66,7 +66,7 @@ void cPuzzleMenu::OnCommand(int id) {
     cMenuStack& stack = Stack();
     const std::string name = Name();
     stack.Open(std::make_unique<cYesNoMenu>("[ABANDON]", "[ABANDONCONFIRM]", [this, &stack, name](bool yes) {
-        // La schermata può essere già stata chiusa nel frattempo.
+        // The screen may already have been closed in the meantime.
         if (yes && stack.Find(name) == this) Finish(false);
     }));
 }
@@ -91,10 +91,10 @@ cSpellGameMenu::cSpellGameMenu(std::string spell, SpellStudy& study, std::functi
       spell_(std::move(spell)), hero_(hero) {}
 
 void cSpellGameMenu::Refresh() {
-    // [Ipotesi] il nome dell'eroe sopra il ritratto, come nella forgia.
+    // [Hypothesis] the hero's name above the portrait, as in the forge.
     if (hero_ >= 0) SetText("str_name0", Utf8(Game().heroes.at(static_cast<std::size_t>(hero_)).name));
     SetText("str_name1", Game().Text("[SPELL_" + spell_ + "_NAME]"));
-    // [Verificato in gioco] descrizione e dettaglio.
+    // [Verified in game] description and detail.
     SetText("str_desc1", Game().Text("[SPELL_" + spell_ + "_DESC]") + "\n" + Game().Text("[SPELL_" + spell_ + "_DETL]"));
 }
 
@@ -107,11 +107,11 @@ cItemGameMenu::cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::
       item_name_(std::move(item_name)), forge_(forge), description_(std::move(description)), hero_(hero) {}
 
 void cItemGameMenu::Refresh() {
-    // [Verificato in gioco] nome dell'eroe a sinistra; nome e poteri dell'oggetto a destra.
+    // [Verified in game] hero name on the left; item name and powers on the right.
     if (hero_ >= 0) SetText("str_name0", Utf8(Game().heroes.at(static_cast<std::size_t>(hero_)).name));
     SetText("str_name1", Utf8(item_name_));
     SetText("str_desc1", description_);
-    // [Ipotesi] un'incudine per punto da fare, accesa quando è fatto.
+    // [Hypothesis] one anvil per point to make, lit when it is done.
     for (int i = 0; i < 21; ++i) {
         const std::string name = "icon_point" + std::to_string(i);
         Show(name, i < forge_.target());

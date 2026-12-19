@@ -1,6 +1,6 @@
-"""Converte le immagini del gioco (nomi .png/.jpg, formato proprio) in PNG veri. Formato: docs/FORMATS.md.
+"""Converts the game images (.png/.jpg names, own format) into real PNGs. Format: docs/FORMATS.md.
 
-Uso: ps2_texture.py CARTELLA_ORIGINE CARTELLA_DESTINAZIONE
+Usage: ps2_texture.py SOURCE_FOLDER DESTINATION_FOLDER
 """
 import struct
 import sys
@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def unswizzle(data, width, height):
-    """Riporta in ordine di riga i pixel a 8 bit disposti come nella memoria del GS."""
+    """Puts back in row order the 8-bit pixels laid out as in GS memory."""
     out = bytearray(width * height)
     for y in range(height):
         block_row = (y & ~0xF) * width
@@ -22,7 +22,7 @@ def unswizzle(data, width, height):
 
 
 def read_texture(data):
-    """Restituisce (larghezza, altezza, larghezza logica, altezza logica, pixel RGBA) oppure None."""
+    """Returns (width, height, logical width, logical height, RGBA pixels) or None."""
     if len(data) < 10 + 1024:
         return None
     width, height, logical_width, logical_height = struct.unpack("<4H", data[:8])
@@ -31,7 +31,7 @@ def read_texture(data):
     clut = data[10 + width * height:]
     palette = []
     for index in range(256):
-        # Tavolozza PS2 (CSM1): i bit 3 e 4 dell'indice sono scambiati; l'alfa pieno vale 0x80.
+        # PS2 palette (CSM1): bits 3 and 4 of the index are swapped; full alpha is 0x80.
         swapped = (index & ~0x18) | ((index & 0x08) << 1) | ((index & 0x10) >> 1)
         r, g, b, a = clut[swapped * 4:swapped * 4 + 4]
         palette.append(bytes((r, g, b, min(a * 2, 255))))

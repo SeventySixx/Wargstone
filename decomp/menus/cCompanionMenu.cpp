@@ -6,7 +6,7 @@ namespace {
 
 std::string Key(const std::string& code, const char* field) { return "[COMP_" + code + "_" + field + "]"; }
 
-// [Letta] i luoghi `C...` sono città, i `W...` punti della mappa.
+// [Read] the places `C...` are cities, the `W...` map points.
 std::string PlaceName(const std::string& code) {
     return (!code.empty() && code[0] == 'W' ? "[WAYPOINT_" : "[CITY_") + code + "_NAME]";
 }
@@ -31,7 +31,7 @@ void cCompanionMenu::Refresh() {
     Show("gp_action", false);
     SetText("str_title", Game().Text(joined_ ? "[NEWCOMPANION]" : "[COMPANION]"));
     if (joined_) {
-        // [Ipotesi] NEW1 se è entrato nel gruppo, NEW0 se il gruppo era al completo.
+        // [Hypothesis] NEW1 if they joined the group, NEW0 if the group was full.
         SetText("str_status", Game().Text(CompanionSelected(hero, code) ? "[COMPANIONSTATUS_NEW1]"
                                                                         : "[COMPANIONSTATUS_NEW0]"));
         return;
@@ -90,7 +90,7 @@ void cDepartureMenu::OnOpen() {
     for (const SaveEntry& entry : hero.companions) {
         if (entry.code == companion_->code) count = static_cast<int>(entry.value & 0xffff);
     }
-    // [Letta]: all'ultimo utilizzo il saluto è un addio.
+    // [Read]: at the last use the greeting is a farewell.
     const bool last = companion_->uses > 0 && count >= companion_->uses - 1;
     SetText("str_heading", Game().Text(Key(companion_->code, "NAME")));
     SetText("str_message", Game().Text(Key(companion_->code, last ? "GBYE" : "DEPT")));

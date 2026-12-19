@@ -25,7 +25,7 @@ float Real(const XmlElement& element, const char* key) {
 
 int Integer(const XmlElement& element, const char* key) { return std::atoi(element.Attribute(key).c_str()); }
 
-// [Letta] 0x001b03a0: alfa e colori sono scritti in 0..1 e tenuti in 0..255; `rotation` resta reale.
+// [Read] 0x001b03a0: alpha and colours are written in 0..1 and kept in 0..255; `rotation` stays real.
 EffectKey ReadKey(const XmlElement& element, int parameter) {
     EffectKey key;
     if (parameter == kRotation) {
@@ -202,7 +202,7 @@ void cSpecialEffectManager::Update(int now, int origin_x, int origin_y, cEffectR
         }
         for (const Child& child : instance.children) {
             if (child.state != 1) continue;
-            // Il figlio di tipo effetto è disegnato da solo: i suoi figli non partono.
+            // The child of effect type is drawn by itself: its children do not start.
             if (child.effect) {
                 const bool fixed = child.definition->global;
                 Emit(*child.effect, seconds - child.definition->time, fixed ? child.x : moved_x,

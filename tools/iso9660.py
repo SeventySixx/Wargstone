@@ -1,4 +1,4 @@
-"""Lettore ISO 9660 minimale: elenco ed estrazione di file da un'immagine a 2048 byte/settore."""
+"""Minimal ISO 9660 reader: listing and extraction of files from a 2048 bytes/sector image."""
 import argparse
 import struct
 from dataclasses import dataclass
@@ -16,12 +16,12 @@ class Entry:
 
 
 def parse_records(data):
-    """Restituisce (nome, lba, dimensione, is_dir) per ogni record di una directory."""
+    """Returns (name, lba, size, is_dir) for every record of a directory."""
     offset = 0
     while offset < len(data):
         length = data[offset]
         if length == 0:
-            # I record non attraversano il confine di settore: si salta al successivo.
+            # Records do not cross the sector boundary: skip to the next one.
             offset = (offset // SECTOR + 1) * SECTOR
             continue
         record = data[offset:offset + length]
@@ -75,7 +75,7 @@ def main():
             entry = by_path[path]
             target = Path(args.out, path)
             target.parent.mkdir(parents=True, exist_ok=True)
-            # "xb": non sovrascrive file già estratti.
+            # "xb": does not overwrite already extracted files.
             with open(target, "xb") as output:
                 output.write(read_extent(stream, entry.lba, entry.size))
             print(f"{path} -> {target} (LBA {entry.lba}, {entry.size} byte)")

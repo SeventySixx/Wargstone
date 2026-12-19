@@ -13,7 +13,7 @@ std::string Lower(std::string text) {
     return text;
 }
 
-// Nome del file senza cartelle né estensione (0x001f8538).
+// File name without folders or extension (0x001f8538).
 std::string BaseName(const std::string& path) {
     const std::size_t slash = path.find_last_of("\\/");
     const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);

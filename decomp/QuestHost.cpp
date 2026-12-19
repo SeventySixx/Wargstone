@@ -47,7 +47,7 @@ int Conversation(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001c7098 / 0x001c7c30: (missione, indice della battaglia, livello dell'eroe).
+// [Read] 0x001c7098 / 0x001c7c30: (quest, battle index, hero level).
 int Battle(lua_State* L, bool capture) {
     QuestRequest request;
     request.kind = QuestRequestKind::Battle;
@@ -61,7 +61,7 @@ int BattleCapture(lua_State* L) { return Battle(L, true); }
 int BattleNoCapture(lua_State* L) { return Battle(L, false); }
 
 int Message(lua_State* L) {
-    // [Letta] 0x001caf00: senza tutti e tre i testi il gioco segnala l'errore e non mostra nulla.
+    // [Read] 0x001caf00: without all three texts the game reports the error and shows nothing.
     if (!lua_isstring(L, 1) || !lua_isstring(L, 2) || !lua_isstring(L, 3)) return 0;
     QuestRequest request;
     request.kind = QuestRequestKind::Message;
@@ -72,7 +72,7 @@ int Message(lua_State* L) {
     return 0;
 }
 
-// QUEST_REWARD_MENU(titolo, testo) e QUEST_REWARD_MENU_CALLBACK(titolo, testo, missione, funzione).
+// QUEST_REWARD_MENU(title, text) and QUEST_REWARD_MENU_CALLBACK(title, text, quest, function).
 int RewardMenu(lua_State* L) {
     QuestRequest request;
     request.kind = QuestRequestKind::RewardMenu;
@@ -83,7 +83,7 @@ int RewardMenu(lua_State* L) {
     return 0;
 }
 
-// QUEST_MESSAGE_CALLBACK(titolo, testo, luogo, missione, funzione).
+// QUEST_MESSAGE_CALLBACK(title, text, place, quest, function).
 int MessageCallback(lua_State* L) {
     QuestRequest request;
     request.kind = QuestRequestKind::Message;
@@ -103,8 +103,8 @@ int CompanionMessage(lua_State* L) {
     return 0;
 }
 
-// [Letta] 0x001c7320: come QUEST_BATTLE (missione, indice, livello), poi le funzioni dello script da richiamare
-// durante lo scontro (lezioni della missione iniziale).
+// [Read] 0x001c7320: like QUEST_BATTLE (quest, index, level), then the script functions to call during the fight
+// (lessons of the first quest).
 int BattleCustom(lua_State* L) {
     Battle(L, false);
     Host(L).requests().back().script = {Str(L, 4), Str(L, 5), Str(L, 6), Str(L, 7),
@@ -117,7 +117,7 @@ int TutorialActive(lua_State* L) {
     return 1;
 }
 
-// Il suggerimento si apre dopo le schermate già chieste.
+// The hint opens after the screens already requested.
 int TutorialOpen(lua_State* L) {
     QuestRequest request;
     request.kind = QuestRequestKind::Tutorial;
@@ -149,7 +149,7 @@ int RewardGold(lua_State* L) {
     Host(L).RewardGold(Num(L, 1));
     return 0;
 }
-// [Letta] 0x00140930 e 0x001c6930: l'oggetto entra nell'inventario con la regola di 0x0018b518.
+// [Read] 0x00140930 and 0x001c6930: the item goes into the inventory with the rule of 0x0018b518.
 int GiveItem(lua_State* L) {
     AcquireItem(Host(L).hero(), Str(L, 1), Host(L).context().items);
     return 0;
@@ -179,7 +179,7 @@ int GiveAward(lua_State* L) {
     Host(L).AddAward(Str(L, 1));
     return 0;
 }
-// [Letta] 0x001c6f78: scrive direttamente nell'abilità (+0x34).
+// [Read] 0x001c6f78: writes straight into the skill (+0x34).
 int AddSkill(lua_State* L) {
     const int skill = Num(L, 1);
     if (skill >= 0 && skill < 7) Host(L).hero().skills[skill] += Num(L, 2);
@@ -193,8 +193,8 @@ int Abandon(lua_State* L) {
     Host(L).Abandon(Str(L, 1));
     return 0;
 }
-// [Letta] 0x001c8bc0: registra missione, luogo e numero nell'eroe; OnCompleteAction arriva dopo (ResumePart).
-// Senza il terzo argomento (Q3I3, Q3W2) il gioco segnala l'errore e non fa nulla.
+// [Read] 0x001c8bc0: records quest, place and number in the hero; OnCompleteAction arrives later (ResumePart). Without
+// the third argument (Q3I3, Q3W2) the game reports the error and does nothing.
 int CompletePart(lua_State* L) {
     if (!lua_isnumber(L, 3)) return 0;
     SaveBytes<9>& part = Host(L).hero().last_part;
@@ -251,7 +251,7 @@ int SaveInt(lua_State* L) {
 }
 int RandomSync(lua_State* L) { return Push(L, Host(L).dice().Roll(Num(L, 1), Num(L, 2))); }
 int Percentile(lua_State* L) { return Push(L, Host(L).dice().Roll(1, 100)); }
-// Incontri: 0x001c5698 (battaglia di tipo 2), 0x001c5a80 e 0x001c64f8.
+// Encounters: 0x001c5698 (battle of type 2), 0x001c5a80 and 0x001c64f8.
 int RoadBattle(lua_State* L) {
     Host(L).EncounterBattle(Str(L, 2), Num(L, 3) != 0);
     return 0;
@@ -269,10 +269,10 @@ int RoadRemove(lua_State* L) {
     return 0;
 }
 int HeroLevel(lua_State* L) { return Push(L, Host(L).hero().level); }
-// La mappa (aggiornamento, arresto del viaggio) e le lezioni a schermo non ci sono ancora.
+// The map (update, stopping the journey) and the on-screen lessons are not there yet.
 int Nothing(lua_State*) { return 0; }
 int Zero(lua_State* L) { return Push(L, 0); }
-// Per gli oggetti sulle ricompense: dopo una battaglia il gioco lascia la partita segnata come finita.
+// For the items on the rewards: after a battle the game leaves the game marked as finished.
 int GameOver(lua_State* L) {
     lua_pushboolean(L, 1);
     return 1;
@@ -368,7 +368,8 @@ QuestHost::QuestHost(SaveHero& hero, const QuestContext& context)
         {"QUEST_SAVE_INT", SaveInt},
     };
     for (const auto& [name, function] : functions) lua_register(state_, name, function);
-    // Il gioco ha la libreria "os" (con "io", liolib.c); agli script serve solo os.time (QS02), e non diamo altro.
+    // The game has the "os" library (with "io", liolib.c); the scripts only need os.time (QS02), and we give nothing
+    // else.
     lua_newtable(state_);
     lua_pushstring(state_, "time");
     lua_pushcfunction(state_, Zero);
@@ -397,11 +398,11 @@ bool QuestHost::RunFile(const std::string& path, const std::string& name) {
 bool QuestHost::Load(const std::string& code, const std::string& source_path) {
     code_ = code;
     if (!RunFile(source_path, code)) return false;
-    Call("OnInit", {}, std::nullopt, 0);  // uno script può non averla
+    Call("OnInit", {}, std::nullopt, 0);  // a script may not have it
     return error_.empty();
 }
 
-// Chiama oggetto.funzione() senza toccare la pila di chi è già dentro una chiamata.
+// Calls object.function() without touching the stack of whoever is already inside a call.
 void QuestHost::CallObject(const std::string& object, const char* function) {
     const int top = lua_gettop(state_);
     lua_getglobal(state_, object.c_str());
@@ -415,7 +416,7 @@ void QuestHost::CallObject(const std::string& object, const char* function) {
     lua_settop(state_, top);
 }
 
-// Chiama code.function(stringhe..., numero); lascia `results` valori in pila, anche se la chiamata fallisce.
+// Calls code.function(strings..., number); leaves `results` values on the stack, even if the call fails.
 bool QuestHost::Call(const char* function, const std::vector<std::string>& strings, std::optional<int> number,
                      int results) {
     lua_settop(state_, 0);
@@ -457,7 +458,7 @@ void QuestHost::Restore(int value) {
 std::vector<int> QuestHost::State() {
     stored_.clear();
     Call("OnSave", {}, std::nullopt, 0);
-    consumed_ = stored_.size();  // tanto occupa nel flusso, e tanto leggerà al prossimo Restore
+    consumed_ = stored_.size();  // that is how much it takes in the stream, and how much it will read at the next Restore
     return stored_;
 }
 
@@ -493,8 +494,8 @@ void QuestHost::Callback(const std::string& function) { Call(function.c_str(), {
 
 void QuestHost::EnterLocation(const std::string& location) { Call("OnEnterLocation", {location}, std::nullopt, 0); }
 
-// [Letta] cMapMenu 0x00133d48 e 0x0018dd80: quando non ci sono finestre aperte, la parte registrata viene letta,
-// azzerata e passata a OnCompleteAction.
+// [Read] cMapMenu 0x00133d48 and 0x0018dd80: when there are no open windows, the recorded part is read, reset and
+// passed to OnCompleteAction.
 bool QuestHost::ResumePart() {
     SaveBytes<9>& part = hero_.last_part;
     const char* text = reinterpret_cast<const char*>(part.data());
@@ -507,7 +508,7 @@ bool QuestHost::ResumePart() {
 }
 
 void QuestHost::Complete(const std::string& code) {
-    // [Letta] 0x00193908: prima OnEnd, poi la missione passa fra le concluse.
+    // [Read] 0x00193908: first OnEnd, then the quest moves among the completed ones.
     if (code == code_) {
         CallObject(code_, "OnEnd");
         completed_ = true;
@@ -516,7 +517,7 @@ void QuestHost::Complete(const std::string& code) {
 }
 
 void QuestHost::Abandon(const std::string& code) {
-    // [Letta] 0x00193780: OnAbandon, poi conta come tentativo non riuscito.
+    // [Read] 0x00193780: OnAbandon, then it counts as a failed attempt.
     if (code == code_) {
         CallObject(code_, "OnAbandon");
         abandoned_ = true;
@@ -524,7 +525,7 @@ void QuestHost::Abandon(const std::string& code) {
     FinishQuest(hero_, code, false);
 }
 
-// [Letta] 0x0015f3a8 e 0x0018ca20: il premio si aggiunge una volta ed esegue il suo OnAddAward.
+// [Read] 0x0015f3a8 and 0x0018ca20: the award is added once and runs its OnAddAward.
 void QuestHost::AddAward(const std::string& code) {
     if (HasAward(hero_, code)) return;
     hero_.awards.push_back(code);
@@ -563,8 +564,8 @@ int QuestHost::CallEncounter(const std::string& code, const char* function, std:
     return encounter_choice_ ? encounter_choice_ : result;
 }
 
-// [Letta] 0x00193a98 e 0x00186348: il valore passa per gli oggetti indossati (0x0f o 0x10). Compagni ed effetti di
-// stato agiscono solo in battaglia.
+// [Read] 0x00193a98 and 0x00186348: the value goes through the worn items (0x0f or 0x10). Companions and status effects
+// act only in battle.
 int QuestHost::ModifyReward(const char* function, int value) {
     if (context_.script_dir.empty()) return value;
     for (const SaveEntry& item : hero_.inventory) {
@@ -589,8 +590,7 @@ int QuestHost::ModifyReward(const char* function, int value) {
     return value;
 }
 
-// [Letta] 0x001403f0: la schermata mostra il valore dello script, l'eroe riceve quello modificato e sale subito di
-// livello.
+// [Read] 0x001403f0: the screen shows the script's value, the hero receives the modified one and levels up at once.
 void QuestHost::Listed(QuestReward::Kind kind) {
     for (const QuestReward& reward : rewards_) {
         if (reward.kind == kind) return;
@@ -605,7 +605,7 @@ void QuestHost::RewardXp(int value) {
     if (context_.profession) levels_gained_ += hero_.LevelUp(*context_.profession);
 }
 
-// [Letta] 0x0013fec8
+// [Read] 0x0013fec8
 void QuestHost::RewardGold(int value) {
     reward_gold_ += value;
     Listed(QuestReward::Kind::Gold);

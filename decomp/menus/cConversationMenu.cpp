@@ -11,7 +11,7 @@ namespace wargstone {
 
 namespace {
 
-// [Letto] 0x0010b0c8: il testo sta in un riquadro largo 450 punti.
+// [Read] 0x0010b0c8: the text is in a box 450 points wide.
 constexpr int kTextWidth = 450;
 
 constexpr double kOpen = kConversationOpenMs / 1000.0, kEnter = kConversationPortraitMs / 1000.0;
@@ -25,7 +25,7 @@ std::size_t Letters(const std::string& text) {
 }  // namespace
 
 void cConversationMenu::OnOpen() {
-    Stack().Sound("snd_questconv");  // [Letto] cConversationMenu::vf19
+    Stack().Sound("snd_questconv");  // [Read] cConversationMenu::vf19
     conversation_.Start(male_, young_);
     if (!Step()) Finish();
 }
@@ -113,7 +113,7 @@ void cConversationMenu::Update(double seconds) {
     }
     if (More()) blink_ += seconds;
     if (Typed()) return;
-    if (Game().instant_text) {  // porting
+    if (Game().instant_text) {  // port
         typed_ = PageLetters();
         return;
     }
@@ -128,8 +128,8 @@ float cConversationMenu::Entrance() const { return static_cast<float>(std::min(e
 bool cConversationMenu::Ready() const { return opened_ >= kOpen && entered_ >= kEnter; }
 
 void cConversationMenu::Advance() {
-    if (!Ready()) return;  // [Letto] 0x0010a060: durante le due animazioni il tasto non fa nulla
-    Stack().Sound("snd_questconvclick");  // [Letto] cConversationMenu::vf04
+    if (!Ready()) return;  // [Read] 0x0010a060: during the two animations the button does nothing
+    Stack().Sound("snd_questconvclick");  // [Read] cConversationMenu::vf04
     if (!Typed()) {
         typed_ = PageLetters();
     } else if (More()) {
@@ -143,7 +143,7 @@ void cConversationMenu::Advance() {
 
 void cConversationMenu::OnCommand(int id) {
     if (id != 10) return;
-    // [Ipotesi] saltando, le chiamate agli script rimaste vengono comunque eseguite.
+    // [Hypothesis] when skipping, the remaining script calls are run anyway.
     while (Step()) {}
     Finish();
 }
@@ -162,7 +162,7 @@ void cSmallMessageMenu::OnCommand(int id) {
 
 void cHeadToHeadMenu::OnOpen() {
     const int heroes = static_cast<int>(Game().heroes.size());
-    if (!chosen_) hero_[1] = heroes > 1 ? 1 : heroes - 1;  // porting: con un eroe solo lo usano entrambi
+    if (!chosen_) hero_[1] = heroes > 1 ? 1 : heroes - 1;  // port: with a single hero both use it
     SetText("str_help", Game().Text("[MP_HELP_H2H]"));
     FillLimits();
     SetItems("drop_handicap", {"[OFF]", "[ON]"}, handicap_ ? 1 : 0);
@@ -170,8 +170,8 @@ void cHeadToHeadMenu::OnOpen() {
 }
 
 namespace {
-// Porting, su richiesta dell'utente: ai limiti del gioco (16, 12, 8, 4 secondi) si aggiungono 30, 25 e 20. Questo è
-// il valore di `duel_time_limit` per ogni riga della tendina.
+// Port, at the user's request: to the game's limits (16, 12, 8, 4 seconds) 30, 25 and 20 are added. This is the
+// `duel_time_limit` value for each row of the drop-down.
 constexpr int kDuelLimits[8] = {0, 7, 6, 5, 1, 2, 3, 4};
 }  // namespace
 
@@ -181,7 +181,7 @@ void cHeadToHeadMenu::FillLimits() {
     for (int row = 0; row < 8; ++row) {
         const int limit = kDuelLimits[row];
         std::string text = Game().Text("[TIMELIMIT" + std::to_string(limit < 5 ? limit : 1) + "]");
-        // Le righe nuove hanno la scritta di quella da 16 secondi con l'altro numero.
+        // The new rows have the writing of the 16-second one with the other number.
         if (const std::size_t at = text.find("16"); limit >= 5 && at != std::string::npos) {
             text.replace(at, 2, std::to_string(20 + 5 * (limit - 5)));
         }
@@ -195,7 +195,7 @@ void cHeadToHeadMenu::Refresh() {
     for (int player = 0; player < 2; ++player) {
         const std::string n = std::to_string(player + 1);
         const bool chosen = hero_[player] >= 0 && hero_[player] < static_cast<int>(Game().heroes.size());
-        // [Verificato in gioco] «Inizia battaglia» resta.
+        // [Verified in game] "Start battle" stays.
         Show("str_startbutt" + n, chosen);
         for (const char* widget : {"icon_prevhero", "icon_nexthero", "icon_inv", "str_inv"}) {
             Show(widget + n, chosen && !ready_[player]);
@@ -234,7 +234,7 @@ bool cHeadToHeadMenu::OpenLevelUp(int player) {
 void cHeadToHeadMenu::NextHero(int player, int direction) {
     const int heroes = static_cast<int>(Game().heroes.size());
     if (player < 0 || player > 1 || hero_[player] < 0) return;
-    // Aggiunta del porting, su richiesta dell'utente: nell'originale i due eroi devono essere diversi.
+    // Port addition, at the user's request: in the original the two heroes must be different.
     hero_[player] = (hero_[player] + direction + heroes) % heroes;
     Refresh();
 }
@@ -248,7 +248,7 @@ void cHeadToHeadMenu::OnSelect(int, int index) {
 
 void cHeadToHeadMenu::OnCommand(int id) {
     if (id == 999) {
-        // [Verificato in gioco] nel menu principale resta scelto «Multiplayer».
+        // [Verified in game] in the main menu "Multiplayer" stays chosen.
         cMenuStack& stack = Stack();
         Close();
         stack.Open(std::make_unique<cMainMenu>());

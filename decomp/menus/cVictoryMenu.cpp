@@ -47,7 +47,7 @@ void cVictoryMenu::OnOpen() {
     if (s.score) SetText("str_score", Format(s.new_record ? "[NEWHIGHSCORE_N]" : "[SCORE_N]", *s.score));
     Show("butt_continue", false);
     Show("butt_hiscore", false);
-    Show("gp_hiscore", s.ranked);  // [Letto] 0x0015b6d8
+    Show("gp_hiscore", s.ranked);  // [Read] 0x0015b6d8
 }
 
 void cVictoryMenu::OnCommand(int id) {
@@ -57,7 +57,7 @@ void cVictoryMenu::OnCommand(int id) {
     if (id == 0) {
         Close();
         if (!level_up) return;
-        // [Letto] 0x0015b670: il livello che porta il settimo incantesimo di classe lo dice subito.
+        // [Read] 0x0015b670: the level that brings the seventh class spell says it at once.
         const SaveHero& grown = stack.Game().heroes.at(static_cast<std::size_t>(hero));
         const auto profession = stack.Game().professions.find(grown.profession);
         bool seventh = false;
@@ -75,10 +75,10 @@ void cVictoryMenu::OnCommand(int id) {
 void cHiScoreMenu::OnOpen() {
     SetText("str_title0", Game().Text("[HISCORES0]"));
     SetText("str_title1", Game().Text("[HISCORES1]"));
-    // `str_rec<tabella><riga><colonna>`: posto, punti, eroe, professione, livello, avversario, data.
+    // `str_rec<table><row><column>`: place, points, hero, profession, level, opponent, date.
     for (int table = 0; table < 2; ++table) {
-        // [Letta] 0x0015b3e8 scrive in 0x002fd2d0 (la prima tabella), che la schermata mostra nelle caselle
-        // `str_rec1..`, le sole presenti nel file PS2.
+        // [Read] 0x0015b3e8 writes into 0x002fd2d0 (the first table), which the screen shows in the `str_rec1..` boxes,
+        // the only ones in the PS2 file.
         const cHiScoreTable* records = Game().records[1 - table];
         for (int row = 0; row < static_cast<int>(cHiScoreTable::kEntries); ++row) {
             const std::string base = "str_rec" + std::to_string(table) + std::to_string(row);
@@ -109,7 +109,7 @@ void cHiScoreMenu::OnCommand(int id) {
     if (id != 0) return;
     cMenuStack& stack = Stack();
     Close();
-    if (stack.size() == 0) {  // aperta dal menu principale
+    if (stack.size() == 0) {  // opened from the main menu
         stack.Open(std::make_unique<cMainMenu>());
         if (stack.Top()) stack.Top()->SetFocus("butt_bhiscore");
     }

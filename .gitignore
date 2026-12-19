@@ -1,8 +1,8 @@
-# Materiale originale e analisi locali
+# Original material and local analysis
 /original/
 /analysis/
 
-# Immagini disco e dump
+# Disc images and dumps
 *.iso
 *.elf
 *.bin
@@ -23,5 +23,5 @@ __pycache__/
 
 # Claude
 .claude/settings.local.json
-# Immagini compresse
+# Compressed images
 *.chd

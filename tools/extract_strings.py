@@ -1,4 +1,4 @@
-"""Stampa le stringhe ASCII di un file con il relativo offset (sola lettura)."""
+"""Prints the ASCII strings of a file with their offset (read only)."""
 import re
 import sys
 

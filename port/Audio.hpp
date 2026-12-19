@@ -1,5 +1,5 @@
-// Suoni e musica: registro e scelta della musica di `cMusicManager`, ADPCM della PS2 decodificato qui
-// (docs/analysis/audio.md), riproduzione con SDL. Senza dispositivo audio non fa nulla.
+// Sounds and music: registry and music choice of `cMusicManager`, PS2 ADPCM decoded here (docs/analysis/audio.md),
+// playback with SDL. Without an audio device it does nothing.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -24,19 +24,19 @@ public:
     Audio& operator=(const Audio&) = delete;
     ~Audio();
 
-    // `data` è la cartella con `pak/`. Falso se non si apre l'audio o manca il registro.
+    // `data` is the folder with `pak/`. False if audio does not open or the registry is missing.
     bool Open(const std::filesystem::path& data);
-    // Effetto o voce; lo stesso suono non riparte entro 5 ms ([Letto] 0x001f0710).
+    // Effect or voice; the same sound does not restart within 5 ms ([Read] 0x001f0710).
     void Play(const std::string& tag);
-    // Una voce da un file relativo a `pak/`, con il formato degli effetti.
+    // A voice from a file relative to `pak/`, with the format of the effects.
     void PlayFile(const std::string& path);
-    // Da chiamare a ogni fotogramma: avvia la musica che la situazione richiede e gestisce dissolvenza e fine brano.
+    // To be called every frame: starts the music the situation requires and handles fade and end of track.
     void Update(const MusicSituation& situation, double seconds);
-    // [Letta] 0x0013a8a0: i ritratti dei due interlocutori scelgono il tema del dialogo che si apre.
+    // [Read] 0x0013a8a0: the portraits of the two speakers choose the theme of the dialogue that opens.
     void SetConversation(const std::vector<std::string>& portraits);
-    // Musica chiesta da una schermata (vittoria, sconfitta).
+    // Music requested by a screen (victory, defeat).
     void RequestMusic(MusicState state);
-    // Livelli 0..5 delle impostazioni.
+    // Levels 0..5 of the settings.
     void SetVolumes(int music, int effects);
 
 private:
@@ -46,12 +46,12 @@ private:
         Uint64 last = 0;
     };
 
-    // Il file di un tag, relativo a `pak/`; vuoto se non c'è.
+    // The file of a tag, relative to `pak/`; empty if there is none.
     std::string FileOf(const std::string& tag) const;
-    // Legge e decodifica; non tocca l'oggetto, così può girare in un altro thread.
+    // Reads and decodes; does not touch the object, so it can run in another thread.
     static Sound Read(const std::filesystem::path& pak, const std::string& path);
     Sound* Load(const std::string& tag);
-    // Il brano pronto, o nullptr mentre lo si decodifica in disparte (un brano intero ferma il gioco).
+    // The track when ready, or nullptr while it is being decoded on the side (a whole track would stall the game).
     const Sound* Track(const std::string& tag);
     void Start(const std::string& tag);
 
@@ -60,13 +60,13 @@ private:
     cMusicManager manager_;
     cDice dice_{1};
     SDL_AudioDeviceID device_ = 0;
-    std::array<SDL_AudioStream*, 24> voices_{};  // [Letto] 24 voci per gli effetti
+    std::array<SDL_AudioStream*, 24> voices_{};  // [Read] 24 voices for the effects
     SDL_AudioStream* music_ = nullptr;
     std::map<std::string, Sound> sounds_;
-    std::string next_;   // brano che aspetta la fine della dissolvenza
+    std::string next_;   // track waiting for the end of the fade
     std::future<Sound> decoding_;
     std::string decoding_tag_;
-    std::string theme_;  // il file del tema di conversazione
+    std::string theme_;  // the file of the conversation theme
     bool playing_ = false;
     float fade_ = 0, music_gain_ = 0.8f, effects_gain_ = 0.8f;
 };

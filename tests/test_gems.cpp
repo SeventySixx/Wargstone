@@ -1,4 +1,4 @@
-// Movimenti delle gemme (cGemMovementManager), a 50 fotogrammi al secondo.
+// Gem movements (cGemMovementManager), at 50 frames per second.
 #include <cstdio>
 #include <cstdlib>
 
@@ -15,7 +15,7 @@ int main() {
     constexpr float kFrame = 0.02f;
     cGemMovementManager manager;
 
-    // Caduta di due celle con accelerazione 900: il primo fotogramma sta fermo, poi scende senza superare l'arrivo.
+    // Fall of two cells with acceleration 900: the first frame stays still, then descends without passing the arrival.
     manager.AddGravity(3, 2, 4, 0.0f);
     CHECK(manager.Offset(3, 4).y == -100);
     CHECK(manager.Update(kFrame).empty() && manager.Offset(3, 4).y == -100);
@@ -29,7 +29,7 @@ int main() {
     }
     CHECK(landed == 1 && frames == 25);
 
-    // Scambio: un solo evento, all'arrivo, da chi ha `commit`.
+    // Swap: a single event, on arrival, from whoever has `commit`.
     manager.AddSwap(1, 5, 2, 5, true);
     manager.AddSwap(2, 5, 1, 5, false);
     frames = 0;
@@ -43,7 +43,7 @@ int main() {
     }
     CHECK(swaps == 1 && (frames == 10 || frames == 11));
 
-    // Mossa non valida: arriva nella cella vicina, prosegue di poco, torna; mezzo secondo, nessun evento.
+    // Invalid move: reaches the neighbouring cell, goes on a little, returns; half a second, no events.
     manager.AddIllegal(1, 5, 2, 5);
     frames = 0;
     bool there = false;
@@ -54,7 +54,7 @@ int main() {
     }
     CHECK(there && (frames == 25 || frames == 26));
 
-    // Prosciugamana: esce dal basso e libera la cella.
+    // Mana drain: leaves from the bottom and frees the cell.
     manager.AddManaDrain(0, 1, 0.5f, 3, -2);
     frames = 0;
     int drained = 0;

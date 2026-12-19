@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Attende che il banner dei compagni (menu 0x002f8c68, conteggio a +0x64) si attivi e cattura una sequenza di fotogrammi.
-Uso: py -3.11 tools/watch_companions.py [secondi_massimi]  (dalla cartella tools; prima si preme a mano/da script ciò che avvia la battaglia)"""
+"""Waits for the companions' banner (menu 0x002f8c68, count at +0x64) to activate and captures a sequence of frames.
+Usage: py -3.11 tools/watch_companions.py [max_seconds]  (from the tools folder; first press by hand/script what
+starts the battle)"""
 import sys
 import time
 

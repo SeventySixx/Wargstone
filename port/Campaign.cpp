@@ -1,5 +1,4 @@
-// La mappa è disegnata da MapView; menu del luogo e finestra di dialogo sono semplificati ([Ipotesi] o
-// [Pianificato] dove detto).
+// The map is drawn by MapView; place menu and dialogue window are simplified ([Hypothesis] or [Planned] where stated).
 #include "Campaign.hpp"
 #include "WideLayout.hpp"
 #include "Language.hpp"
@@ -22,7 +21,7 @@ namespace wargstone::port {
 namespace {
 
 constexpr float kScreenWidth = 1024, kScreenHeight = 768;
-constexpr double kWalkSpeed = 120;  // punti al secondo ([Letta] 0x0016c4c8)
+constexpr double kWalkSpeed = 120;  // points per second ([Read] 0x0016c4c8)
 
 std::string Slashes(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
@@ -53,8 +52,8 @@ void Campaign::Start(int hero) {
     quest_focus_ = -1;
     if (hero < 0 || hero >= static_cast<int>(program_.game.heroes.size())) return;
     hero_ = hero;
-    if (!program_.map.places.count(Hero().location)) Hero().location = "CBAR";  // [Ipotesi] eroe senza posizione
-    // Gli eroi creati prima che il porting registrasse la città di partenza la ricevono qui (0x001888c0 → 0x0018c1c0).
+    if (!program_.map.places.count(Hero().location)) Hero().location = "CBAR";  // [Hypothesis] hero without position
+    // The heroes created before the port recorded the starting city receive it here (0x001888c0 → 0x0018c1c0).
     const auto profession = program_.game.professions.find(Hero().profession);
     if (profession != program_.game.professions.end()) {
         const std::string& city = profession->second.start_city;
@@ -81,7 +80,7 @@ void Campaign::Start(int hero) {
     walk_ = 1;
     meeting_ = false;
     stack_.Open(std::make_unique<cMapMenu>(hero));
-    // [Ipotesi] l'introduzione va all'eroe che non ha ancora fatto nulla.
+    // [Hypothesis] the introduction goes to the hero who has not done anything yet.
     if (Hero().quests.empty() && Hero().active_quests.empty()) PlayScene("Assets/CutScenes/Chap1_Intro.xml");
 }
 
@@ -132,8 +131,8 @@ std::unique_ptr<QuestHost> Campaign::Spare(const std::string& code, int hero) {
     return host;
 }
 
-// [Letto] 0x00187cd0: i valori di `QUEST_SAVE_INT` di tutte le missioni in corso stanno in un solo flusso, in fila;
-// ogni OnLoad ne legge quanti ne servono a quella missione (non uno solo: `Q0Q0` ne salva due).
+// [Read] 0x00187cd0: the `QUEST_SAVE_INT` values of all the quests in progress are in a single stream, in a row; each
+// OnLoad reads as many as that quest needs (not just one: `Q0Q0` saves two).
 std::unique_ptr<QuestHost> Campaign::Host(const std::string& code, int hero) {
     auto host = Spare(code, hero);
     if (!host || code == fresh_) return host;
@@ -146,7 +145,7 @@ std::unique_ptr<QuestHost> Campaign::Host(const std::string& code, int hero) {
             host->Restore(stream, cursor);
             break;
         }
-        // Le missioni prima di questa si caricano a vuoto, solo per sapere quanti valori occupano.
+        // The quests before this one are loaded idle, only to know how many values they take.
         if (const auto skipped = Spare(other, hero)) {
             skipped->Restore(stream, cursor);
         } else {
@@ -156,8 +155,8 @@ std::unique_ptr<QuestHost> Campaign::Host(const std::string& code, int hero) {
     return host;
 }
 
-// Riscrive il flusso: `host` è la missione `code` già in memoria (o nessuno: si carica a parte); con `keep` falso
-// i suoi valori si tolgono, perché conclusa o abbandonata.
+// Rewrites the stream: `host` is quest `code` already in memory (or none: it is loaded separately); with `keep` false
+// its values are removed, because completed or abandoned.
 void Campaign::Rebuild(const std::string& code, QuestHost* host, bool keep) {
     const auto old = ReadQuestState(Hero(), Hero().quest_state.size());
     std::vector<std::int32_t> values;
@@ -166,7 +165,7 @@ void Campaign::Rebuild(const std::string& code, QuestHost* host, bool keep) {
         std::unique_ptr<QuestHost> spare;
         QuestHost* current = nullptr;
         if (other == code && host) {
-            cursor += host->consumed();  // prima di OnSave, che lo aggiorna
+            cursor += host->consumed();  // before OnSave, which updates it
             current = host;
         } else if ((spare = Spare(other, hero_))) {
             spare->Restore(old, cursor);
@@ -182,7 +181,7 @@ void Campaign::Rebuild(const std::string& code, QuestHost* host, bool keep) {
     if (!WriteQuestState(Hero(), values)) SDL_Log("stato delle missioni non salvato (%s)", code.c_str());
 }
 
-// Il valore di una missione ancora in corso torna al suo posto; di una conclusa si toglie.
+// The value of a quest still in progress goes back to its place; that of a completed one is removed.
 void Campaign::StoreState(QuestHost& host, const std::string& code) {
     if (std::find(order_.begin(), order_.end(), code) == order_.end()) return;
     const std::vector<std::string> codes = ActiveQuests(Hero());
@@ -227,7 +226,7 @@ std::vector<PlaceQuest> Campaign::QuestActions(int hero, const std::string& plac
     return found;
 }
 
-// [Letta] 0x00193610: dopo ogni evento le percentuali di OnQueryPercentage tornano nella scheda (16 bit).
+// [Read] 0x00193610: after every event the OnQueryPercentage percentages go back into the sheet (16 bit).
 void Campaign::UpdateProgress() {
     const std::vector<std::string> codes = ActiveQuests(Hero());
     for (std::size_t i = 0; i < codes.size(); ++i) {
@@ -239,7 +238,7 @@ void Campaign::UpdateProgress() {
     }
 }
 
-// [Letta] 0x001d9550: il segnale di una città, con la sua precedenza, e i luoghi con un passo di missione.
+// [Read] 0x001d9550: the signal of a city, with its precedence, and the places with a quest step.
 void Campaign::Mark() {
     marked_ = true;
     marks_ = {};
@@ -290,8 +289,8 @@ bool Campaign::Handle(const MenuRequest& request) {
         case Kind::Siege: Siege(request.screen); return true;
         case Kind::SeekRune: SeekRune(request.screen); return true;
         case Kind::QuestAccepted: {
-            // La missione nuova è l'ultima e non ha ancora valori nel flusso: parte da OnBegin, poi si salva subito
-            // (prima, se la battaglia veniva abbandonata, il valore andava perso).
+            // The new quest is the last and does not have values in the stream yet: it starts from OnBegin, then is
+            // saved at once (before, if the battle was abandoned, the value was lost).
             order_.push_back(request.screen);
             fresh_ = request.screen;
             marked_ = false;
@@ -310,7 +309,7 @@ bool Campaign::Handle(const MenuRequest& request) {
 
 void Campaign::Travel(const std::string& destination) {
     if (journey_) return;
-    // [Letto] 0x00135690: una città non propria oltre il livello dell'eroe è rifiutata con un avviso.
+    // [Read] 0x00135690: a city that is not yours above the hero's level is refused with a notice.
     const auto target = program_.map.places.find(destination);
     if (target != program_.map.places.end() && target->second.kind == PlaceKind::City &&
         Hero().level < target->second.level) {
@@ -335,7 +334,7 @@ void Campaign::Travel(const std::string& destination) {
     if (!journey_->valid()) {
         journey_.reset();
         road_.reset();
-        return;  // [Letta] 0x0016bf50: senza percorso non succede nulla, nessun avviso
+        return;  // [Read] 0x0016bf50: without a path nothing happens, no notice
 
     }
     const MapPlace& from = program_.map.places.at(hero.location);
@@ -344,7 +343,7 @@ void Campaign::Travel(const std::string& destination) {
     walk_ = 1;
 }
 
-// Orientamento (orario, da nord) e durata della tratta appena iniziata.
+// Orientation (clockwise, from north) and duration of the leg just started.
 void Campaign::Head() {
     const float dx = x1_ - x0_, dy = y1_ - y0_;
     if (dx != 0 || dy != 0) angle_ = std::atan2(dx, -dy);
@@ -352,7 +351,7 @@ void Campaign::Head() {
     leg_seconds_ = std::max(0.02, std::hypot(dx, dy) / kWalkSpeed);
 }
 
-// La prossima tappa: o metà tratta con un incontro, o l'arrivo a un luogo.
+// The next stop: either mid-leg with an encounter, or arrival at a place.
 void Campaign::Walk() {
     const std::size_t before = Hero().active_quests.size();
     const Journey::Step step = journey_->Next();
@@ -371,7 +370,7 @@ void Campaign::Walk() {
         return;
     }
     if (step.event == Journey::Event::Encounter) {
-        // Metà strada verso il prossimo luogo del percorso.
+        // Halfway to the next place of the path.
         const auto& path = journey_->path();
         const auto here = std::find(path.begin(), path.end(), Hero().location);
         const std::string next = here == path.end() ? path.front()
@@ -388,7 +387,7 @@ void Campaign::Walk() {
     y1_ = static_cast<float>(to.y);
     Head();
     for (const std::string& code : ActiveQuests(Hero())) entered_.push_back(code);
-    // [Letto] 0x0018de18: rendita maturata e ribellione; 0x0016bc20: rendita raccolta.
+    // [Read] 0x0018de18: income matured and rebellion; 0x0016bc20: income collected.
     const auto city = [this](const std::string& code) { return program_.game.Text("[CITY_" + code + "_NAME]"); };
     const auto filled = [this](const std::string& key, const std::string& mark, const std::string& value) {
         std::string text = program_.game.Text(key);
@@ -409,7 +408,7 @@ void Campaign::Walk() {
     }
     if (before && !step.revolt.empty()) SDL_Log("ribellione a %s", step.revolt.c_str());
     if (!step.revolt.empty()) {
-        // Il messaggio arriva due secondi dopo la particella.
+        // The message arrives two seconds after the particle.
         revolt_ = step.revolt;
         revolt_wait_ = 2;
     }
@@ -449,7 +448,7 @@ void Campaign::Meet(const std::string& monster, bool scale) {
         [this, monster, level](cMonsterInfoMenu::Choice choice) {
             using Choice = cMonsterInfoMenu::Choice;
             if (choice == Choice::Capture) {
-                // [Ipotesi] catturato o no, lo scontro è superato solo se la prova riesce.
+                // [Hypothesis] captured or not, the fight is passed only if the trial succeeds.
                 program_.capture(hero_, monster, [this](bool won) {
                     if (journey_) journey_->Resolve(won);
                 });
@@ -543,7 +542,7 @@ void Campaign::Converse(const QuestRequest& request) {
 }
 
 void Campaign::Serve(const QuestRequest& request) {
-    // Il valore si salva prima di ogni richiesta: una battaglia o un dialogo lasciati a metà non lo fanno perdere.
+    // The value is saved before every request: a battle or a dialogue left halfway do not make it lost.
     if (quest_) StoreState(*quest_, quest_code_);
     const auto call = [this](const std::string& function) {
         if (quest_ && !function.empty()) quest_->Callback(function);
@@ -559,11 +558,11 @@ void Campaign::Serve(const QuestRequest& request) {
             const auto monster = LoadMonsterData(
                 (program_.data / "pak/Assets/Monsters" / (battle.monster + ".xml")).string());
             const bool capturable = request.capture && monster && Hero().CanCapture(*monster);
-            const std::string title = quest->second.name_tag;  // [Verificato in gioco] sotto il tabellone
+            const std::string title = quest->second.name_tag;  // [Verified in game] below the board
             const auto finish = [this](bool won) {
                 if (!quest_) return;
                 quest_->CompleteAction(location_, won);
-                // [Verificato in gioco] la percentuale è già aggiornata sotto il messaggio che segue.
+                // [Verified in game] the percentage is already updated under the message that follows.
                 StoreState(*quest_, quest_code_);
                 UpdateProgress();
             };
@@ -571,14 +570,14 @@ void Campaign::Serve(const QuestRequest& request) {
             const auto opponent = [battle, level, scale](BattleSetup& setup) {
                 return QuestOpponent(setup, battle, level, scale);
             };
-            // [Verificato in gioco] la battaglia scritta di una lezione parte subito, senza la scheda del nemico.
+            // [Verified in game] the written battle of a lesson starts at once, without the enemy's sheet.
             if (!request.script.table.empty()) {
                 program_.lesson(request.script, (program_.data / "lua_src/Assets/Quests" / (quest_code_ + ".lua")).generic_string());
                 program_.fight(hero_, battle.monster, opponent, name, finish, title);
                 break;
             }
-            // [Verificato in gioco] prima dello scontro c'è la scheda del nemico (0x00139358); «Annulla» chiama
-            // OnCancelAction (0x00139740). [Ipotesi] lo stemma prima della scheda, come per gli incontri.
+            // [Verified in game] before the fight there is the enemy's sheet (0x00139358); "Cancel" calls
+            // OnCancelAction (0x00139740). [Hypothesis] the crest before the sheet, as for the encounters.
             Intro([this, battle, level, capturable, title, finish, opponent, name] {
                 stack_.Open(std::make_unique<cMonsterInfoMenu>(
                     hero_,
@@ -587,7 +586,7 @@ void Campaign::Serve(const QuestRequest& request) {
                     [this, battle, title, finish, opponent, name](cMonsterInfoMenu::Choice choice) {
                         using Choice = cMonsterInfoMenu::Choice;
                         if (choice == Choice::Capture) {
-                            program_.capture(hero_, battle.monster, finish);  // [Ipotesi] come una vittoria
+                            program_.capture(hero_, battle.monster, finish);  // [Hypothesis] like a victory
                         } else if (choice == Choice::Fight) {
                             program_.fight(hero_, battle.monster, opponent, name, finish, title);
                         } else if (quest_) {
@@ -603,7 +602,7 @@ void Campaign::Serve(const QuestRequest& request) {
                 "QuestMessageMenu"));
             break;
         case QuestRequestKind::RewardMenu: {
-            // [Letto] 0x00141828: una riga per oro, esperienza, premi e oggetti, nella lingua del gioco.
+            // [Read] 0x00141828: one line for gold, experience, awards and items, in the game's language.
             const auto plus = [this](const char* key, int value) {
                 std::string text = program_.game.Text(key);
                 if (const std::size_t at = text.find("%d"); at != std::string::npos) text.replace(at, 2, std::to_string(value));
@@ -639,11 +638,11 @@ void Campaign::Serve(const QuestRequest& request) {
             break;
         case QuestRequestKind::Cutscene: PlayScene(request.file); break;
         case QuestRequestKind::Tutorial:
-            // Le lezioni (`Quest_T1b`, `Quest_T2b`) concludono la missione quando si chiudono: se il suggerimento non
-            // compare più, si conclude subito.
+            // The lessons (`Quest_T1b`, `Quest_T2b`) complete the quest when they close: if the hint no longer appears,
+            // it is completed at once.
             if (program_.tutorial(request.text)) {
-                // Porting: il suggerimento ferma la missione finché resta aperto; chiudendo il gioco intanto si perdeva
-                // tutto ciò che il dialogo aveva appena fatto.
+                // Port: the hint stops the quest as long as it stays open; closing the game meanwhile lost everything
+                // the dialogue had just done.
                 if (quest_->requests().empty()) program_.save();
             } else if (request.text == "Quest_T1b" || request.text == "Quest_T2b") {
                 quest_->Complete(quest_code_);
@@ -668,7 +667,7 @@ void Campaign::Pump() {
         }
         if (quest_->ResumePart()) return;
         if (!quest_->error().empty()) SDL_Log("missione %s: %s", quest_code_.c_str(), quest_->error().c_str());
-        // [Letto] 0x00193908: la voce della missione compiuta.
+        // [Read] 0x00193908: the voice of the completed quest.
         if (quest_->completed() && program_.sound) program_.sound("snd_voice_questcomplete");
         StoreState(*quest_, quest_code_);
         quest_.reset();
@@ -751,7 +750,7 @@ void Campaign::Point(const std::string& place) {
 bool Campaign::Key(const std::string& key) {
     cSageMenu* top = stack_.Top();
     if (!active() || !top) return false;
-    if (intro_then_) return true;  // lo stemma non si salta [Ipotesi]
+    if (intro_then_) return true;  // the crest is not skipped [Hypothesis]
     if (slides_) {
         if (key == "a" || key == "b" || key == "start") slides_.reset();
         return true;
@@ -764,7 +763,7 @@ bool Campaign::Key(const std::string& key) {
         }
         return true;
     }
-    // [Verificato in gioco dall'utente] il cerchio (`y`) chiude il menu del luogo, come il triangolo (`b`).
+    // [Verified in game by the user] circle (`y`) closes the place menu, like triangle (`b`).
     if (auto* popup = dynamic_cast<cCampaignPopupMenu*>(top)) {
         const int count = static_cast<int>(popup->Entries().size());
         if (count == 0) return true;
@@ -778,12 +777,12 @@ bool Campaign::Key(const std::string& key) {
         return true;
     }
     if (dynamic_cast<cMapMenu*>(top)) {
-        if (journey_ || quest_ || walk_ < 1) return key != "start";  // in viaggio si può solo mettere in pausa
-        // [Letta] 0x001337f0: R1 accende e spegne la modalità missioni (cursore fermo e frecce).
+        if (journey_ || quest_ || walk_ < 1) return key != "start";  // while travelling you can only pause
+        // [Read] 0x001337f0: R1 turns the quest mode on and off (cursor still and arrows).
         if (key == "right_bumper") {
             ShowArrows(quest_focus_ < 0 ? 0 : -1);
         } else if (quest_focus_ >= 0 && (key == "up" || key == "down")) {
-            // [Ipotesi] su e giù scelgono la missione (provato nel gioco solo con una).
+            // [Hypothesis] up and down choose the quest (tried in the game only with one).
             const int count = static_cast<int>(Hero().active_quests.size());
             if (count > 0) ShowArrows((quest_focus_ + (key == "up" ? count - 1 : 1)) % count);
         } else if (quest_focus_ >= 0 && key == "a") {
@@ -791,9 +790,9 @@ bool Campaign::Key(const std::string& key) {
             ShowArrows(-1);
             stack_.Run([slot](cSageMenu& menu) { menu.OnCommand(20 + slot); });
         } else if (quest_focus_ >= 0 && key == "b") {
-            ShowArrows(-1);  // [Ipotesi]
+            ShowArrows(-1);  // [Hypothesis]
         } else if (key == "left" || key == "right" || key == "up" || key == "down") {
-            // Il cursore si muove con la spinta tenuta (Steer), non a scatti.
+            // The cursor moves with the push held (Steer), not in steps.
         } else if (key == "a") {
             popup_choice_ = 0;
             const std::string place = view_.Hovered(Hero(), program_.map);
@@ -808,7 +807,7 @@ bool Campaign::Key(const std::string& key) {
     return false;
 }
 
-// [Letta] 0x00137b60: un angolo (dal nord, in senso orario) per ogni meta della missione lontana più di 40 punti.
+// [Read] 0x00137b60: an angle (from north, clockwise) for every quest goal farther than 40 points.
 void Campaign::ShowArrows(int focus) {
     quest_focus_ = focus;
     arrows_.clear();
@@ -828,11 +827,11 @@ void Campaign::ShowArrows(int focus) {
 void Campaign::Intro(std::function<void()> then) {
     intro_then_ = std::move(then);
     intro_time_ = 0;
-    if (program_.sound) program_.sound("snd_battle");  // [Letto] 0x001ae330
+    if (program_.sound) program_.sound("snd_battle");  // [Read] 0x001ae330
 }
 
-// [Letta] 0x001aef90 e 0x001af740: lo scudo sale, le due asce arrivano ruotando, il teschio scende; ritagli di
-// CombatEffectBits attorno alla figura dell'eroe.
+// [Read] 0x001aef90 and 0x001af740: the shield rises, the two axes arrive spinning, the skull descends; crops of
+// CombatEffectBits around the hero's figure.
 void Campaign::DrawIntro(Graphics& graphics) {
     if (!intro_then_) return;
     const auto place = program_.map.places.find(Hero().location);
@@ -852,7 +851,7 @@ void Campaign::DrawIntro(Graphics& graphics) {
     };
     const float shield = part(0, 400);
     draw({320, 116, 150, 210}, -75, -56 - 50 * shield, shield, 0);
-    // L'angolo del gioco è antiorario.
+    // The game's angle is counterclockwise.
     for (int side = 0; side < 2 && ms >= 400 + 400 * side; ++side) {
         const float t = part(400 + 400.0f * side, 400), mirror = side ? -1.0f : 1.0f;
         const float x = side ? curve(-400, -161, -75, t) : curve(250, 11, -75, t);
@@ -867,29 +866,29 @@ void Campaign::DrawIntro(Graphics& graphics) {
 
 void Campaign::DrawMap(Graphics& graphics) {
     const SaveHero& hero = Hero();
-    // Sul luogo dell'eroe il riquadro mostra le missioni (DrawQuests), non nome e descrizione.
+    // On the hero's place the box shows the quests (DrawQuests), not name and description.
     if (cSageMenu* map = stack_.Find("MapMenu"); map && (pointed_ == hero.location || quest_focus_ >= 0)) {
         for (const char* text : {"str_name", "str_description"}) {
             if (Widget* found = map->Layout().Find(text)) found->text.clear();
         }
     }
-    // [Letta] 0x00135928: indicando un altro luogo spariscono anche i pulsanti delle missioni.
+    // [Read] 0x00135928: pointing at another place the quest buttons disappear too.
     if (cSageMenu* map = stack_.Find("MapMenu")) {
         for (std::size_t i = 0; i < 4; ++i) {
             if (Widget* button = map->Layout().Find("butt_quest" + std::to_string(i))) {
-                // Gli slot senza missione restano in vista, spenti (calice grigio).
+                // The slots without a quest stay in view, greyed (grey chalice).
                 button->visible = pointed_ == hero.location || quest_focus_ >= 0;
                 button->enabled = i < hero.active_quests.size();
             }
         }
     }
-    // Il cursore lo disegna MapView, dove si trova; il widget fermo del menu si spegne.
+    // The cursor is drawn by MapView, where it is; the menu's fixed widget is turned off.
     if (cSageMenu* map = stack_.Find("MapMenu")) {
         if (Widget* cursor = map->Layout().Find("icon_gpcursor")) cursor->visible = false;
     }
     MapView::Walker walker;
     std::vector<std::string> route;
-    bool ahead = false;  // l'eroe sta ancora andando verso il primo luogo del percorso
+    bool ahead = false;  // the hero is still going towards the first place of the path
     if (journey_) {
         walker.x = x0_ + (x1_ - x0_) * static_cast<float>(walk_);
         walker.y = y0_ + (y1_ - y0_) * static_cast<float>(walk_);
@@ -898,8 +897,8 @@ void Campaign::DrawMap(Graphics& graphics) {
         const auto here = std::find(path.begin(), path.end(), hero.location);
         if (here == path.end()) route.push_back(hero.location);
         route.insert(route.end(), here == path.end() ? path.begin() : here, path.end());
-        // Il luogo dell'eroe è già quello d'arrivo appena parte la tratta (Journey::Next), tranne quando ci si ferma a
-        // metà per un incontro.
+        // The hero's place is already the arrival one as soon as the leg starts (Journey::Next), except when stopping
+        // halfway for an encounter.
         const MapPlace& first = program_.map.places.at(route.front());
         ahead = x1_ == static_cast<float>(first.x) && y1_ == static_cast<float>(first.y);
     } else {
@@ -922,7 +921,7 @@ void Campaign::DrawMap(Graphics& graphics) {
 }
 
 std::string Campaign::DateText(int date) const {
-    // [Letta] 0x00187968: mesi di 30 giorni, settimane di 7 con i giorni 29 e 30 a parte, 12 mesi, anno 3900.
+    // [Read] 0x00187968: months of 30 days, weeks of 7 with days 29 and 30 apart, 12 months, year 3900.
     const int day = date % 30;
     const int weekday = day < 28 ? day % 7 : day - 21;
     const auto name = [this](const char* kind, int index) {
@@ -943,11 +942,11 @@ std::string Campaign::DateText(int date) const {
     return text;
 }
 
-// [Letta] 0x001366b0 (posizioni).
+// [Read] 0x001366b0 (positions).
 void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
     if (!active()) return;
     const SaveHero& hero = Hero();
-    // Altrove il riquadro descrive il luogo indicato, con la sua figurina.
+    // Elsewhere the box describes the pointed place, with its little figure.
     if (pointed_ != hero.location && quest_focus_ < 0) {
         view_.DrawPicture(graphics, pointed_, area.x, area.y);
         return;
@@ -974,16 +973,16 @@ void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
     }
 }
 
-// [Letto] 0x00101fc8: cornice di 15 punti sopra e sotto, voci di 30 con la loro icona, separatore di 5 prima di
-// «Annulla», centrata sul luogo ([Verificato] sul luogo dell'eroe; i limiti ai bordi sono [Ipotesi]). Larga 256, più
-// 64 finché la voce più lunga non ci sta con 48 punti di margine (0x00173858).
+// [Read] 0x00101fc8: frame of 15 points above and below, entries of 30 with their icon, separator of 5 before "Cancel",
+// centred on the place ([Verified] on the hero's place; the limits at the edges are [Hypothesis]). 256 wide, plus 64
+// until the longest entry fits with 48 points of margin (0x00173858).
 void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
     const auto place = program_.map.places.find(Hero().location);
     if (place == program_.map.places.end()) return;
     const SDL_FPoint at = view_.Screen(static_cast<float>(place->second.x), static_cast<float>(place->second.y));
     const auto& entries = popup.Entries();
-    // [Verificato in PCSX2, 2026-12-16] gli elementi del menu (0x00101fc8, tipo 11 = separatore di 5): uno prima del gruppo
-    // delle missioni da riprendere (tipo 6) e uno prima di «Annulla». [Ipotesi] un solo separatore per più missioni.
+    // [Verified in PCSX2, 2026-12-16] the menu elements (0x00101fc8, type 11 = separator of 5): one before the group of
+    // quests to resume (type 6) and one before "Cancel". [Hypothesis] a single separator for several quests.
     const bool has_quests = std::any_of(entries.begin(), entries.end(),
                                         [](const auto& entry) { return !entry.cancel && entry.action == PlaceAction::QuestStep; });
     const float height = 15 + 30.0f * entries.size() + 5 + (has_quests ? 5 : 0) + 15;
@@ -993,7 +992,7 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
     }
     const float x = std::floor(std::clamp(at.x - width / 2, 0.0f, view_.Width() - width));
     float y = std::floor(std::clamp(at.y - height / 2, 0.0f, kScreenHeight - height));
-    // La barra è fatta di un capo di 128, tasselli di 64 e un capo di 64.
+    // The bar is made of a 128 end, 64 tiles and a 64 end.
     const auto bar = [&graphics, x, &y, width](float top, float tall, float target) {
         graphics.Blit("bmp_skin_buttmisc", {256, top, 128, tall}, {x, y, 128, target});
         for (float left = 128; left < width - 64; left += 64) {
@@ -1010,7 +1009,7 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
                                                                         entries[i - 1].action != PlaceAction::QuestStep)) {
             bar(428, 5, 5);
         }
-        // [Letta] 0x00101a28: il codice della voce sceglie anche l'icona.
+        // [Read] 0x00101a28: the entry's code also chooses the icon.
         const int kind = entry.cancel ? 7 : entry.action == PlaceAction::SeekRune ? 8 : static_cast<int>(entry.action);
         const float row = y;
         bar(static_cast<int>(i) == popup_choice_ ? 461 : 434, 26, 30);
@@ -1035,23 +1034,24 @@ void Campaign::DrawOverlay(Graphics& graphics) {
     }
     const auto* talk = dynamic_cast<const cConversationMenu*>(top);
     if (!talk || !scene_) return;
-    // Il file dei dialoghi nomina un .png, ma nel disco i fondi sono .jpg.
+    // The dialogue file names a .png, but on the disc the backgrounds are .jpg.
     std::string backdrop = Slashes(scene_->Backdrop());
     if (const std::size_t dot = backdrop.rfind(".png"); dot != std::string::npos) backdrop.replace(dot, 4, ".jpg");
-    // [Letto] ConversationMenu.xml e 0x0010b0c8; [Verificato in gioco]: fasce nere sopra e sotto, il fondo alto 512,
-    // ritratti di 256 (il destro specchiato), il fumetto di SpeechBubble.png a (145 o 396, 294) con la punta verso chi
-    // parla, il luogo in alto e in basso «Continua» e «Ignora». [Letto] 0x0010b0c8 e 0x0010a5dc: i ritratti più larghi di
-    // 256 occupano 512×512, e quando parla uno di loro il fumetto sta a (345 o 196, 148).
+    // [Read] ConversationMenu.xml and 0x0010b0c8; [Verified in game]: black bands above and below, the background 512
+    // high, portraits of 256 (the right one mirrored), the SpeechBubble.png balloon at (145 or 396, 294) with the tip
+    // towards the speaker, the place at the top and at the bottom "Continue" and "Skip". [Read] 0x0010b0c8 and
+    // 0x0010a5dc: portraits wider than 256 take 512×512, and when one of them speaks the balloon is at (345 or 196,
+    // 148).
     const float opening = talk->Opening();
-    // Porting: in 16:9 il disegno (2:1) prende tutta la larghezza e le fasce si assottigliano; i ritratti crescono
-    // quanto lui, fumetto e scritte restano della loro grandezza.
+    // Port: in 16:9 the drawing (2:1) takes the whole width and the bands get thinner; the portraits grow as much as it
+    // does, balloon and writings keep their size.
     const float side_room = wide_dialogs_ ? wide::kShift / 2 : 0;
     const float left = -side_room, width = kScreenWidth + 2 * side_room, tall = width / 2;
     const float art_top = (kScreenHeight - tall) / 2, art_bottom = art_top + tall, grow = width / kScreenWidth;
     graphics.Fill({left, 0, width, art_top}, {0, 0, 0, 255});
     graphics.Fill({left, art_bottom, width, kScreenHeight - art_bottom}, {0, 0, 0, 255});
-    // [Letto] 0x0010a404: il fondo parte grande 32×16 sopra il luogo del dialogo (o dal centro) e in 400 ms riempie la
-    // fascia; intanto si vede la schermata di sotto. [Ipotesi] il luogo è quello sullo schermo della mappa.
+    // [Read] 0x0010a404: the background starts 32×16 large above the dialogue's place (or from the centre) and in 400
+    // ms fills the band; meanwhile the screen below is visible. [Hypothesis] the place is the one on the map screen.
     SDL_FPoint from{kScreenWidth / 2, kScreenHeight / 2 + 30};
     if (const auto place = program_.map.places.find(scene_place_); place != program_.map.places.end()) {
         from = view_.Screen(static_cast<float>(place->second.x), static_cast<float>(place->second.y));
@@ -1076,13 +1076,13 @@ void Campaign::DrawOverlay(Graphics& graphics) {
             graphics.Sheet(Slashes(portrait), {0, 0, source, source},
                            {side ? left + width - size : left, art_bottom - size, size, size}, side == 1);
         }
-        // [Letto] 0x0010a7d0, stato 1: il fumetto sale di 50 punti mentre passa da 50 a 255 di opacità.
+        // [Read] 0x0010a7d0, state 1: the balloon rises by 50 points while going from 50 to 255 of opacity.
         const float entrance = talk->Entrance();
         const bool right = talk->Speaker() == 1;
         const bool big = large[right ? 1 : 0];
         const float base_x = big ? (right ? 196.0f : 345.0f) : (right ? 396.0f : 145.0f);
         const float base_top = big ? 148.0f : 294.0f;
-        // La punta (35 punti dal suo lato, 128 dall'alto) resta sullo stesso punto del ritratto, che cresce.
+        // The tip (35 points from its side, 128 from the top) stays on the same point of the portrait, which grows.
         const float tail = right ? 445.0f : 35.0f;
         const float x = right ? left + width - (kScreenWidth - base_x - tail) * grow - tail
                               : left + (base_x + tail) * grow - tail;
@@ -1094,14 +1094,14 @@ void Campaign::DrawOverlay(Graphics& graphics) {
             graphics.Text("font_speech", row, static_cast<int>(x) + 20, row_y);
             row_y += graphics.LineHeight("font_speech");
         }
-        // [Letto] 0x0010b0c8: la freccia (496, 0) 16×8 del fumetto, in (+450, +93).
+        // [Read] 0x0010b0c8: the balloon's arrow (496, 0) 16×8, at (+450, +93).
         if (talk->Arrow()) {
             graphics.Sheet("Assets/Graphics/SpeechBubble.png", {496, 0, 16, 8}, {x + 450, top + 93, 16, 8});
         }
         graphics.Text("font_button", PlaceName(scene_place_), 512, wide_dialogs_ ? 8 : 80, kTextCenter);
     }
     const std::string next = program_.game.Text("[PRESSCONT]");
-    if (wide_dialogs_) {  // tutto su una riga, nella fascia sottile
+    if (wide_dialogs_) {  // all on one line, in the thin band
         graphics.Draw(DrawImage{"img_gamepad_a", 512 - graphics.Width("font_system", next) / 2 - 38, 731, 32, 32});
         graphics.Text("font_system", next, 512, 736, kTextCenter);
     } else {

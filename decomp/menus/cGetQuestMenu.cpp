@@ -36,7 +36,7 @@ std::vector<QuestRow> CityQuests(const MenuGame& game, const SaveHero& hero, con
 void cGetQuestMenu::OnOpen() {
     const SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
     rows_ = CityQuests(Game(), hero, place_);
-    // [Letta]: senza missioni, o con quattro già in corso, la schermata lascia il posto a un avviso.
+    // [Read]: without quests, or with four already in progress, the screen gives way to a notice.
     const bool none = rows_.empty(), full = hero.active_quests.size() >= kActiveQuests;
     if (none || full) {
         cMenuStack& stack = Stack();
@@ -58,7 +58,7 @@ void cGetQuestMenu::OnOpen() {
         }
         list->selection = selected_ = 0;
     }
-    // [Letta] 0x0011cf98 (col pad) e [Verificato in gioco]: la scheda della prima missione si apre da sé.
+    // [Read] 0x0011cf98 (with the pad) and [Verified in game]: the sheet of the first quest opens by itself.
     OnCommand(0);
 }
 
@@ -96,8 +96,8 @@ void cGetQuestConfirmMenu::OnCommand(int id) {
         const std::string code = quest_->code;
         Close();
         stack.Close("GetQuestMenu");
-        // Porting: qui non si salva. La missione appena accettata non ha ancora il suo stato: chiudendo il gioco durante
-        // il primo dialogo restava su disco a metà, senza più modo di proseguirla. Si salva quando è avviata.
+        // Port: nothing is saved here. The quest just accepted does not have its state yet: closing the game during the
+        // first dialogue left it half done on disk, with no way to continue it. It is saved when it is started.
         stack.Ask({MenuRequest::Kind::QuestAccepted, chosen, code});
     }
 }

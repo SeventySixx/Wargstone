@@ -1,6 +1,5 @@
-// Esegue gli script veri (analysis/, non versionati) di tutti gli incantesimi, oggetti, compagni ed effetti, e di
-// ogni mostro, per trovare funzioni del gioco non ancora fornite. Non verifica i risultati.
-// Va eseguito dalla radice del progetto.
+// Runs the real scripts (analysis/, not versioned) of all spells, items, companions and effects, and of every monster,
+// to find game functions not provided yet. It does not check the results. To be run from the project root.
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -32,12 +31,12 @@ int main() {
         std::printf("preparazione fallita\n");
         return 1;
     }
-    std::map<std::string, std::string> failures;  // messaggio -> primo codice
+    std::map<std::string, std::string> failures;  // message -> first code
     const auto collect = [&](const std::string& code) {
         for (const std::string& error : scripts.errors()) failures.emplace(error, code);
         scripts.ClearErrors();
     };
-    // Esegue `action` in una battaglia nuova con griglia piena.
+    // Runs `action` in a new battle with a full grid.
     const auto battle_with = [&](const std::string& code, const auto& action) {
         Combatant hero, monster;
         hero.index = 0;

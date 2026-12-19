@@ -27,16 +27,16 @@ int main() {
     CHECK(hero.spells[0].equipped && !hero.spells[1].unlocked);
     CHECK(LevelUp(hero, knight) == 0);
 
-    hero.xp = 699;  // soglia del livello 6 superata, non quella del 7
+    hero.xp = 699;  // threshold of level 6 passed, not that of 7
     CHECK(LevelUp(hero, knight) == 5 && hero.level == 6 && hero.skill_points == 20);
     hero.xp = 700;
     CHECK(LevelUp(hero, knight) == 1);
-    CHECK(hero.spells[6].unlocked && !hero.spells[6].equipped);  // sei slot già occupati
+    CHECK(hero.spells[6].unlocked && !hero.spells[6].equipped);  // six slots already taken
     CHECK(hero.State().spells.size() == 6 && hero.State().learned_spells.size() == 7);
 
     CHECK(RaiseSkill(hero, knight, 0) && hero.skills[0] == 1 && hero.skill_points == 21);
     hero.skills[5] = SkillCap(hero.level, 3);
-    CHECK(!RaiseSkill(hero, knight, 5));  // al massimo
+    CHECK(!RaiseSkill(hero, knight, 5));  // at the maximum
     hero.skill_points = 1;
     CHECK(!RaiseSkill(hero, knight, 0) && RaiseSkill(hero, knight, 4));
 
@@ -44,7 +44,7 @@ int main() {
     LevelUp(hero, knight);
     CHECK(hero.level == kMaxLevel && XpForLevel(knight, kMaxLevel + 1) == -1);
 
-    // Con i file del gioco (non versionati): il cavaliere delle registrazioni, livello 30 con 21134 punti.
+    // With the game files (not versioned): the knight of the recordings, level 30 with 21134 points.
     const char* path = "analysis/pak/Assets/Professions/PKNI.xml";
     if (std::filesystem::exists(path)) {
         const auto data = LoadProfessionData(path);
@@ -53,29 +53,29 @@ int main() {
         real.xp = 21134;
         LevelUp(real, *data);
         CHECK(real.level == 30 && real.spells.size() == 14 && real.State().spells.size() == 6);
-        // Tempio: prezzo 450 + 50 * valore, due acquisti per livello.
+        // Temple: price 450 + 50 * value, two purchases per level.
         CHECK(TemplePrice(0) == 450 && TemplePrice(19) == 1400 && TemplePurchasesLeft(real) == 60);
         real.gold = 1000;
         real.skills[0] = 11;
         CHECK(BuySkill(real, *data, 0) && real.gold == 0 && real.skills[0] == 12 && TemplePurchasesLeft(real) == 59);
         CHECK(!BuySkill(real, *data, 0));
     }
-    // Handicap: livello 1 contro 11, senza punti spesi oltre i 4 per livello del primo.
+    // Handicap: level 1 against 11, without points spent beyond the 4 per level of the first.
     ProfessionData duel = knight;
     duel.life_per_level = 2;
     const std::array<int, 7> start = duel.start_skills;
     auto trained = start;
-    trained[4] += 40;  // 40 punti di costo 1: pari ai 4 per livello di 10 livelli
+    trained[4] += 40;  // 40 points of cost 1: equal to the 4 per level of 10 levels
     auto bonus = Handicap({HandicapHero{1, start, &duel}, HandicapHero{11, trained, &duel}});
     CHECK(bonus[0].life == 20 && bonus[1].life == 0);
     CHECK(bonus[0].skills[4] == 10 && bonus[0].skills[1] == 5 && bonus[0].skills[0] == 3);
     CHECK((bonus[1].skills == std::array<int, 7>{}));
-    // Stesso livello, il secondo ha speso 9 punti in più: vanno al primo, con i resti riportati.
+    // Same level, the second spent 9 more points: they go to the first, with the remainders carried over.
     auto spent = start;
     spent[4] += 9;
     bonus = Handicap({HandicapHero{1, start, &duel}, HandicapHero{1, spent, &duel}});
     CHECK(bonus[0].life == 0 && bonus[0].skills[0] == 0 && bonus[0].skills[6] > 0);
-    // Addestramento del lupo di livello 4 (base 4): avversario di livello 8, 13 secondi a turno.
+    // Training of the level 4 wolf (base 4): level 8 opponent, 13 seconds per turn.
     CHECK(TrainingOpponentLevel(4, 4) == 8 && TrainingTurnSeconds(4) == 13 && TrainingTurnSeconds(30) == 3);
     return 0;
 }

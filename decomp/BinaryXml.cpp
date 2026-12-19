@@ -12,7 +12,7 @@ constexpr std::uint32_t kAttribute = 1, kElement = 2, kText = 3;
 constexpr std::size_t kElementHeader = 0x18;
 constexpr int kMaxDepth = 64;
 
-// Dati dopo le due lunghezze iniziali: nodi, poi stringhe UTF-16LE indicate per posizione in byte.
+// Data after the two initial lengths: nodes, then UTF-16LE strings referred to by byte position.
 struct Reader {
     std::vector<unsigned char> data;
     std::size_t strings = 0;
@@ -39,8 +39,8 @@ struct Reader {
         }
     }
 
-    // [Letta] 0x002a8958: intestazione (nome, numero di figli), tabella dei figli (tipo, puntatore ricalcolato), poi i
-    // dati dei figli in sequenza. Restituisce la posizione dopo l'elemento.
+    // [Read] 0x002a8958: header (name, number of children), table of the children (type, recomputed pointer), then the
+    // children's data in sequence. Returns the position after the element.
     std::size_t Element(std::size_t at, XmlElement& element, int depth) {
         element.name = String(Word(at));
         const std::uint32_t count = Word(at + 4);
@@ -119,7 +119,7 @@ std::optional<XmlElement> LoadBinaryXml(const std::string& path) {
     if (reader.data.size() < 8) return std::nullopt;
     const std::size_t strings = reader.Word(0), size = reader.Word(4);
     if (size > reader.data.size() - 8 || strings > size) return std::nullopt;
-    // Il gioco legge solo `size` byte: ciò che segue è una seconda copia delle stringhe.
+    // The game reads only `size` bytes: what follows is a second copy of the strings.
     reader.data = std::vector<unsigned char>(reader.data.begin() + 8, reader.data.begin() + 8 + size);
     reader.strings = strings;
     XmlElement document;

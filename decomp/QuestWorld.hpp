@@ -1,4 +1,4 @@
-// Gli effetti delle funzioni QUEST_* sul salvataggio che riguardano mappa, rovine, incontri e possessi. Nomi nostri.
+// The effects of the QUEST_* functions on the save that concern map, ruins, encounters and possessions. Our names.
 #pragma once
 
 #include <map>
@@ -10,57 +10,58 @@
 namespace wargstone {
 
 struct Encounter {
-    std::string start, end;  // i due luoghi della strada (Assets/Encounters, elemento Location)
+    std::string start, end;  // the two places of the road (Assets/Encounters, Location element)
 };
 using EncounterTable = std::map<std::string, Encounter>;
-// Legge tutti gli .xml della cartella.
+// Reads all the .xml files of the folder.
 EncounterTable LoadEncounters(const std::string& directory);
 
-// Luoghi (+0x110, 12 byte): codice, due byte, stato della città (byte 6), visibile (byte 7).
+// Places (+0x110, 12 bytes): code, two bytes, state of the city (byte 6), visible (byte 7).
 void SetVisible(SaveHero& hero, const std::string& place, bool visible);  // 0x00171b00
 bool IsVisible(const SaveHero& hero, const std::string& place);           // 0x00171ef8
 void SetCityStatus(SaveHero& hero, const std::string& city, int status);  // 0x001ccd98
 
-// Rovine aperte (+0x1f4) e concluse (+0x204, al massimo 3): codice, numero, volte da fare, -1, concluse.
+// Open ruins (+0x1f4) and completed ones (+0x204, at most 3): code, number, times to do, -1, completed.
 void AddRuin(SaveHero& hero, const std::string& code);     // 0x00172038
 void FinishRuin(SaveHero& hero, const std::string& code);  // 0x00172390
 int RuinCount(const SaveHero& hero, const std::string& code);
 
-// Incontri sulle strade (+0x214).
+// Encounters on the roads (+0x214).
 void AddEncounter(SaveHero& hero, const std::string& code);  // 0x001726e8
-// [Letta] 0x00172bf8: il primo incontro attivo sulla strada fra i due luoghi, in un senso o nell'altro; vuoto se manca.
+// [Read] 0x00172bf8: the first active encounter on the road between the two places, in either direction; empty if there
+// is none.
 std::string EncounterAt(const SaveHero& hero, const EncounterTable& table, const std::string& a, const std::string& b);
 void RemoveEncounter(SaveHero& hero, const std::string& code);
 
 bool HasItem(const SaveHero& hero, const std::string& code);
 void RemoveItem(SaveHero& hero, const std::string& code);  // 0x0018ba30
 bool HasAward(const SaveHero& hero, const std::string& code);
-// Compagni (+0x160): codice, un conteggio a 16 bit (byte 4) e se è nel gruppo (byte 6). Solo quelli nel gruppo
-// agiscono in battaglia (0x00193a98); al massimo sono 8.
-bool HasCompanion(const SaveHero& hero, const std::string& code);       // anche se lasciato a casa sua
-bool CompanionSelected(const SaveHero& hero, const std::string& code);  // nel gruppo
+// Companions (+0x160): code, a 16-bit count (byte 4) and whether they are in the group (byte 6). Only those in the
+// group act in battle (0x00193a98); there are at most 8.
+bool HasCompanion(const SaveHero& hero, const std::string& code);       // even if left at home
+bool CompanionSelected(const SaveHero& hero, const std::string& code);  // in the group
 void AddCompanion(SaveHero& hero, const std::string& code);             // 0x0018d1c0
 void RemoveCompanion(SaveHero& hero, const std::string& code);          // 0x0018d498
 
 struct CompanionData {
     std::string code;
-    std::string home;  // dove aspetta quando è lasciato
-    int uses = 0;      // 0 = senza limite (è il caso di tutti i compagni del gioco)
+    std::string home;  // where they wait when left behind
+    int uses = 0;      // 0 = no limit (the case of all the companions of the game)
     int age = 0;
 };
 std::vector<CompanionData> LoadCompanions(const std::string& directory);
 
-// La scheda dei compagni dell'eroe (0x001207c8).
+// The hero's companions page (0x001207c8).
 enum class CompanionStatus {
-    InParty,    // si può congedare
-    Away,       // aspetta altrove: per riprenderlo bisogna andare a casa sua
-    CanRejoin,  // l'eroe è a casa sua
-    PartyFull,  // è a casa sua, ma il gruppo è al completo
+    InParty,    // can be dismissed
+    Away,       // waits elsewhere: to take them back you have to go to their home
+    CanRejoin,  // the hero is at their home
+    PartyFull,  // is at their home, but the group is full
 };
 CompanionStatus StatusOf(const SaveHero& hero, const CompanionData& companion);
-// [Letta] 0x0010ef90: lascia il gruppo; con un limite di usi, al raggiungerlo se ne va per sempre.
+// [Read] 0x0010ef90: leaves the group; with a limit of uses, on reaching it they go away for good.
 bool DismissCompanion(SaveHero& hero, const CompanionData& companion);
-// [Letta] 0x00109188: solo con lo stato CanRejoin.
+// [Read] 0x00109188: only with the CanRejoin state.
 bool RejoinCompanion(SaveHero& hero, const CompanionData& companion);
 
 }  // namespace wargstone

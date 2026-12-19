@@ -1,6 +1,6 @@
-// Costruisce tutti i mostri dai file (analysis/pak, non versionati) e confronta con i mostri osservati nelle
-// registrazioni (righe `E 1`, `I 1`, `K 1`): vita massima, mana massimi, oggetti e incantesimi.
-// Uso: check_monsters [registrazione...]. Va eseguito dalla radice del progetto.
+// Builds all the monsters from the files (analysis/pak, not versioned) and compares with the monsters observed in the
+// recordings (lines `E 1`, `I 1`, `K 1`): maximum life, maximum mana, items and spells. Usage: check_monsters
+// [recording...]. To be run from the project root.
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
                 row >> skip >> life >> max_life;
                 for (int k = 0; k < 4; ++k) row >> skip;
                 for (int& m : max_mana) row >> m;
-                bool plain = true;  // senza abilità temporanee, che cambiano i massimi
+                bool plain = true;  // without temporary skills, which change the maxima
                 for (int k = 0; k < 7; ++k) {
                     row >> skip;
                     plain = plain && skip == 0;
@@ -72,7 +72,7 @@ int main(int argc, char** argv) {
                 for (int m : max_mana) key << ' ' << m;
                 for (const std::string& code : worn) key << ' ' << code;
                 if (!seen.insert(key.str()).second) continue;
-                // Mostri con gli stessi oggetti: almeno uno deve dare gli stessi massimi.
+                // Monsters with the same items: at least one must give the same maxima.
                 std::string matches, candidates;
                 for (const auto& [code, data] : monsters) {
                     if (data.items != worn) continue;

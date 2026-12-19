@@ -1,4 +1,4 @@
-// Intestazione e scheda dell'eroe (`img_small_hero`, `img_large_hero`), disegnate dal programma.
+// The hero's header and sheet (`img_small_hero`, `img_large_hero`), drawn by the program.
 #pragma once
 
 #include "Graphics.hpp"
@@ -6,7 +6,7 @@
 
 namespace wargstone::port {
 
-// L'eroe scelto (`MenuGame::last_hero`), altrimenti il primo; nullptr senza eroi.
+// The chosen hero (`MenuGame::last_hero`), otherwise the first; nullptr without heroes.
 const SaveHero* CurrentHero(const MenuGame& game);
 
 void DrawHeroHeader(Graphics& graphics, const MenuGame& game, const SaveHero& hero, int x, int y);

@@ -1,4 +1,4 @@
-// Regole di scelta di fotogramma e direzione (cSprite); con i dati estratti controlla anche tutti i file degli sprite.
+// Rules for choosing frame and direction (cSprite); with the extracted data it also checks all the sprite files.
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -27,13 +27,13 @@ int main() {
     animation.origin_y = 35;
     animation.frames = {{0, 100, 0, 0, 1.0f}, {1, 100, 0, -2, 0.9f}};
     CHECK(SpriteFrameAt(animation, 0) == 0);
-    CHECK(SpriteFrameAt(animation, 100) == 0);  // estremo compreso
+    CHECK(SpriteFrameAt(animation, 100) == 0);  // bound included
     CHECK(SpriteFrameAt(animation, 101) == 1);
-    CHECK(SpriteFrameAt(animation, 200) == 0);  // si ricomincia
+    CHECK(SpriteFrameAt(animation, 200) == 0);  // starts over
     const SpriteQuad quad = SpriteQuadAt(animation, 0.0f, 150);
     CHECK(quad.source_x == 0 && quad.source_y == 49);
-    CHECK(quad.width == 44 && quad.height == 44);  // 48 - int(4,8)
-    CHECK(quad.off_x == -22 && quad.off_y == -35);  // -24 + 2 e -2 - 35 + 2
+    CHECK(quad.width == 44 && quad.height == 44);  // 48 - int(4.8)
+    CHECK(quad.off_x == -22 && quad.off_y == -35);  // -24 + 2 and -2 - 35 + 2
 
     cSpriteData data;
     animation.type = SpriteAnimationType::Stand;
@@ -42,7 +42,7 @@ int main() {
     sprite.Restart(1000);
     CHECK(!sprite.Draw(1000, 0.0f));
     sprite.SetAnimation(SpriteAnimationType::Stand);
-    CHECK(sprite.Draw(1150, 0.0f)->source_y == 49);  // il tempo corre anche prima di avere l'animazione
+    CHECK(sprite.Draw(1150, 0.0f)->source_y == 49);  // the time runs even before having the animation
 
     const std::filesystem::path folder = "analysis/pak/Assets/Sprites";
     if (!std::filesystem::exists(folder)) {

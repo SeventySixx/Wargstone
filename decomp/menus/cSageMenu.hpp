@@ -1,6 +1,6 @@
-// Le schermate: cSageMenu (nome originale, RTTI), base di tutte le `c...Menu`, e la pila che le apre e le chiude.
-// Metodi e campi nostri. Qui c'è la logica (cosa mostrano e cosa fanno); il disegno è di `cMenu`.
-// Evidenze: docs/analysis/screens.md
+// The screens: cSageMenu (original name, RTTI), base of all the `c...Menu`, and the stack that opens and closes them.
+// Methods and fields are ours. Here is the logic (what they show and what they do); drawing is done by `cMenu`.
+// Evidence: docs/analysis/screens.md
 #pragma once
 
 #include <functional>
@@ -26,65 +26,65 @@
 
 namespace wargstone {
 
-// Cose che una schermata chiede al resto del programma (battaglia, mappa, uscita...).
+// Things a screen asks of the rest of the program (battle, map, exit...).
 struct MenuRequest {
-    // OpenScreen: una schermata non ancora ricostruita, con il nome del suo file.
+    // OpenScreen: a screen not yet reconstructed, with the name of its file.
     enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned,
                       ChosenBattle, CaptureBattle,
                       StudySpell, TrainMount, ForgeItem,
                       Travel, Siege, QuestStep, SeekRune, AbandonBattle, StartDuel };
     Kind kind;
     int hero = -1;
-    std::string screen{};  // schermata, missione o mostro
-    bool scale = false;   // avversario al livello dell'eroe
-    int opponent = -1;    // StartDuel: l'eroe del secondo giocatore
-    std::string quest{};  // QuestStep: la missione della voce scelta
+    std::string screen{};  // screen, quest or monster
+    bool scale = false;   // opponent at the hero's level
+    int opponent = -1;    // StartDuel: the second player's hero
+    std::string quest{};  // QuestStep: the quest of the chosen entry
 };
 
-// Quello che lo script di una missione sa dire di sé.
+// What a quest's script can tell about itself.
 struct QuestStatus {
     std::string progress;  // OnQueryProgress
     int percentage = 0;    // OnQueryPercentage
     int difficulty = 0;    // 0..4
 };
 
-// L'azione che una missione in corso ha in un luogo.
+// The action that a quest in progress has in a place.
 struct PlaceQuest {
     std::string quest, label;
 };
 
-// Stato comune a tutte le schermate.
+// State common to all the screens.
 struct MenuGame {
     const TextLibrary* texts = nullptr;
-    const cTextMetrics* metrics = nullptr;  // le larghezze dei caratteri, per i testi che scelgono la casella
+    const cTextMetrics* metrics = nullptr;  // the character widths, for the texts that choose the box
     std::vector<SaveHero> heroes;
-    std::map<std::string, ProfessionData> professions;  // per codice
+    std::map<std::string, ProfessionData> professions;  // by code
     const WorldMap* map = nullptr;
     const std::vector<Rumor>* rumors = nullptr;
     const std::vector<QuestData>* quests = nullptr;
     const ItemTable* items = nullptr;
     const std::vector<CompanionData>* companions = nullptr;
-    const std::vector<MonsterData>* monsters = nullptr;  // nell'ordine della tabella del gioco
+    const std::vector<MonsterData>* monsters = nullptr;  // in the order of the game's table
     const SpellTable* spells = nullptr;
     const RuneTable* runes = nullptr;
-    const cHiScoreTable* records[2] = {nullptr, nullptr};  // giocatore singolo, multigiocatore
-    // [Pianificato] il generatore di nomi (0x001a4428, file `.nam`) non è ricostruito.
+    const cHiScoreTable* records[2] = {nullptr, nullptr};  // single player, multiplayer
+    // [Planned] the name generator (0x001a4428, `.nam` files) is not reconstructed.
     std::function<std::u16string(bool female)> random_name;
     cDice dice{1};
-    int hero_tab = 0;  // [Verificato in gioco] l'inventario si riapre sull'ultima scheda vista
+    int hero_tab = 0;  // [Verified in game] the inventory reopens on the last tab seen
     const std::vector<RuneSite>* rune_sites = nullptr;
-    // Chiesti agli script: lo stato di una missione in corso e l'azione che ha in un luogo (una voce per missione).
+    // Asked of the scripts: the state of a quest in progress and the action it has in a place (one entry per quest).
     std::function<QuestStatus(int hero, const std::string& quest)> quest_status;
     std::function<std::vector<PlaceQuest>(int hero, const std::string& place)> quest_actions;
-    std::vector<bool> damaged;  // cHero+0x1f1: file rovinato; vuoto = nessuno
+    std::vector<bool> damaged;  // cHero+0x1f1: damaged file; empty = none
     cOptionsManager options;
     bool tutorials = true;  // cTutorialMgr +0x10
-    std::u16string last_hero;       // impostazione «Last Hero»
-    int time_limit = 0;             // «Time Limit», 0..4
-    int duel_time_limit = 0;        // porting: quello della sfida a due, 0..7 (5..7 = 20, 25, 30 secondi)
-    int difficulty = 1;             // «Difficulty», 0..2
-    bool instant_text = false;      // porting: nei dialoghi ogni pagina compare intera
-    // Il premio di ogni codice (script Awards/*.lua, QUEST_ADD_SKILL): abilità 0..6 e punti.
+    std::u16string last_hero;       // "Last Hero" setting
+    int time_limit = 0;             // "Time Limit", 0..4
+    int duel_time_limit = 0;        // port: that of the two-player duel, 0..7 (5..7 = 20, 25, 30 seconds)
+    int difficulty = 1;             // "Difficulty", 0..2
+    bool instant_text = false;      // port: in the dialogues every page appears whole
+    // The award of each code (Awards/*.lua scripts, QUEST_ADD_SKILL): skills 0..6 and points.
     std::map<std::string, std::pair<int, int>> awards;
 
     std::string Text(const std::string& key) const { return texts ? texts->Get(key) : key; }
@@ -99,32 +99,32 @@ public:
     explicit cSageMenu(std::string name) : name_(std::move(name)) {}
     virtual ~cSageMenu() = default;
 
-    const std::string& Name() const { return name_; }  // nome del file in Screens/
+    const std::string& Name() const { return name_; }  // file name in Screens/
     cMenu& Layout() { return layout_; }
-    void HideTwinButtons();  // toglie i TextButton che ripetono un pulsante del pad
+    void HideTwinButtons();  // removes the TextButtons that repeat a pad button
     const std::string& Focus() const { return focus_; }
     void SetFocus(const std::string& widget) { focus_ = widget; }
 
     virtual void OnOpen() {}                       // vf19
-    virtual void OnCommand(int /*id*/) {}          // vf11: pulsante premuto
-    virtual void OnSelect(int /*id*/, int /*index*/) {}  // vf18: voce di una tendina
-    virtual void OnFocusBack() {}                  // torna in cima alla pila
-    // Porting: la lingua è cambiata; si riscrivono i testi composti (`before`: quelli di prima). Vedi Retext.cpp.
+    virtual void OnCommand(int /*id*/) {}          // vf11: button pressed
+    virtual void OnSelect(int /*id*/, int /*index*/) {}  // vf18: entry of a drop-down
+    virtual void OnFocusBack() {}                  // back to the top of the stack
+    // Port: the language changed; the composed texts are rewritten (`before`: the previous ones). See Retext.cpp.
     virtual void Retext(const TextLibrary& /*before*/) {}
-    virtual void OnFocusMoved() {}                 // il pad ha scelto un altro pulsante
-    virtual bool HasLayout() const { return true; }  // falso: la schermata non ha un file
+    virtual void OnFocusMoved() {}                 // the pad chose another button
+    virtual bool HasLayout() const { return true; }  // false: the screen has no file
 
 protected:
     cMenuStack& Stack() { return *stack_; }
     MenuGame& Game();
-    // Aiuti sui widget; un nome assente non fa nulla, come nel gioco.
-    // [Verificato] un widget nascosto è anche spento (0x00218790 mostra, 0x002187c8 nasconde).
+    // Helpers on the widgets; an absent name does nothing, as in the game.
+    // [Verified] a hidden widget is also disabled (0x00218790 shows, 0x002187c8 hides).
     void Show(const std::string& widget, bool shown);
     void Enable(const std::string& widget, bool enabled);
     void SetText(const std::string& widget, const std::string& text);
     void SetItems(const std::string& widget, const std::vector<std::string>& keys, int selection);
     void Close();
-    // Il testo di `key` usato come formato con un intero.
+    // The text of `key` used as a format with an integer.
     std::string Format(const std::string& key, int value);
 
 private:
@@ -136,43 +136,43 @@ private:
 
 class cMenuStack {
 public:
-    // Carica il file di disposizione di una schermata (nome senza estensione).
+    // Loads the layout file of a screen (name without extension).
     using Loader = std::function<bool(const std::string& name, cMenu& menu)>;
     cMenuStack(MenuGame& game, Loader loader) : game_(game), loader_(std::move(loader)) {}
 
-    // [Letta] 0x00213950: una schermata già aperta non si apre di nuovo; il fuoco va a `gp_entry`.
+    // [Read] 0x00213950: an already open screen is not opened again; the focus goes to `gp_entry`.
     void Retranslate(const TextLibrary& before);
     cSageMenu* Open(std::unique_ptr<cSageMenu> menu);
-    void Close(const std::string& name);  // [Letta] 0x00213c98
+    void Close(const std::string& name);  // [Read] 0x00213c98
     cSageMenu* Top() { return menus_.empty() ? nullptr : menus_.back().get(); }
     cSageMenu* Find(const std::string& name);
-    std::vector<std::string> Names() const {  // dalla più in basso a quella in cima
+    std::vector<std::string> Names() const {  // from the bottom one to the top one
         std::vector<std::string> names;
         for (const auto& menu : menus_) names.push_back(menu->Name());
         return names;
     }
     std::size_t size() const { return menus_.size(); }
 
-    // Pad: sposta il fuoco (`up`, `down`, `left`, `right`), preme il widget col fuoco, o ne preme uno per nome.
+    // Pad: moves the focus (`up`, `down`, `left`, `right`), presses the focused widget, or presses one by name.
     void Move(const std::string& direction);
     void Activate();
-    // La voce scelta in una tendina della schermata in cima: aggiorna il widget e chiama `vf18`.
+    // The entry chosen in a drop-down of the top screen: updates the widget and calls `vf18`.
     void Select(const std::string& widget, int index);
-    // Esegue un'azione sulla schermata in cima (cursore della mappa, voci senza widget): può chiuderla.
+    // Runs an action on the top screen (map cursor, entries without widget): it may close it.
     void Run(const std::function<void(cSageMenu&)>& action);
-    bool Press(const std::string& widget);  // falso se assente, nascosto o spento
-    // Preme il pulsante del pad di un widget `GamepadButton` (`gp_button`: `y`, `start`, `left_bumper`...).
+    bool Press(const std::string& widget);  // false if absent, hidden or disabled
+    // Presses the pad button of a `GamepadButton` widget (`gp_button`: `y`, `start`, `left_bumper`...).
     bool Button(const std::string& button);
 
     void Ask(const MenuRequest& request) { requests_.push_back(request); }
-    // Suoni chiesti dalle schermate (tag del registro); li suona il programma.
+    // Sounds requested by the screens (tags of the registry); the program plays them.
     void Sound(std::string tag) { sounds_.push_back(std::move(tag)); }
     std::vector<std::string> TakeSounds() { return std::exchange(sounds_, {}); }
     std::vector<MenuRequest> TakeRequests();
     MenuGame& Game() { return game_; }
 
 private:
-    void Collect();  // distrugge le schermate chiuse, fuori dalle loro chiamate
+    void Collect();  // destroys the closed screens, outside their calls
 
     MenuGame& game_;
     Loader loader_;
@@ -182,7 +182,7 @@ private:
     int depth_ = 0;
 };
 
-// Loader che legge `<cartella>/<nome>.xml`.
+// Loader that reads `<folder>/<name>.xml`.
 cMenuStack::Loader LoadFrom(const std::string& directory);
 
 }  // namespace wargstone

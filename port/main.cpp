@@ -1,11 +1,10 @@
-// Programma nativo, tappa 1 (docs/PORTING_PLAN.md): finestra 1024x768, pila dei menu, pad e tastiera.
+// Native program, stage 1 (docs/PORTING_PLAN.md): 1024x768 window, menu stack, pad and keyboard.
 //
-// Uso: wargstone [--data CARTELLA] [--save FILE] [--saves CARTELLA] [--keys TASTI|-] [--shot FILE.png]
-// Il programma salva in file suoi nella cartella dell'utente (PcSave, D-014), o in quella di --saves.
-// FILE di --save: il file `BESLES-54995` estratto dalla memory card (tools/ps2_memcard.py), da cui importare la prima
-// volta; è solo letto.
-// TASTI: elenco separato da virgole di up, down, left, right, a, b, x, y, start, back, left_bumper...
-// Con --shot la finestra resta nascosta: si eseguono i tasti, si salva l'immagine e si esce.
+// Usage: wargstone [--data FOLDER] [--save FILE] [--saves FOLDER] [--keys KEYS|-] [--shot FILE.png] The program saves
+// in its own files in the user's folder (PcSave, D-014), or in that of --saves. FILE of --save: the `BESLES-54995` file
+// extracted from the memory card (tools/ps2_memcard.py), from which to import the first time; it is only read.
+// KEYS: comma-separated list of up, down, left, right, a, b, x, y, start, back, left_bumper... With --shot the window
+// stays hidden: the keys are executed, the image is saved and the program exits.
 #include <cstring>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -65,9 +64,9 @@ namespace {
 
 constexpr int kWidth = 1024, kHeight = 768;
 
-// I dati di gioco che le schermate leggono; le tabelle non ancora caricate restano vuote.
-// Il premio di ogni `Awards/*.lua`: OnAddAward chiama QUEST_ADD_SKILL(abilità, punti). Il numero è la costante
-// (float di 32 bit, tipo 3) che nel blocco compilato segue il nome dell'abilità.
+// The game data the screens read; the tables not loaded yet stay empty.
+// The award of every `Awards/*.lua`: OnAddAward calls QUEST_ADD_SKILL(skill, points). The number is the constant
+// (32-bit float, type 3) that in the compiled block follows the skill name.
 std::map<std::string, std::pair<int, int>> LoadAwards(const std::string& folder) {
     static const char* const kSkills[7] = {"SKILL_EARTH", "SKILL_FIRE",    "SKILL_AIR",   "SKILL_WATER",
                                            "SKILL_BATTLE", "SKILL_CUNNING", "SKILL_MORALE"};
@@ -78,7 +77,7 @@ std::map<std::string, std::pair<int, int>> LoadAwards(const std::string& folder)
         std::ifstream file(entry.path(), std::ios::binary);
         const std::string code{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
         for (int skill = 0; skill < 7; ++skill) {
-            const std::string name(kSkills[skill], std::string(kSkills[skill]).size() + 1);  // con lo zero finale
+            const std::string name(kSkills[skill], std::string(kSkills[skill]).size() + 1);  // with the final zero
             const std::size_t at = code.find(name);
             if (at == std::string::npos || at + name.size() + 5 > code.size() || code[at + name.size()] != 3) continue;
             float points = 0;
@@ -103,12 +102,12 @@ struct Data {
     cHiScoreTable records[2];
     std::vector<RuneSite> rune_sites;
     MenuGame game;
-    mutable std::optional<port::PcSave> store;  // vuoto = non si scrive
-    mutable double save_icon = 0;               // secondi per cui resta il simbolo del salvataggio
-    mutable std::future<void> writing;          // dopo `store`: alla chiusura si aspetta prima di distruggerlo
+    mutable std::optional<port::PcSave> store;  // empty = nothing is written
+    mutable double save_icon = 0;               // seconds for which the save symbol stays
+    mutable std::future<void> writing;          // after `store`: on closing, wait before destroying it
 
-    // La scrittura arriva fino al disco e dura diversi millisecondi: va su un altro thread, con una copia dei dati,
-    // o il viaggio sulla mappa scatta a ogni tappa. Una alla volta, nell'ordine in cui sono chieste.
+    // Writing goes all the way to disk and takes several milliseconds: it goes on another thread, with a copy of the
+    // data, or the journey on the map stutters at every stop. One at a time, in the order in which they are requested.
     void Save() const {
         if (!store) return;
         if (writing.valid()) writing.get();
@@ -119,13 +118,14 @@ struct Data {
         save_icon = 3;
     }
 
-    // I testi della lingua scelta, anche al posto di un'altra: quelli di missioni e dialoghi già letti si rileggono.
+    // The texts of the chosen language, also in place of another: those of quests and dialogues already read are
+    // reread.
     void LoadTexts(const std::filesystem::path& pak) {
         const std::vector<std::string> read = texts.Files();
         texts = TextLibrary{};
         const std::filesystem::path language = pak / port::LanguageFolder();
         std::error_code error;
-        // I testi propri della PS2 (PlatformText) stanno in `ps2/`.
+        // The PS2's own texts (PlatformText) are in `ps2/`.
         for (const auto& folder : {language, language / "ps2"}) {
             for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
                 if (entry.path().extension() == ".xml") texts.Load(entry.path().string());
@@ -169,9 +169,9 @@ struct Data {
         companions = LoadCompanions(assets + "/Companions");
         game.awards = LoadAwards(assets + "/Awards");
         runes.Load(assets + "/Runes/Runes.xml");
-        // [Verificato in gioco] un oggetto forgiato si chiama "<base e modifica> <potenza>" ("Kriss dell'Avarizia"),
-        // si descrive con l'effetto della base seguito da quello della potenza, sta nel posto della base e si vende
-        // a un quarto di kRunicCost. Entrano nella tabella degli oggetti, che così li tratta come gli altri.
+        // [Verified in game] a forged item is called "<base and modifier> <power>" ("Kriss of Avarice"), is described
+        // with the effect of the base followed by that of the power, goes in the slot of the base and sells at a
+        // quarter of kRunicCost. They enter the item table, which thus treats them like the others.
         for (const RuneTable::Forged& forged : runes.AllForged()) {
             ShopItem item;
             item.code = forged.code;
@@ -200,11 +200,11 @@ struct Data {
         game.records[0] = &records[0];
         game.records[1] = &records[1];
         game.rune_sites = &rune_sites;
-        // [Pianificato] il generatore di nomi del gioco (file `.nam`).
+        // [Planned] the game's name generator (`.nam` files).
         return texts.size() > 0 && !game.professions.empty();
     }
 
-    // [Ipotesi] il gioco tiene le tabelle in ordine di nome di file.
+    // [Hypothesis] the game keeps the tables in file name order.
     static std::vector<std::filesystem::path> Files(const std::filesystem::path& folder) {
         std::error_code error;
         std::vector<std::filesystem::path> files;
@@ -215,7 +215,7 @@ struct Data {
         return files;
     }
 
-    // Gli eroi del salvataggio per PC; la prima volta, quelli del file della memory card `card`.
+    // The heroes of the PC save; the first time, those of the memory card file `card`.
     void LoadHeroes(const std::filesystem::path& card) {
         if (store) {
             port::PcSave::Content content = store->Load();
@@ -224,11 +224,11 @@ struct Data {
             records[0].Load(content.records);
         }
         if ((!store || !store->HasData()) && ImportCard(card)) Save();
-        // «Last Hero» viene poi dalle impostazioni del porting; [Pianificato] quelle del salvataggio del gioco.
+        // "Last Hero" then comes from the port's settings; [Planned] those of the game's save.
         if (!game.heroes.empty()) game.last_hero = game.heroes.front().name;
     }
 
-    // Aggiunge gli eroi e i record del file della memory card, che resta com'è. Falso se non è leggibile.
+    // Adds the heroes and records of the memory card file, which stays as it is. False if it is not readable.
     bool ImportCard(const std::filesystem::path& card) {
         const auto found = ReadSaveRecords(card.string());
         if (!found) {
@@ -255,27 +255,27 @@ struct Data {
     }
 };
 
-// La battaglia in corso, se c'è.
+// The battle in progress, if any.
 struct Session {
     std::unique_ptr<port::Battle> battle;
-    int hero = 0, rival = 0;  // rival: il secondo eroe nella sfida a due
-    bool handicap = false;    // sfida a due
-    bool menu_done = false;  // cGameMenu si è chiusa a battaglia finita
-    bool reported = false;   // la schermata di fine è stata aperta
-    double pause = 0;        // attesa prima della mossa del mostro
-    std::function<void(bool)> done;  // battaglia della campagna: che cosa fare dopo
+    int hero = 0, rival = 0;  // rival: the second hero in the two-player duel
+    bool handicap = false;    // two-player duel
+    bool menu_done = false;  // cGameMenu closed with the battle over
+    bool reported = false;   // the end screen has been opened
+    double pause = 0;        // wait before the monster's move
+    std::function<void(bool)> done;  // campaign battle: what to do afterwards
     bool won = false;
 };
 
-// Il fumetto delle mosse suggerite dalle lezioni (cOppTuteMenu, 0x0013b2d0): riquadro e testo.
+// The balloon of the moves suggested by the lessons (cOppTuteMenu, 0x0013b2d0): box and text.
 struct Bubble {
-    SDL_FRect source, target, body;  // `body`: dove sta il testo
+    SDL_FRect source, target, body;  // `body`: where the text is
     std::string sheet, text;
 };
 
-// «TUTORIAL_OPPTUTE_SWAP x1,y1,x2,y2,testo,0,1» e simili. [Letta] 0x001c4ef8, 0x001c4c80, 0x001c49c0 i punti di
-// partenza (la casella è il centro, da 312+25 e 196+25 a passi di 50); [Verificato in gioco] sullo scambio
-// orizzontale la posizione del fumetto rispetto alle gemme; le altre seguono dagli spostamenti letti.
+// "TUTORIAL_OPPTUTE_SWAP x1,y1,x2,y2,text,0,1" and similar. [Read] 0x001c4ef8, 0x001c4c80, 0x001c49c0 the starting
+// points (the cell is the centre, from 312+25 and 196+25 in steps of 50); [Verified in game] on the horizontal swap the
+// balloon's position relative to the gems; the others follow from the offsets read.
 std::optional<Bubble> ParseBubble(const std::string& call, const MenuGame& game) {
     const std::size_t space = call.find(' ');
     if (space == std::string::npos) return std::nullopt;
@@ -291,7 +291,7 @@ std::optional<Bubble> ParseBubble(const std::string& call, const MenuGame& game)
         value[i] = std::atoi(rest.c_str());
         rest.erase(0, comma + 1);
     }
-    for (int i = 0; i < 2; ++i) {  // i due indicatori in coda
+    for (int i = 0; i < 2; ++i) {  // the two flags at the end
         if (const std::size_t comma = rest.rfind(','); comma != std::string::npos) rest.erase(comma);
     }
     const auto centre_x = [](int x) { return 337.0f + 50.0f * static_cast<float>(x - 1); };
@@ -300,13 +300,13 @@ std::optional<Bubble> ParseBubble(const std::string& call, const MenuGame& game)
     bubble.sheet = "Assets/Graphics/ps2/OppTuteDialog_50.png";
     bubble.text = game.Text(rest);
     float left = 0, top = 0;
-    if (name == "TUTORIAL_OPPTUTE_SWAP" && value[0] == value[2]) {  // scambio verticale: frecce a destra
+    if (name == "TUTORIAL_OPPTUTE_SWAP" && value[0] == value[2]) {  // vertical swap: arrows on the right
         const float x = centre_x(value[0]) - 50, y = centre_y(std::min(value[1], value[3])) - 25;
         left = x - 269, top = y - 35;
         bubble.source = {0, 256, 224, 176};
         bubble.body = {left + 10, top + 7, 248, 168};
     } else {
-        float x = 100, y = 350 + 50.0f * static_cast<float>(value[0]);  // incantesimo: il posto nell'elenco
+        float x = 100, y = 350 + 50.0f * static_cast<float>(value[0]);  // spell: the place in the list
         if (numbers > 1) {
             x = centre_x(numbers == 4 ? std::min(value[0], value[2]) : value[0]) - 25;
             y = centre_y(value[1]) - 50;
@@ -321,7 +321,7 @@ std::optional<Bubble> ParseBubble(const std::string& call, const MenuGame& game)
 }
 
 void DrawBubble(port::Graphics& graphics, const Bubble& bubble) {
-    // Il fumetto è reso più trasparente del 20% su richiesta dell'utente (2026-12-16); il testo resta pieno.
+    // The balloon is made 20% more transparent at the user's request (2026-12-16); the text stays solid.
     graphics.Sheet(bubble.sheet, bubble.source, bubble.target, false, 0.8f);
     const int width = static_cast<int>(bubble.body.w) - 20;
     const int height = static_cast<int>(graphics.Wrap("font_speech", bubble.text, width).size()) *
@@ -331,7 +331,7 @@ void DrawBubble(port::Graphics& graphics, const Bubble& bubble) {
                            height + 10, kTextCenter});
 }
 
-// In battaglia la croce direzionale e i tasti vanno a cGameMenu (0x00112970), non al fuoco dei widget.
+// In battle the d-pad and buttons go to cGameMenu (0x00112970), not to the widget focus.
 void PressInBattle(cGameMenu& menu, const std::string& key) {
     using Pad = cGameMenu::Pad;
     if (key == "up") menu.Move(0, -1);
@@ -346,20 +346,20 @@ void PressInBattle(cGameMenu& menu, const std::string& key) {
     else if (key == "start") menu.Button(Pad::Pause);
 }
 
-// Il tasto del pad, com'è chiamato nei file dei menu (`gp_button`). [Verificato] dalle icone di Skin_Gamepad: su
-// PS2 `a` è la croce, `b` il triangolo, `x` il quadrato, `y` il cerchio.
+// The pad button, as it is called in the menu files (`gp_button`). [Verified] from the Skin_Gamepad icons: on PS2 `a`
+// is cross, `b` triangle, `x` square, `y` circle.
 void Press(cMenuStack& stack, const std::string& key) {
     if (key == "up" || key == "down" || key == "left" || key == "right") {
         stack.Move(key);
     } else if (!stack.Button(key) && key == "a" && !dynamic_cast<cSelectRuneMenu*>(stack.Top())) {
-        // [Verificato in gioco dall'utente] le rune si scelgono solo con quadrato: croce non preme le righe.
+        // [Verified in game by the user] the runes are chosen only with square: cross does not press the rows.
         stack.Activate();
     }
 }
 
-// [Letta] 0x00134050: la leva analogica (in millesimi) in unità di spinta; la croce ne vale sei.
-// La vibrazione ([Letto] 0x0022d988: forza da 0 a 1 e millisecondi) che accompagna i suoni del tabellone: gemme che
-// atterrano (0x001a73b0), premi di una linea (0x001acd38) e mana prosciugato (0x001a9e78).
+// [Read] 0x00134050: the analogue stick (in thousandths) in push units; the d-pad is worth six. The vibration ([Read]
+// 0x0022d988: strength from 0 to 1 and milliseconds) that accompanies the board sounds: gems landing (0x001a73b0),
+// rewards of a line (0x001acd38) and mana drain (0x001a9e78).
 void Feel(const std::string& tag) {
     float strength = 0;
     Uint32 milliseconds = 500;
@@ -390,7 +390,7 @@ float StickUnits(Sint16 axis) {
     return static_cast<float>(value < 0 ? -units : units);
 }
 
-// La spinta tenuta ora su tastiera e pad.
+// The push held now on keyboard and pad.
 SDL_FPoint HeldDirection(const std::vector<SDL_Gamepad*>& pads, const port::KeyBindings& bindings) {
     const bool* keys = SDL_GetKeyboardState(nullptr);
     const auto down = [&](SDL_Scancode arrow, std::size_t direction) {
@@ -426,7 +426,8 @@ std::string ButtonName(SDL_GamepadButton button) {
     }
 }
 
-// `analysis/` nella cartella corrente o, risalendo, sopra quella dell'eseguibile (avvio con doppio clic o dall'IDE).
+// `analysis/` in the current folder or, going up, above that of the executable (start with double click or from the
+// IDE).
 std::filesystem::path FindData() {
     std::error_code error;
     const char* base = SDL_GetBasePath();
@@ -441,14 +442,14 @@ std::filesystem::path FindData() {
     return {};
 }
 
-// Disegna le schermate dalla prima aperta all'ultima; il widget col fuoco è evidenziato.
-// Dove va in 16:9 un pezzo di GameMenu, dal suo angolo 4:3.
+// Draws the screens from the first opened to the last; the focused widget is highlighted.
+// Where a piece of GameMenu goes in 16:9, from its 4:3 corner.
 void PlaceInBattle(int& x, int& y) {
-    if (y == 654) {  // str_turn, sotto il titolo dello scontro
+    if (y == 654) {  // str_turn, under the title of the fight
         x += static_cast<int>(port::wide::kCentre), y = 709;
-    } else if (y == 686) {  // L1 e R1
+    } else if (y == 686) {  // L1 and R1
         x = x < 512 ? 316 : 1013, y = 688;
-    } else if (y >= 72 && y <= 90 && x >= 303 && x < 721) {  // il tempo del turno, sotto il segnalino
+    } else if (y >= 72 && y <= 90 && x >= 303 && x < 721) {  // the turn time, under the marker
         x += x < 512 ? -17 : 354, y += 213;
     } else {
         const SDL_FPoint at = port::wide::Place(static_cast<float>(x), static_cast<float>(y));
@@ -456,14 +457,14 @@ void PlaceInBattle(int& x, int& y) {
     }
 }
 
-// Dove va in 16:9 un pezzo di MapMenu: i due riquadri in alto vanno verso gli angoli (la barra col titolo non c'è).
+// Where a piece of MapMenu goes in 16:9: the two top boxes go towards the corners (the title bar is not there).
 void PlaceOnMap(int& x, int& y) {
     if (y >= 300) return;
     x += x >= 470 ? static_cast<int>(port::wide::kShift) + 32 : -28;
     y -= 30;
 }
 
-// Vero se sopra la mappa ci sono al più finestre piccole: le schermate intere restano in 4:3.
+// True if above the map there are at most small windows: the full screens stay 4:3.
 bool MapInSight(cMenuStack& stack, const std::vector<std::string>& open) {
     bool above = false;
     for (const std::string& name : open) {
@@ -475,13 +476,13 @@ bool MapInSight(cMenuStack& stack, const std::vector<std::string>& open) {
     return above;
 }
 
-// Dove va in 16:9 un pezzo dei minigiochi: le colonne ai bordi, titolo sopra la griglia e obiettivo sotto.
+// Where a piece of the minigames goes in 16:9: the columns at the edges, title above the grid and objective below.
 void PlaceOnPuzzle(DrawCommand& command, bool capture) {
     int& x = command.is_text ? command.text.x : command.image.x;
     int& y = command.is_text ? command.text.y : command.image.y;
-    if (command.is_text && (y == 614 || y == 642)) {  // str_help, più largo
+    if (command.is_text && (y == 614 || y == 642)) {  // str_help, wider
         x = 333, y = 682, command.text.width = 700;
-    } else if (command.is_text && x == 256) {  // str_capture, il titolo
+    } else if (command.is_text && x == 256) {  // str_capture, the title
         x += static_cast<int>(port::wide::kCentre), y = capture ? 72 : y - 14;
     } else if (x >= 660) {
         x += static_cast<int>(port::wide::kShift);
@@ -497,7 +498,7 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
     for (const std::string& name : open) {
         cSageMenu* menu = stack.Find(name);
         if (!menu) continue;
-        drawing = menu;  // per le grafiche che leggono i suoi dati
+        drawing = menu;  // for the graphics that read its data
         if (const auto* opponents = dynamic_cast<const cChooseOpponentMenu*>(menu)) {
             if (const Opponent* chosen = opponents->Chosen()) {
                 graphics.SetBitmap("bmp_enemyportrait", port::MonsterPortrait(assets, chosen->monster->code));
@@ -512,7 +513,7 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
         }
         if (const auto* temple = dynamic_cast<const cBuyStatsMenu*>(menu)) {
             const std::u16string& portrait = heroes.at(static_cast<std::size_t>(temple->hero())).portrait;
-            graphics.SetBitmap("bmp_listportraits", std::string(portrait.begin(), portrait.end()));  // percorso ASCII
+            graphics.SetBitmap("bmp_listportraits", std::string(portrait.begin(), portrait.end()));  // ASCII path
         }
         if (const auto* create = dynamic_cast<const cCreateHeroMenu*>(menu)) {
             graphics.SetBitmap("bmp_portraits", create->PortraitFile());
@@ -523,43 +524,43 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
             found->state = menu == stack.Top() && widget.name == menu->Focus() ? WidgetState::Highlighted
                                                                               : WidgetState::Normal;
         }
-        // Le righe dell'inventario le scrive l'elenco (port/Lists): alle caselle resta il quadratino.
+        // The inventory rows are written by the list (port/Lists): the boxes keep the little square.
         if (dynamic_cast<const cHeroDetailsMenu*>(menu)) {
             for (int i = 0; i < cHeroDetailsMenu::kRows; ++i) {
                 if (Widget* box = menu->Layout().Find("chk_" + std::to_string(i))) {
                     box->text.clear();
-                    box->state = WidgetState::Normal;  // la riga scelta è segnata dalla barra, non dalla casella
+                    box->state = WidgetState::Normal;  // the chosen row is marked by the bar, not by the box
                 }
             }
         }
         if (dynamic_cast<const cShopMenu*>(menu)) {
-            for (int i = 0; i < cShopMenu::kRows; ++i) {  // [Verificato in gioco] come sopra
+            for (int i = 0; i < cShopMenu::kRows; ++i) {  // [Verified in game] as above
                 Widget* button = menu->Layout().Find("butt_buy" + std::to_string(i));
                 if (button && button->enabled) button->state = WidgetState::Normal;
             }
         }
         if (dynamic_cast<const cBuyStatsMenu*>(menu)) {
-            for (int i = 0; i < 7; ++i) {  // [Verificato in gioco] come sopra
+            for (int i = 0; i < 7; ++i) {  // [Verified in game] as above
                 Widget* button = menu->Layout().Find("butt_skill" + std::to_string(i));
                 if (button && button->enabled) button->state = WidgetState::Normal;
             }
         }
-        // La barra luminosa segue l'abilità scelta; nel file parte 4 punti sopra il primo pulsante nel Tempio e alla
-        // stessa altezza nel passaggio di livello ([Ipotesi] per quest'ultimo).
+        // The bright bar follows the chosen skill; in the file it starts 4 points above the first button in the Temple
+        // and at the same height in the level up ([Hypothesis] for the latter).
         const bool temple = dynamic_cast<const cBuyStatsMenu*>(menu) != nullptr;
         if ((temple || dynamic_cast<const cLevelUpMenu*>(menu)) && menu->Focus().rfind("butt_skill", 0) == 0) {
             const Widget* button = menu->Layout().Find(menu->Focus());
             Widget* glow = menu->Layout().Find("icon_selglow");
             if (button && glow) glow->y = button->y - (temple ? 4 : 0);
         }
-        // La tendina aperta lascia il suo pulsante nello stato normale ([Verificato in gioco]).
+        // The open drop-down leaves its button in the normal state ([Verified in game]).
         if (!open_list.empty()) {
             if (Widget* list = menu->Layout().Find(open_list)) list->state = WidgetState::Normal;
         }
         const auto draw_cursor = [&](const cCreateHeroMenu& create) {
             const Widget* field = menu->Layout().Find("edit_name");
             if (!field || !create.editing()) return;
-            // [Verificato in gioco] il riquadro sotto la lettera corrente, largo quanto lei (almeno 8).
+            // [Verified in game] the box under the current letter, as wide as it (at least 8).
             const std::string& text = field->text;
             std::size_t last = text.size() - 1;
             while (last > 0 && (static_cast<unsigned char>(text[last]) & 0xc0) == 0x80) --last;  // UTF-8
@@ -571,25 +572,25 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
             graphics.Draw(DrawImage{"img_editor_blink", x, menu->Layout().Y() + field->y + 5,
                                     std::max(graphics.Width(field->font, letter), 8), 40});
         };
-        // In 16:9 le schermate restano al centro; i pezzi di GameMenu seguono la battaglia.
+        // In 16:9 the screens stay centred; the pieces of GameMenu follow the battle.
         const auto* minigame = dynamic_cast<const cPuzzleMenu*>(menu);
         const bool board = shift > 0 && (minigame || dynamic_cast<const cGameMenu*>(menu));
         const bool on_map = shift > 0 && menu->Name() == "MapMenu";
         graphics.SetTransform(1, board || on_map ? 0 : shift);
         for (DrawCommand command : menu->Layout().Draw()) {
             if (on_map) {
-                // Il riquadro sotto cui stanno il cursore o l'eroe lascia vedere la mappa.
+                // The box under which the cursor or the hero are lets the map show through.
                 const int cx = command.is_text ? command.text.x : command.image.x;
                 const int cy = command.is_text ? command.text.y : command.image.y;
                 const bool boxed = cy < 300 && (command.is_text || command.image.height < 600);
                 const bool right = cx >= 470;
-                if (cy >= 660 && cx < 300) continue;  // «Menu START»: tolto su richiesta dell'utente
+                if (cy >= 660 && cx < 300) continue;  // "START Menu": removed at the user's request
                 graphics.SetFade(boxed && box_fade ? (*box_fade)[right] : 1);
                 if (command.is_text) {
                     PlaceOnMap(command.text.x, command.text.y);
                 } else if (command.image.tag == "img_border_top_xbox") {
                     continue;
-                } else if (command.image.height < 600) {  // non i livelli della mappa
+                } else if (command.image.height < 600) {  // not the map levels
                     PlaceOnMap(command.image.x, command.image.y);
                 }
             }
@@ -600,7 +601,7 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
                 else PlaceInBattle(command.image.x, command.image.y);
             }
             if (command.is_text) {
-                // Il cursore del nome sta sotto le lettere.
+                // The name cursor is below the letters.
                 if (const auto* create = dynamic_cast<const cCreateHeroMenu*>(menu)) {
                     const Widget* field = menu->Layout().Find("edit_name");
                     if (field && command.text.text == field->text) draw_cursor(*create);
@@ -618,10 +619,10 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
     }
 }
 
-// L'ordine di apertura: la pila non lo espone, lo si tiene qui.
+// The opening order: the stack does not expose it, it is kept here.
 void Track(cMenuStack& stack, std::vector<std::string>& open) {
     std::erase_if(open, [&stack](const std::string& name) { return !stack.Find(name); });
-    // Anche quelle aperte da un'altra mentre si apriva, che non sono mai state in cima.
+    // Also those opened by another one while it was opening, which were never on top.
     for (const std::string& name : stack.Names()) {
         if (std::find(open.begin(), open.end(), name) != open.end()) continue;
         open.push_back(name);
@@ -639,7 +640,7 @@ int main(int argc, char** argv) {
         if (option == "--data") data_folder = argv[i + 1];
         if (option == "--save") save_file = argv[i + 1];
         if (option == "--saves") saves_folder = argv[i + 1];
-        if (option == "--install") install_image = argv[i + 1];  // prove: il primo avvio con questo file
+        if (option == "--install") install_image = argv[i + 1];  // tests: the first run with this file
         if (option == "--keys") keys = argv[i + 1];
         if (option == "--shot") shot = argv[i + 1];
     }
@@ -660,15 +661,16 @@ int main(int argc, char** argv) {
     SDL_SetRenderLogicalPresentation(renderer, kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_Texture* page =
         SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET,
-                          static_cast<int>(port::wide::kWidth), kHeight);  // larga quanto il 16:9
+                          static_cast<int>(port::wide::kWidth), kHeight);  // as wide as 16:9
 
     int result = 0;
     {
-        // La lingua del sistema, finché non se ne sceglie una dal menu F1.
+        // The system language, until one is chosen from the F1 menu.
         port::Language() = port::SystemLanguage();
         bool language_chosen = false;
-        // Primo avvio: senza `analysis/` e senza `--data` valgono i dati installati accanto ai salvataggi; se non ci sono
-        // ancora, la finestra li prepara dal disco di chi gioca. Non si installa mai sopra una cartella che ne ha già.
+        // First run: without `analysis/` and without `--data` the data installed next to the saves apply; if they are
+        // not there yet, the window prepares them from the player's disc. It never installs over a folder that already
+        // has some.
         std::error_code missing;
         if (data_folder.empty() || (data_given && !std::filesystem::exists(data_folder / "pak", missing))) {
             if (!data_given) {
@@ -689,7 +691,7 @@ int main(int argc, char** argv) {
                     SDL_Quit();
                     return 0;
                 }
-                if (!shot.empty()) {  // la prova finisce con la schermata dell'installazione
+                if (!shot.empty()) {  // the test ends with the installation screen
                     SDL_Quit();
                     return 0;
                 }
@@ -712,7 +714,7 @@ int main(int argc, char** argv) {
                                      nullptr);
             result = 1;
         } else {
-            // Con --shot si legge e si scrive solo nella cartella di --saves.
+            // With --shot reading and writing happen only in the --saves folder.
             if (saves_folder.empty() && shot.empty()) {
                 if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
                     saves_folder = std::filesystem::path(reinterpret_cast<const char8_t*>(pref)) / "saves";
@@ -722,28 +724,29 @@ int main(int argc, char** argv) {
                 }
             }
             if (!saves_folder.empty()) data->store.emplace(saves_folder);
-            // Da importare: la copia scritta finora dal programma, se c'è, altrimenti quella estratta dalla memory card.
+            // To import: the copy written so far by the program, if there is one, otherwise the one extracted from the
+            // memory card.
             if (save_file.empty()) {
                 const std::filesystem::path own = data_folder / "save/port/BESLES-54995";
                 save_file = std::filesystem::exists(own) ? own : data_folder / "save/user/BESLES-54995/BESLES-54995";
             }
-            // Le impostazioni stanno in un file nostro accanto al salvataggio (il gioco le tiene sulla memory card).
+            // The settings are in a file of ours next to the save (the game keeps them on the memory card).
             const std::filesystem::path settings = data_folder / "save/port/settings.txt";
-            std::string stored_hero;  // l'ultimo eroe usato, in UTF-8, sulla sua riga
-            // Le opzioni del porting (menu F1), nello stesso file.
+            std::string stored_hero;  // the last hero used, in UTF-8, on its line
+            // The port's options (F1 menu), in the same file.
             bool fullscreen = false, vsync = true, intro_movies = true;
-            bool wide = shot.empty();  // si parte in 16:9; le schermate di prova restano in 4:3, come l'originale
-            // Velocità delle animazioni sul tabellone (battaglie e minigiochi): il timer del turno non cambia.
+            bool wide = shot.empty();  // starts in 16:9; the test screens stay 4:3, like the original
+            // Speed of the animations on the board (battles and minigames): the turn timer does not change.
             static constexpr double kSpeeds[] = {1, 1.5, 2};
             int speed = 0;
-            // Rendering migliorato: la pagina si disegna alla risoluzione della finestra invece che a 1024x768.
+            // Improved rendering: the page is drawn at the window's resolution instead of 1024x768.
             bool enhanced = true;
-            float scale = 1;  // punti della pagina per punto del gioco
-            // Scheda «Migliorie»: dialoghi in 16:9 spenti, con i fondi del disco o con quelli ingranditi.
+            float scale = 1;  // page points per game point
+            // "Extras" tab: 16:9 dialogues off, with the disc backgrounds or with the enlarged ones.
             int dialogs = 0;
-            int dialogs_before = 0;  // la scelta a cui tornare se la rimasterizzazione non va a buon fine
-            bool trail = shot.empty();  // «Migliorie»: percorso come scia di luci; acceso, tranne nelle prove
-            // Suggerimento di mossa: spento, o dopo tanti secondi senza tasti nel proprio turno.
+            int dialogs_before = 0;  // the choice to go back to if the remastering fails
+            bool trail = shot.empty();  // "Extras": path as a trail of lights; on, except in tests
+            // Move hint: off, or after so many seconds without buttons in your own turn.
             static constexpr double kHintAfter[] = {0, 5, 10};
             int hint = 0;
             double hint_idle = 0;
@@ -752,7 +755,7 @@ int main(int argc, char** argv) {
                 std::ifstream in(settings);
                 cOptionsManager& options = data->game.options;
                 for (std::string key; in >> key;) {
-                    if (key == "language") {  // già letta sopra
+                    if (key == "language") {  // already read above
                         in >> key;
                         continue;
                     }
@@ -808,7 +811,7 @@ int main(int argc, char** argv) {
                 else if (fullscreen) SDL_HideCursor();
                 else SDL_ShowCursor();
             };
-            // La finestra prende la forma del formato scelto; le schermate 4:3 vi stanno al centro.
+            // The window takes the shape of the chosen format; the 4:3 screens sit at its centre.
             const auto apply_wide = [&] {
                 if (!shot.empty() || fullscreen || (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED)) return;
                 SDL_SetWindowSize(window, wide ? static_cast<int>(port::wide::kWidth) : kWidth, kHeight);
@@ -818,14 +821,14 @@ int main(int argc, char** argv) {
                 if (shot.empty()) SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
             }
             if (fullscreen) apply_fullscreen();
-            int page_width = kWidth;  // la parte della pagina usata dall'ultimo fotogramma
+            int page_width = kWidth;  // the part of the page used by the last frame
             SDL_SetRenderVSync(renderer, vsync ? 1 : 0);
             data->LoadHeroes(save_file);
-            for (const SaveHero& hero : data->game.heroes) {  // se non c'è più, resta il primo
+            for (const SaveHero& hero : data->game.heroes) {  // if it is gone, the first one stays
                 if (Utf8(hero.name) == stored_hero) data->game.last_hero = hero.name;
             }
             std::u16string written_hero = data->game.last_hero;
-            // Porting: i fondi ingranditi stanno accanto ai salvataggi, generati da quelli del disco.
+            // Port: the enlarged backgrounds are next to the saves, generated from those of the disc.
             port::Remaster remaster;
             const char* base = SDL_GetBasePath();
             remaster.Setup({std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "upscaler",
@@ -836,13 +839,13 @@ int main(int argc, char** argv) {
                            saves_folder.empty() ? std::filesystem::path()
                                                 : saves_folder.parent_path() / "remaster/Conversations");
             port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
-            for (const ShopItem& item : data->items) item_icons.emplace(item.code, item.icon);  // anche i forgiati
+            for (const ShopItem& item : data->items) item_icons.emplace(item.code, item.icon);  // the forged ones too
             cSageMenu* drawing = nullptr;
             port::Campaign* campaign_shown = nullptr;
-            double monster_shown = 0;  // secondi da quando è aperta la scheda del mostro
-            std::optional<std::pair<Building, float>> built;  // edificio appena eretto e secondi trascorsi
+            double monster_shown = 0;  // seconds since the monster sheet was opened
+            std::optional<std::pair<Building, float>> built;  // building just erected and seconds elapsed
             std::unique_ptr<port::Puzzle> puzzle;
-            const cHeadToHeadMenu* duel_shown = nullptr;  // la scheda mostra gli eroi scelti per la sfida
+            const cHeadToHeadMenu* duel_shown = nullptr;  // the sheet shows the heroes chosen for the duel
             graphics.SetUserDraw([&](const std::string& tag, const SDL_FRect& target) {
                 if (drawing && port::DrawList(graphics, tag, target, *drawing, data->game, item_icons)) {
                     return true;
@@ -853,24 +856,24 @@ int main(int argc, char** argv) {
                         return true;
                     }
                 }
-                // Il disegno della battaglia sta sotto le schermate (port::Battle).
+                // The battle drawing is below the screens (port::Battle).
                 for (const char* name : {"img_grid", "img_gamechar0", "img_gamechar1", "img_tmsg", "img_pmsg",
                                          "img_psys", "img_help_gm", "img_help_sp"}) {
                     if (tag == name) return true;
                 }
-                // La mappa sta sotto le schermate (port::Campaign).
+                // The map is below the screens (port::Campaign).
                 if (tag == "img_campaign_map" || tag == "img_tmsg_map" || tag == "img_campaignpopup" ||
                     tag == "img_conversationbg") {
                     return true;
                 }
-                // Il rotolo dei messaggi delle missioni ([Ipotesi] fermo, senza l'apertura animata).
+                // The scroll of the quest messages ([Hypothesis] still, without the animated opening).
                 if (tag == "img_openingscroll") {
-                    // [Letto] 0x0013f258: a rotolo aperto un pezzo solo, al centro dello schermo.
-                    graphics.Sheet("Assets/Graphics/Scroll.png", {0, 0, 176.5f, 128}, {256, 229, 512, 371});  // immagine a metà
+                    // [Read] 0x0013f258: with the scroll open a single piece, at the centre of the screen.
+                    graphics.Sheet("Assets/Graphics/Scroll.png", {0, 0, 176.5f, 128}, {256, 229, 512, 371});  // half-size image
                     return true;
                 }
                 if (tag == "img_questreward") {
-                    // [Letto] 0x00142028 e 0x00141828: righe ogni 28 punti, centrate; fondo e icona di 24 punti.
+                    // [Read] 0x00142028 and 0x00141828: lines every 28 points, centred; background and 24-point icon.
                     const auto* reward = dynamic_cast<const cQuestRewardMenu*>(drawing);
                     if (!reward) return true;
                     const char* const sheet = "Assets/Skin/Skin_Dialogs_Character.png";
@@ -898,8 +901,8 @@ int main(int argc, char** argv) {
                     return true;
                 }
                 if (tag == "img_mimpics") {
-                    // [Verificato] 0x00139e90: il mostro due volte a 350 punti in basso, a destra specchiato; entra in
-                    // scorrimento per un secondo.
+                    // [Verified] 0x00139e90: the monster twice at 350 points at the bottom, on the right mirrored; it
+                    // slides in for one second.
                     const auto* info = dynamic_cast<const cMonsterInfoMenu*>(drawing);
                     if (!info) return true;
                     const std::string portrait = port::MonsterPortrait(data_folder / "pak/Assets", info->monster());
@@ -932,7 +935,7 @@ int main(int argc, char** argv) {
                 const bool large = second || tag == "img_large_hero";
                 if (!large && tag != "img_small_hero") return false;
                 const SaveHero* hero = port::CurrentHero(data->game);
-                // Inventario e punti mostrano il loro eroe, che nella sfida a due può non essere quello corrente.
+                // Inventory and points show their hero, who in the two-player duel may not be the current one.
                 int shown = -1;
                 if (const auto* details = dynamic_cast<const cHeroDetailsMenu*>(drawing)) shown = details->hero();
                 if (const auto* level = dynamic_cast<const cLevelUpMenu*>(drawing)) shown = level->hero();
@@ -966,9 +969,9 @@ int main(int argc, char** argv) {
             std::mt19937 name_random(shot.empty() ? static_cast<unsigned>(SDL_GetPerformanceCounter()) : 1u);
             data->game.metrics = &graphics;
             data->game.random_name = [&](bool female) { return names[female ? 1 : 0].Make(name_random); };
-            // Il nome dell'eroe nuovo si digita sulla tastiera (nel gioco c'è una tastiera a video).
-            bool typing = false;  // si sta scrivendo il nome dell'eroe
-            bool info = false;  // riquadro «Altre info» aperto
+            // The new hero's name is typed on the keyboard (in the game there is an on-screen keyboard).
+            bool typing = false;  // the hero's name is being written
+            bool info = false;  // "More info" box open
             struct {
                 std::string widget;
                 int chosen = 0;
@@ -982,16 +985,16 @@ int main(int argc, char** argv) {
                 if (!single_focus.empty() && stack.Top()) stack.Top()->SetFocus(single_focus);
                 Track(stack, open);
             };
-            // Con --shot niente audio.
+            // With --shot no audio.
             port::Audio audio;
-            // Per le prove: SDL_AUDIO_DRIVER=dummy e SDL_LOGGING=app=debug mostrano che cosa suonerebbe.
+            // For the tests: SDL_AUDIO_DRIVER=dummy and SDL_LOGGING=app=debug show what would be played.
             if ((shot.empty() || SDL_getenv("SDL_AUDIO_DRIVER")) && !audio.Open(data_folder)) SDL_Log("audio non disponibile: %s", SDL_GetError());
-            // Musica secondo la situazione, con i volumi delle impostazioni.
-            bool credits = false;  // i titoli di coda erano già aperti
+            // Music according to the situation, with the volumes of the settings.
+            bool credits = false;  // the credits were already open
             const auto hear = [&](double seconds) {
                 audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume);
                 MusicSituation music;
-                // [Verificato] il tema iniziale parte già con la schermata del titolo.
+                // [Verified] the initial theme starts already with the title screen.
                 music.main_menu = stack.Find("MainMenu") != nullptr || stack.Find("SplashMenu") != nullptr;
                 music.map_or_city = !session.battle && stack.Find("MapMenu") != nullptr;
                 const auto* talk = dynamic_cast<cConversationMenu*>(stack.Top());
@@ -1004,7 +1007,8 @@ int main(int argc, char** argv) {
                     music.battle = MusicBattle{session.battle->Boss(), session.battle->LifeFraction(0),
                                                session.battle->LifeFraction(1)};
                 }
-                // [Letto] cCreditsMenu::vf19: chiede il tema di conversazione, che senza interlocutori è il predefinito.
+                // [Read] cCreditsMenu::vf19: asks for the conversation theme, which without speakers is the default
+                // one.
                 const bool rolling = dynamic_cast<cCreditsMenu*>(stack.Top()) != nullptr;
                 if (rolling && !credits) {
                     audio.SetConversation({});
@@ -1017,14 +1021,14 @@ int main(int argc, char** argv) {
                 while (cSageMenu* top = stack.Top()) stack.Close(top->Name());
                 open.clear();
             };
-            // Il titolo («premi per continuare») prende il posto delle schermate; chiuso, torna il menu principale.
+            // The title ("press to continue") takes the place of the screens; once closed, the main menu returns.
             const auto open_splash = [&] {
                 close_all();
                 stack.Open(std::make_unique<cSplashMenu>([] {}));
                 Track(stack, open);
             };
-            std::optional<port::Battle::Lesson> next_lesson;  // le lezioni della battaglia di missione in arrivo
-            // La battaglia prende il posto delle schermate.
+            std::optional<port::Battle::Lesson> next_lesson;  // the lessons of the coming quest battle
+            // The battle takes the place of the screens.
             const auto begin_fight = [&](int index, const std::string& monster, const port::Battle::Opponent& opponent,
                                          const std::string& name, std::function<void(bool)> done,
                                          const std::string& title = "[BATTLE]", const SaveHero* handicap = nullptr,
@@ -1053,11 +1057,11 @@ int main(int argc, char** argv) {
                     if (found.code == monster) session.battle->SetBoss(found.boss);
                 }
                 stack.Open(std::make_unique<cGameMenu>(*session.battle, [&session] { session.menu_done = true; }));
-                // [Ipotesi] il limite scelto nel menu (16, 12, 8 o 4 secondi) vale per tutte le battaglie.
+                // [Hypothesis] the limit chosen in the menu (16, 12, 8 or 4 seconds) applies to all battles.
                 static constexpr int kTurnSeconds[5] = {0, 16, 12, 8, 4};
                 session.battle->SetTurnSeconds(kTurnSeconds[std::clamp(data->game.time_limit, 0, 4)]);
                 if (cSageMenu* menu = stack.Top()) {
-                    // [Pianificato] tempo, suggerimento e segnalino del turno.
+                    // [Planned] time, hint and turn marker.
                     for (const char* widget : {"icon_hint", "icon_ltimebg", "icon_rtimebg", "icon_turnmarker1",
                                                "str_ltime", "str_rtime", "icon_turnmarker2", "icon_help_ly",
                                                "icon_help_ry", "str_help_ly",
@@ -1065,8 +1069,8 @@ int main(int argc, char** argv) {
                         if (Widget* found = menu->Layout().Find(widget)) found->visible = false;
                     }
                 }
-                // [Letto] 0x0010fa60: l'assedio e il custode di una runa si aprono con la loro spiegazione.
-                // Sotto l'avviso la battaglia è ferma: le barre della vita si vedono già piene.
+                // [Read] 0x0010fa60: the siege and the keeper of a rune open with their explanation. Under the notice
+                // the battle is stopped: the life bars are seen already full.
                 if (title == "[SIEGE]" || name == data->game.Text("[RUNEKEEPER]")) session.battle->FillLife();
                 if (title == "[SIEGE]") {
                     stack.Open(std::make_unique<cMessageMenu>("[SIEGE]", "[SIEGE_HELP]"));
@@ -1076,15 +1080,15 @@ int main(int argc, char** argv) {
                 Track(stack, open);
             };
             port::Campaign* back_to_map = nullptr;
-            // [Verificato in gioco dall'utente] dopo forgia, studio e addestramento si torna al menu della Cittadella.
-            int citadel = -1;  // l'eroe di cui riaprirlo
+            // [Verified in game by the user] after forge, study and training you go back to the Citadel menu.
+            int citadel = -1;  // the hero for whom to reopen it
             const auto back_to_citadel = [&] {
                 if (citadel < 0) return;
                 stack.Open(std::make_unique<cCityMenu>(std::exchange(citadel, -1)));
                 Track(stack, open);
             };
-            // Il gioco senza avversario prende il posto delle schermate; poi si torna da dove si era venuti.
-            // Come rifare l'ultima prova («Riprova»): si esegue al giro successivo, fuori dalla finestra che lo chiede.
+            // The game without opponent takes the place of the screens; then you go back to where you came from. How to
+            // redo the last trial ("Retry"): it is run on the next round, outside the window that asks for it.
             std::function<void()> retry, pending_retry;
             const auto begin_puzzle = [&](std::unique_ptr<port::Puzzle> made, std::function<void(bool)> done) {
                 if (!made) {
@@ -1093,7 +1097,7 @@ int main(int argc, char** argv) {
                 }
                 close_all();
                 puzzle = std::move(made);
-                // Ritratti e regole della schermata: il file indica immagini fisse che il gioco sostituisce.
+                // Portraits and rules of the screen: the file states fixed images that the game replaces.
                 const int owner = puzzle->hero_index();
                 if (owner >= 0 && owner < static_cast<int>(data->game.heroes.size())) {
                     const std::u16string& portrait = data->game.heroes[static_cast<std::size_t>(owner)].portrait;
@@ -1124,20 +1128,20 @@ int main(int argc, char** argv) {
                     data->Save();
                     Track(stack, open);
                 });
-                // Chi esce dalla pausa non vede gli avvisi di fine prova.
+                // Whoever leaves from the pause does not see the end-of-trial notices.
                 screen->OnAbandon([&] { puzzle->SetAbandoned(); });
-                // [Letto] 0x0012c9c0, 0x00152e68, 0x00102a68: «Vittoria!» con il suo messaggio, oppure «Sconfitta!» con
-                // «Riprova» (croce) o «Fatto» (triangolo).
+                // [Read] 0x0012c9c0, 0x00152e68, 0x00102a68: "Victory!" with its message, or "Defeat!" with "Retry"
+                // (cross) or "Done" (triangle).
                 cPuzzleMenu* shown = screen.get();
                 shown->OnOver([&, shown](bool won) {
-                    // [Letto] 0x00102a68, 0x0012c9c0, 0x00152e68: anche le prove chiedono il brano dell'esito.
+                    // [Read] 0x00102a68, 0x0012c9c0, 0x00152e68: the trials ask for the outcome track too.
                     audio.RequestMusic(won ? MusicState::Victory : MusicState::Defeat);
                     audio.Play(won ? "snd_victory" : "snd_defeat");
                     audio.Play(won ? "snd_voice_victory" : "snd_voice_defeat");
                     const std::string fail = puzzle->capture() ? "[CAPTURE_FAIL]"
                                              : puzzle->forge() ? "[FORGEITEMS_FAIL]"
                                                                : "[RESEARCHSPELLS_FAIL]";
-                    // [Letto] 0x00102a68 e 0x0019b2d8: nella cattura riuscita il messaggio è il nome della creatura.
+                    // [Read] 0x00102a68 and 0x0019b2d8: in a successful capture the message is the creature's name.
                     const std::string success = puzzle->capture() ? "[MONSTER_" + puzzle->code() + "_NAME]"
                                                 : puzzle->forge() ? "[FORGEITEMS_SUCCESS]"
                                                                   : "[RESEARCHSPELLS_SUCCESS]";
@@ -1152,8 +1156,8 @@ int main(int argc, char** argv) {
                     Track(stack, open);
                 });
                 stack.Open(std::move(screen));
-                // [Verificato in gioco] la forgia si apre con il riquadro dell'obiettivo; [Ipotesi] anche le altre due.
-                // [Verificato in gioco] nello studio il riquadro non ha il titolo.
+                // [Verified in game] the forge opens with the objective box; [Hypothesis] the other two too. [Verified
+                // in game] in the study the box has no title.
                 const std::string title = key == "SPELLGAME" ? std::string() : "[" + key + "]";
                 stack.Open(std::make_unique<cMessageMenu>(title, "[" + key + "_HELP]",
                                                           std::function<void()>{}, "SmallMessageMenu"));
@@ -1166,7 +1170,7 @@ int main(int argc, char** argv) {
             const auto saved_hero = [&](int index) -> SaveHero& {
                 return data->game.heroes.at(static_cast<std::size_t>(index));
             };
-            std::function<bool(const std::string&)> open_tutorial;  // i suggerimenti, creati più avanti
+            std::function<bool(const std::string&)> open_tutorial;  // the hints, created further on
             std::function<bool()> tutorial_shown;
             std::function<void()> after_screens;  // sync_tutorial
             std::optional<Bubble> bubble;
@@ -1201,7 +1205,7 @@ int main(int argc, char** argv) {
             data->game.quest_actions = [&campaign](int hero, const std::string& place) {
                 return campaign.QuestActions(hero, place);
             };
-            // Finita la battaglia della campagna si torna alla mappa.
+            // When the campaign battle is over you go back to the map.
             const auto resume = [&](bool won) {
                 const auto done = std::move(session.done);
                 session = {};
@@ -1216,8 +1220,9 @@ int main(int argc, char** argv) {
                 if (index < 0 || index >= static_cast<int>(data->game.heroes.size())) return;
                 const SaveHero& hero = data->game.heroes[static_cast<std::size_t>(index)];
                 int level = hero.level;
-                // [Ipotesi] per l'Azione rapida un mostro a caso fra quelli del livello dell'eroe. [Verificato in gioco]
-                // il mostro combatte al suo livello base (tre casi su tre con un eroe di livello 29: 24, 26, 28).
+                // [Hypothesis] for the Quick Action a random monster among those of the hero's level. [Verified in
+                // game] the monster fights at its base level (three cases out of three with a level 29 hero: 24, 26,
+                // 28).
                 if (monster.empty()) {
                     std::vector<std::string> fitting;
                     for (const MonsterData& found : data->monsters) {
@@ -1243,7 +1248,7 @@ int main(int argc, char** argv) {
                     if (auto* create = dynamic_cast<cCreateHeroMenu*>(&menu)) change(*create);
                 });
             };
-            // I tasti del pad mentre si scrive il nome.
+            // The pad buttons while writing the name.
             const auto edit_key = [&](const std::string& key) {
                 edit_name([&key](cCreateHeroMenu& create) {
                     if (key == "up") create.StepLetter(1);
@@ -1260,16 +1265,16 @@ int main(int argc, char** argv) {
             const auto serve = [&] {
                 for (const MenuRequest& request : stack.TakeRequests()) {
                     using Kind = MenuRequest::Kind;
-                    // La battaglia abbandonata conta (nella sfida a due non provato: non si conta).
+                    // The abandoned battle counts (in the two-player duel not tried: it is not counted).
                     if ((request.kind == Kind::AbandonBattle || request.kind == Kind::LeaveGame) && session.battle &&
                         !session.battle->Duel()) {
                         session.battle->Abandon(saved_hero(session.hero));
                         data->Save();
                     }
-                    // [Verificato in gioco] tornando al giocatore singolo è scelto il pulsante da cui si era partiti.
+                    // [Verified in game] going back to single player the button you started from is chosen.
                     if (request.kind == Kind::InstantBattle) single_focus = "butt_instantaction";
                     else if (request.kind == Kind::ChosenBattle) single_focus = "butt_chooseopponent";
-                    // [Verificato in gioco] uscendo dalla pausa di un addestramento si va alla mappa.
+                    // [Verified in game] leaving the pause of a training goes to the map.
                     if (request.kind == Kind::AbandonBattle) citadel = -1;
                     if (request.kind == Kind::AbandonBattle && session.done) {
                         close_all();
@@ -1278,7 +1283,7 @@ int main(int argc, char** argv) {
                         campaign.Stop();
                         citadel = -1;
                         close_all();
-                        // [Verificato in gioco] «Esci dal gioco» porta al menu principale.
+                        // [Verified in game] "Quit game" leads to the main menu.
                         stack.Open(std::make_unique<cMainMenu>());
                     } else if (request.kind == Kind::CaptureBattle) {
                         capture(request.hero, request.screen, {});
@@ -1296,7 +1301,7 @@ int main(int argc, char** argv) {
                         retry();
                     } else if (request.kind == Kind::ForgeItem) {
                         citadel = request.hero;
-                        // La difficoltà si ritrova fra le combinazioni delle rune possedute.
+                        // The difficulty is found again among the combinations of the runes owned.
                         const std::string code = request.screen;
                         const int index = request.hero;
                         int difficulty = 0;
@@ -1307,7 +1312,7 @@ int main(int argc, char** argv) {
                                     const auto recipe = data->runes.Craft(base, modifier, power);
                                     if (!recipe || recipe->item != code) continue;
                                     difficulty = recipe->difficulty;
-                                    // [Ipotesi] il nome: oggetto di base e modifica, poi la potenza ("%s del Lago").
+                                    // [Hypothesis] the name: base and modifier item, then the power ("%s of the Lake").
                                     const std::string key = "[RUNE_" + base + "_" + modifier + "_NAME]";
                                     const std::string item = data->game.Text(key);
                                     std::string full = data->game.Text("[RUNE_" + power + "_HELP]");
@@ -1316,7 +1321,7 @@ int main(int argc, char** argv) {
                                 }
                             }
                         }
-                        // I testi sono UTF-8.
+                        // The texts are UTF-8.
                         std::u16string name;
                         const char* next = shown.c_str();
                         for (Uint32 c = SDL_StepUTF8(&next, nullptr); c; c = SDL_StepUTF8(&next, nullptr)) {
@@ -1326,7 +1331,7 @@ int main(int argc, char** argv) {
                         retry = [&, code, index, name, power, difficulty] {
                             begin_puzzle(port::Puzzle::Forge(index, name, power, difficulty, seed++),
                                          [&, code, index](bool won) {
-                                             // Chi l'aveva già non ne riceve un altro.
+                                             // Whoever already had it does not receive another.
                                              bool owned = false;
                                              for (const SaveEntry& item : saved_hero(index).inventory) {
                                                  owned = owned || item.code == code;
@@ -1337,8 +1342,8 @@ int main(int argc, char** argv) {
                         retry();
                     } else if (request.kind == Kind::TrainMount) {
                         citadel = request.hero;
-                        // [Ipotesi] si combatte contro il mostro della cavalcatura al livello raggiunto; vincendo sale
-                        // di uno. [Pianificato] il limite di tempo per turno.
+                        // [Hypothesis] you fight against the mount's monster at the level reached; on winning it goes
+                        // up by one. [Planned] the time limit per turn.
                         const std::string code = request.screen;
                         const int index = request.hero;
                         int level = 1;
@@ -1392,12 +1397,12 @@ int main(int argc, char** argv) {
                                     },
                                     Utf8(other.name), {}, "[MPBATTLE]",
                                     request.scale ? &other : nullptr,  // scale = handicap
-                                    // Porting, su richiesta dell'utente: nella sfida comincia uno a caso.
+                                    // Port, at the user's request: in the duel a random one starts.
                                     static_cast<int>(name_random() % 2));
                         if (session.battle) {
                             session.rival = second;
                             session.handicap = request.scale;
-                            // Porting: la sfida ha il suo limite di tempo, con tre scelte in più.
+                            // Port: the duel has its own time limit, with three more choices.
                             static constexpr int kDuelSeconds[8] = {0, 16, 12, 8, 4, 20, 25, 30};
                             session.battle->SetTurnSeconds(kDuelSeconds[std::clamp(data->game.duel_time_limit, 0, 7)]);
                             session.battle->SetDuel(other, data->game.Text("[PROF_" + other.profession + "_NAME]"));
@@ -1414,11 +1419,11 @@ int main(int argc, char** argv) {
                                 request.screen.c_str());
                     }
                 }
-                // Senza altre schermate: dopo la battaglia al giocatore singolo, altrimenti al menu principale.
+                // Without other screens: after the battle to single player, otherwise to the main menu.
                 if (session.reported && session.battle && session.battle->Duel() &&
                     (!stack.Top() || dynamic_cast<cMainMenu*>(stack.Top()))) {
-                    // Porting, su richiesta dell'utente: finita la sfida (anche passando dai record) si torna alla scelta
-                    // degli eroi, con quelli appena usati.
+                    // Port, at the user's request: when the duel is over (also going through the records) you go back
+                    // to the choice of the heroes, with those just used.
                     auto again = std::make_unique<cHeadToHeadMenu>(session.hero, session.rival, session.handicap);
                     if (stack.Top()) stack.Close(stack.Top()->Name());
                     session = {};
@@ -1430,7 +1435,7 @@ int main(int argc, char** argv) {
                     Track(stack, open);
                 } else if (const auto* level = dynamic_cast<const cLevelUpMenu*>(stack.Top());
                            level && session.reported && session.done) {
-                    // [Verificato] i punti abilità si spendono con la mappa già tornata sullo sfondo.
+                    // [Verified] the skill points are spent with the map already back in the background.
                     const int hero = level->hero();
                     stack.Close(stack.Top()->Name());
                     resume(session.won);
@@ -1438,7 +1443,7 @@ int main(int argc, char** argv) {
                     Track(stack, open);
                 } else if (const auto* solo_level = dynamic_cast<const cLevelUpMenu*>(stack.Top());
                            solo_level && session.reported && !session.done && session.battle) {
-                    // [Verificato in gioco] anche dopo un'azione rapida dietro c'è già il menu.
+                    // [Verified in game] after a quick action too the menu is already behind.
                     const int hero = solo_level->hero();
                     stack.Close(stack.Top()->Name());
                     open_single();
@@ -1451,16 +1456,16 @@ int main(int argc, char** argv) {
             };
             port::Tutorial tutorial(data_folder, data->game);
             if (shot.empty()) tutorial.SetRecord(data_folder / "save/port/tutorials.txt");
-            // Con --shot i suggerimenti compaiono solo col tasto di prova `tutorials`.
+            // With --shot the hints appear only with the `tutorials` test key.
             bool hints = shot.empty();
-            std::vector<std::string> announced;  // le schermate di cui i suggerimenti sanno
+            std::vector<std::string> announced;  // the screens the hints know about
             open_tutorial = [&](const std::string& name) { return hints && tutorial.Open(name); };
             tutorial_shown = [&] { return tutorial.visible() && tutorial.modal(); };
             tutorial.SetCompleter([&](const std::string& code) { campaign.CompleteQuest(code); });
             const auto sync_tutorial = [&] {
-                if (!hints || campaign.playing_scene()) return;  // sotto una scena non si vedrebbero
+                if (!hints || campaign.playing_scene()) return;  // under a scene they would not be seen
                 const auto* details = dynamic_cast<const cHeroDetailsMenu*>(stack.Top());
-                // I suggerimenti per eroe valgono per l'eroe scelto (`last_hero`, come `HeroPanel`), non per il primo.
+                // The per-hero hints apply to the chosen hero (`last_hero`, like `HeroPanel`), not to the first.
                 const auto* chosen = data->game.heroes.empty() ? nullptr : &data->game.heroes.front();
                 for (const auto& hero : data->game.heroes) {
                     if (hero.name == data->game.last_hero) chosen = &hero;
@@ -1481,33 +1486,34 @@ int main(int argc, char** argv) {
             };
             after_screens = [&] { sync_tutorial(); };
             port::SettingsOverlay overlay;
-            // Il logo sta accanto all'eseguibile (copiato dalla compilazione).
+            // The logo is next to the executable (copied by the build).
             if (const char* base = SDL_GetBasePath()) {
                 overlay.SetLogo(std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "logo.png");
             }
-            // Aggiunta del porting: il menu di debug (F12) elenca le combinazioni di tasti per le verifiche.
+            // Port addition: the debug menu (F12) lists the key combinations for the checks.
             port::SettingsOverlay debug;
             if (const char* base = SDL_GetBasePath()) {
                 debug.SetLogo(std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "logo.png");
             }
             debug.SetTexts("Debug", "F12 close");
             const auto menu_open = [&] { return overlay.open() || debug.open(); };
-            Uint64 notice_until = 0;  // fin quando resta a schermo il nome dei fondi scelti con Ctrl+B
+            Uint64 notice_until = 0;  // as long as the name of the backgrounds chosen with Ctrl+B stays on screen
             const auto backdrops_name = [&] {
                 static constexpr const char* kNames[] = {"Off", "Original art", "Remastered"};
                 return port::Tr(wide ? kNames[dialogs] : "16:9 only");
             };
-            // Ctrl+B: passa dai fondi originali ai rimasterizzati e ritorno, anche a dialogo aperto.
+            // Ctrl+B: switches from the original backgrounds to the remastered ones and back, also with a dialogue
+            // open.
             const auto cycle_backdrops = [&] {
                 if (overlay.open() || remaster.state() != port::Remaster::State::Idle) return;
-                if (!wide) {  // in 4:3 non ha effetto: si dice solo perché
+                if (!wide) {  // in 4:3 it has no effect: we only say why
                     notice_until = SDL_GetTicks() + 2000;
                     return;
                 }
                 const int before = dialogs;
                 dialogs = dialogs == 1 ? 2 : 1;
                 if (dialogs == 2 && !remaster.Ready()) {
-                    // Mancano i fondi: si preparano come dal menu F1, che ne mostra l'avanzamento.
+                    // The backgrounds are missing: they are prepared as from the F1 menu, which shows the progress.
                     if (debug.open()) debug.Toggle();
                     overlay.Toggle();
                     dialogs_before = before;
@@ -1576,11 +1582,11 @@ int main(int argc, char** argv) {
                            save_settings();
                        }},
                       yes_no("Intro movies", intro_movies),
-                      {"Difficulty",  // vale dalla battaglia successiva: quella in corso ha già la sua
+                      {"Difficulty",  // applies from the next battle: the current one already has its own
                        [&] { return data->game.Text("[AILEVEL" + std::to_string(data->game.difficulty) + "]"); },
                        [&](int step) {
                            data->game.difficulty = (data->game.difficulty + (step < 0 ? 2 : 1)) % 3;
-                           // La tendina di «Giocatore singolo», se è aperta, segue.
+                           // The "Single player" drop-down, if open, follows.
                            if (auto* menu = dynamic_cast<cSinglePlayerMenu*>(stack.Find("SinglePlayerMenu"))) {
                                menu->Retext(data->texts);
                            }
@@ -1651,7 +1657,8 @@ int main(int argc, char** argv) {
                        [&](int step) {
                            const int before = dialogs;
                            dialogs = (dialogs + (step < 0 ? 2 : 1)) % 3;
-                           // La prima volta i fondi vanno preparati: la scelta si salva solo a lavoro riuscito.
+                           // The first time the backgrounds must be prepared: the choice is saved only when the work
+                           // succeeds.
                            if (dialogs == 2 && !remaster.Ready()) {
                                dialogs_before = before;
                                remaster.Start();
@@ -1695,8 +1702,8 @@ int main(int argc, char** argv) {
                         dialogs = dialogs_before;
                     });
             }
-            // Aggiunta del porting: il posto nell'elenco è il giocatore (0 il primo pad, 1 il secondo); uno staccato lascia
-            // il posto vuoto, che il prossimo collegato riprende.
+            // Port addition: the position in the list is the player (0 the first pad, 1 the second); a disconnected one
+            // leaves the position empty, which the next connected one takes.
             std::vector<SDL_Gamepad*> pads;
             const auto add_pad = [&pads](SDL_JoystickID id) {
                 SDL_Gamepad* pad = SDL_OpenGamepad(id);
@@ -1704,19 +1711,19 @@ int main(int argc, char** argv) {
                 if (const auto empty = std::ranges::find(pads, nullptr); empty != pads.end()) *empty = pad;
                 else pads.push_back(pad);
             };
-            int input_pad = -1;          // il pad del tasto in corso; -1 la tastiera
-            bool virtual_pads = false;   // prova con --keys: `p1:TASTO` e `p2:TASTO`
-            bool ready[2] = {};          // sfida a due: chi ha già premuto «Inizia battaglia»
-            std::string start_text[2];   // la scritta del suo pulsante, mentre mostra «Pronto!»
-            // Il pad che ha aperto inventario o punti dalla scheda della sfida: finché non si chiudono risponde solo
-            // lui ([Letta] 0x00120368, 0x0012f958). -1 nessuna restrizione.
+            int input_pad = -1;          // the pad of the current button; -1 the keyboard
+            bool virtual_pads = false;   // test with --keys: `p1:KEY` and `p2:KEY`
+            bool ready[2] = {};          // two-player duel: who has already pressed "Start battle"
+            std::string start_text[2];   // the writing of their button, while it shows "Ready!"
+            // The pad that opened inventory or points from the duel sheet: until they are closed only it answers
+            // ([Read] 0x00120368, 0x0012f958). -1 no restriction.
             int duel_owner = -1;
             const auto two_pads = [&] {
                 return virtual_pads || pads.size() - static_cast<std::size_t>(std::ranges::count(pads, nullptr)) >= 2;
             };
-            // Nella sfida con due pad il tabellone risponde solo a chi è di turno; la pausa a entrambi.
+            // In the duel with two pads the board answers only whoever is on turn; the pause both.
             const auto allowed = [&](int pad, const std::string& key) {
-                if (dynamic_cast<cHeadToHeadMenu*>(stack.Top())) duel_owner = -1;  // tornati alla scheda
+                if (dynamic_cast<cHeadToHeadMenu*>(stack.Top())) duel_owner = -1;  // back to the sheet
                 if (pad >= 0 && duel_owner >= 0 && pad != duel_owner && two_pads()) return false;
                 return pad < 0 || key == "start" || !two_pads() || !session.battle || !session.battle->Duel() ||
                        !dynamic_cast<cGameMenu*>(stack.Top()) || pad == session.battle->Current();
@@ -1746,7 +1753,7 @@ int main(int argc, char** argv) {
                 if (dynamic_cast<cSplashMenu*>(stack.Top())) {
                     if (key == "a") {
                         audio.Play("snd_buttdown");
-                        stack.Run([](cSageMenu& menu) { menu.OnCommand(666); });  // il pad invisibile della schermata
+                        stack.Run([](cSageMenu& menu) { menu.OnCommand(666); });  // the invisible pad of the screen
                     }
                     return;
                 }
@@ -1758,25 +1765,25 @@ int main(int argc, char** argv) {
                 }
                 sync_tutorial();
                 if (tutorial.visible()) {
-                    // Il ✕ che chiude un riquadro bloccante non arriva alla schermata sotto.
+                    // The ✕ that closes a blocking box does not reach the screen below.
                     const bool modal = tutorial.modal();
                     if (key == "a" && modal) audio.Play("snd_buttdown");
                     if (key == "a") tutorial.Click();
                     if (modal || tutorial.modal() || (key == "a" && tutorial.visible())) return;
                 }
-                // [Letta] cOppTuteMenu::vf23: il fumetto di una mossa suggerita si chiude usando il tabellone.
+                // [Read] cOppTuteMenu::vf23: the balloon of a suggested move is closed by using the board.
                 if (key == "a" && session.battle && dynamic_cast<cGameMenu*>(stack.Top())) bubble.reset();
-                // «Altre info» (cerchio). Nelle abilità il riquadro segue la scelta ([Verificato in gioco]); altrove
-                // qualsiasi tasto lo chiude.
+                // "More info" (circle). In the skills the box follows the choice ([Verified in game]); elsewhere any
+                // button closes it.
                 const bool abilities = stack.Top() && (dynamic_cast<cBuyStatsMenu*>(stack.Top()) ||
                                                        dynamic_cast<cLevelUpMenu*>(stack.Top()));
-                // [Verificato in gioco] nella bottega il riquadro resta, segue la scelta e gli altri tasti agiscono.
+                // [Verified in game] in the shop the box stays, follows the choice and the other buttons act.
                 const bool shop = stack.Top() && dynamic_cast<cShopMenu*>(stack.Top());
                 if (info && shop && key == "y") {
                     info = false;
                     return;
                 }
-                if (shop && key == "b") info = false;  // uscendo dalla bottega
+                if (shop && key == "b") info = false;  // leaving the shop
                 if (info && !shop && !(abilities && (key == "up" || key == "down")) &&
                     !(stack.Top() && stack.Top()->Name() == "YesNoMenu")) {
                     info = false;
@@ -1788,13 +1795,13 @@ int main(int argc, char** argv) {
                     info = true;
                     return;
                 }
-                // Sfida a due. Con due pad ognuno cambia il proprio eroe (L1/R1 o croce) e la battaglia parte quando hanno
-                // premuto ✕ entrambi ([Letto] 0x0011dc88). Con un pad solo o la tastiera ([Ipotesi] del porting): L1/R1 il
-                // primo eroe, sinistra e destra il secondo, ✕ avvia.
+                // Two-player duel. With two pads each changes their own hero (L1/R1 or d-pad) and the battle starts
+                // when both have pressed ✕ ([Read] 0x0011dc88). With a single pad or the keyboard ([Hypothesis] of the
+                // port): L1/R1 the first hero, left and right the second, ✕ starts.
                 if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top()); head && drop.widget.empty()) {
                     const bool split = two_pads() && input_pad >= 0;
                     if (split && input_pad > 1) return;
-                    // Con un pad solo o la tastiera inventario e punti sono del primo eroe.
+                    // With a single pad or the keyboard inventory and points are the first hero's.
                     if (key == "x" || key == "y") {
                         const int player = split ? input_pad : 0;
                         bool opened = false;
@@ -1833,7 +1840,7 @@ int main(int argc, char** argv) {
                         return;
                     }
                 }
-                // La tendina aperta prende i tasti.
+                // The open drop-down takes the keys.
                 if (!drop.widget.empty()) {
                     const Widget* widget = stack.Top() ? stack.Top()->Layout().Find(drop.widget) : nullptr;
                     const int count = widget ? static_cast<int>(widget->items.size()) : 0;
@@ -1857,7 +1864,7 @@ int main(int argc, char** argv) {
                         return;
                     }
                 }
-                // Le tendine da pad hanno un tasto proprio (i grilletti).
+                // The pad drop-downs have a button of their own (the triggers).
                 if (cSageMenu* top = stack.Top()) {
                     for (const Widget& widget : top->Layout().Widgets()) {
                         if (widget.kind != WidgetKind::GamepadDroplist || !widget.visible || !widget.enabled ||
@@ -1870,23 +1877,23 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) {
-                    // Durante le animazioni si può solo mettere in pausa.
-                    // Run rimanda la liberazione dei menu chiusi: la mossa può finire la battaglia e chiudere `game`.
+                    // During the animations you can only pause.
+                    // Run postpones the release of the closed menus: the move can end the battle and close `game`.
                     stack.Run([&](cSageMenu&) {
                         const bool aiming = game->mode() == cGameMenu::Mode::Target;
                         std::string pressed_key = key;
-                        // Porting: il secondo giocatore della sfida ha i suoi incantesimi a destra, quindi L1 (sinistra)
-                        // mostra quelli dell'avversario e R1 i suoi.
+                        // Port: the second player of the duel has their spells on the right, so L1 (left) shows the
+                        // opponent's and R1 their own.
                         if (session.battle->Duel() && session.battle->Current() == 1) {
                             if (key == "left_bumper") pressed_key = "right_bumper";
                             else if (key == "right_bumper") pressed_key = "left_bumper";
                         }
                         if (!session.battle->Busy() || key == "start") PressInBattle(*game, pressed_key);
-                        // [Letto] 0x00113a28: l'incantesimo chiede di scegliere un bersaglio.
+                        // [Read] 0x00113a28: the spell asks to choose a target.
                         if (!aiming && game->mode() == cGameMenu::Mode::Target) audio.Play("snd_extrainput");
                     });
                 } else if (dynamic_cast<cPuzzleMenu*>(stack.Top()) && key == "start") {
-                    stack.Open(std::make_unique<cPauseMenu>());  // [Verificato in gioco]
+                    stack.Open(std::make_unique<cPauseMenu>());  // [Verified in game]
                 } else if (auto* game_of = dynamic_cast<cPuzzleMenu*>(stack.Top())) {
                     stack.Run([&](cSageMenu&) {
                         if (key == "up") game_of->Move(0, -1);
@@ -1900,7 +1907,7 @@ int main(int argc, char** argv) {
                            port::MoveInList(*stack.Top(), key == "up" ? -1 : 1)) {
                     audio.Play("snd_buttup");
                 } else {
-                    // [Letto] vf23/vf24: scorrendo queste liste suona il rilascio di un pulsante.
+                    // [Read] vf23/vf24: scrolling these lists plays a button release.
                     const std::string top_name = stack.Top() ? stack.Top()->Name() : std::string();
                     if ((key == "up" || key == "down") &&
                         (top_name == "LevelUpMenu" || top_name == "BuyStatsMenu" || top_name == "TavernMenu" ||
@@ -1912,9 +1919,9 @@ int main(int argc, char** argv) {
                 Track(stack, open);
                 serve();
             };
-            // Fa avanzare la battaglia: passi da mostrare, mossa del mostro, schermata di fine.
-            double release = 0;  // il rilascio del pulsante suona un attimo dopo la pressione
-            // Opacità dei due riquadri della mappa in 16:9 (sinistro, destro).
+            // Advances the battle: steps to show, monster's move, end screen.
+            double release = 0;  // the button release sounds a moment after the press
+            // Opacity of the two map boxes in 16:9 (left, right).
             std::array<float, 2> box_fade{1, 1};
             const auto update = [&](double seconds) {
                 if (!shot.empty()) hear(seconds);
@@ -1934,18 +1941,18 @@ int main(int argc, char** argv) {
                 data->save_icon = std::max(0.0, data->save_icon - seconds);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) {
                     const std::vector<std::string> calls = session.battle->TakeTutorialCalls();
-                    // Prima le schermate già aperte: un loro evento chiuderebbe il suggerimento della lezione.
+                    // First the screens already open: one of their events would close the lesson's hint.
                     if (!calls.empty() && after_screens) after_screens();
                     for (const std::string& call : calls) {
                         if (call.starts_with("TUTORIAL_OPEN ")) open_tutorial(call.substr(14));
                         else if (auto parsed = ParseBubble(call, data->game)) bubble = std::move(parsed);
                     }
                 }
-                // Anche qui: scie ed effetti partono prima del disegno (con `--shot` non si disegna a ogni passo).
+                // Here too: trails and effects start before drawing (with `--shot` it is not drawn at every step).
                 if (session.battle) session.battle->SetWide(wide);
                 if (puzzle) puzzle->SetWide(wide);
                 if (!session.battle) {
-                    // I giochi senza avversario: animazioni, poi l'eventuale chiusura.
+                    // The games without opponent: animations, then the possible closing.
                     if (puzzle) {
                         if (auto* solo = dynamic_cast<cPuzzleMenu*>(stack.Top())) {
                             puzzle->Update(seconds * kSpeeds[speed], *solo);
@@ -1953,10 +1960,11 @@ int main(int argc, char** argv) {
                         }
                     }
                     if (pending_retry) std::exchange(pending_retry, {})();
-                    campaign.SetWide(wide);  // anche qui: con `--shot` non si disegna a ogni passo
+                    campaign.SetWide(wide);  // here too: with `--shot` it is not drawn at every step
                     campaign.Update(seconds);
                     for (const bool right : {false, true}) {
-                        // Il riquadro sotto cui stanno il cursore o l'eroe lascia vedere la mappa, in un quarto di secondo.
+                        // The box under which the cursor or the hero are lets the map show through, in a quarter of a
+                        // second.
                         const SDL_FRect box = right ? SDL_FRect{856, 13, 498, 154} : SDL_FRect{14, 13, 402, 154};
                         const float goal = campaign.MapUnder(box, right) ? 0.35f : 1;
                         const float step = static_cast<float>(seconds) * 0.65f / 0.25f;
@@ -1967,9 +1975,9 @@ int main(int argc, char** argv) {
                     return;
                 }
                 auto* game = dynamic_cast<cGameMenu*>(stack.Top());
-                if (!game && !session.menu_done) return;  // pausa
+                if (!game && !session.menu_done) return;  // pause
                 session.battle->Update(seconds * kSpeeds[speed]);
-                // Non nella sfida a due, né sopra i suggerimenti della lezione.
+                // Not in the two-player duel, nor over the lesson's hints.
                 const bool waiting = hint != 0 && game && !bubble && !session.battle->Duel() && !session.battle->Over() &&
                                      !session.battle->Busy() && !session.battle->Starting() &&
                                      session.battle->Current() == 0;
@@ -1980,7 +1988,7 @@ int main(int argc, char** argv) {
                     stack.Run([game](cSageMenu&) { game->Button(cGameMenu::Pad::Cancel); });
                 }
                 if (game && session.battle->turn_seconds() > 0) {
-                    // [Verificato in gioco] lo scudo sta dalla parte di chi muove, sempre con due cifre.
+                    // [Verified in game] the shield is on the side of the mover, always with two digits.
                     const bool counting = !session.battle->Over(), rival = session.battle->Current() == 1;
                     char left[8];
                     std::snprintf(left, sizeof left, "%02d", static_cast<int>(std::ceil(session.battle->time_left())));
@@ -2002,7 +2010,7 @@ int main(int argc, char** argv) {
                 if (game && !session.battle->Over() && !session.battle->Duel() && session.battle->Current() == 1) {
                     session.pause -= seconds * kSpeeds[speed];
                     if (session.pause <= 0 && game->PrepareEnemy()) {
-                        session.pause = 1.0;  // [Letto] 0x001aa1d8: l'anello rosso resta un secondo
+                        session.pause = 1.0;  // [Read] 0x001aa1d8: the red ring stays one second
                     } else if (session.pause <= 0) {
                         game->PlayEnemy();
                         Track(stack, open);
@@ -2010,8 +2018,8 @@ int main(int argc, char** argv) {
                 } else if (session.battle->Over() && !session.reported) {
                     session.reported = true;
                     if (game) stack.Close("GameMenu");
-                    // [Letta] 0x00159ca0 e 0x0015b3e8: il punteggio si calcola sempre; in classifica vanno solo le
-                    // sfide a due e le battaglie del giocatore singolo (non missioni, catture, addestramento).
+                    // [Read] 0x00159ca0 and 0x0015b3e8: the score is always computed; only two-player duels and single
+                    // player battles go into the ranking (not quests, captures, training).
                     HiScoreEntry score = session.battle->ScoreEntry(data->game.difficulty);
                     const bool ranked = session.battle->Duel() || !session.done;
                     const auto add_score = [&](BattleSummary& result) {
@@ -2025,8 +2033,8 @@ int main(int argc, char** argv) {
                         result.new_record = data->records[0].Add(score);
                     };
                     if (session.battle->Duel()) {
-                        // La sfida non cambia gli eroi.
-                        audio.RequestMusic(MusicState::Victory);  // [Letto] cVictoryMenu::vf19
+                        // The duel does not change the heroes.
+                        audio.RequestMusic(MusicState::Victory);  // [Read] cVictoryMenu::vf19
                         audio.Play("snd_victory");
                         BattleSummary result = session.battle->DuelSummary();
                         add_score(result);
@@ -2057,7 +2065,7 @@ int main(int argc, char** argv) {
                 SDL_SetRenderTarget(renderer, page);
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
-                // [Ipotesi] sotto le schermate il fondo comune (cStartupBackdropMenu, senza file).
+                // [Hypothesis] below the screens the common background (cStartupBackdropMenu, without a file).
                 campaign.SetWide(wide);
                 campaign.SetGlowPath(trail);
                 const bool map_wide = wide && !session.battle && campaign.active() && !campaign.playing_scene() &&
@@ -2065,7 +2073,8 @@ int main(int argc, char** argv) {
                 const bool minigame = !session.battle && std::any_of(open.begin(), open.end(), [&](const std::string& name) {
                     return dynamic_cast<const cPuzzleMenu*>(stack.Find(name)) != nullptr;
                 });
-                // Le schermate con un fondo intero largo 4:3 (vittoria, scheda del mostro) vanno fra due bande nere.
+                // The screens with a whole background as wide as 4:3 (victory, monster sheet) go between two black
+                // bands.
                 const bool backdrop = std::any_of(open.begin(), open.end(), [&](const std::string& name) {
                     cSageMenu* menu = stack.Find(name);
                     if (!menu) return false;
@@ -2074,7 +2083,7 @@ int main(int argc, char** argv) {
                         return widget.graphic == "img_backdrop_fading";
                     });
                 });
-                // Il dialogo in 16:9 copre tutto, qualunque schermata abbia sotto.
+                // The dialogue in 16:9 covers everything, whatever screen it has below.
                 const bool talking = wide && dialogs > 0 && !session.battle && campaign.active() &&
                                      dynamic_cast<cConversationMenu*>(stack.Top());
                 campaign.SetWideDialogs(talking, wide && dialogs == 2 ? &remaster : nullptr);
@@ -2088,7 +2097,7 @@ int main(int argc, char** argv) {
                     scale = std::min(static_cast<float>(out_width) / static_cast<float>(page_width),
                                      static_cast<float>(out_height) / kHeight);
                 }
-                // La pagina segue la finestra (ridimensionata, a schermo intero).
+                // The page follows the window (resized, full screen).
                 const int need_width = static_cast<int>(std::ceil(port::wide::kWidth * scale));
                 const int need_height = static_cast<int>(std::ceil(kHeight * scale));
                 float have_width = 0, have_height = 0;
@@ -2101,7 +2110,7 @@ int main(int argc, char** argv) {
                         SDL_SetRenderTarget(renderer, page);
                         SDL_RenderClear(renderer);
                     } else {
-                        scale = 1;  // troppo grande per la scheda video: si resta sulla pagina che c'è
+                        scale = 1;  // too large for the video card: we stay on the page we have
                     }
                 }
                 SDL_SetRenderScale(renderer, scale, scale);
@@ -2111,14 +2120,14 @@ int main(int argc, char** argv) {
                 } else if (campaign.active() && stack.Find("MapMenu")) {
                     campaign.DrawMap(graphics);
                 } else if (minigame && puzzle) {
-                    // [Verificato in gioco] forgia: fondo con un ritratto; [Ipotesi] lo stesso per lo studio, e quello
-                    // con due ritratti (Skin_Backdrop_Capture) per la cattura.
+                    // [Verified in game] forge: background with one portrait; [Hypothesis] the same for the study, and
+                    // the one with two portraits (Skin_Backdrop_Capture) for the capture.
                     puzzle->SetWide(shift > 0);
                     puzzle->DrawBackdrop(graphics);
                 } else {
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
                 }
-                // La scheda resta sotto inventario e punti: eroi e «Pronto!» valgono anche allora.
+                // The sheet stays below inventory and points: heroes and "Ready!" apply then too.
                 auto* duel_menu = dynamic_cast<cHeadToHeadMenu*>(stack.Find("HeadToHeadMenu"));
                 duel_shown = duel_menu;
                 if (auto* head = duel_menu) {
@@ -2136,19 +2145,20 @@ int main(int argc, char** argv) {
                     ready[0] = ready[1] = false;
                 }
                 if (auto* head = dynamic_cast<cHeadToHeadMenu*>(stack.Top()); head) {
-                    // Il secondo giocatore è già dentro (anche senza eroi, dove resta solo l'avviso): via l'invito a premere ✕.
+                    // The second player is already in (also without heroes, where only the notice stays): the
+                    // invitation to press ✕ goes away.
                     for (const char* widget : {"str_plr2login0", "str_plr2login1", "str_plr2login2", "icon_plr2login",
                                                "icon_plr2bg"}) {
                         if (Widget* found = head->Layout().Find(widget)) found->visible = false;
                     }
                 }
-                // Il riquadro della bottega sta sopra di lei, anche sotto la domanda di conferma.
+                // The shop box is above it, also under the confirmation question.
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget,
                        [&](cSageMenu& menu) {
                            if (info && dynamic_cast<cShopMenu*>(&menu)) port::DrawInfo(graphics, menu, data->game);
                        }, shift / 2,
                        &box_fade);
-                // Le fasce dei minigiochi passano sopra ritratti e regole.
+                // The minigame bands pass over portraits and rules.
                 graphics.SetTransform();
                 if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) session.battle->DrawBanners(graphics);
@@ -2158,7 +2168,7 @@ int main(int argc, char** argv) {
                 }
                 sync_tutorial();
                 if (!session.battle && campaign.active()) {
-                    graphics.SetTransform(1, map_wide && !talking ? 0 : shift / 2);  // sulla mappa sono già punti dello schermo
+                    graphics.SetTransform(1, map_wide && !talking ? 0 : shift / 2);  // on the map they are already screen points
                     campaign.DrawOverlay(graphics);
                     graphics.SetTransform(1, shift / 2);
                 }
@@ -2168,8 +2178,8 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) {
-                    // [Letta] 0x001c32b0 (TUTORIAL_GLOW_WIDGET): il riquadro della vita del nemico, allargato di 60 e
-                    // 30, lampeggia finché c'è la prima spiegazione.
+                    // [Read] 0x001c32b0 (TUTORIAL_GLOW_WIDGET): the enemy's life box, widened by 60 and 30, blinks as
+                    // long as the first explanation is there.
                     if (tutorial.current() == "Quest_T1") {
                         const float beat = 0.5f + 0.5f * std::sin(static_cast<float>(SDL_GetTicks()) / 200.0f);
                         graphics.SetTransform(1, shift);
@@ -2177,7 +2187,7 @@ int main(int argc, char** argv) {
                                        false, beat);
                     }
                     if (bubble) {
-                        // Il fumetto si sposta quanto il punto che indica.
+                        // The balloon moves as much as the point it indicates.
                         const float x = bubble->target.x + bubble->target.w / 2, y = bubble->target.y + bubble->target.h;
                         const SDL_FPoint at = shift > 0 ? port::wide::Place(x, y) : SDL_FPoint{x, y};
                         graphics.SetTransform(1, at.x - x, at.y - y);
@@ -2186,8 +2196,8 @@ int main(int argc, char** argv) {
                 }
                 graphics.SetTransform(1, shift / 2);
                 tutorial.Draw(graphics);
-                // Aggiunta del porting: due anelli che girano nell'angolo in basso a destra dicono che si è appena
-                // salvato (versione, misura e posizione scelte dall'utente).
+                // Port addition: two rings spinning in the bottom right corner say that a save has just been made
+                // (version, size and position chosen by the user).
                 graphics.SetTransform(1, shift);
                 if (data->save_icon > 0) graphics.SaveIcon({kWidth - 68, kHeight - 68, 56, 56});
                 graphics.SetTransform(1, shift / 2);
@@ -2202,9 +2212,9 @@ int main(int argc, char** argv) {
             Track(stack, open);
             if (!shot.empty()) {
                 std::istringstream list(keys);
-                // Dopo ogni tasto si aspettano le animazioni e il turno del mostro; `wait` lascia passare un secondo,
-                // `auto` muove l'eroe con la mossa suggerita (`auto*N` per N volte).
-                // Nei minigiochi si porta il cursore sulla mossa suggerita e la si esegue.
+                // After every key we wait for the animations and the monster's turn; `wait` lets a second pass, `auto`
+                // moves the hero with the suggested move (`auto*N` for N times).
+                // In the minigames the cursor is taken to the suggested move and it is carried out.
                 const auto solve = [&] {
                     int x1, y1, x2, y2;
                     auto* solo = dynamic_cast<cPuzzleMenu*>(stack.Top());
@@ -2238,7 +2248,7 @@ int main(int argc, char** argv) {
                         return;
                     }
                     if (key.rfind("tap:", 0) == 0) {
-                        // `tap:TASTO:N`: il tasto, poi solo N cinquantesimi (per fotografare un'animazione a metà).
+                        // `tap:KEY:N`: the key, then only N fiftieths (to photograph an animation halfway).
                         const std::size_t colon = key.find(':', 4);
                         handle(key.substr(4, colon - 4));
                         if (colon == std::string::npos) return;
@@ -2246,7 +2256,7 @@ int main(int argc, char** argv) {
                         return;
                     }
                     if (key.rfind("move:", 0) == 0) {
-                        // La mossa suggerita, fotografata dopo N cinquantesimi senza aspettare la fine.
+                        // The suggested move, photographed after N fiftieths without waiting for the end.
                         if (auto* game = dynamic_cast<cGameMenu*>(stack.Top())) game->PlayHero();
                         solve();
                         for (int i = std::atoi(key.c_str() + 5); i > 0; --i) update(0.02);
@@ -2265,13 +2275,13 @@ int main(int argc, char** argv) {
                         hints = true;
                         return;
                     }
-                    if (key.rfind("tap:", 0) == 0) {  // il tasto senza aspettare: per fotografare il cammino
+                    if (key.rfind("tap:", 0) == 0) {  // the key without waiting: to photograph the walk
                         handle(key.substr(4));
                         for (int i = 0; i < 25; ++i) update(0.02);
                         return;
                     }
                     if (key.rfind("steer:", 0) == 0) {
-                        // `steer:X:Y:S`: la spinta (X, Y) tenuta per S secondi, poi rilasciata.
+                        // `steer:X:Y:S`: the push (X, Y) held for S seconds, then released.
                         float x = 0, y = 0, seconds = 0;
                         if (std::sscanf(key.c_str() + 6, "%f:%f:%f", &x, &y, &seconds) == 3) {
                             campaign.Steer(x, y);
@@ -2280,7 +2290,7 @@ int main(int argc, char** argv) {
                         }
                         return;
                     }
-                    if (key == "remaster") {  // aspetta la fine della rimasterizzazione
+                    if (key == "remaster") {  // waits for the end of the remastering
                         using State = port::Remaster::State;
                         while (remaster.state() == State::Downloading || remaster.state() == State::Extracting ||
                                remaster.state() == State::Running) {
@@ -2293,13 +2303,13 @@ int main(int argc, char** argv) {
                         campaign.Teleport(key.substr(5));
                         return;
                     }
-                    if (key.rfind("spawn:", 0) == 0) {  // senza aspettare: l'effetto va fotografato subito
+                    if (key.rfind("spawn:", 0) == 0) {  // without waiting: the effect must be photographed at once
                         campaign.ToggleEncounter(key.substr(6));
                         for (int i = 0; i < 20; ++i) update(0.02);
                         return;
                     }
                     if (key.rfind("gold:", 0) == 0) {
-                        // L'oro dell'eroe corrente; va dato prima di aprire la schermata che lo mostra.
+                        // The current hero's gold; to be given before opening the screen that shows it.
                         for (SaveHero& hero : data->game.heroes) {
                             if (hero.name == data->game.last_hero) hero.gold = std::atoi(key.c_str() + 5);
                         }
@@ -2309,7 +2319,7 @@ int main(int argc, char** argv) {
                         campaign.SetExperience(std::atoi(key.c_str() + 3));
                         return;
                     }
-                    if (key.rfind("intro:", 0) == 0) {  // l'incontro fotografato a metà dello stemma
+                    if (key.rfind("intro:", 0) == 0) {  // the encounter photographed halfway through the crest
                         if (campaign.active()) campaign.Meet(key.substr(6), true);
                         for (int i = 0; i < 80; ++i) update(0.02);
                         return;
@@ -2319,7 +2329,7 @@ int main(int argc, char** argv) {
                         settle();
                         return;
                     }
-                    if (key == "splash") {  // la schermata del titolo, dopo i filmati
+                    if (key == "splash") {  // the title screen, after the movies
                         open_splash();
                         return;
                     }
@@ -2327,7 +2337,7 @@ int main(int argc, char** argv) {
                         campaign.PlayScene("Assets/CutScenes/" + key.substr(6) + ".xml");
                         return;
                     }
-                    if (key.rfind("capture:", 0) == 0) {  // la prova di cattura, senza la battaglia che la precede
+                    if (key.rfind("capture:", 0) == 0) {  // the capture trial, without the battle that precedes it
                         capture_game(0, key.substr(8), [](bool) {});
                         settle();
                         return;
@@ -2341,7 +2351,8 @@ int main(int argc, char** argv) {
                         return;
                     }
                     if (key.rfind("fx:", 0) == 0) {
-                        // L'effetto parte sul tabellone e sul ritratto nemico; la foto arriva dopo tre decimi.
+                        // The effect starts on the board and on the enemy portrait; the photo arrives after three
+                        // tenths.
                         if (session.battle) {
                             session.battle->ShowEffect(key.substr(3), 512, 396);
                             session.battle->ShowEffect(key.substr(3), 790, 131);
@@ -2349,7 +2360,7 @@ int main(int argc, char** argv) {
                         }
                         return;
                     }
-                    if (key.rfind("p1:", 0) == 0 || key.rfind("p2:", 0) == 0) {  // il tasto da un pad
+                    if (key.rfind("p1:", 0) == 0 || key.rfind("p2:", 0) == 0) {  // the key from a pad
                         virtual_pads = true;
                         input_pad = key[1] - '1';
                         handle(key.substr(3));
@@ -2361,12 +2372,12 @@ int main(int argc, char** argv) {
                     settle();
                 };
                 const auto snapshot = [&](int wait_ms) {
-                // Due fotogrammi, per vedere le dissolvenze concluse.
+                // Two frames, to see the fades finished.
                 draw();
                 SDL_Delay(wait_ms);
                 draw();
                 const SDL_Rect used{0, 0, static_cast<int>(page_width * scale), static_cast<int>(kHeight * scale)};
-                SDL_SetRenderScale(renderer, 1, 1);  // la lettura è in punti della pagina
+                SDL_SetRenderScale(renderer, 1, 1);  // the reading is in page points
                 SDL_Surface* pixels = SDL_RenderReadPixels(renderer, &used);
                 if (!pixels || !SDL_SavePNG(pixels, shot.c_str())) {
                     SDL_Log("immagine non salvata: %s", SDL_GetError());
@@ -2378,8 +2389,8 @@ int main(int argc, char** argv) {
                     for (std::string key; std::getline(list, key, ',');) run_key(key);
                     snapshot(1600);
                 } else {
-                    // Per giocare da riga di comando: ogni riga è una lista di tasti; dopo ciascuna si salva la
-                    // schermata e si scrive quale menu è in cima. `quit` chiude.
+                    // To play from the command line: every line is a list of keys; after each the screen is saved and
+                    // the menu on top is written. `quit` closes.
                     for (std::string line; std::getline(std::cin, line) && line != "quit";) {
                         std::istringstream keys_of(line);
                         for (std::string key; std::getline(keys_of, key, ',');) run_key(key);
@@ -2392,19 +2403,19 @@ int main(int argc, char** argv) {
                 }
                 running = false;
             }
-            // All'avvio i filmati, poi il titolo; con --shot solo su richiesta (chiave `splash`).
+            // At startup the movies, then the title; with --shot only on request (`splash` key).
             port::Movies movies;
             if (shot.empty()) {
                 open_splash();
                 if (intro_movies) movies.Start(data_folder);
             }
             Uint64 last = SDL_GetTicksNS();
-            // [Letto] 0x001ea280: una direzione tenuta (croce o leva) si ripete ogni 300 ms.
+            // [Read] 0x001ea280: a held direction (d-pad or stick) repeats every 300 ms.
             constexpr Uint64 kRepeat = 300;
             static const char* const kDirections[4] = {"up", "down", "left", "right"};
             Uint64 repeat_at[4] = {};
             bool was_held[4] = {};
-            std::vector<std::array<bool, 2>> trigger_held;  // L2 e R2 di ogni pad, al giro precedente
+            std::vector<std::array<bool, 2>> trigger_held;  // L2 and R2 of every pad, on the previous round
             const auto pressed = [&](const std::string& key) {
                 for (int d = 0; d < 4; ++d) {
                     if (key != kDirections[d]) continue;
@@ -2413,8 +2424,8 @@ int main(int argc, char** argv) {
                 }
                 handle(key);
             };
-            // Aggiunta del porting: Alt+Invio passa dalla finestra allo schermo intero (quello del desktop, con le fasce
-            // nere) e ritorno. Il tasto non arriva al gioco.
+            // Port addition: Alt+Enter switches from window to full screen (the desktop one, with black bands) and
+            // back. The key does not reach the game.
             const auto switched = [&](const SDL_Event& event) {
                 if (event.type != SDL_EVENT_KEY_DOWN || !(event.key.mod & SDL_KMOD_ALT) ||
                     (event.key.key != SDLK_RETURN && event.key.key != SDLK_KP_ENTER)) {
@@ -2427,7 +2438,7 @@ int main(int argc, char** argv) {
                 }
                 return true;
             };
-            // I pad già collegati alla finestra del primo avvio non si annunciano di nuovo.
+            // The pads already connected to the first-run window are not announced again.
             if (int count = 0; SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
                 for (int i = 0; i < count; ++i) add_pad(ids[i]);
                 SDL_free(ids);
@@ -2453,14 +2464,13 @@ int main(int argc, char** argv) {
                     continue;
                 }
                 const SDL_FPoint push = HeldDirection(pads, bindings);
-                // Col menu F1 aperto il gioco sta fermo (la musica continua).
+                // With the F1 menu open the game stands still (the music goes on).
                 campaign.Steer(menu_open() ? 0 : push.x, menu_open() ? 0 : push.y);
                 const Uint64 now = SDL_GetTicksNS();
                 const double elapsed = static_cast<double>(now - last) / 1e9;
                 double step = elapsed;
-                // Lo schermo mostra i fotogrammi a ritmo costante, ma il ciclo si risveglia con un po' di anticipo o di
-                // ritardo: con la sincronia verticale il tempo di gioco va a periodi interi dello schermo, o la mappa
-                // scorre a scatti.
+                // The screen shows frames at a steady pace, but the loop wakes up a bit early or late: with vertical
+                // sync the game time goes in whole periods of the screen, or the map scrolls in jerks.
                 const SDL_DisplayMode* mode =
                     vsync ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : nullptr;
                 if (mode && mode->refresh_rate > 0) {
@@ -2482,20 +2492,20 @@ int main(int argc, char** argv) {
                         if (!event.key.repeat) handle(event.key.key == SDLK_F12 ? "f12" : "backdrops");
                         continue;
                     }
-                    // Il menu F1 sta assegnando un tasto: è questo.
+                    // The F1 menu is assigning a key: it is this one.
                     if (event.type == SDL_EVENT_KEY_DOWN && overlay.capturing()) {
                         if (event.key.key == SDLK_ESCAPE) {
-                            if (!event.key.repeat) handle("f1");  // annulla l'attesa
+                            if (!event.key.repeat) handle("f1");  // cancels the wait
                         } else if (!event.key.repeat && !port::KeyBindings::Reserved(event.key.key)) {
                             overlay.Captured(event.key.key);
-                            // Ancora premuto: non deve valere subito come direzione.
+                            // Still pressed: it must not count at once as a direction.
                             for (int d = 0; d < 4; ++d) was_held[d] = true, repeat_at[d] = SDL_GetTicks() + kRepeat;
                         }
                         continue;
                     }
                     if (typing && !menu_open() && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
                         if (event.type == SDL_EVENT_TEXT_INPUT) {
-                            // Solo Latin-1, come i caratteri del gioco.
+                            // Latin-1 only, like the game's fonts.
                             const char* text = event.text.text;
                             for (Uint32 code = SDL_StepUTF8(&text, nullptr); code; code = SDL_StepUTF8(&text, nullptr)) {
                                 if (code >= 256) continue;
@@ -2514,12 +2524,13 @@ int main(int argc, char** argv) {
                     }
                     if (event.type == SDL_EVENT_KEY_DOWN) {
                         std::string key = bindings.Action(event.key.key);
-                        // Le rune si scelgono solo col quadrato, dove la croce non fa nulla: lì vale anche il tasto della croce.
+                        // Runes are chosen only with square, where cross does nothing: there the cross button counts
+                        // too.
                         if (event.key.key == bindings.Key(4) && !menu_open() &&
                             dynamic_cast<cSelectRuneMenu*>(stack.Top())) {
                             key = "x";
                         }
-                        // Le direzioni le ripete il programma, col passo del gioco.
+                        // The program repeats the directions, at the game's pace.
                         const bool direction = key == "up" || key == "down" || key == "left" || key == "right";
                         if (!direction || !event.key.repeat) pressed(key);
                     }
@@ -2538,7 +2549,7 @@ int main(int argc, char** argv) {
                         input_pad = -1;
                     }
                 }
-                // I grilletti sono assi: valgono come un tasto quando passano un quarto della corsa.
+                // The triggers are axes: they count as a button when they pass a quarter of the travel.
                 trigger_held.resize(pads.size());
                 for (std::size_t slot = 0; slot < pads.size(); ++slot) {
                     for (int side = 0; side < 2; ++side) {
@@ -2564,7 +2575,7 @@ int main(int argc, char** argv) {
                     for (std::size_t slot = 0; slot < pads.size(); ++slot) {
                         SDL_Gamepad* pad = pads[slot];
                         if (!pad || !allowed(static_cast<int>(slot), kDirections[d])) continue;
-                        // La leva vale oltre un quarto della corsa, come nel gioco.
+                        // The stick counts beyond a quarter of the travel, as in the game.
                         const int axis = SDL_GetGamepadAxis(pad, d < 2 ? SDL_GAMEPAD_AXIS_LEFTY : SDL_GAMEPAD_AXIS_LEFTX);
                         if (!held && (SDL_GetGamepadButton(pad, kCross[d]) || (d % 2 ? axis : -axis) > 8192)) {
                             held = true;
@@ -2578,7 +2589,7 @@ int main(int argc, char** argv) {
                     }
                     was_held[d] = held;
                 }
-                // L'eroe cambia con L1 e R1 senza chiedere di salvare le impostazioni: lo si scrive qui.
+                // The hero is changed with L1 and R1 without asking to save the settings: it is written here.
                 if (written_hero != data->game.last_hero) {
                     written_hero = data->game.last_hero;
                     save_settings();
@@ -2591,7 +2602,7 @@ int main(int argc, char** argv) {
                 const SDL_FRect used{0, 0, static_cast<float>(page_width) * scale, kHeight * scale};
                 SDL_RenderTexture(renderer, page, &used, nullptr);
                 SDL_RenderPresent(renderer);
-                if (!vsync) SDL_Delay(4);  // senza sincronia il ciclo non deve girare a vuoto
+                if (!vsync) SDL_Delay(4);  // without sync the loop must not spin idle
             }
         }
     }

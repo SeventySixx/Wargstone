@@ -1,6 +1,6 @@
-// Per ogni funzione luaapi_* elenca le stringhe referenziate (non modifica il programma).
-// Argomento: file TSV di output.
-//@category Wargstone
+// For every luaapi_* function lists the referenced strings (does not modify the program).
+// Argument: output TSV file.
+// @category Wargstone
 
 import java.io.PrintWriter;
 

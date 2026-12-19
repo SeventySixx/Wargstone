@@ -1,4 +1,4 @@
-// Fine della battaglia (cVictoryMenu) e record (cHiScoreMenu); nomi originali, RTTI.
+// End of battle (cVictoryMenu) and records (cHiScoreMenu); original names, RTTI.
 #pragma once
 
 #include <optional>
@@ -7,25 +7,25 @@
 
 namespace wargstone {
 
-// Il riassunto preparato da chi ha condotto la battaglia.
+// The summary prepared by whoever ran the battle.
 struct BattleSummary {
     enum class Outcome { Defeat, Victory, Draw, Player1Wins, Player2Wins };
     Outcome outcome = Outcome::Victory;
     bool multiplayer = false;
-    int gold = 0, xp = 0;              // raccolti sul tabellone
-    int other_gold = 0, other_xp = 0;  // quelli dell'altro giocatore (multigiocatore)
+    int gold = 0, xp = 0;              // collected on the board
+    int other_gold = 0, other_xp = 0;  // those of the other player (multiplayer)
     int victory_gold = 0, victory_xp = 0;
     int cunning_gold = 0, cunning_xp = 0;
-    int cunning = 0;                   // l'abilità, citata nel messaggio
+    int cunning = 0;                   // the skill, quoted in the message
     bool level_up = false;
     std::optional<int> score;
     bool new_record = false;
-    bool ranked = false;  // la battaglia va in classifica: si offre il pulsante «Record»
+    bool ranked = false;  // the battle enters the ranking: the "Records" button is offered
 };
 
 class cVictoryMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
     cVictoryMenu(int hero, BattleSummary summary)
         : cSageMenu("VictoryMenu"), hero_(hero), summary_(summary) {}
     void OnOpen() override;           // 0x00159ca0
@@ -38,7 +38,7 @@ private:
 
 class cHiScoreMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
     cHiScoreMenu() : cSageMenu("HiScoreMenu") {}
     void OnOpen() override;           // 0x001d5518
     void OnCommand(int id) override;  // 0x001d6368

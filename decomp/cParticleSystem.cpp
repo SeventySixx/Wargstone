@@ -41,7 +41,7 @@ std::array<bool, 3> Planes(const XmlElement* element) {
 
 float Lerp(float a, float b, float f) { return a + (b - a) * f; }
 
-// [Letta] 0x00209b50: 0 prima di `from`, 1 da `to` in poi.
+// [Read] 0x00209b50: 0 before `from`, 1 from `to` on.
 float Ramp(float time, float from, float to) {
     if (time < from) return 0;
     if (time >= to) return 1;
@@ -70,8 +70,8 @@ bool cParticleSystem::Add(const std::string& name, const XmlElement& document) {
     d.name = name;
     d.texture = root->Attribute("texture");
     d.lifetime = Real(root, "lifetime") / 1000.0f;
-    // [Verificato in memoria] la versione PS2 tiene un quarto delle particelle del file (almeno una se non zero):
-    // le 51 definizioni caricate dal gioco hanno tutte max, release e total divisi per 4.
+    // [Verified in memory] the PS2 version keeps a quarter of the file's particles (at least one if non-zero):
+    // the 51 definitions loaded by the game all have max, release and total divided by 4.
     const auto quarter = [](int value) { return value > 0 ? std::max(1, value / 4) : 0; };
     d.max = quarter(Integer(number, "max"));
     d.release = quarter(Integer(number, "release"));
@@ -162,20 +162,20 @@ void cParticleSystem::Stop(int handle) {
     if (Emitter(handle)) emitters_[handle - 1] = {};
 }
 
-ParticleVector cParticleSystem::OnSphere() {  // [Letta] 0x0020aab0
+ParticleVector cParticleSystem::OnSphere() {  // [Read] 0x0020aab0
     const float z = random_(-1, 1);
     const float angle = random_(-kPi, kPi);
     const float radius = std::sqrt(1 - z * z);
     return {std::cos(angle) * radius, std::sin(angle) * radius, z};
 }
 
-ParticleVector cParticleSystem::InBall() {  // [Letta] 0x0020ab88
+ParticleVector cParticleSystem::InBall() {  // [Read] 0x0020ab88
     ParticleVector v = OnSphere();
     const float k = random_(0, 1);
     return {v.x * k, v.y * k, v.z * k};
 }
 
-ParticleVector cParticleSystem::InPlanes(const std::array<bool, 3>& planes) {  // [Letta] 0x0020ac18
+ParticleVector cParticleSystem::InPlanes(const std::array<bool, 3>& planes) {  // [Read] 0x0020ac18
     ParticleVector v;
     float* parts[3] = {&v.x, &v.y, &v.z};
     bool any = false;
@@ -189,13 +189,13 @@ ParticleVector cParticleSystem::InPlanes(const std::array<bool, 3>& planes) {  /
     return {v.x / length, v.y / length, v.z / length};
 }
 
-ParticleVector cParticleSystem::InDisc(const std::array<bool, 3>& planes) {  // [Letta] 0x0020ae80
+ParticleVector cParticleSystem::InDisc(const std::array<bool, 3>& planes) {  // [Read] 0x0020ae80
     ParticleVector v = InPlanes(planes);
     const float k = random_(0, 1);
     return {v.x * k, v.y * k, v.z * k};
 }
 
-void cParticleSystem::Gust() {  // [Letta] 0x0020d738: ogni tanto il vento va verso un nuovo valore in 40 fotogrammi
+void cParticleSystem::Gust() {  // [Read] 0x0020d738: every now and then the wind moves to a new value over 40 frames
     if (gust_frames_ == 0) {
         if (random_(0, 100) <= 0.8f) {
             gust_step_ = (random_(0, 1) - wind_.x) / 40.0f;
@@ -210,7 +210,7 @@ void cParticleSystem::Gust() {  // [Letta] 0x0020d738: ogni tanto il vento va ve
 void cParticleSystem::Step(ParticleEmitter& emitter, float seconds) {
     const ParticleDefinition& d = *emitter.definition;
     emitter.time += seconds;
-    if (d.moves) {  // [Letta] 0x0020b6a0
+    if (d.moves) {  // [Read] 0x0020b6a0
         const float f = Ramp(emitter.time, d.move_start, d.move_end);
         emitter.position = emitter.anchor;
         AddScaled(emitter.position, d.move, f);
@@ -238,7 +238,7 @@ void cParticleSystem::Step(ParticleEmitter& emitter, float seconds) {
         ++i;
     }
     if (d.interval >= emitter.time - emitter.last_release) return;
-    if (d.total && d.total <= emitter.emitted) return;  // controllato una volta per raffica
+    if (d.total && d.total <= emitter.emitted) return;  // checked once per burst
     emitter.last_release = emitter.time;
     for (int n = 0; n < d.release; ++n) {
         if (d.total) ++emitter.emitted;
@@ -270,7 +270,7 @@ void cParticleSystem::Update(int now) {
     for (ParticleEmitter& emitter : emitters_) {
         if (!emitter.definition) continue;
         Step(emitter, seconds);
-        // Allo scadere l'emettitore non è più aggiornato né disegnato ([Letta] 0x0020d510, 0x0020c9a0).
+        // When it expires the emitter is no longer updated or drawn ([Read] 0x0020d510, 0x0020c9a0).
         if (emitter.expires && emitter.expires < now) emitter = {};
     }
 }
@@ -281,7 +281,7 @@ std::vector<ParticleQuad> cParticleSystem::Quads() const {
         if (!emitter.definition) continue;
         const ParticleDefinition& d = *emitter.definition;
         for (const Particle& p : emitter.particles) {
-            for (int s = 0; s < std::max(d.steps, 1); ++s) {  // scia: copie 0,04 s indietro e più piccole di 0,05
+            for (int s = 0; s < std::max(d.steps, 1); ++s) {  // trail: copies 0.04 s behind and smaller by 0.05
                 const float back = static_cast<float>(s) * 0.04f;
                 quads.push_back({&d, (p.position.x - back * p.velocity.x) * 100.0f,
                                  screen_height_ - (p.position.y - back * p.velocity.y) * 100.0f,

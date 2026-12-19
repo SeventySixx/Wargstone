@@ -59,7 +59,7 @@ SpriteQuad SpriteQuadAt(const cSpriteAnimation& animation, float angle, int elap
     quad.source_y = animation.y + row * animation.space_y;
     quad.source_w = animation.width;
     quad.source_h = animation.height;
-    // La scala ingrandisce attorno al centro; le parti intere sono troncate verso zero.
+    // The scale enlarges around the centre; the integer parts are truncated towards zero.
     const float grow_x = animation.width * frame.scale - animation.width;
     const float grow_y = animation.height * frame.scale - animation.height;
     quad.width = animation.width + static_cast<int>(grow_x);

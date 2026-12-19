@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Registra una battaglia intera, mossa per mossa, per tests/replay_battle.cpp.
+"""Records a whole battle, move by move, for tests/replay_battle.cpp.
 
-Prima di ogni mossa (tua o del mostro) scrive lo stato completo; la mossa successiva è il risultato della precedente.
-  MOSSA swap x1 y1 x2 y2        (0x001a8dd8, prima dello scambio)
-  MOSSA cast giocatore CODICE   (0x001658f8, prima del tiro di resistenza e del costo)
-  MOSSA end                     (0x00164e30, fine della battaglia)
-  T posizione round extra finita n ordine[n] saltati[n]
-  G celle[72] indicatori[8]     (griglia per colonne; indicatori +0x384..+0x38b)
-  D g|c|s prossimo rimasti stato (esadecimale, 624 parole): dadi delle gemme, del turno extra e degli script
-  P giocatore chiave valori...  (un valore per riga di chiave)
+Before every move (yours or the monster's) it writes the full state; the next move is the result of the previous one.
+  MOSSA swap x1 y1 x2 y2        (0x001a8dd8, before the swap)
+  MOSSA cast player CODE        (0x001658f8, before the resistance roll and the cost)
+  MOSSA end                     (0x00164e30, end of the battle)
+  T position round extra finished n order[n] skipped[n]
+  G cells[72] flags[8]          (grid by columns; flags +0x384..+0x38b)
+  D g|c|s next left state (hexadecimal, 624 words): dice of the gems, of the extra turn and of the scripts
+  P player key values...        (one value per key line)
   .
-Dopo la mossa possono seguire:
-  X valore_a_16_bit             tiro di resistenza (dado generale)
-  INPUT a b                     bersaglio dell'incantesimo (0x002f9120), all'esecuzione di CastSpell
-  D s ...                       dado degli script all'esecuzione (sostituisce quello della mossa)
-Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
+After the move there may follow:
+  X 16_bit_value                resistance roll (general die)
+  INPUT a b                     target of the spell (0x002f9120), at the execution of CastSpell
+  D s ...                       script die at execution (replaces that of the move) Requires PCSX2 with DebugServer
+  (docs/TOOLS.md). SLES-54995 only.
 """
 import argparse
 import struct
@@ -26,7 +26,7 @@ from pcsx2_trace_effects import (GRID, ITEM_TABLE, MANAGER_GP_OFFSET, PLAYERS, S
 from pcsx2_watch_gold import DebugServer
 
 SWAP, RESIST, END, EXECUTE = 0x001A8DD8, 0x001658F8, 0x00164E30, 0x001A07E8
-RESIST_ROLL = 0x00165994  # ritorno del tiro dentro 0x001658f8
+RESIST_ROLL = 0x00165994  # return of the roll inside 0x001658f8
 TURNS = 0x002F5D78
 INPUTS = 0x002F9120
 GENERAL_DICE = 0x0034DE40
@@ -50,7 +50,7 @@ def codes_list(server, character, offset, stride):
 
 
 def character_code(server, character, control):
-    """Come GET_CHARACTER_ID (0x001be8f8)."""
+    """Like GET_CHARACTER_ID (0x001be8f8)."""
     value = server.word(character + 0x1A8) if control else server.word(character)
     return code_name(value) if value else "-"
 
@@ -68,7 +68,7 @@ def snapshot(server):
     players = server.word(PLAYERS)
     first, last = server.word(players), server.word(players + 4)
     count = (last - first) // 0xA8
-    order, missed = ints(server, turns, count), ints(server, turns + 0x10, count)  # array in linea
+    order, missed = ints(server, turns, count), ints(server, turns + 0x10, count)  # inline array
     flags = server.read(turns + 0x2C, 3)
     lines = [" ".join(map(str, ["T", server.word(turns + 0x24), server.word(turns + 0x28), flags[2], flags[1], count,
                                 *order, *missed]))]
@@ -96,7 +96,7 @@ def snapshot(server):
 
         put("code", character_code(server, character, control))
         put("control", control, data[0x11], data[0x12], word(0xC), data[0x14])
-        # +0x50 vita massima, livello, esperienza, vita, mana[4], massimo[4], oro
+        # +0x50 maximum life, level, experience, life, mana[4], maximum[4], gold
         put("stats", *ints(server, character + 0x50, 13))
         put("skills", *ints(server, character + 0x34, 7))
         put("bonus", *[word(0x68 + k * 4) for k in range(7)])
@@ -142,7 +142,7 @@ def main():
                 if pc == RESIST_ROLL:
                     lines = [f"X {raw_value(server, GENERAL_DICE)}"]
                 elif pc == EXECUTE:
-                    # Il dado degli script è riseminato dopo il controllo di resistenza: vale quello di adesso.
+                    # The script die is reseeded after the resistance check: the current one counts.
                     lines = [" ".join(map(str, ["INPUT", *ints(server, INPUTS, 2)])),
                              dice_line(server, "s", server.word(GP + SYNC_DICE_GP_OFFSET) + 4)]
                 else:
@@ -159,7 +159,7 @@ def main():
                 out.write("\n".join(lines) + "\n")
                 out.flush()
                 server.call("resume")
-                if pc == END:  # battaglia finita: si tolgono i punti di arresto
+                if pc == END:  # battle over: the breakpoints are removed
                     break
     finally:
         for address in sites:

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Affianca la ricostruzione di una schermata alla cattura del gioco nello stesso istante.
+"""Puts the reconstruction of a screen next to the game's capture at the same instant.
 
-Uso: py -3.11 tools/compare_screen.py NOME [--battle]
-     prima: py -3.11 tools/pcsx2_play.py ... shot:NOME ram:NOME
-Disegna analysis/ui/ram/NOME.bin con menu_screen.py (con --battle: battle_screen.py), la fotografa con Edge senza
-finestra e scrive analysis/ui/compare/NOME.png: a sinistra il gioco, a destra la ricostruzione. Il confronto è a occhio;
-nella cattura può restare uno scarto di un paio di pixel in verticale, uguale per tutta l'immagine.
+Usage: py -3.11 tools/compare_screen.py NAME [--battle]
+     first: py -3.11 tools/pcsx2_play.py ... shot:NAME ram:NAME
+It draws analysis/ui/ram/NAME.bin with menu_screen.py (with --battle: battle_screen.py), photographs it with headless
+Edge and writes analysis/ui/compare/NAME.png: on the left the game, on the right the reconstruction. The comparison is
+by eye; in the capture there may remain a vertical difference of a couple of pixels, the same for the whole image.
 """
 import subprocess
 import sys
@@ -23,7 +23,7 @@ def main():
     name, battle = sys.argv[1], "--battle" in sys.argv
     ram = f"analysis/ui/ram/{name}.bin"
     if battle:
-        battle_screen.DebugServer = lambda: menu_screen.Ram(ram)  # legge dalla copia invece che dall'emulatore
+        battle_screen.DebugServer = lambda: menu_screen.Ram(ram)  # reads from the copy instead of the emulator
         sys.argv = sys.argv[:1]
         battle_screen.main()
         page = Path("analysis/ui/battle.html")

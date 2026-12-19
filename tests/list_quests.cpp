@@ -1,5 +1,5 @@
-// Le missioni dell'eroe salvato: quelle in corso e quelle offerte da ogni città o luogo.
-//   list_quests [LUOGO]
+// The saved hero's quests: those in progress and those offered by every city or place.
+//   list_quests [PLACE]
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -15,7 +15,7 @@ using namespace wargstone;
 
 int main(int argc, char** argv) {
     namespace fs = std::filesystem;
-    // Con WARGSTONE_SAVE si legge un altro salvataggio (per esempio quello del porting).
+    // With WARGSTONE_SAVE another save is read (for example the port's).
     const char* save = std::getenv("WARGSTONE_SAVE");
     const auto records = ReadSaveRecords(save ? save : "analysis/save/pq/BESLES-54995/BESLES-54995");
     const auto hero = records && !records->empty() ? ParseHero((*records)[std::getenv("WARGSTONE_HERO") ? std::min<std::size_t>(std::atoi(std::getenv("WARGSTONE_HERO")), records->size() - 1) : 0]) : std::nullopt;

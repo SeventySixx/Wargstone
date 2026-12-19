@@ -1,7 +1,7 @@
-// La cattura di un mostro, a mano (righe e colonne 1..8, direzioni s d a g come in play_battle) o risolta:
-//   play_capture MWLF          gioca
-//   play_capture MWLF --solve  stampa una soluzione
-//   play_capture --all         cerca una soluzione per ogni mostro
+// The capture of a monster, by hand (rows and columns 1..8, directions s d a g as in play_battle) or solved:
+//   play_capture MWLF          play
+//   play_capture MWLF --solve  prints a solution
+//   play_capture --all         looks for a solution for every monster
 #include <array>
 #include <cstdio>
 #include <filesystem>
@@ -31,7 +31,7 @@ std::string Key(const cGridManager& grid) {
     return key;
 }
 
-// Una o due gemme di un tipo non si possono più abbinare, a meno che un teschio rosso le spazzi via.
+// One or two gems of a type can no longer be matched, unless a red skull sweeps them away.
 bool Dead(const cGridManager& grid) {
     std::array<int, 16> count{};
     for (int y = 1; y < cGridManager::kRows; ++y) {
@@ -44,7 +44,7 @@ bool Dead(const cGridManager& grid) {
     return false;
 }
 
-// Ricerca in profondità; non fa parte del gioco, serve a controllare che le regole rendano risolvibili le griglie.
+// Depth-first search; not part of the game, it serves to check that the rules make the grids solvable.
 bool Solve(const CapturePuzzle& puzzle, std::vector<Move>& moves, std::unordered_set<std::string>& seen) {
     if (puzzle.Captured()) return true;
     if (Dead(puzzle.grid()) || seen.size() > 20000000 || !seen.insert(Key(puzzle.grid())).second) return false;

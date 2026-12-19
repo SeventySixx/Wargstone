@@ -1,4 +1,4 @@
-// Simulazione di un emettitore (cParticleSystem); con i dati estratti percorre tutti i file delle particelle.
+// Simulation of an emitter (cParticleSystem); with the extracted data it walks all the particle files.
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -27,24 +27,24 @@ bool Near(float a, float b) { return a - b < 0.001f && b - a < 0.001f; }
 int main() {
     cParticleSystem system([](float low, float high) { return (low + high) / 2 + 1e-3f; });
     CHECK(system.Add("t", Node("", {}, {Node("Particle", {{"texture", "Star"}, {"lifetime", "1000"}}, {
-        // Nel gioco un quarto: 3 e 2.
+        // In the game a quarter: 3 and 2.
         Node("Number", {{"max", "12"}, {"release", "8"}, {"interval", "0.05"}, {"life", "0.25"}, {"total", "0"}}),
         Node("Graphics", {{"size", "1"}, {"r", "1"}, {"a", "1"}}),
         Node("Animation", {{"size", "0"}, {"a", "0"}, {"start", "0"}}),
         Node("Velocity", {{"x", "1"}}), Node("Forces", {{"airresistance", "off"}})})})));
     CHECK(system.Create("x", 0, 0, 0) == 0);
     const int handle = system.Create("t", 100, 668, 0);
-    system.Update(100);  // prima raffica
+    system.Update(100);  // first burst
     const ParticleEmitter* emitter = system.Emitter(handle);
     CHECK(emitter && emitter->particles.size() == 2);
     CHECK(Near(emitter->position.x, 1) && Near(emitter->position.y, 1));
     system.Update(200);
-    CHECK(emitter->particles.size() == 3);  // mai più di `max`
+    CHECK(emitter->particles.size() == 3);  // never more than `max`
     CHECK(Near(emitter->particles[0].position.x, 1.1f) && Near(emitter->particles[0].size, 0.6f));
     const auto quads = system.Quads();
     CHECK(quads.size() == 3 && Near(quads[0].x, 110) && Near(quads[0].y, 668) && Near(quads[0].side, 60));
     system.Update(1001);
-    CHECK(!system.Emitter(handle));  // scaduto
+    CHECK(!system.Emitter(handle));  // expired
 
     const std::filesystem::path folder = "analysis/pak/Assets/Particles";
     if (!std::filesystem::exists(folder)) {

@@ -1,6 +1,6 @@
-// cGridManager (nome di classe originale, RTTI) - griglia, compatibilità, linee e gemme casuali.
-// Nomi di metodi e campi ricostruiti; i nomi delle gemme vengono dagli script (GEM_*).
-// Evidenze: docs/analysis/board.md
+// cGridManager (original class name, RTTI) - grid, compatibility, lines and random gems. Reconstructed method and field
+// names; the gem names come from the scripts (GEM_*).
+// Evidence: docs/analysis/board.md
 #pragma once
 
 #include <array>
@@ -14,12 +14,12 @@
 
 namespace wargstone {
 
-// I passi di una mossa nei giochi senza avversario, per chi la vuole mostrare: scambio, linee tolte, caduta.
+// The steps of a move in the games without opponent, for whoever wants to show it: swap, lines removed, fall.
 enum class BoardStep { Swapped, Cleared, Fallen };
 using BoardObserver = std::function<void(BoardStep)>;
 
-// Ciò che una prova annuncia a schermo in un passo ([Letto] i creatori dei messaggi: 0x001ac2d8, 0x001ab6d8,
-// 0x00154a98, 0x0012e830). Per le linee lunghe (x, y) è la casella di mezzo.
+// What a trial announces on screen in a step ([Read] the creators of the messages: 0x001ac2d8, 0x001ab6d8, 0x00154a98,
+// 0x0012e830). For the long lines (x, y) is the middle cell.
 struct BoardNote {
     enum class Kind { LongLine, HeroicEffort, Category, Hammer };
     Kind kind;
@@ -40,25 +40,25 @@ enum class Gem : std::int32_t {
     WildcardX4 = 10,
     WildcardX5 = 11,
     WildcardX6 = 12,
-    WildcardX7 = 13,  // valore dal codice (×7); negli script non visto
-    WildcardX8 = 14,  // valore dal codice (×8); negli script non visto
+    WildcardX7 = 13,  // value from the code (×7); not seen in the scripts
+    WildcardX8 = 14,  // value from the code (×8); not seen in the scripts
     RedSkull = 15,
-    Scroll = 16,      // pergamena dello studio degli incantesimi (nome nostro)
-    Hammer = 17,      // martelli e incudini della forgia (nome nostro)
+    Scroll = 16,      // scroll of the spell study (our name)
+    Hammer = 17,      // hammers and anvils of the forge (our name)
 };
 
 constexpr bool IsMana(Gem gem) { return gem >= Gem::Earth && gem <= Gem::Water; }
-// [Letta] 0x001aba90
+// [Read] 0x001aba90
 constexpr bool IsWildcard(Gem gem) { return gem >= Gem::WildcardX2 && gem <= Gem::WildcardX8; }
-// [Verificata] 0x001aba00 (nei casi delle linee osservate in gioco)
+// [Verified] 0x001aba00 (in the line cases observed in game)
 bool Compatible(Gem a, Gem b);
 
 struct LineMatch {
     int length = 0;
-    // Contatori per voce, già moltiplicati. Indici: 0-3 mana, 4 teschi, 5 oro, 6 stelle,
-    // 7 teschi rossi presenti, 8 gemma 16, 9 gemma 17.
+    // Counters per entry, already multiplied. Indices: 0-3 mana, 4 skulls, 5 gold, 6 stars,
+    // 7 red skulls present, 8 gem 16, 9 gem 17.
     std::array<int, 10> totals{};
-    std::vector<std::pair<int, int>> red_skulls;  // posizioni (x, y)
+    std::vector<std::pair<int, int>> red_skulls;  // positions (x, y)
     int multiplier = 1;
 };
 
@@ -69,80 +69,80 @@ struct Match {
     LineMatch line;
 };
 
-// Coda delle gemme in arrivo (+0x248), indice [x*8 + i]: entra per prima la posizione 7.
+// Queue of the incoming gems (+0x248), index [x*8 + i]: position 7 enters first.
 using IncomingGems = std::array<Gem, 64>;
 
 class cGridManager {
 public:
     static constexpr int kWidth = 8;
-    static constexpr int kRows = 9;  // gli script usano le righe 1-8
+    static constexpr int kRows = 9;  // the scripts use rows 1-8
 
-    // [Letta] 0x001bf008 / 0x001c16c0: qui x parte da 0 (Lua passa x+1).
+    // [Read] 0x001bf008 / 0x001c16c0: here x starts from 0 (Lua passes x+1).
     Gem at(int x, int y) const { return cells_.at(x).at(y); }
     void set(int x, int y, Gem gem) { cells_.at(x).at(y) = gem; }
 
-    // [Verificata] 0x001abad8 e 0x001ac118 (bonus ai jolly solo [Letta]): linea di almeno 3 gemme che inizia in (x, y).
-    // wildcard_bonus è la percentuale BonusCurve(abilità 5) del personaggio, usata solo se la
-    // linea contiene un jolly. [Ipotesi] l'arrotondamento in virgola mobile coincide con la FPU PS2.
+    // [Verified] 0x001abad8 and 0x001ac118 (bonus for wildcards only [Read]): line of at least 3 gems starting at (x,
+    // y). wildcard_bonus is the percentage BonusCurve(skill 5) of the character, used only if the
+    // line contains a wildcard. [Hypothesis] the floating point rounding matches the PS2 FPU.
     std::optional<LineMatch> MatchLine(int x, int y, bool horizontal, float wildcard_bonus = 0.0f) const;
 
-    // [Letta] 0x001a95a8 (DESTROY_GEM): gruppo di una sola cella, da risolvere come una linea.
+    // [Read] 0x001a95a8 (DESTROY_GEM): group of a single cell, to be resolved like a line.
     Match SingleGem(int x, int y) const;
 
-    // Parte 2. Stato: [Ipotesi] dove non indicato; le condizioni di modalità 5 e 6 non sono ricostruite.
+    // Part 2. Status: [Hypothesis] where not stated; the conditions of modes 5 and 6 are not reconstructed.
 
-    // [Ipotesi] 0x001aa6f8: righe 1-8, da sinistra, orizzontale prima di verticale.
+    // [Hypothesis] 0x001aa6f8: rows 1-8, from the left, horizontal before vertical.
     std::vector<Match> FindMatches(float wildcard_bonus = 0.0f) const;
 
-    // [Letta] 0x001ad768: scambia due celle (l'adiacenza è controllata altrove).
+    // [Read] 0x001ad768: swaps two cells (adjacency is checked elsewhere).
     void Swap(int x1, int y1, int x2, int y2) { std::swap(cells_.at(x1).at(y1), cells_.at(x2).at(y2)); }
-    // [Ipotesi] 0x0015c7b8: lo scambio è lecito se dopo di esso esiste una linea qualsiasi.
+    // [Hypothesis] 0x0015c7b8: the swap is legal if after it any line exists.
     bool IsLegalMove(int x1, int y1, int x2, int y2) const;
-    // [Ipotesi] che 0x0015e018 usi lo stesso criterio sulle coppie adiacenti.
+    // [Hypothesis] that 0x0015e018 uses the same criterion on the adjacent pairs.
     bool HasLegalMove() const;
 
-    // [Ipotesi] 0x001ac2d8, battaglia normale: svuota le linee nell'ordine dato; da 5 gemme in su
-    // mette un jolly casuale nella terza cella. Restituisce true se spetta un turno extra
-    // (linea di almeno 4). Le due regole dipendono dal flag +0x389, qui supposto attivo.
-    // [Verificata] 0x001acd38 (due casi): i teschi rossi abbinati esplodono, svuotando il
-    // quadrato 3x3 (righe 1-8) salvo le celle appartenenti a linee; i teschi rossi colpiti
-    // esplodono a loro volta ([Letta]). I premi delle gemme distrutte non sono ricostruiti.
-    // exploded, se fornito, riceve le gemme distrutte dai teschi rossi.
-    // long_lines = indicatore +0x389 ([Letta] 0x001ac2d8, SET_45_PATTERN_ENABLED): spento, le linee da 4 e 5 non danno
-    // turno extra né la gemma al centro.
+    // [Hypothesis] 0x001ac2d8, normal battle: empties the lines in the given order; from 5 gems up it puts a random
+    // wildcard in the third cell. Returns true if an extra turn is due
+    // (line of at least 4). The two rules depend on flag +0x389, here assumed on.
+    // [Verified] 0x001acd38 (two cases): the matched red skulls explode, emptying the
+    // 3x3 square (rows 1-8) except the cells belonging to lines; the red skulls hit
+    // explode in turn ([Read]). The rewards of the destroyed gems are not reconstructed.
+    // exploded, if provided, receives the gems destroyed by the red skulls.
+    // long_lines = flag +0x389 ([Read] 0x001ac2d8, SET_45_PATTERN_ENABLED): off, lines of 4 and 5 give no extra turn
+    // and no gem in the centre.
     bool RemoveMatches(const std::vector<Match>& matches, cDice& dice, std::vector<Gem>* exploded = nullptr,
                        bool long_lines = true);
 
-    // Le due parti di RemoveMatches per la risoluzione con i premi, che nel gioco avviene una linea alla volta:
-    // celle della linea (ed eventuale jolly da 5), premi, poi l'esplosione. [Verificato] nel gioco: durante i premi
-    // le gemme accanto ai teschi rossi sono ancora sul tabellone, e un oggetto può cambiarle.
+    // The two parts of RemoveMatches for the resolution with rewards, which in the game happens one line at a time:
+    // cells of the line (and possible wildcard from 5), rewards, then the explosion. [Verified] in the game: during the
+    // rewards the gems next to the red skulls are still on the board, and an item can change them.
     void ClearLine(const Match& match, cDice& dice, bool long_lines = true);
     struct Caught {
         int x, y;
         Gem gem;
     };
-    // [Letta] 0x001acd38 (voce 7): svuota insieme le celle nei quadrati 3x3 dei teschi rossi, salvo quelle delle
-    // linee del passo, e le restituisce nell'ordine dei premi. I teschi rossi tra queste esplodono quando premiati.
+    // [Read] 0x001acd38 (entry 7): empties together the cells in the 3x3 squares of the red skulls, except those of the
+    // lines of the step, and returns them in reward order. The red skulls among these explode when rewarded.
     std::vector<Caught> Blast(const std::vector<std::pair<int, int>>& red_skulls, const std::vector<Match>& matches);
 
-    // [Letta] 0x001ad308..0x001ad460: jolly casuale di una linea sotto 5, nella cella lunghezza/2 della
-    // linea se è vuota (dopo la rimozione). [Verificato] nel gioco (posizione). true se piazzato.
+    // [Read] 0x001ad308..0x001ad460: random wildcard of a line below 5, in cell length/2 of the line if it is empty
+    // (after the removal). [Verified] in the game (position). true if placed.
     bool PlaceChanceWildcard(const Match& match, cDice& dice);
 
-    // [Letta] 0x001a92d8 (usata da TUTORIAL_GAME_SET_GEMS, 0x001c3948): gemma di un carattere del testo.
-    // '*' stella, '2'..'8' jolly ×2..×8, 'B' acqua, 'G' terra, 'O' oro, 'R' fuoco, 'S' teschio, 'X' teschio
-    // rosso, 'Y' aria; ogni altro carattere (anche la fine del testo) lascia la cella vuota.
+    // [Read] 0x001a92d8 (used by TUTORIAL_GAME_SET_GEMS, 0x001c3948): gem of a character of the text. '*' star,
+    // '2'..'8' wildcard ×2..×8, 'B' water, 'G' earth, 'O' gold, 'R' fire, 'S' skull, 'X' red skull, 'Y' air; any other
+    // character (also the end of the text) leaves the cell empty.
     static Gem GemFromTutorialChar(char c);
-    // [Letta] 0x001a92d8: scrive la riga y = index + 1 (index 0..7) con un carattere per colonna x = 0..7.
-    // Un testo più corto dà celle vuote; [Ipotesi] oltre la fine l'originale legge dati non definiti.
+    // [Read] 0x001a92d8: writes row y = index + 1 (index 0..7) with one character per column x = 0..7. A shorter text
+    // gives empty cells; [Hypothesis] past the end the original reads undefined data.
     void SetTutorialRow(int index, const std::string& text);
-    // [Letta] 0x001ac2d8 (primo ciclo, 0x001a97a8): i premi si applicano linea per linea e ognuna svuota
-    // per prima le proprie celle. [Verificato] nel gioco: in linee sovrapposte il jolly casuale della
-    // prima viene cancellato dalla seconda. Chiamarla prima dei premi di ciascuna linea.
+    // [Read] 0x001ac2d8 (first loop, 0x001a97a8): the rewards are applied line by line and each one empties its own
+    // cells first. [Verified] in the game: in overlapping lines the random wildcard of the first is erased by the
+    // second. Call it before the rewards of each line.
     void ClearMatchCells(const Match& match);
 
-    // [Verificata] 0x001aa438: le gemme scendono verso la riga 8 e dalla coda ne entrano altre
-    // finché le righe 1-8 sono piene. Le animazioni non sono riprodotte.
+    // [Verified] 0x001aa438: the gems fall towards row 8 and others enter from the queue until rows 1-8 are full. The
+    // animations are not reproduced.
     void Settle(IncomingGems& incoming);
 
 private:
@@ -153,26 +153,26 @@ private:
     std::array<std::array<Gem, kRows>, kWidth> cells_{};
 };
 
-// [Letta] 0x001a8408 e 0x001a8570: se lo script globale di battaglia (QUEST_BATTLE_CUSTOM, quinta stringa)
-// definisce una funzione per le gemme, la si chiama prima di estrarre ([Letta] 0x001bb468): argomento 1 per il
-// riempimento iniziale, 0 per le gemme in arrivo; un risultato maggiore o uguale a 0 è la gemma e non si estrae
-// nulla dal dado del tabellone. Valore negativo = nessuna sostituzione. Vuota = nessuno script.
+// [Read] 0x001a8408 and 0x001a8570: if the global battle script (QUEST_BATTLE_CUSTOM, fifth string) defines a function
+// for the gems, it is called before drawing ([Read] 0x001bb468): argument 1 for the initial fill, 0 for the incoming
+// gems; a result greater than or equal to 0 is the gem and nothing is drawn from the board die. Negative value = no
+// replacement. Empty = no script.
 using GemSource = std::function<int(bool initial)>;
 void SetGemSource(GemSource source);
 
-// [Letta] 0x001a84f0
+// [Read] 0x001a84f0
 Gem RandomWildcard(cDice& dice);
-// [Letta] 0x001a8408 senza la sostituzione da script (0x001bb468).
+// [Read] 0x001a8408 without the script replacement (0x001bb468).
 Gem RandomInitialGem(cDice& dice);
-// [Verificata] 0x001a8570 (soglie, modalità normale) senza la sostituzione da script. mode_five: campo +0x1c del singleton
-// di 0x00165ab8 uguale a 5.
+// [Verified] 0x001a8570 (thresholds, normal mode) without the script replacement. mode_five: field +0x1c of the
+// singleton of 0x00165ab8 equal to 5.
 Gem RandomIncomingGem(cDice& dice, bool mode_five);
 
-// [Letta] 0x001a8ac0: blocco 8x8 iniziale senza linee di tre, con la disposizione di
-// IncomingGems (indice x*8+i); scendendo, la posizione i finisce nella riga i+1.
+// [Read] 0x001a8ac0: initial 8x8 block without lines of three, with the layout of
+// IncomingGems (index x*8+i); going down, position i ends up in row i+1.
 std::array<Gem, 64> MakeInitialGems(cDice& dice);
 
-// [Ipotesi] 0x001a8d50: rigenera tutta la coda, per posizione e poi per colonna.
+// [Hypothesis] 0x001a8d50: regenerates the whole queue, by position and then by column.
 IncomingGems MakeIncomingGems(cDice& dice, bool mode_five = false);
 
 }  // namespace wargstone

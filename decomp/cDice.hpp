@@ -1,5 +1,5 @@
-// cDice (nome di classe originale, RTTI): generatore casuale del gioco.
-// Nomi di metodi e campi ricostruiti. Evidenze: docs/analysis/board.md
+// cDice (original class name, RTTI): the game's random generator.
+// Reconstructed method and field names. Evidence: docs/analysis/board.md
 #pragma once
 #include <array>
 #include <cstddef>
@@ -11,8 +11,8 @@ namespace wargstone {
 
 class cDice {
 public:
-    // [Letta] 0x002a8d28: semina identica a init_genrand di MT19937. Il gioco ricava il seme
-    // da ora e clock (0x002a8eb8), non ricostruito.
+    // [Read] 0x002a8d28: seeding identical to init_genrand of MT19937. The game derives the seed
+    // from time and clock (0x002a8eb8), not reconstructed.
     explicit cDice(std::uint32_t seed) {
         state_[0] = seed;
         for (std::uint32_t i = 1; i < kWords; ++i) {
@@ -22,16 +22,16 @@ public:
 
     static constexpr std::size_t kWords = 624;
 
-    // Non fa parte dell'originale: riprende lo stato letto dalla memoria del gioco (parole, indice della prossima,
-    // quante ne restano prima del rimescolamento).
+    // Not part of the original: resumes the state read from the game's memory (words, index of the next one, how many
+    // remain before the reshuffle).
     void Restore(const std::array<std::uint32_t, kWords>& state, std::size_t next, std::size_t left) {
         state_ = state;
         next_ = next;
         left_ = left;
     }
 
-    // [Letta] 0x002085e0: uscita di MT19937 ridotta ai 16 bit bassi.
-    // Il ramo senza stato MT (puntatore nullo) non è ricostruito.
+    // [Read] 0x002085e0: MT19937 output reduced to the low 16 bits.
+    // The branch without MT state (null pointer) is not reconstructed.
     std::uint32_t Next() {
         if (armed_ && forced_.empty()) ++starved_;
         if (!forced_.empty()) {
@@ -42,23 +42,23 @@ public:
         return Word() & 0xFFFFu;
     }
 
-    // Non fa parte dell'originale: le prossime uscite sono quelle date (verifica con tiri registrati).
+    // Not part of the original: the next outputs are the given ones (check with recorded rolls).
     void Force(std::deque<std::uint32_t> values) {
         forced_ = std::move(values);
         armed_ = true;
     }
     std::size_t Forced() const { return forced_.size(); }
-    // Estrazioni richieste dopo aver esaurito i valori dati (per accorgersi di tiri mancanti).
+    // Draws requested after the given values ran out (to notice missing rolls).
     int Starved() const { return starved_; }
 
-    // [Letta] 0x00208548 con 0x00208460: intero fra i due estremi, inclusi.
+    // [Read] 0x00208548 with 0x00208460: integer between the two bounds, inclusive.
     int Roll(int a, int b);
 
-    // [Verificata] 0x00208460: conversione di un valore a 16 bit in 1..sides.
+    // [Verified] 0x00208460: conversion of a 16-bit value into 1..sides.
     static int Face(std::uint32_t value, int sides);
 
 private:
-    // [Letta] 0x002a8da0 e 0x002085e0: MT19937 con contatore delle parole rimaste.
+    // [Read] 0x002a8da0 and 0x002085e0: MT19937 with a counter of the words left.
     std::uint32_t Word() {
         if (left_ == 0) {
             for (std::size_t i = 0; i < kWords; ++i) {

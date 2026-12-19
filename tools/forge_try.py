@@ -1,4 +1,4 @@
-"""Prova: scrive tre gemme uguali nella riga bassa della forgia, vicino a un'incudine, e fa una mossa."""
+"""Test: writes three equal gems in the bottom row of the forge, next to an anvil, and makes a move."""
 import sys,time
 import play_battle as pb, battle_screen as battle
 from pcsx2_watch_gold import DebugServer

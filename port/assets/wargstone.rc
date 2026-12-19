@@ -1,2 +1,2 @@
-// Icona dell'eseguibile e, tramite SDL, della finestra (da images/icona_wargstone.png).
+// Icon of the executable and, through SDL, of the window (from images/icona_wargstone.png).
 1 ICON "wargstone.ico"

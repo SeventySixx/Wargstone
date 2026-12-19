@@ -1,5 +1,5 @@
-// Scene illustrate (`Assets/CutScenes/*.xml` più i testi `<lingua>/CutScenes/*.xml`). La classe originale è cCutScene
-// (RTTI); i nomi di metodi e campi sono nostri. Il disegno di immagini e testo resta a chi usa il modulo.
+// Illustrated scenes (`Assets/CutScenes/*.xml` plus the texts `<language>/CutScenes/*.xml`). The original class is
+// cCutScene (RTTI); method and field names are ours. Drawing images and text is left to whoever uses the module.
 #pragma once
 
 #include <string>
@@ -15,12 +15,12 @@ struct SlideRect {
 
 struct SlideImage {
     int id = 0;
-    std::string file;  // l'immagine intera
-    SlideRect source;  // in coordinate logiche dell'immagine (le texture sul disco sono a metà risoluzione)
+    std::string file;  // the whole image
+    SlideRect source;  // in the image's logical coordinates (the textures on disc are at half resolution)
 };
 
-// [Letta] 0x001e2ca8: ogni parametro è un punto all'istante 0 (valore predefinito), le chiavi, e l'ultimo valore
-// scritto ripetuto alla fine.
+// [Read] 0x001e2ca8: every parameter is a point at instant 0 (default value), the keys, and the last value written
+// repeated at the end.
 struct SlideKey {
     int time = 0;
     float value = 0;
@@ -28,14 +28,14 @@ struct SlideKey {
 
 struct SlideDisplay {
     int image = 0, start = 0, duration = 0;
-    int width = 0, height = 0;  // quelle dell'immagine se il file non le dà
+    int width = 0, height = 0;  // those of the image if the file does not give them
     std::vector<SlideKey> x, y, angle, scale, alpha;
 };
 
 struct SlideDraw {
     const SlideImage* image = nullptr;
     int x = 0, y = 0, width = 0, height = 0;
-    float angle = 0;  // radianti
+    float angle = 0;  // radians
     float alpha = 1;
 };
 
@@ -46,18 +46,18 @@ struct SlideText {
 
 class cCutScene {
 public:
-    // [Letta] 0x001e1a10 (diapositive) e 0x001e0430 (testi e voce).
+    // [Read] 0x001e1a10 (slides) and 0x001e0430 (texts and voice).
     bool Load(const XmlElement& slides, const XmlElement& texts);
 
-    // [Letta] 0x001e1838 / 0x001e3130: le immagini visibili, nell'ordine di disegno.
+    // [Read] 0x001e1838 / 0x001e3130: the visible images, in drawing order.
     std::vector<SlideDraw> Draws(int time) const;
-    // Rettangoli neri disegnati sopra le immagini.
+    // Black rectangles drawn over the images.
     const std::vector<SlideRect>& Clears() const { return clears_; }
-    // [Letta] 0x001e0bf8: riga di testo in quell'istante, o -1.
+    // [Read] 0x001e0bf8: line of text at that instant, or -1.
     int Line(int time) const;
-    // Opacità (0..255) di una riga mostrata da `shown` millisecondi: compare in un secondo.
+    // Opacity (0..255) of a line shown for `shown` milliseconds: it appears in one second.
     static int LineAlpha(int shown) { return shown < 1000 ? shown * 255 / 1000 : 255; }
-    // [Letta] 0x001e0df0: finita quando è passata la durata e nessuna immagine è ancora in mostra.
+    // [Read] 0x001e0df0: finished when the duration has passed and no image is still on screen.
     bool Finished(int time) const;
 
     const std::vector<SlideText>& Lines() const { return lines_; }
@@ -65,10 +65,10 @@ public:
     const std::string& Font() const { return font_; }
     int VoiceDelay() const { return voice_delay_; }
     int Duration() const { return duration_; }
-    // Centro orizzontale e cima del testo, e larghezza a cui andare a capo.
+    // Horizontal centre and top of the text, and width at which to wrap.
     int TextX() const { return text_x_; }
     int TextY() const { return text_y_; }
-    static constexpr int kTextWidth = 800, kTextHeight = 100;  // [Letta] 0x001e0430
+    static constexpr int kTextWidth = 800, kTextHeight = 100;  // [Read] 0x001e0430
 
 private:
     SlideRect area_;
@@ -80,7 +80,7 @@ private:
     int voice_delay_ = 0, duration_ = 0, text_x_ = 0, text_y_ = 0;
 };
 
-// [Letta] 0x001e28e0: interpolazione lineare fra i punti (fuori dall'intervallo, 0).
+// [Read] 0x001e28e0: linear interpolation between the points (outside the range, 0).
 float SlideValue(const std::vector<SlideKey>& keys, int time);
 
 }  // namespace wargstone

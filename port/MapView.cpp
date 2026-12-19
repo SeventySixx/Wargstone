@@ -13,12 +13,12 @@ namespace wargstone::port {
 namespace {
 
 const char* const kSites = "Assets/Graphics/Sites.png";
-// [Letta] 0x00134050 e 0x00133550: il cursore resta a questi margini dallo schermo, la mappa a questi limiti.
+// [Read] 0x00134050 and 0x00133550: the cursor stays at these margins from the screen, the map at these limits.
 constexpr float kLeft = 60, kRight = 964, kTop = 50, kBottom = 708;
 constexpr float kCameraMinX = 103, kCameraMaxX = 1022, kCameraMinY = -116, kCameraMaxY = 1278;
-constexpr float kUnit = 50;    // punti al secondo per unità di spinta (sei per la croce)
-constexpr float kSnap = 600;   // 12 punti a fotogramma
-constexpr float kBig = 1e6f;   // le particelle della mappa sono in punti mappa: nessun pavimento
+constexpr float kUnit = 50;    // points per second per unit of push (six for the d-pad)
+constexpr float kSnap = 600;   // 12 points per frame
+constexpr float kBig = 1e6f;   // the map particles are in map points: no floor
 
 std::string Slashes(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
@@ -74,7 +74,8 @@ MapView::MapView(const std::filesystem::path& data)
         const XmlElement* root = Root(document);
         if (!root) continue;
         const XmlElement* graphics = root->Child("Graphics");
-        // [Letto] 0x001db378: il disegno sulla mappa è scelto da `type` di `Data`; `icon` è la figurina della scheda.
+        // [Read] 0x001db378: the drawing on the map is chosen by the `type` of `Data`; `icon` is the little figure of
+        // the sheet.
         const XmlElement* data = root->Child("Data");
         ruin_icons_[root->Attribute("id")] = data ? std::atoi(data->Attribute("type").c_str()) : 0;
         pictures_[root->Attribute("id")] = graphics ? std::atoi(graphics->Attribute("icon").c_str()) : 0;
@@ -115,10 +116,10 @@ void MapView::Open(const WorldMap& map, const std::string& place) {
     if (found == map.places.end()) return;
     cursor_x_ = static_cast<float>(found->second.x);
     cursor_y_ = static_cast<float>(found->second.y);
-    // [Verificato in gioco] 0x00133630: telecamera a (512, 325) dal luogo. La mappa (`icon_map`) è disegnata 117 punti
-    // più in basso, dentro un menu spostato di -102: sullo schermo il luogo cade in (410, 442).
+    // [Verified in game] 0x00133630: camera at (512, 325) from the place. The map (`icon_map`) is drawn 117 points
+    // lower, inside a menu shifted by -102: on screen the place falls at (410, 442).
     camera_x_ = cursor_x_ - 410 - extra_ / 2;
-    camera_y_ = cursor_y_ - (extra_ > 0 ? 384 : 442);  // in 16:9 manca la barra in alto
+    camera_y_ = cursor_y_ - (extra_ > 0 ? 384 : 442);  // in 16:9 the top bar is missing
     ClampCamera();
 }
 
@@ -131,7 +132,7 @@ void MapView::SetWide(bool wide) {
 }
 
 bool MapView::Under(const SDL_FRect& area) const {
-    constexpr float kHalf = 32;  // mezza figurina
+    constexpr float kHalf = 32;  // half a little figure
     for (const auto& [x, y] : {std::pair{cursor_x_, cursor_y_}, std::pair{hero_x_, hero_y_}}) {
         const SDL_FPoint at = Screen(x, y);
         if (at.x > area.x - kHalf && at.x < area.x + area.w + kHalf && at.y > area.y - kHalf &&
@@ -144,7 +145,7 @@ bool MapView::Under(const SDL_FRect& area) const {
 
 void MapView::ClampCamera() {
     camera_x_ = std::clamp(camera_x_, kCameraMinX, kCameraMaxX - extra_);
-    camera_y_ = std::clamp(camera_y_, extra_ > 0 ? 0.0f : kCameraMinY, kCameraMaxY);  // senza barra si vede anche la cima
+    camera_y_ = std::clamp(camera_y_, extra_ > 0 ? 0.0f : kCameraMinY, kCameraMaxY);  // without the bar the top is visible too
 }
 
 void MapView::Follow(float x, float y) {
@@ -164,7 +165,7 @@ MapView::CityLook MapView::Look(const SaveHero& hero, const WorldMap& map, const
     return look;
 }
 
-// [Letta] vf03 di cFeatureCity (0x001d9c00), cFeatureRuin (0x001db350) e cFeatureWaypoint (0x001db868).
+// [Read] vf03 of cFeatureCity (0x001d9c00), cFeatureRuin (0x001db350) and cFeatureWaypoint (0x001db868).
 SDL_FRect MapView::Area(const SaveHero& hero, const WorldMap& map, const std::string& code) const {
     const MapPlace& place = map.places.at(code);
     const float x = static_cast<float>(place.x), y = static_cast<float>(place.y);
@@ -191,8 +192,8 @@ std::string MapView::Hovered(const SaveHero& hero, const WorldMap& map) const {
     return best;
 }
 
-// [Letta] 0x00134050: con una spinta il cursore si muove e ai margini trascina la mappa; senza, va sul luogo più
-// vicino fra quelli a schermo (0x00171628).
+// [Read] 0x00134050: with a push the cursor moves and at the margins drags the map; without, it goes to the nearest
+// place among those on screen (0x00171628).
 void MapView::Steer(double seconds, float x, float y, const SaveHero& hero, const WorldMap& map) {
     const float dt = static_cast<float>(seconds);
     if (x != 0 || y != 0) {
@@ -220,7 +221,7 @@ void MapView::Steer(double seconds, float x, float y, const SaveHero& hero, cons
     cursor_y_ = std::clamp(cursor_y_, camera_y_ + kTop, camera_y_ + kBottom);
 }
 
-// Il fumo e le scintille dei luoghi ([Letti] 0x001d9550, 0x001db108, 0x001db5e8).
+// The smoke and sparks of the places ([Read] 0x001d9550, 0x001db108, 0x001db5e8).
 void MapView::Advance(double seconds, const SaveHero& hero, const WorldMap& map, const MapMarks& marks) {
     time_ += seconds;
     const int now = static_cast<int>(time_ * 1000);
@@ -269,8 +270,8 @@ void MapView::Advance(double seconds, const SaveHero& hero, const WorldMap& map,
     particles_.Update(now);
 }
 
-// [Letta] QUEST_ENCOUNTER_ADD e REMOVE (0x00172d38) e QUEST_ADD_RUIN (0x001722c8): particelle sul punto e un suono.
-// Qui si confronta l'elenco dell'eroe con quello di prima, qualunque chiamata lo abbia cambiato.
+// [Read] QUEST_ENCOUNTER_ADD and REMOVE (0x00172d38) and QUEST_ADD_RUIN (0x001722c8): particles on the point and a
+// sound. Here the hero's list is compared with the previous one, whatever call changed it.
 void MapView::Announce(const SaveHero& hero, const WorldMap& map, int now) {
     std::set<std::string> monsters, ruins;
     for (const auto& entry : hero.encounters) monsters.insert(std::string(entry.begin(), entry.begin() + 4));
@@ -302,7 +303,8 @@ void MapView::Announce(const SaveHero& hero, const WorldMap& map, int now) {
     announced_ruins_ = std::move(ruins);
 }
 
-// [Letta] fine di 0x001376e0: la freccia va e viene fra 40 e 73 punti dal nodo, due punti di contatore a disegno.
+// [Read] end of 0x001376e0: the arrow goes back and forth between 40 and 73 points from the node, two counter points
+// per drawing.
 void MapView::DrawArrows(Graphics& graphics, float x, float y, const std::vector<float>& angles) const {
     const float radius = static_cast<float>((static_cast<int>(time_ * 50) * 2 % 68) / 2 + 40);
     for (const float angle : angles) {
@@ -325,17 +327,17 @@ void MapView::Figure(Graphics& graphics, const std::string& id, SpriteAnimationT
                     static_cast<float>(quad.width), static_cast<float>(quad.height)});
 }
 
-// I globi avanzano a distanze uguali lungo tutta la spezzata; ognuno lascia qualche scintilla. Non c'è stato da
-// tenere: tutto viene dal tempo.
+// The globes advance at equal distances along the whole polyline; each leaves a few sparks. There is no state to keep:
+// everything comes from time.
 void MapView::DrawGlowPath(Graphics& graphics, const std::vector<SDL_FPoint>& points) const {
-    constexpr float kSpacing = 19, kSpeed = 60;  // punti, punti al secondo
+    constexpr float kSpacing = 19, kSpeed = 60;  // points, points per second
     std::vector<float> ends{0};
     for (std::size_t i = 1; i < points.size(); ++i) {
         ends.push_back(ends.back() + std::hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
     }
     const float length = ends.back(), time = static_cast<float>(time_);
     if (length <= 0) return;
-    // Il punto a `s` dalla partenza.
+    // The point at `s` from the start.
     const auto at = [&](float s) {
         std::size_t i = 1;
         while (i + 1 < ends.size() && ends[i] < s) ++i;
@@ -346,17 +348,18 @@ void MapView::DrawGlowPath(Graphics& graphics, const std::vector<SDL_FPoint>& po
     const auto glow = [&](const char* texture, SDL_FPoint p, float side, const std::array<float, 4>& colour) {
         graphics.Glow(texture, {p.x - side / 2, p.y - side / 2, side, side}, colour, true);
     };
-    // I posti si contano dalla meta, che sta ferma: contati dall'eroe, in viaggio sommerebbero il suo passo al loro.
+    // The slots are counted from the destination, which stays still: counted from the hero, while travelling they would
+    // add their pace to the lights'.
     for (float left = kSpacing - std::fmod(time * kSpeed, kSpacing); left < length; left += kSpacing) {
         const float s = length - left;
-        // Nasce e si spegne agli estremi.
+        // Fades in and out at the ends.
         const float fade = std::clamp(std::min(s, length - s) / 24, 0.0f, 1.0f);
         const SDL_FPoint head = at(s);
-        // L'ombra sotto stacca il globo anche dalle zone chiare della mappa.
+        // The shadow underneath sets the globe apart even from the light areas of the map.
         graphics.SoftDot(head.x, head.y, 4.5f, {20, 0, 40, static_cast<Uint8>(190 * fade)});
         glow("Assets/Particles/Sparkle.png", head, 12, {0.72f, 0.82f, 1.0f, fade});
         glow("Assets/Particles/Sparkle.png", head, 7.5f, {1.0f, 1.0f, 1.0f, fade});
-        // Le scintille della coda: più piccole e deboli, sparse di lato.
+        // The sparks of the tail: smaller and fainter, scattered sideways.
         for (int i = 1; i <= 3; ++i) {
             const float back = s - 3.5f * static_cast<float>(i);
             if (back <= 0) break;
@@ -385,7 +388,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
         }
     }
 
-    // [Letta] 0x001daf60: nere e sottili; il percorso indicato spesso, in viaggio rosso ([Ipotesi] quale stato).
+    // [Read] 0x001daf60: black and thin; the indicated path thick, while travelling red ([Hypothesis] which state).
     const auto road = [&](const std::string& from, const std::string& to, SDL_Color colour, float width) {
         const MapPlace &a = map.places.at(from), &b = map.places.at(to);
         graphics.Line(a.x - cx, a.y - cy, b.x - cx, b.y - cy, colour, width);
@@ -399,8 +402,8 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
             const MapPlace& place = map.places.at(code);
             points.push_back({place.x - cx, place.y - cy});
         }
-        // La scia parte da dove è l'eroe, senza saltare il luogo verso cui cammina. Nell'ultima tratta il percorso ha
-        // un luogo solo: con l'eroe davanti fa comunque una riga.
+        // The trail starts from where the hero is, without skipping the place they are walking to. On the last leg the
+        // path has only one place: with the hero in front it still makes a line.
         if (travelling && !points.empty()) {
             if (!ahead) points.erase(points.begin());
             points.insert(points.begin(), {walker.x - cx, walker.y - cy});
@@ -410,7 +413,8 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
         DrawGlowPath(graphics, points);
     } else {
         for (std::size_t i = 0; i + 1 < route.size(); ++i) {
-            // Su richiesta dell'utente il percorso resta nero anche in viaggio (nell'emulatore non c'è evidenziazione).
+            // At the user's request the path stays black while travelling too (in the emulator there is no
+            // highlighting).
             road(route[i], route[i + 1], {0, 0, 0, 255}, 2.6f);
         }
     }
@@ -418,7 +422,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
     const auto piece = [&](float sx, float sy, float w, float h, float x, float y) {
         graphics.Sheet(kSites, {sx, sy, w, h}, {x - cx, y - cy, w, h});
     };
-    // Il nome, centrato e tenuto ad almeno 60 punti dai bordi della mappa.
+    // The name, centred and kept at least 60 points from the map's edges.
     const auto label = [&](const char* font, const std::string& code, float x, float y) {
         const std::string text = name(code);
         const float half = static_cast<float>(graphics.Width(font, text) / 2);
@@ -432,7 +436,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
         const SDL_FRect area = Area(hero, map, code);
         if (area.x - cx > Width() + 200 || area.y - cy > 968 || area.x - cx < -200 || area.y - cy < -200) continue;
         if (place.kind == PlaceKind::City) {
-            // [Letta] 0x001d9c50; la bandiera cambia fotogramma ogni 150 ms.
+            // [Read] 0x001d9c50; the flag changes frame every 150 ms.
             const CityLook look = Look(hero, map, code);
             const float flag = static_cast<float>((ms / 150) % 4);
             const float line = 100 + 64.0f * static_cast<float>(city_types_[code]);
@@ -454,14 +458,14 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
             piece((icon % 4) * 128.0f + (done ? 64 : 0), (icon / 4) * 64.0f + 228, 64, 64, area.x, area.y);
             label("font_quest_medium", code, x, y - 50);
         } else {
-            // [Letta] 0x001db890: la bandierina ha quattro fotogrammi di 140 ms.
+            // [Read] 0x001db890: the little flag has four frames of 140 ms.
             const int frame = (ms / 140) % 4;
             piece(static_cast<float>(waypoint_types_[code] * 112 + frame * 28), 484, 28, 28, area.x, area.y);
             if (code == hovered && code != hero.location) label("font_quest_small", code, x, y + 12);
         }
     }
 
-    // [Letta] 0x001da2b0: il mostro a metà della sua strada, con l'animazione `wait` (che pulsa).
+    // [Read] 0x001da2b0: the monster halfway along its road, with the `wait` animation (which pulses).
     for (const auto& entry : hero.encounters) {
         const std::string code(entry.begin(), entry.begin() + 4);
         const auto ends = encounter_roads_.find(code);
@@ -473,9 +477,9 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
                static_cast<float>((a->second.y + b->second.y) / 2) - cy, 3.14159265f);
     }
 
-    // [Letta] 0x001da518: prima la cavalcatura, poi l'eroe in sella.
-    // [Verificato in memoria] su una città la figura sta 32 punti sotto il luogo (Vespaio: 737 -> 769); [Ipotesi] lo
-    // stesso scarto su rovine, nodi e in viaggio (l'utente la vede sotto le strade e i luoghi).
+    // [Read] 0x001da518: first the mount, then the hero in the saddle.
+    // [Verified in memory] on a city the figure is 32 points below the place (Vespaio: 737 -> 769); [Hypothesis] the
+    // same offset on ruins, nodes and while travelling (the user sees it below the roads and places).
     constexpr float kHeroDrop = 32;
     const auto figures = hero_sprites_.find(hero.profession);
     if (figures != hero_sprites_.end() && !figures->second.empty()) {
@@ -490,7 +494,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
                walker.y + kHeroDrop - cy, walker.angle);
     }
 
-    // [Letta] 0x001d9550: i segnali oscillano di 20 punti, uno ogni 25 ms.
+    // [Read] 0x001d9550: the signals oscillate by 20 points, one every 25 ms.
     const int step = (ms / 25) % 40;
     const float bob = static_cast<float>(step <= 20 ? step : 40 - step);
     for (const auto& [code, marker] : marks.cities) {
@@ -515,7 +519,7 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
         graphics.Glow("Assets/Particles/" + quad.definition->texture, {x - quad.side / 2, y - quad.side / 2, quad.side, quad.side},
                       quad.color, quad.definition->additive);
     }
-    // 20 punti in su in 2 s, e la scritta resta dentro lo schermo.
+    // 20 points up in 2 s, and the writing stays inside the screen.
     for (const Notice& notice : rising_) {
         const float age = static_cast<float>(now_ - notice.start) / 2000;
         const float x = std::clamp(notice.x - cx, 200.0f, Width() - 200), y = std::clamp(notice.y - cy, 50.0f, 718.0f);
@@ -524,8 +528,8 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
     }
 }
 
-// [Letta] fine di 0x001366b0: cella 85x106 di Cities.jpg, disegnata 102x130 in (x-8, y-8). L'indice è l'attributo
-// `icon` di città, rovine e nodi ([Verificato in memoria] per rovine e nodi).
+// [Read] end of 0x001366b0: cell 85x106 of Cities.jpg, drawn 102x130 at (x-8, y-8). The index is the `icon` attribute
+// of cities, ruins and nodes ([Verified in memory] for ruins and nodes).
 void MapView::DrawPicture(Graphics& graphics, const std::string& code, float x, float y) const {
     const auto found = pictures_.find(code);
     if (found == pictures_.end()) return;
@@ -534,7 +538,7 @@ void MapView::DrawPicture(Graphics& graphics, const std::string& code, float x, 
                    {x - 8, y - 8, 102, 130});
 }
 
-// [Letta] `img_gpcursor`: otto fotogrammi di 125 ms, 64x64.
+// [Read] `img_gpcursor`: eight frames of 125 ms, 64x64.
 void MapView::DrawCursor(Graphics& graphics) const {
     const std::string frame = "img_gpcursor" + std::to_string((static_cast<int>(time_ * 1000) / 125) % 8);
     graphics.Draw(DrawImage{frame, static_cast<int>(cursor_x_ - std::floor(camera_x_)) - 32,
