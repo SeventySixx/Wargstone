@@ -704,29 +704,46 @@ int main(int argc, char** argv) {
         // not there yet, the window prepares them from the player's disc. It never installs over a folder that already
         // has some.
         std::error_code missing;
-        if (data_folder.empty() || (data_given && !std::filesystem::exists(data_folder / "pak", missing))) {
-            if (!data_given) {
-                std::filesystem::path own = saves_folder;
-                if (own.empty() && shot.empty()) {
-                    if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
-                        own = std::filesystem::path(reinterpret_cast<const char8_t*>(pref)) / "saves";
-                        SDL_free(pref);
-                    }
-                }
-                data_folder = own.empty() ? std::filesystem::path("data") : own.parent_path() / "data";
+        // The folder the heroes are saved in, also known to the first-run window.
+        std::filesystem::path own = saves_folder;
+        if (own.empty() && shot.empty()) {
+            if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
+                own = std::filesystem::path(reinterpret_cast<const char8_t*>(pref)) / "saves";
+                SDL_free(pref);
             }
-            if (!port::HasGameData(data_folder)) {
-                const char* base = SDL_GetBasePath();
-                const std::filesystem::path logo =
-                    std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "logo.png";
-                if (!port::RunSetup(window, renderer, {data_folder, logo, install_image, shot})) {
-                    SDL_Quit();
-                    return 0;
-                }
-                if (!shot.empty()) {  // the test ends with the installation screen
-                    SDL_Quit();
-                    return 0;
-                }
+        }
+        const bool own_data = data_folder.empty() || (data_given && !std::filesystem::exists(data_folder / "pak", missing));
+        if (own_data && !data_given) {
+            data_folder = own.empty() ? std::filesystem::path("data") : own.parent_path() / "data";
+        }
+        const char* base_path = SDL_GetBasePath();
+        const std::filesystem::path base(reinterpret_cast<const char8_t*>(base_path ? base_path : ""));
+        // Port: the enlarged pictures are next to the saves, generated from those of the disc.
+        port::Remaster remaster;
+        remaster.Setup({base / "upscaler", data_folder / "upscaler",
+                        own.empty() ? std::filesystem::path() : own.parent_path() / "upscaler"},
+                       data_folder / "png/Assets/Conversations", data_folder / "png/Assets/CutScenes",
+                       own.empty() ? std::filesystem::path() : own.parent_path() / "remaster/Conversations");
+        const bool installing = own_data && !port::HasGameData(data_folder);
+        // The first-run window installs the data and then makes the pictures; with the data already there it comes
+        // back for the pictures alone, unless they were skipped. Tests (`--shot`) see it only with `--install`.
+        const std::filesystem::path skipped =
+            own.empty() ? std::filesystem::path() : own.parent_path() / "remaster/skipped";
+        const bool enlarge = remaster.Available() && (shot.empty() || !install_image.empty()) &&
+                             !std::filesystem::exists(skipped, missing) && (installing || !remaster.Ready());
+        if (installing || enlarge) {
+            port::SetupOptions setup{data_folder, base / "logo.png", install_image, shot};
+            setup.remaster = enlarge ? &remaster : nullptr;
+            setup.skipped = skipped;
+            setup.installed = !installing;
+            if (!installing) setup.image.clear();
+            if (!port::RunSetup(window, renderer, setup)) {
+                SDL_Quit();
+                return 0;
+            }
+            if (!shot.empty()) {  // the test ends with the installation screen
+                SDL_Quit();
+                return 0;
             }
         }
         if (shot.empty()) {
@@ -861,16 +878,6 @@ int main(int argc, char** argv) {
                 if (Utf8(hero.name) == stored_hero) data->game.last_hero = hero.name;
             }
             std::u16string written_hero = data->game.last_hero;
-            // Port: the enlarged backgrounds are next to the saves, generated from those of the disc.
-            port::Remaster remaster;
-            const char* base = SDL_GetBasePath();
-            remaster.Setup({std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "upscaler",
-                            data_folder / "upscaler",
-                            saves_folder.empty() ? std::filesystem::path() : saves_folder.parent_path() / "upscaler"},
-                           saves_folder.empty() ? std::filesystem::path() : saves_folder.parent_path() / "upscaler",
-                           data_folder / "png/Assets/Conversations", data_folder / "png/Assets/CutScenes",
-                           saves_folder.empty() ? std::filesystem::path()
-                                                : saves_folder.parent_path() / "remaster/Conversations");
             port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
             for (const ShopItem& item : data->items) item_icons.emplace(item.code, item.icon);  // the forged ones too
             cSageMenu* drawing = nullptr;
@@ -1734,17 +1741,6 @@ int main(int argc, char** argv) {
                 overlay.SetPopup(
                     [&]() -> std::optional<port::OverlayPopup> {
                         using State = port::Remaster::State;
-                        if (remaster.state() == State::Confirm) {
-                            return port::OverlayPopup{port::Tr("Download Real-ESRGAN?"),
-                                                      port::Tr("45 MB from the official page github.com/xinntao"),
-                                                      port::Tr("Cross: download      Esc: cancel"),
-                                                      [&remaster] { remaster.Download(); }};
-                        }
-                        if (remaster.state() == State::Downloading || remaster.state() == State::Extracting) {
-                            return port::OverlayPopup{port::Tr("Downloading Real-ESRGAN"),
-                                                      std::to_string(remaster.downloaded()) + " %",
-                                                      port::Tr("Esc cancels")};
-                        }
                         if (remaster.state() == State::Running) {
                             return port::OverlayPopup{port::Tr("Improving backdrops"),
                                                       std::to_string(remaster.done()) + " / " +
@@ -1752,9 +1748,7 @@ int main(int argc, char** argv) {
                                                       port::Tr("Esc cancels")};
                         }
                         if (remaster.state() != State::Failed) return std::nullopt;
-                        using Problem = port::Remaster::Problem;
-                        const char* reason = remaster.problem() == Problem::Download ? "Download failed: check the connection"
-                                             : remaster.problem() == Problem::Tool
+                        const char* reason = remaster.problem() == port::Remaster::Problem::Tool
                                                  ? "The upscaling tool is missing"
                                                  : "This graphics card may not be supported";
                         return port::OverlayPopup{port::Tr("Backdrops not improved"), port::Tr(reason),
@@ -2791,8 +2785,7 @@ int main(int argc, char** argv) {
                     }
                     if (key == "remaster") {  // waits for the end of the remastering
                         using State = port::Remaster::State;
-                        while (remaster.state() == State::Downloading || remaster.state() == State::Extracting ||
-                               remaster.state() == State::Running) {
+                        while (remaster.state() == State::Running) {
                             SDL_Delay(50);
                             remaster.Poll();
                         }

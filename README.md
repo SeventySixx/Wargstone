@@ -11,13 +11,16 @@ This is an unofficial project, not affiliated with the authors or the publisher 
 
 ## Status
 The program in `port/` is playable: campaign (map, travel, quests, dialogues, sieges, runes), battles, the Citadel and
-its minigames, shops, new hero, two-player duel, intro movies, music and sound, saving. Menus, map, battle and the main
+its minigames, shops, new hero, two-player duel, the story scenes and the end credits, intro movies, music and sound,
+saving. Menus, map, battle and the main
 screens have been compared on screen with the original running in PCSX2.
 
 Additions over the original:
 
 **Display**
-- **16:9** (default) for map, battles and minigames (the monster encounter shows hero against monster over the map, victory and defeat keep the battle behind, and the Citadel fades into the sides like the menus; the other screens stay in 4:3 between black bars; the title, main menu, single player, local multiplayer and record screens fade into the sides with a soft halo);
+- **16:9** (default). Map, battles and minigames use the whole width; the monster encounter shows hero against monster
+  over the map; victory and defeat keep the battle behind them; the title, main menu, single player, local multiplayer,
+  records, Citadel and end credits screens fade into the sides with a soft halo. The intro movies stay in 4:3;
 - **enhanced rendering** (default): the game is drawn at the window or screen resolution instead of 1024x768, so pictures
   larger than their place, such as portraits, keep their detail; "original" is one click away;
 - resizable window and full screen (Alt+Enter).
@@ -25,7 +28,7 @@ Additions over the original:
 **Extras** (the bolder changes, in their own tab of the F1 menu; off by default unless noted)
 - **16:9 dialogues**: the backdrop takes the whole width and the portraits grow with it, using either the original art or
   a **remastered** version enlarged on your computer (see "Remastered backdrops"). The illustrated story scenes follow
-  the same choice and take the whole width too;
+  the same choice: their paintings take the whole width, with the text below;
 - **improved path** on the map (on by default): instead of the thick line, small white lights with a trail of sparks
   flow along the roads from your hero to the place under the cursor, also while travelling.
 
@@ -59,7 +62,9 @@ Windows 11 (the only system tested). You need the image of your own disc, `.chd`
 
 1. Unzip the package into any folder and start `wargstone.exe`.
 2. The first time, drop the disc image on the window, or click the box to choose it. The log shows what is being done.
-3. When it says the installation is complete, press "Play". From then on the game starts directly.
+3. The window then makes the remastered pictures (see below), on a graphics card with Vulkan; "Skip" leaves them for
+   later.
+4. Press "Play". From then on the game starts directly.
 
 No other program is needed, and the image is only read. No ready-made package is published yet: it is built from the
 sources (see "Building").
@@ -71,8 +76,7 @@ Everything is in `%APPDATA%\Wargstone\Wargstone\`:
 |---|---|
 | `data/` | game data prepared from your disc; delete it to run the installation again |
 | `saves/` | your heroes and records, one file each |
-| `upscaler/` | Real-ESRGAN, only if you asked for it |
-| `remaster/` | the remastered backdrops made on your computer |
+| `remaster/` | the remastered backdrops and story paintings made on your computer |
 
 ## Building requirements
 - C++20 compiler (llvm-mingw, clang), CMake 3.20 or later, Ninja;
@@ -87,8 +91,8 @@ cmake --build build
 ctest --test-dir build
 py -3.11 tools/package.py   # optional: the zip to distribute, in build/dist/
 ```
-Without SDL3, only the `decomp/` library and the tests are built. The package holds the program and the licences: no
-game data and no Real-ESRGAN.
+Without SDL3, only the `decomp/` library and the tests are built. The package holds the program, Real-ESRGAN and the
+licences: no game data.
 
 ## Preparing the data by hand (for development)
 Players do not need this: it is how the data are extracted for analysis. From the repository root, in Git Bash. Everything goes into `analysis/`, which Git ignores.
@@ -168,25 +172,19 @@ The F1 menu has five tabs:
 
 Settings are kept between sessions.
 
-## Remastered backdrops
-Optional. The dialogue backdrops on the disc are 512x256 (and the paintings of the story scenes 512x315). The "Remastered" choice (F1, "Mods", "16:9 dialogues")
-enlarges them on your computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN). It has an effect in 16:9 only.
+## Remastered pictures
+The dialogue backdrops on the disc are 512x256 and the paintings of the story scenes 512x315. They are enlarged on your
+computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) and shown by the "Remastered" choice (F1, "Mods",
+"16:9 dialogues"), which has an effect in 16:9 only.
 
-**Real-ESRGAN is not part of this project or of its package.** The first time you choose "Remastered":
+The package includes Real-ESRGAN (program and `realesrgan-x4plus` model, in `upscaler/`), taken unchanged from its
+[official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0): nothing is downloaded by the game.
+The pictures are made right after the data are prepared from your disc (or at the next start, if the data were already
+there), and kept in `remaster/`; the choice in F1 only switches between the two versions. On screen the enlarged picture is laid over the original one at 40%, for a
+soft result. You need a graphics card with Vulkan; the step can be skipped (the pictures are then made the first time you
+choose "Remastered").
 
-1. the game asks whether to download it; nothing is downloaded without your consent;
-2. it downloads the official Windows archive of
-   [release v0.2.5.0](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) (45 MB) from GitHub, with the `curl`
-   that comes with Windows;
-3. it checks the archive's SHA-256, extracts the four files it needs (program, `realesrgan-x4plus` model, `vcomp140.dll`)
-   into the `upscaler/` folder and removes the rest;
-4. it enlarges the backdrops and the paintings, showing the progress, and keeps them in `remaster/`. On screen the
-   enlarged picture is laid over the original one at 40%, for a soft result.
-
-Esc cancels. This happens once: afterwards neither the network nor the download is needed. You need a graphics card with
-Vulkan; if the download or the enlargement fails, the game says why and the previous choice stays.
-
-Without internet access, copy `realesrgan-ncnn-vulkan.exe`, `vcomp140.dll` and the `models/` folder from that archive
+For a build of your own, copy `realesrgan-ncnn-vulkan.exe`, `vcomp140.dll` and the `models/` folder from that archive
 into an `upscaler/` folder next to `wargstone.exe`.
 
 The enlarged pictures are still the game's art: do not distribute them. Licences of the tool and of the model:

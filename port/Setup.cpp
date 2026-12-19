@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -15,6 +16,7 @@
 
 #include "Install.hpp"
 #include "Language.hpp"
+#include "Remaster.hpp"
 
 namespace wargstone::port {
 
@@ -231,7 +233,19 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
            "data is included: to use it you need a dump of your own original disc."),
         15, 920);
     const std::string filter_name = Tr("PS2 disc image (.chd, .iso)");
-    bool installed = false, play = false, running = true;
+    bool installed = options.installed, play = false, running = true;
+    Remaster* const pictures = options.remaster;
+    bool pictures_started = false, pictures_failed = false;
+    const auto enlarging = [&] { return pictures && pictures->state() == Remaster::State::Running; };
+    const auto give_up = [&] {
+        std::error_code error;
+        std::filesystem::create_directories(options.skipped.parent_path(), error);
+        std::ofstream(options.skipped) << "skipped\n";
+    };
+    const auto skip = [&] {
+        pictures->Cancel();
+        give_up();
+    };
     std::filesystem::path pending = options.image;
 
     const auto start = [&](const std::filesystem::path& image) {
@@ -277,14 +291,22 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
                                   (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) ||
                                  (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
                                   event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH);
-            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) running = false;
+            if ((event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) ||
+                (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST &&
+                 enlarging())) {
+                if (enlarging()) skip();
+                else running = false;
+                continue;
+            }
             if (event.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(event.gdevice.which);
-            if (confirm) {
+            if (confirm && !enlarging()) {
                 if (installed) play = true, running = false;
                 else browse();
             }
             if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
-                if (installed && SDL_PointInRectFloat(&mouse, &kPlay)) play = true, running = false;
+                if (enlarging()) {
+                    if (SDL_PointInRectFloat(&mouse, &kPlay)) skip();
+                } else if (installed && SDL_PointInRectFloat(&mouse, &kPlay)) play = true, running = false;
                 else if (SDL_PointInRectFloat(&mouse, &kBox)) browse();
             }
         }
@@ -295,6 +317,16 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
         if (!pending.empty()) start(std::exchange(pending, {}));
         const bool done = job.thread.joinable() && job.finished;  // before drawing: the log is complete
         if (job.thread.joinable() && job.finished && job.succeeded) installed = true;
+        if (installed && pictures && !pictures_started) {
+            pictures_started = true;
+            pictures->Start();
+        }
+        if (pictures) pictures->Poll();
+        if (pictures && pictures->state() == Remaster::State::Failed) {
+            pictures->Cancel();
+            pictures_failed = true;
+            give_up();
+        }
 
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
@@ -317,7 +349,20 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
         const bool failed = started && job.finished && !job.succeeded;
         const bool over = !busy() && !installed && SDL_PointInRectFloat(&mouse, &kBox);
         Frame(renderer, kBox, over ? SDL_Color{52, 36, 56, 255} : SDL_Color{34, 24, 40, 255}, over ? kCream : kGold);
-        if (!started) {
+        if (enlarging()) {
+            writer.Write(Tr("Preparing the remastered pictures"), 30, kCream, 512, kBox.y + 110);
+            writer.Write(std::to_string(pictures->done()) + " / " + std::to_string(pictures->total()), 22, kDim, 512,
+                         kBox.y + 164);
+            const SDL_FRect bar{kBox.x + 24, kBox.y + kBox.h - 36, kBox.w - 48, 14};
+            Fill(renderer, Grow(bar, 2), kGoldDark);
+            Fill(renderer, bar, {20, 14, 24, 255});
+            const float fraction = static_cast<float>(pictures->done()) / std::max(pictures->total(), 1);
+            Fill(renderer, {bar.x, bar.y, bar.w * fraction, bar.h}, kGold);
+        } else if (!started && options.installed) {
+            Disc(renderer, 512, kBox.y + 122, 82, 1);
+            writer.Write(Tr(pictures_failed ? "This graphics card may not be supported" : "Installation complete"), 30,
+                         kCream, 512, kBox.y + 250);
+        } else if (!started) {
             Disc(renderer, 512, kBox.y + 122, 82, 1);
             writer.Write(Tr("Drop your disc image here (.chd or .iso)"), 30, kCream, 512, kBox.y + 236);
             writer.Write(Tr("or click to choose the file"), 22, kDim, 512, kBox.y + 282);
@@ -341,19 +386,22 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
             Fill(renderer, bar, {20, 14, 24, 255});
             Fill(renderer, {bar.x, bar.y, bar.w * fraction, bar.h}, kGold);
         }
-        if (installed) writer.Write(Tr("Installation complete"), 20, kGold, 512, 575);
+        if (installed && !enlarging() && !options.installed) {
+            writer.Write(Tr("Installation complete"), 20, kGold, 512, 575);
+        } else if (enlarging()) writer.Write(Tr("Skip: they can be made later from the F1 menu"), 20, kDim, 512, 575);
         else if (failed) writer.Write(Tr("Click the box to choose another file"), 20, kCream, 512, 575);
         const bool lit = installed && SDL_PointInRectFloat(&mouse, &kPlay);
         Frame(renderer, kPlay, installed ? (lit ? kRedLit : kRed) : SDL_Color{44, 38, 46, 255},
               installed ? kGold : SDL_Color{96, 88, 92, 255});
-        writer.Write(Tr("Play"), 28, installed ? kCream : SDL_Color{120, 112, 116, 255}, 512, kPlay.y + 8);
+        writer.Write(Tr(enlarging() ? "Skip" : "Play"), 28, installed ? kCream : SDL_Color{120, 112, 116, 255}, 512,
+                     kPlay.y + 8);
         float line_y = 688;
         for (const std::string& line : disclaimer) {
             writer.Write(line, 15, kDim, 512, line_y);
             line_y += 18;
         }
 
-        if (!options.shot.empty() && (options.image.empty() || done)) {
+        if (!options.shot.empty() && !enlarging() && (options.image.empty() || done)) {
             if (SDL_Surface* pixels = SDL_RenderReadPixels(renderer, nullptr)) {
                 SDL_SavePNG(pixels, options.shot.c_str());
                 SDL_DestroySurface(pixels);
@@ -363,6 +411,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
         SDL_RenderPresent(renderer);
         SDL_Delay(10);
     }
+    if (pictures) pictures->Cancel();
     if (job.thread.joinable()) {
         job.progress.cancel = true;
         job.thread.join();

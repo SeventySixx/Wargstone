@@ -1,18 +1,35 @@
-"""Creates the zip to distribute: program and licences. No game data.
+"""Creates the zip to distribute: program, Real-ESRGAN and licences. No game data.
 
     py -3.11 tools/package.py [--build build] [--strip PATH]
 
-Writes build/dist/Wargstone-<commit>.zip. Only what is listed below goes in.
+Writes build/dist/Wargstone-<commit>.zip. Only what is listed below goes in. Real-ESRGAN comes from its official
+release, downloaded once into build/cache and checked against the SHA-256 of the archive that was tried.
 """
 import argparse
+import hashlib
+import io
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# v0.2.5.0 of xinntao/Real-ESRGAN.
+UPSCALER_URL = (
+    "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip"
+)
+UPSCALER_SHA256 = "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d"
+# The only files taken (never `vcomp140d.dll`, which may not be distributed).
+UPSCALER_FILES = [
+    "realesrgan-ncnn-vulkan.exe",
+    "vcomp140.dll",
+    "models/realesrgan-x4plus.bin",
+    "models/realesrgan-x4plus.param",
+]
 
 # Same paths as the repository, so the links of THIRD_PARTY_LICENSES.md stay valid.
 LICENCES = [
@@ -32,6 +49,7 @@ LICENCES = [
     "third_party/realesrgan/LICENSE-Real-ESRGAN.txt",
     "third_party/realesrgan/LICENSE-ncnn.txt",
     "third_party/realesrgan/LICENSE-libwebp.txt",
+    "third_party/realesrgan/LICENSE-glslang.txt",
 ]
 
 README = """Wargstone - unofficial native port of Puzzle Quest: Challenge of the Warlords (PS2)
@@ -39,11 +57,24 @@ README = """Wargstone - unofficial native port of Puzzle Quest: Challenge of the
 This package contains NO game data. Run wargstone.exe: the first time it asks for the image of your own disc
 (PAL, SLES-54995; .chd or .iso) and prepares the data in %APPDATA%\\Wargstone. From then on it starts the game.
 
-Optional remastered dialogue backdrops: on first use the game asks to download Real-ESRGAN (45 MB) from its
-official release. It needs a graphics card with Vulkan.
+After preparing the data it also makes remastered dialogue backdrops and story paintings, on your computer, with
+Real-ESRGAN (in upscaler/). It needs a graphics card with Vulkan and can be skipped.
 
 Licences: LICENSE (this project), THIRD_PARTY_LICENSES.md and third_party/ (everything else).
 """
+
+
+def upscaler(cache: Path) -> bytes:
+    archive = cache / UPSCALER_URL.rsplit("/", 1)[1]
+    if not archive.is_file():
+        cache.mkdir(parents=True, exist_ok=True)
+        print(f"Downloading {UPSCALER_URL}")
+        with urllib.request.urlopen(UPSCALER_URL) as response:
+            archive.write_bytes(response.read())
+    data = archive.read_bytes()
+    if hashlib.sha256(data).hexdigest() != UPSCALER_SHA256:
+        raise SystemExit(f"{archive} is not the expected archive: delete it and try again")
+    return data
 
 
 def main() -> int:
@@ -77,8 +108,11 @@ def main() -> int:
             for inside, path in files.items():
                 package.write(path, f"{name}/{inside}")
             package.writestr(f"{name}/README.txt", README)
+            with zipfile.ZipFile(io.BytesIO(upscaler(args.build / "cache"))) as tool:
+                for inside in UPSCALER_FILES:
+                    package.writestr(f"{name}/upscaler/{inside}", tool.read(inside))
 
-    print(f"{out} ({out.stat().st_size / 1e6:.0f} MB, {len(files) + 1} files)")
+    print(f"{out} ({out.stat().st_size / 1e6:.0f} MB, {len(files) + 1 + len(UPSCALER_FILES)} files)")
     return 0
 
 
