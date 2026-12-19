@@ -39,6 +39,7 @@
 #include "KeyBindings.hpp"
 #include "KeyCap.hpp"
 #include "Pointer.hpp"
+#include "EdgeGlow.hpp"
 #include "Language.hpp"
 #include "SettingsOverlay.hpp"
 #include "WideLayout.hpp"
@@ -751,10 +752,10 @@ int main(int argc, char** argv) {
             // Improved rendering: the page is drawn at the window's resolution instead of 1024x768.
             bool enhanced = true;
             float scale = 1;  // page points per game point
-            // "Extras" tab: 16:9 dialogues off, with the disc backgrounds or with the enlarged ones.
+            // "Mods" tab: 16:9 dialogues off, with the disc backgrounds or with the enlarged ones.
             int dialogs = 0;
             int dialogs_before = 0;  // the choice to go back to if the remastering fails
-            bool trail = shot.empty();  // "Extras": path as a trail of lights; on, except in tests
+            bool trail = shot.empty();  // "Mods": path as a trail of lights; on, except in tests
             // Move hint: off, or after so many seconds without buttons in your own turn.
             static constexpr double kHintAfter[] = {0, 5, 10};
             int hint = 0;
@@ -1665,7 +1666,7 @@ int main(int argc, char** argv) {
                        }}}},
                     {"Sound", {volume("Music", options.music_volume), volume("Effects", options.sfx_volume)}},
                     {"Controls", std::move(controls)},
-                    {"Extras",
+                    {"Mods",
                      {{"16:9 dialogues",
                        [&] {
                            static constexpr const char* kNames[] = {"Off", "Original art", "Remastered"};
@@ -2109,6 +2110,7 @@ int main(int argc, char** argv) {
                 serve();
             };
             float ui_shift = 0;  // how far right the 4:3 screens are drawn (16:9)
+            port::EdgeGlow edge_glow;
             const auto draw = [&] {
                 // The hints on how to write with the pad are of no use to who writes on the keyboard. The menu shows
                 // them again at every letter, so they are set here.
@@ -2144,8 +2146,20 @@ int main(int argc, char** argv) {
                                      dynamic_cast<cConversationMenu*>(stack.Top());
                 campaign.SetWideDialogs(talking, wide && dialogs == 2 ? &remaster : nullptr);
                 remaster.Poll();
+                // The title, the main, single player and multiplayer menus and the records, also with a window over
+                // them: in 16:9 their edges fade into the sides. What counts is the topmost screen as wide as 4:3.
+                std::string full;
+                for (const std::string& name : open) {
+                    cSageMenu* menu = stack.Find(name);
+                    if (menu && menu->Layout().Width() >= kWidth) full = name;
+                }
+                const bool glowing = wide && !backdrop && !session.battle && !campaign.active() && !minigame &&
+                                     (full == "SplashMenu" || full == "MainMenu" || full == "SinglePlayerMenu" ||
+                                     full == "HeadToHeadMenu" || full == "HiScoreMenu");
                 const float shift =
-                    talking || (wide && !backdrop && (session.battle || map_wide || minigame)) ? port::wide::kShift : 0;
+                    talking || glowing || (wide && !backdrop && (session.battle || map_wide || minigame))
+                        ? port::wide::kShift
+                        : 0;
                 page_width = kWidth + static_cast<int>(shift);
                 scale = 1;
                 int out_width = 0, out_height = 0;
@@ -2181,7 +2195,9 @@ int main(int argc, char** argv) {
                     puzzle->SetWide(shift > 0);
                     puzzle->DrawBackdrop(graphics);
                 } else {
+                    graphics.SetTransform(1, shift / 2);
                     graphics.Draw(DrawImage{"img_backdrop", 0, 0, kWidth, kHeight});
+                    graphics.SetTransform();
                 }
                 // The sheet stays below inventory and points: heroes and "Ready!" apply then too.
                 auto* duel_menu = dynamic_cast<cHeadToHeadMenu*>(stack.Find("HeadToHeadMenu"));
@@ -2216,6 +2232,7 @@ int main(int argc, char** argv) {
                        &box_fade);
                 // The minigame bands pass over portraits and rules.
                 graphics.SetTransform();
+                if (glowing) edge_glow.Draw(renderer, page, scale, shift / 2, kWidth, kHeight);
                 if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) session.battle->DrawBanners(graphics);
                 ui_shift = shift / 2;

@@ -49,7 +49,6 @@ inline std::string Tr(const std::string& key) {
     // French, German, Italian, Spanish
     static const std::map<std::string, std::array<const char*, 4>> kTexts{
         {"Options", {"Options", "Optionen", "Opzioni", "Opciones"}},
-        {"Extras", {"Extras", "Extras", "Migliorie", "Mejoras"}},
         {"Improved path", {"Chemin amélioré", "Verbesserter Weg", "Percorso migliorato", "Camino mejorado"}},
         {"16:9 dialogues", {"Dialogues 16:9", "Dialoge 16:9", "Dialoghi 16:9", "Diálogos 16:9"}},
         {"Off", {"Non", "Aus", "Off", "No"}},
