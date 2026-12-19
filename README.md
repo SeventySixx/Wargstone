@@ -22,9 +22,11 @@ Additions over the original:
   larger than their place, such as portraits, keep their detail; "original" is one click away;
 - resizable window and full screen (Alt+Enter).
 
-**Extras** (the bolder changes, in their own tab of the F1 menu, off by default)
+**Extras** (the bolder changes, in their own tab of the F1 menu; off by default unless noted)
 - **16:9 dialogues**: the backdrop takes the whole width and the portraits grow with it, using either the original art or
-  a **remastered** version enlarged on your computer (see "Remastered backdrops").
+  a **remastered** version enlarged on your computer (see "Remastered backdrops");
+- **improved path** on the map (on by default): instead of the thick line, small white lights with a trail of sparks
+  flow along the roads from your hero to the place under the cursor, also while travelling.
 
 **Game** (all can be changed at any time, also in the middle of a campaign)
 - **difficulty**, which the original sets only from the single player menu;
@@ -154,7 +156,7 @@ The F1 menu has five tabs:
 | Video | full screen, vertical sync, aspect ratio, rendering (original or enhanced) |
 | Sound | music and effects volume |
 | Controls | vibration, keyboard keys |
-| Extras | 16:9 dialogues: off, with the original art, or remastered |
+| Extras | 16:9 dialogues (off, with the original art, or remastered), improved path |
 
 Settings are kept between sessions.
 

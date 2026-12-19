@@ -79,6 +79,7 @@ public:
     // Disegno sotto le schermate (mappa) e sopra (menu del luogo, dialogo).
     void DrawMap(Graphics& graphics);
     void SetWide(bool wide) { view_.SetWide(wide); }
+    void SetGlowPath(bool glow) { view_.SetGlowPath(glow); }  // porting: «Percorso migliorato»
     // Porting: il dialogo a tutta la larghezza del 16:9; con `remaster` i fondi ingranditi, se ci sono.
     void SetWideDialogs(bool wide, const Remaster* remaster) { wide_dialogs_ = wide, remaster_ = remaster; }
     // Se il riquadro in alto (`right`: quello delle missioni) deve lasciar vedere la mappa sotto.

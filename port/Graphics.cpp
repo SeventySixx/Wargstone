@@ -332,6 +332,23 @@ void Graphics::Line(float x1, float y1, float x2, float y2, SDL_Color colour, fl
     SDL_RenderGeometry(renderer_, nullptr, corners, 4, order, 6);
 }
 
+void Graphics::SoftDot(float x, float y, float radius, SDL_Color colour) {
+    constexpr int kSides = 16;
+    x = x * scale_ + dx_, y = y * scale_ + dy_, radius *= scale_;
+    SDL_FColor tint{colour.r / 255.0f, colour.g / 255.0f, colour.b / 255.0f, colour.a * fade_ / 255.0f};
+    SDL_Vertex points[kSides + 1];
+    int order[kSides * 3];
+    points[0] = {{x, y}, tint, {}};
+    tint.a = 0;
+    for (int i = 0; i < kSides; ++i) {
+        const float angle = static_cast<float>(i) * 6.2831853f / kSides;
+        points[i + 1] = {{x + std::cos(angle) * radius, y + std::sin(angle) * radius}, tint, {}};
+        order[i * 3] = 0, order[i * 3 + 1] = i + 1, order[i * 3 + 2] = (i + 1) % kSides + 1;
+    }
+    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
+    SDL_RenderGeometry(renderer_, nullptr, points, kSides + 1, order, kSides * 3);
+}
+
 void Graphics::Frame(const SDL_FRect& area, SDL_Color colour) {
     SDL_SetRenderDrawColor(renderer_, colour.r, colour.g, colour.b, Faded(colour.a));
     const SDL_FRect placed = Map(area);
