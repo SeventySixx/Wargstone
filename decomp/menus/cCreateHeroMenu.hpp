@@ -36,6 +36,7 @@ private:
     void Refresh();  // 0x0010bab8
     const ProfessionData& Profession() const;
     void ShowEditor();
+    bool Fits(const std::u16string& name);  // port: short and narrow enough
 
     std::vector<std::string> codes_;  // professions in drop-down order
     int profession_ = 0, portrait_ = 0;

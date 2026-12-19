@@ -4,11 +4,14 @@
 
 #include <sstream>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "BinaryXml.hpp"
+#include "KeyCap.hpp"
 
 namespace wargstone::port {
 
@@ -51,11 +54,16 @@ std::string Unescape(std::string text) {
     return text;
 }
 
+// The sign of the game's fonts that shows the cross button, in UTF-8 (in the title's "Press to continue").
+const std::string kCrossSign = "\xC2\xA7";
+
 }  // namespace
 
 Graphics::~Graphics() {
     for (auto& [path, texture] : textures_) SDL_DestroyTexture(texture.handle);
     SDL_DestroyTexture(save_icon_);
+    SDL_DestroyTexture(key_cap_);
+    SDL_DestroySurface(key_font_);
 }
 
 void Graphics::Missing(const std::string& what) {
@@ -401,7 +409,15 @@ bool Graphics::Load() {
 
 bool Graphics::LoadLanguageFonts() {
     const std::filesystem::path folder = data_ / "pak" / LanguageFolder();
-    return LoadFonts(folder / "ps2/Font.xml") && LoadFonts(folder / "StartupFont.xml");
+    if (!LoadFonts(folder / "ps2/Font.xml") || !LoadFonts(folder / "StartupFont.xml")) return false;
+    // Port: the letters on the keyboard keys are the game's, in white.
+    Font key = fonts_["font_system"];
+    key.colour = {255, 255, 255, 255};
+    fonts_["port_key"] = std::move(key);
+    SDL_DestroySurface(key_font_);
+    key_font_ = nullptr;
+    key_ink_.clear();
+    return true;
 }
 
 bool Graphics::LoadFonts(const std::filesystem::path& file) {
@@ -431,7 +447,8 @@ bool Graphics::LoadFonts(const std::filesystem::path& file) {
                 right = std::max(right, value.x + value.width);
                 font.glyphs[static_cast<char32_t>(Number(*glyph, "code"))] = value;
             }
-            font.texture = LoadTexture(data_ / "png" / folder / (font.file + ".png.png"));
+            font.image = data_ / "png" / folder / (font.file + ".png.png");
+            font.texture = LoadTexture(font.image);
             while (font.texture && right > font.texture->width * font.scale) font.scale *= 2;
             break;
         }
@@ -521,6 +538,123 @@ void Graphics::DrawMist(const SDL_FRect& target) {
     }
 }
 
+SDL_FRect Graphics::GlyphInk(char32_t code, const Glyph& glyph) {
+    if (const auto found = key_ink_.find(code); found != key_ink_.end()) return found->second;
+    const Font& font = fonts_["port_key"];
+    if (!key_font_) {
+        if (SDL_Surface* loaded = SDL_LoadPNG(font.image.string().c_str())) {
+            key_font_ = SDL_ConvertSurface(loaded, SDL_PIXELFORMAT_RGBA32);
+            SDL_DestroySurface(loaded);
+        }
+    }
+    // The whole cell, if the pixels cannot be read.
+    SDL_FRect ink{0, 0, static_cast<float>(glyph.width), static_cast<float>(glyph.height)};
+    if (key_font_) {
+        const int scale = std::max(font.scale, 1);
+        int left = key_font_->w, top = key_font_->h, right = -1, bottom = -1;
+        for (int y = 0; y < glyph.height / scale && glyph.y / scale + y < key_font_->h; ++y) {
+            const auto* row = static_cast<const Uint8*>(key_font_->pixels) +
+                              static_cast<std::ptrdiff_t>(glyph.y / scale + y) * key_font_->pitch;
+            for (int x = 0; x < glyph.width / scale && glyph.x / scale + x < key_font_->w; ++x) {
+                if (row[(glyph.x / scale + x) * 4 + 3] <= 128) continue;
+                left = std::min(left, x), right = std::max(right, x);
+                top = std::min(top, y), bottom = std::max(bottom, y);
+            }
+        }
+        if (right >= left) {
+            ink = {static_cast<float>(left * scale), static_cast<float>(top * scale),
+                   static_cast<float>((right - left + 1) * scale), static_cast<float>((bottom - top + 1) * scale)};
+        }
+    }
+    return key_ink_.emplace(code, ink).first->second;
+}
+
+SDL_FRect Graphics::LabelInk(const std::string& label) {
+    const Font& font = fonts_["port_key"];
+    const std::u32string codes = Decode(label);
+    float left = 1e9f, top = 1e9f, right = -1e9f, bottom = -1e9f;
+    int pen = 0;
+    for (std::size_t i = 0; i < codes.size(); ++i) {
+        const Glyph* glyph = FindGlyph(font, codes[i]);
+        if (!glyph) continue;
+        if (codes[i] != U' ') {
+            const SDL_FRect ink = GlyphInk(codes[i], *glyph);
+            const float at = static_cast<float>(pen - (i ? glyph->leading : 0)) + ink.x;
+            left = std::min(left, at), right = std::max(right, at + ink.w);
+            top = std::min(top, ink.y), bottom = std::max(bottom, ink.y + ink.h);
+        }
+        pen += glyph->trailing + (i == 0 ? glyph->leading : 0);
+    }
+    if (right < left) return {0, 0, 0, 0};
+    return {left, top, right - left, bottom - top};
+}
+
+void Graphics::KeyLabel(const std::string& label, const SDL_FRect& key, float size) {
+    const Font& font = fonts_["port_key"];
+    if (!font.texture) return;
+    const SDL_FRect ink = LabelInk(label);
+    // Across, the label's own pixels; up and down, those of a capital, so that all the keys share the line (a sign
+    // alone, like a comma, is centred on itself).
+    const Glyph* capital = FindGlyph(font, U'H');
+    const bool words = std::ranges::any_of(label, [](char c) { return std::isalnum(static_cast<unsigned char>(c)); });
+    const SDL_FRect line = words && capital ? GlyphInk(U'H', *capital) : ink;
+    const float x = key.x + key.w / 2 - (ink.x + ink.w / 2) * size;
+    const float y = key.y + key.h / 2 - (line.y + line.h / 2) * size;
+
+    SDL_SetTextureColorMod(font.texture->handle, 255, 255, 255);
+    SDL_SetTextureAlphaMod(font.texture->handle, Faded(255));
+    const std::u32string codes = Decode(label);
+    int pen = 0;
+    for (std::size_t i = 0; i < codes.size(); ++i) {
+        const Glyph* glyph = FindGlyph(font, codes[i]);
+        if (!glyph) continue;
+        const float s = static_cast<float>(font.scale);
+        const SDL_FRect source{glyph->x / s, glyph->y / s, glyph->width / s, glyph->height / s};
+        const SDL_FRect target{x + static_cast<float>(pen - (i ? glyph->leading : 0)) * size, y,
+                               static_cast<float>(glyph->width) * size, static_cast<float>(glyph->height) * size};
+        SDL_RenderTexture(renderer_, font.texture->handle, &source, &target);
+        pen += glyph->trailing + (i == 0 ? glyph->leading : 0);
+    }
+    SDL_SetTextureAlphaMod(font.texture->handle, 255);
+}
+
+float Graphics::KeyLetterSize(const std::string& label, float height) const {
+    // The letters are sized on the capital H.
+    const auto font = fonts_.find("port_key");
+    const Glyph* capital = font == fonts_.end() ? nullptr : FindGlyph(font->second, U'H');
+    const float cell = capital && capital->height ? static_cast<float>(capital->height) : 24.0f;
+    // As on a real keyboard, the names of the keys are smaller than the single letters.
+    return height * (label.size() > 1 ? 0.72f : 0.9f) / cell;
+}
+
+float Graphics::KeySize(const std::string& label, float height) const {
+    // A single letter or digit is always on a square key.
+    if (label.size() == 1) return height;
+    return KeyWidth(static_cast<float>(Width("port_key", label)) * KeyLetterSize(label, height), height);
+}
+
+void Graphics::KeyCap(const std::string& label, const SDL_FRect& icon, bool keep_left) {
+    if (label.empty()) return;  // a button with no key: nothing
+    if (!key_cap_) {
+        const std::vector<std::uint8_t> pixels = KeyCapPixels();
+        key_cap_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, kKeySide, kKeySide);
+        if (!key_cap_) return;
+        SDL_UpdateTexture(key_cap_, nullptr, pixels.data(), kKeySide * 4);
+        SDL_SetTextureBlendMode(key_cap_, SDL_BLENDMODE_BLEND);
+    }
+    const float height = KeyHeight(icon.h);
+    const float size = KeyLetterSize(label, height);
+    const SDL_FRect area = KeyPlace(icon, KeySize(label, height), height, keep_left);
+    const float cap = height * kKeyCap / kKeySide;
+    const float edges[4] = {area.x, area.x + cap, area.x + area.w - cap, area.x + area.w};
+    const float sources[3][2] = {{0, kKeyCap}, {kKeyCap, kKeyCentre}, {kKeyCap + kKeyCentre, kKeyCap}};
+    for (int piece = 0; piece < 3; ++piece) {
+        const SDL_FRect source{sources[piece][0], 0, sources[piece][1], kKeySide};
+        Render(key_cap_, &source, Map({edges[piece], area.y, edges[piece + 1] - edges[piece], area.h}));
+    }
+    KeyLabel(label, Map(area), size * scale_);
+}
+
 void Graphics::Draw(const DrawImage& command) {
     std::string tag = command.tag;
     const SDL_FRect target{static_cast<float>(command.x), static_cast<float>(command.y),
@@ -533,6 +667,15 @@ void Graphics::Draw(const DrawImage& command) {
     }
     // The last two rows of `bmp_cityfull` are almost transparent: in the game there is black below, not the map.
     if (tag == "img_city_bg" && command.height >= 768) Fill(target, {0, 0, 0, 255});
+    if (const std::vector<std::string> caps = key_caps_ ? key_caps_(tag) : std::vector<std::string>{}; !caps.empty()) {
+        // Two keys (up and down) share the icon's width.
+        const float part = target.w / static_cast<float>(caps.size());
+        for (std::size_t i = 0; i < caps.size(); ++i) {
+            KeyCap(caps[i], {target.x + part * static_cast<float>(i), target.y, part, target.h},
+                   tag == "img_gamepad_start");  // on the map the word comes before the icon
+        }
+        return;
+    }
     const auto image = images_.find(tag);
     if (image == images_.end()) {
         if (tag != "img_blank" && !(user_draw_ && user_draw_(tag, target))) Missing(tag);
@@ -551,8 +694,68 @@ void Graphics::Draw(const DrawImage& command) {
     Blit(shown->bitmap, shown->source, target);
 }
 
+std::string Graphics::KeyWords(std::string text) const {
+    if (!key_caps_) return text;
+    static constexpr std::pair<const char*, const char*> kWords[] = {
+        {"L1", "img_gamepad_l"}, {"R1", "img_gamepad_r"}, {"L2", "img_gamepad_lt"}, {"R2", "img_gamepad_rt"},
+        {"START", "img_gamepad_start"}};
+    const auto letter = [&text](std::size_t at) {
+        return at < text.size() && std::isalnum(static_cast<unsigned char>(text[at]));
+    };
+    for (const auto& [word, image] : kWords) {
+        const std::size_t length = std::strlen(word);
+        for (std::size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
+            if ((at && letter(at - 1)) || letter(at + length)) continue;
+            const std::vector<std::string> caps = key_caps_(image);
+            if (!caps.empty() && !caps.front().empty()) text.replace(at, length, caps.front());
+        }
+    }
+    return text;
+}
+
+bool Graphics::CrossSignAsKey(const DrawText& command) {
+    if (!key_caps_ || command.text.find(kCrossSign) == std::string::npos) return false;
+    const std::vector<std::string> caps = key_caps_("img_gamepad_a");
+    if (caps.empty()) return false;
+    DrawText whole = command;
+    whole.text = Unescape(whole.text);
+    const float height = static_cast<float>(LineHeight(command.font)) + 8;
+    for (const TextLine& line : LayoutText(whole, *this)) {
+        const std::size_t at = line.text.find(kCrossSign);
+        std::string before = line.text.substr(0, at);
+        std::string after = at == std::string::npos ? "" : line.text.substr(at + kCrossSign.size());
+        // The spaces around the sign give way to the same margin on both sides of the key.
+        if (at != std::string::npos) {
+            before.erase(before.find_last_not_of(' ') + 1);
+            after.erase(0, after.find_first_not_of(' '));
+        }
+        const int left = Width(command.font, before);
+        const float key = at == std::string::npos ? 0 : KeySize(caps.front(), KeyHeight(height));
+        const float gap = at == std::string::npos ? 0.0f : 10.0f;
+        const float total = static_cast<float>(left + Width(command.font, after)) + key + 2 * gap;
+        float x = static_cast<float>(line.x);
+        if (command.flags & kTextCenter) x -= total / 2;
+        else if (command.flags & kTextRight) x -= total;
+        const float alpha = text_alpha_;
+        Text(command.font, before, static_cast<int>(x), line.y, kTextLeft, alpha);
+        if (at != std::string::npos) {
+            // Level with the capitals of the words around it.
+            const Font& words = fonts_[command.font];
+            float middle = static_cast<float>(line.y) + static_cast<float>(LineHeight(command.font)) / 2;
+            if (const Glyph* capital = FindGlyph(words, U'H')) {
+                middle = static_cast<float>(line.y + words.y_offset) + static_cast<float>(capital->height) / 2;
+            }
+            const float top = middle - height / 2;
+            KeyCap(caps.front(), {x + static_cast<float>(left) + gap, top, key, height});
+            Text(command.font, after, static_cast<int>(x + static_cast<float>(left) + key + 2 * gap), line.y, kTextLeft, alpha);
+        }
+    }
+    return true;
+}
+
 // [Read] 0x0022ce78: the letters are not scaled; after the first one moves back by `leading` and forward by `trailing`.
 void Graphics::Draw(const DrawText& command) {
+    if (CrossSignAsKey(command)) return;
     const auto found = fonts_.find(command.font);
     if (found == fonts_.end() || !found->second.texture) return;
     const Font& font = found->second;
@@ -562,7 +765,8 @@ void Graphics::Draw(const DrawText& command) {
     text.y = static_cast<int>(std::lround(static_cast<float>(text.y) * scale_ + dy_));
     SDL_SetTextureColorMod(font.texture->handle, font.colour.r, font.colour.g, font.colour.b);
     SDL_SetTextureAlphaModFloat(font.texture->handle, text_alpha_ * fade_);
-    for (const TextLine& line : LayoutText(text, *this)) {
+    for (TextLine line : LayoutText(text, *this)) {
+        line.text = KeyWords(line.text);
         int pen = line.x;
         const int width = Width(command.font, line.text);
         if (command.flags & kTextCenter) {

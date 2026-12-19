@@ -29,3 +29,8 @@ add_custom_command(TARGET wargstone POST_BUILD
 add_custom_command(TARGET wargstone POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/assets/logo.png
             $<TARGET_FILE_DIR:wargstone>/logo.png)
+
+add_executable(test_key_caps ${CMAKE_SOURCE_DIR}/tests/test_key_caps.cpp)
+target_include_directories(test_key_caps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(test_key_caps PRIVATE wargstone_decomp SDL3::SDL3)
+add_test(NAME key_caps COMMAND test_key_caps)

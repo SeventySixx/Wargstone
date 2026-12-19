@@ -9,6 +9,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "cMenu.hpp"
 
@@ -82,6 +83,11 @@ public:
     // Who draws the program's graphics (`UserGraphic`): true if it drew it.
     using UserDraw = std::function<bool(const std::string& tag, const SDL_FRect& target)>;
     void SetUserDraw(UserDraw draw) { user_draw_ = std::move(draw); }
+    // The keyboard keys to draw instead of an image (the pad buttons); none to draw the image.
+    using KeyCaps = std::function<std::vector<std::string>(const std::string& tag)>;
+    void SetKeyCaps(KeyCaps caps) { key_caps_ = std::move(caps); }
+    // A key with its label, in the place of the icon `icon`; `keep_left` as in KeyPlace.
+    void KeyCap(const std::string& label, const SDL_FRect& icon, bool keep_left = false);
 
     int Width(const std::string& font, const std::string& text) const override;
     // The words of `text` laid out in lines no wider than `width`.
@@ -114,6 +120,7 @@ private:
         int y_offset = 0, line_height = 0;
         std::map<char32_t, Glyph> glyphs;
         const Texture* texture = nullptr;
+        std::filesystem::path image;
         int scale = 1;  // image saved at half resolution
     };
 
@@ -125,6 +132,18 @@ private:
     void Missing(const std::string& what);
     void DrawMist(const SDL_FRect& target);
     SDL_Texture* save_icon_ = nullptr;
+    SDL_Texture* key_cap_ = nullptr;
+    // Where the drawn pixels of a letter are inside its cell, so that it can be centred on a key exactly.
+    SDL_FRect GlyphInk(char32_t code, const Glyph& glyph);
+    SDL_FRect LabelInk(const std::string& label);  // from the pen's start and the top of the cell
+    void KeyLabel(const std::string& label, const SDL_FRect& key, float size);  // white, centred, in page points
+    std::map<char32_t, SDL_FRect> key_ink_;
+    SDL_Surface* key_font_ = nullptr;  // the pixels of the letters' image
+    float KeyLetterSize(const std::string& label, float height) const;
+    float KeySize(const std::string& label, float height) const;  // the key's width
+    std::string KeyWords(std::string text) const;  // "L1", "START"... written as the keys that stand for them
+    bool CrossSignAsKey(const DrawText& text);     // draws the line with a key in place of the sign
+    KeyCaps key_caps_;
 
     SDL_FRect Map(const SDL_FRect& area) const {
         return {area.x * scale_ + dx_, area.y * scale_ + dy_, area.w * scale_, area.h * scale_};

@@ -73,6 +73,8 @@ public:
     bool Handle(const MenuRequest& request);
     // Keys on the map, on the place menu and in dialogues; false if they go to the screens.
     bool Key(const std::string& key);
+    // True while the arrows of the quests are on the map (R1): there is something to back out of.
+    bool ChoosingQuest() const { return quest_focus_ >= 0; }
     // The push of d-pad and stick on the map, while held (6 = the d-pad fully).
     void Steer(float x, float y) { steer_x_ = x, steer_y_ = y; }
     void Update(double seconds);

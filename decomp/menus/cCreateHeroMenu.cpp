@@ -9,7 +9,10 @@ namespace wargstone {
 
 namespace {
 
-constexpr std::size_t kMaxName = 8;  // `maxchars` of edit_name
+// Port, at the user's request: 15 letters (`maxchars` of edit_name is 8), as long as the name is no wider than the
+// narrowest place that shows it, the battle heading and the record table.
+constexpr std::size_t kMaxName = 15;
+constexpr int kMaxNameWidth = 200;  // in `font_system`
 
 // [Read] the letters that up and down scroll through (`0x002ea9e8`).
 const std::u16string kLetters =
@@ -87,6 +90,11 @@ void cCreateHeroMenu::ShowEditor() {
     SetText("edit_name", Utf8(editing() ? buffer_ : name_));
 }
 
+bool cCreateHeroMenu::Fits(const std::u16string& name) {
+    const cTextMetrics* metrics = Game().metrics;
+    return name.size() <= kMaxName && (!metrics || metrics->Width("font_system", Utf8(name)) <= kMaxNameWidth);
+}
+
 void cCreateHeroMenu::BeginEdit() {
     before_ = name_;
     buffer_ = name_.substr(0, kMaxName - 1) + u' ';
@@ -96,14 +104,23 @@ void cCreateHeroMenu::BeginEdit() {
 void cCreateHeroMenu::StepLetter(int direction) {
     if (!editing()) return;
     const std::size_t found = kLetters.find(buffer_.back()), count = kLetters.size();
-    const std::size_t at = found == std::u16string::npos ? 0 : found;
-    buffer_.back() = kLetters[(at + (direction < 0 ? count - 1 : 1)) % count];
+    std::size_t at = found == std::u16string::npos ? 0 : found;
+    // The letters that would make the name too wide are passed over.
+    std::u16string name = buffer_;
+    for (std::size_t tried = 0; tried < count; ++tried) {
+        at = (at + (direction < 0 ? count - 1 : 1)) % count;
+        name.back() = kLetters[at];
+        if (Fits(name)) break;
+    }
+    if (Fits(name)) buffer_ = name;
     ShowEditor();
 }
 
 void cCreateHeroMenu::Advance() {
-    if (!editing() || buffer_.size() >= kMaxName) return;
-    buffer_ += buffer_.back() == u' ' ? u' ' : u'A';  // [Read] the new cell
+    if (!editing()) return;
+    const char16_t cell = buffer_.back() == u' ' ? u' ' : u'A';  // [Read] the new cell
+    if (!Fits(buffer_ + cell)) return;
+    buffer_ += cell;
     ShowEditor();
 }
 
@@ -115,8 +132,11 @@ void cCreateHeroMenu::Erase() {
 
 void cCreateHeroMenu::Type(char16_t letter) {
     if (!editing()) return;
-    buffer_.back() = letter;
-    if (buffer_.size() < kMaxName) buffer_ += u' ';
+    std::u16string name = buffer_;
+    name.back() = letter;
+    if (!Fits(name)) return;
+    buffer_ = name;
+    if (Fits(buffer_ + u' ')) buffer_ += u' ';
     ShowEditor();
 }
 

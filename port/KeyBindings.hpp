@@ -5,6 +5,8 @@
 
 #include <array>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "Language.hpp"
 namespace wargstone::port {
@@ -73,6 +75,41 @@ public:
         if (key == SDLK_SPACE) return Tr("Space");
         if (key == SDLK_ESCAPE) return "Esc";
         return SDL_GetKeyName(key);
+    }
+    // The label on the key cap of command `index`: the key's name in capitals, in English for every language.
+    std::string Cap(std::size_t index) const {
+        const SDL_Keycode key = keys_[index];
+        // Shorter than SDL's names, so that the key stays small.
+        static constexpr std::pair<SDL_Keycode, const char*> kShort[] = {
+            {SDLK_ESCAPE, "ESC"},   {SDLK_LSHIFT, "SHIFT"}, {SDLK_RSHIFT, "R SHIFT"}, {SDLK_LCTRL, "CTRL"},
+            {SDLK_RCTRL, "R CTRL"}, {SDLK_LALT, "ALT"},     {SDLK_RALT, "R ALT"},     {SDLK_MODE, "ALT GR"},
+            {SDLK_CAPSLOCK, "CAPS"}};
+        for (const auto& [code, label] : kShort) {
+            if (key == code) return label;
+        }
+        // Letters, digits and signs are their own label; SDL's name for them goes through the keyboard layout.
+        std::string name = key > ' ' && key < 127 ? std::string(1, static_cast<char>(key)) : SDL_GetKeyName(key);
+        if (name.starts_with("Keypad ")) name.replace(0, 7, "NUM ");
+        for (char& c : name) {
+            if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+        }
+        return name;
+    }
+    // The keys shown in place of a pad image (`img_gamepad_*` of Assets.xml); none for any other image.
+    std::vector<std::string> Caps(const std::string& tag) const {
+        static constexpr std::pair<const char*, const char*> kImages[] = {
+            {"a", "a"},           {"b", "b"},            {"x", "x"},              {"y", "y"},
+            {"l", "left_bumper"}, {"r", "right_bumper"}, {"lt", "left_trigger"}, {"rt", "right_trigger"},
+            {"back", "back"},     {"start", "start"},    {"dpad_ud", "up"},       {"dpad_ud", "down"}};
+        std::vector<std::string> caps;
+        if (!tag.starts_with("img_gamepad_")) return caps;
+        for (const auto& [image, action] : kImages) {
+            if (tag.compare(12, std::string::npos, image) != 0) continue;
+            for (std::size_t i = 0; i < kBindings.size(); ++i) {
+                if (std::string(action) == kBindings[i].action) caps.push_back(Cap(i));
+            }
+        }
+        return caps;
     }
     // True if direction `index` (0..3, in the order of kBindings) is held with the reassignable key.
     bool Held(std::size_t index, const bool* keys) const { return keys[SDL_GetScancodeFromKey(keys_[index], nullptr)]; }
