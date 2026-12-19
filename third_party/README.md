@@ -11,5 +11,10 @@
 ## SDL 3
 - Solo il testo della licenza (`SDL3/LICENSE.txt`, dal pacchetto 3.4.22): la libreria sta fuori dal repository.
 
+## llvm-mingw
+- Solo i testi delle licenze (`llvm-mingw/`), copiati dal toolchain (clang 23.1.6): le librerie C e C++ finiscono
+  dentro l'eseguibile. `LICENSE-LLVM.txt` è il `LICENSE.TXT` del toolchain, gli altri vengono da
+  `x86_64-w64-mingw32/share/mingw32/`.
+
 ## Real-ESRGAN
 - Solo i testi delle licenze: vedi `realesrgan/README.md` e `../THIRD_PARTY_LICENSES.md`.

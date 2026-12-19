@@ -1,6 +1,7 @@
 # Real-ESRGAN (facoltativo, per i fondi rimasterizzati)
 
-I file dello strumento non sono nel repository. Chi distribuisce il gioco con `upscaler/` deve allegare queste licenze.
+I file dello strumento non sono nel repository né nel pacchetto: il gioco li scarica dal rilascio ufficiale al primo uso.
+Chi li distribuisse insieme al gioco deve allegare queste licenze.
 
 - `realesrgan-ncnn-vulkan.exe`: MIT; dal rilascio v0.2.5.0 di Real-ESRGAN.
 - Modello `realesrgan-x4plus`: Real-ESRGAN, BSD a 3 clausole.

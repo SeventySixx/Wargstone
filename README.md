@@ -138,7 +138,8 @@ Settings are kept between sessions.
 ## Remastered backdrops
 Optional. The dialogue backdrops on the disc are 512x256. The "Remastered" choice enlarges them on your
 computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN): the first time, the game prepares them and keeps them
-next to the saves. It needs `realesrgan-ncnn-vulkan.exe` and its `models/` folder (from the
+next to the saves. On first use the game asks to download the tool (45 MB, checked by SHA-256) from its official
+release; it can also be placed by hand: it needs `realesrgan-ncnn-vulkan.exe` and its `models/` folder (from the
 [official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0)) in `analysis/upscaler/`, or in an
 `upscaler/` folder next to the program, and a graphics card with Vulkan. Without it the other choices work as usual. Licences:
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
