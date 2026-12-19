@@ -239,12 +239,8 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
     const auto enlarging = [&] { return pictures && pictures->state() == Remaster::State::Running; };
     const auto give_up = [&] {
         std::error_code error;
-        std::filesystem::create_directories(options.skipped.parent_path(), error);
-        std::ofstream(options.skipped) << "skipped\n";
-    };
-    const auto skip = [&] {
-        pictures->Cancel();
-        give_up();
+        std::filesystem::create_directories(options.failed.parent_path(), error);
+        std::ofstream(options.failed) << "failed\n";
     };
     std::filesystem::path pending = options.image;
 
@@ -291,22 +287,15 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
                                   (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) ||
                                  (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
                                   event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH);
-            if ((event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) ||
-                (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST &&
-                 enlarging())) {
-                if (enlarging()) skip();
-                else running = false;
-                continue;
-            }
+            // Esc does not interrupt the pictures; closing the window does, and they are resumed at the next start.
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE && !enlarging()) running = false;
             if (event.type == SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(event.gdevice.which);
             if (confirm && !enlarging()) {
                 if (installed) play = true, running = false;
                 else browse();
             }
             if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
-                if (enlarging()) {
-                    if (SDL_PointInRectFloat(&mouse, &kPlay)) skip();
-                } else if (installed && SDL_PointInRectFloat(&mouse, &kPlay)) play = true, running = false;
+                if (installed && !enlarging() && SDL_PointInRectFloat(&mouse, &kPlay)) play = true, running = false;
                 else if (SDL_PointInRectFloat(&mouse, &kBox)) browse();
             }
         }
@@ -388,13 +377,13 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
         }
         if (installed && !enlarging() && !options.installed) {
             writer.Write(Tr("Installation complete"), 20, kGold, 512, 575);
-        } else if (enlarging()) writer.Write(Tr("Skip: they can be made later from the F1 menu"), 20, kDim, 512, 575);
+        }
         else if (failed) writer.Write(Tr("Click the box to choose another file"), 20, kCream, 512, 575);
-        const bool lit = installed && SDL_PointInRectFloat(&mouse, &kPlay);
-        Frame(renderer, kPlay, installed ? (lit ? kRedLit : kRed) : SDL_Color{44, 38, 46, 255},
-              installed ? kGold : SDL_Color{96, 88, 92, 255});
-        writer.Write(Tr(enlarging() ? "Skip" : "Play"), 28, installed ? kCream : SDL_Color{120, 112, 116, 255}, 512,
-                     kPlay.y + 8);
+        const bool ready = installed && !enlarging();
+        const bool lit = ready && SDL_PointInRectFloat(&mouse, &kPlay);
+        Frame(renderer, kPlay, ready ? (lit ? kRedLit : kRed) : SDL_Color{44, 38, 46, 255},
+              ready ? kGold : SDL_Color{96, 88, 92, 255});
+        writer.Write(Tr("Play"), 28, ready ? kCream : SDL_Color{120, 112, 116, 255}, 512, kPlay.y + 8);
         float line_y = 688;
         for (const std::string& line : disclaimer) {
             writer.Write(line, 15, kDim, 512, line_y);

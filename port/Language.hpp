@@ -91,8 +91,6 @@ inline std::string Tr(const std::string& key) {
         {"Installation complete", {"Installation terminée", "Installation abgeschlossen", "Installazione completata", "Instalación completada"}},
         {"Click the box to choose another file", {"Cliquez sur le cadre pour choisir un autre fichier", "Auf den Kasten klicken, um eine andere Datei zu wählen", "Fai clic sul riquadro per scegliere un altro file", "Haz clic en el recuadro para elegir otro archivo"}},
         {"Preparing the remastered pictures", {"Préparation des images remasterisées", "Überarbeitete Bilder werden erstellt", "Preparazione delle immagini rimasterizzate", "Preparando las imágenes remasterizadas"}},
-        {"Skip: they can be made later from the F1 menu", {"Passer : elles pourront être créées depuis le menu F1", "Überspringen: später im F1-Menü möglich", "Salta: si potranno creare dal menu F1", "Omitir: podrán crearse desde el menú F1"}},
-        {"Skip", {"Passer", "Überspringen", "Salta", "Omitir"}},
         {"Play", {"Jouer", "Spielen", "Gioca", "Jugar"}},
         {"Esc cancels", {"Échap : annuler", "Esc: abbrechen", "Esc / triangolo: annulla", "Esc: cancelar"}},
         {"Esc closes", {"Échap : fermer", "Esc: schließen", "Esc / triangolo: chiudi", "Esc: cerrar"}},

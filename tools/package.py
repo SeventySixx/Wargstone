@@ -58,7 +58,7 @@ This package contains NO game data. Run wargstone.exe: the first time it asks fo
 (PAL, SLES-54995; .chd or .iso) and prepares the data in %APPDATA%\\Wargstone. From then on it starts the game.
 
 After preparing the data it also makes remastered dialogue backdrops and story paintings, on your computer, with
-Real-ESRGAN (in upscaler/). It needs a graphics card with Vulkan and can be skipped.
+Real-ESRGAN (in upscaler/). This needs a graphics card with Vulkan.
 
 Licences: LICENSE (this project), THIRD_PARTY_LICENSES.md and third_party/ (everything else).
 """
