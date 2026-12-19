@@ -1,5 +1,7 @@
 #include "MapView.hpp"
 
+#include "Pointer.hpp"
+
 #include "WideLayout.hpp"
 
 #include <algorithm>
@@ -18,6 +20,7 @@ constexpr float kLeft = 60, kRight = 964, kTop = 50, kBottom = 708;
 constexpr float kCameraMinX = 103, kCameraMaxX = 1022, kCameraMinY = -116, kCameraMaxY = 1278;
 constexpr float kUnit = 50;    // points per second per unit of push (six for the d-pad)
 constexpr float kSnap = 600;   // 12 points per frame
+constexpr float kEdgeSpeed = 500;  // port: points per second with the pointer at an edge
 constexpr float kBig = 1e6f;   // the map particles are in map points: no floor
 
 std::string Slashes(std::string path) {
@@ -152,6 +155,13 @@ void MapView::Follow(float x, float y) {
     camera_x_ = std::clamp(camera_x_, x - 724 - extra_, x - 300);
     camera_y_ = std::clamp(camera_y_, y - 518, y - 250);
     ClampCamera();
+    CursorToPointer();
+}
+
+void MapView::Point(float x, float y, bool over_ui) {
+    pointed_ = scroll_ = true, over_ui_ = over_ui;
+    pointer_x_ = x, pointer_y_ = y;
+    CursorToPointer();
 }
 
 MapView::CityLook MapView::Look(const SaveHero& hero, const WorldMap& map, const std::string& code) const {
@@ -178,6 +188,7 @@ SDL_FRect MapView::Area(const SaveHero& hero, const WorldMap& map, const std::st
 }
 
 std::string MapView::Hovered(const SaveHero& hero, const WorldMap& map) const {
+    if (pointed_ && over_ui_) return {};
     std::string best;
     float nearest = 1e12f;
     for (const auto& [code, place] : map.places) {
@@ -196,6 +207,17 @@ std::string MapView::Hovered(const SaveHero& hero, const WorldMap& map) const {
 // place among those on screen (0x00171628).
 void MapView::Steer(double seconds, float x, float y, const SaveHero& hero, const WorldMap& map) {
     const float dt = static_cast<float>(seconds);
+    if (x != 0 || y != 0) pointed_ = false;
+    if (pointed_) {  // neither margins nor the pull of the places: the cursor is where the pointer is
+        if (scroll_) {
+            const Edge edge = ScrollEdge(pointer_x_, pointer_y_, Width(), 768);
+            camera_x_ += static_cast<float>(edge.x) * kEdgeSpeed * dt;
+            camera_y_ += static_cast<float>(edge.y) * kEdgeSpeed * dt;
+            ClampCamera();
+        }
+        CursorToPointer();
+        return;
+    }
     if (x != 0 || y != 0) {
         cursor_x_ += x * kUnit * dt;
         cursor_y_ += y * kUnit * dt;
@@ -540,6 +562,7 @@ void MapView::DrawPicture(Graphics& graphics, const std::string& code, float x, 
 
 // [Read] `img_gpcursor`: eight frames of 125 ms, 64x64.
 void MapView::DrawCursor(Graphics& graphics) const {
+    if (pointed_ && over_ui_) return;  // the arrow is shown instead
     const std::string frame = "img_gpcursor" + std::to_string((static_cast<int>(time_ * 1000) / 125) % 8);
     graphics.Draw(DrawImage{frame, static_cast<int>(cursor_x_ - std::floor(camera_x_)) - 32,
                             static_cast<int>(cursor_y_ - std::floor(camera_y_)) - 32, 64, 64});

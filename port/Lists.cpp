@@ -214,7 +214,7 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
             for (int i = 0; i < shown; ++i) {
                 const int row = select->First() + i;
                 if (row >= static_cast<int>(select->Rows().size())) break;
-                const float x = area.x, top = area.y + 8 + 26.f * static_cast<float>(i);
+                const float x = area.x, top = area.y + kChoiceTop + static_cast<float>(kChoiceRow * i);
                 if (i == chosen) Bar(graphics, x, top);
                 const auto& entry = select->Rows()[static_cast<std::size_t>(row)];
                 if (entry.code.empty()) {
@@ -235,9 +235,9 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
     return false;
 }
 
-void DrawScrollbar(Graphics& graphics, cSageMenu& menu) {
+std::optional<ScrollBar> FindScrollbar(cSageMenu& menu) {
     const Widget* bar = menu.Layout().Find("sbar_list");
-    if (!bar || !bar->visible) return;
+    if (!bar || !bar->visible) return std::nullopt;
     int first = 0, total = 0, shown = 0;
     const auto take = [&](const auto& list, int rows) {
         first = list.First(), total = static_cast<int>(list.Rows().size()), shown = rows;
@@ -245,25 +245,42 @@ void DrawScrollbar(Graphics& graphics, cSageMenu& menu) {
     if (auto* details = dynamic_cast<cHeroDetailsMenu*>(&menu)) take(*details, cHeroDetailsMenu::kRows);
     else if (auto* shop = dynamic_cast<cShopMenu*>(&menu)) take(*shop, cShopMenu::kRows);
     else if (auto* tavern = dynamic_cast<cTavernMenu*>(&menu)) take(*tavern, cTavernMenu::kRows);
-    else if (auto* select = dynamic_cast<cSelectMenu*>(&menu)) take(*select, 8);
+    else if (auto* select = dynamic_cast<cSelectMenu*>(&menu)) take(*select, select->Visible());
     else if (auto* quests = dynamic_cast<cGetQuestMenu*>(&menu)) {
         first = bar->selection, total = static_cast<int>(quests->Rows().size()), shown = 1;
     }
+    return ScrollBar{{menu.Layout().X() + bar->x, menu.Layout().Y() + bar->y, bar->width, bar->height}, first,
+                     std::max(total - shown, 0)};
+}
+
+bool ScrollTo(cSageMenu& menu, int first) {
+    const std::optional<ScrollBar> bar = FindScrollbar(menu);
+    if (!bar || std::clamp(first, 0, bar->range) == bar->first) return false;
+    menu.OnSelect(50, std::clamp(first, 0, bar->range));
+    return true;
+}
+
+void DrawScrollbar(Graphics& graphics, cSageMenu& menu) {
+    const std::optional<ScrollBar> found = FindScrollbar(menu);
+    if (!found) return;
+    const Widget* bar = menu.Layout().Find("sbar_list");
     // [Verified in game] arrows at the top and bottom, square cursor as wide as the bar.
-    const int x = menu.Layout().X() + bar->x, y = menu.Layout().Y() + bar->y, side = bar->width, tall = bar->height;
+    const auto [x, y, side, tall] = found->area;
     // The graphic is that of the <Scroll> stated by the screen.
     const auto art = [&](const char* key) { return menu.Layout().Asset(bar->graphic, key); };
     graphics.Draw(DrawImage{art("background"), x, y + side, side, tall - 2 * side});
-    const bool scrolls = total > shown;
+    const bool scrolls = found->range > 0;
     // In the Shop and in the Citadel choices the arrow that cannot move is off ([Verified in game]).
     const bool bounded = dynamic_cast<cShopMenu*>(&menu) != nullptr || dynamic_cast<cSelectMenu*>(&menu) != nullptr;
-    const bool up = scrolls && !(bounded && first <= 0), down = scrolls && !(bounded && first >= total - shown);
+    const bool up = scrolls && !(bounded && found->first <= 0), down = scrolls && !(bounded && found->first >= found->range);
     graphics.Draw(DrawImage{art(up ? "dec_active" : "dec_grayed"), x, y, side, side});
     graphics.Draw(DrawImage{art(down ? "inc_active" : "inc_grayed"), x, y + tall - side, side, side});
-    if (!scrolls) return;
-    const int range = std::max(total - shown, 1);
-    const int at = (tall - 3 * side) * std::clamp(first, 0, range) / range;
-    graphics.Draw(DrawImage{art("thumb"), x, y + side + at, side, side});
+    if (scrolls) graphics.Draw(DrawImage{art("thumb"), x, found->ThumbTop(), side, side});
+}
+
+bool ScrollList(cSageMenu& menu, int direction) {
+    const std::optional<ScrollBar> bar = FindScrollbar(menu);
+    return bar && ScrollTo(menu, bar->first + direction);
 }
 
 bool MoveInList(cSageMenu& menu, int direction) {

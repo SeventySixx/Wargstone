@@ -24,6 +24,8 @@ public:
     void OnCommand(int id) override;  // 100: abandon
     void Confirm();                   // chooses or releases the gem under the cursor
     void Move(int dx, int dy);
+    // Port (mouse): the cursor under the pointer; with a gem chosen it stays on it.
+    void Point(int x, int y);
     // Whoever draws the animations: while `busy` there is no swap and the trial does not close; `refused` shows the
     // swap that forms no lines.
     void Animate(std::function<bool()> busy, std::function<void(int x1, int y1, int x2, int y2)> refused);

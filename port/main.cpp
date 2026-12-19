@@ -38,6 +38,7 @@
 #include "Puzzle.hpp"
 #include "KeyBindings.hpp"
 #include "KeyCap.hpp"
+#include "Pointer.hpp"
 #include "Language.hpp"
 #include "SettingsOverlay.hpp"
 #include "WideLayout.hpp"
@@ -819,8 +820,6 @@ int main(int argc, char** argv) {
             };
             const auto apply_fullscreen = [&] {
                 if (!SDL_SetWindowFullscreen(window, fullscreen)) SDL_Log("full screen: %s", SDL_GetError());
-                else if (fullscreen) SDL_HideCursor();
-                else SDL_ShowCursor();
             };
             // The window takes the shape of the chosen format; the 4:3 screens sit at its centre.
             const auto apply_wide = [&] {
@@ -1965,6 +1964,9 @@ int main(int argc, char** argv) {
             double release = 0;  // the button release sounds a moment after the press
             // Opacity of the two map boxes in 16:9 (left, right).
             std::array<float, 2> box_fade{1, 1};
+            // The mouse, in page points; on the map, whether it is on a box or a button.
+            float pointer_x = -1, pointer_y = -1;
+            bool map_over_ui = false;
             const auto update = [&](double seconds) {
                 if (!shot.empty()) hear(seconds);
                 for (const std::string& tag : stack.TakeSounds()) {
@@ -2007,8 +2009,12 @@ int main(int argc, char** argv) {
                     for (const bool right : {false, true}) {
                         // The box under which the cursor or the hero are lets the map show through, in a quarter of a
                         // second.
-                        const SDL_FRect box = right ? SDL_FRect{856, 13, 498, 154} : SDL_FRect{14, 13, 402, 154};
-                        const float goal = campaign.MapUnder(box, right) ? 0.35f : 1;
+                        const port::Area area = port::MapBox(right, true);
+                        const SDL_FRect box{static_cast<float>(area.x), static_cast<float>(area.y),
+                                            static_cast<float>(area.width), static_cast<float>(area.height)};
+                        // Port: the box under the mouse stays solid, to be clicked.
+                        const bool pointed = map_over_ui && port::MapBox(right, true).Holds(pointer_x, pointer_y);
+                        const float goal = !pointed && campaign.MapUnder(box, right) ? 0.35f : 1;
                         const float step = static_cast<float>(seconds) * 0.65f / 0.25f;
                         box_fade[right] += std::clamp(goal - box_fade[right], -step, step);
                     }
@@ -2102,6 +2108,7 @@ int main(int argc, char** argv) {
                 }
                 serve();
             };
+            float ui_shift = 0;  // how far right the 4:3 screens are drawn (16:9)
             const auto draw = [&] {
                 // The hints on how to write with the pad are of no use to who writes on the keyboard. The menu shows
                 // them again at every letter, so they are set here.
@@ -2211,6 +2218,7 @@ int main(int argc, char** argv) {
                 graphics.SetTransform();
                 if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) session.battle->DrawBanners(graphics);
+                ui_shift = shift / 2;
                 graphics.SetTransform(1, shift / 2);
                 if (info && stack.Top() && !dynamic_cast<cShopMenu*>(stack.Top())) {
                     port::DrawInfo(graphics, *stack.Top(), data->game);
@@ -2257,6 +2265,363 @@ int main(int argc, char** argv) {
                 debug.Draw(graphics);
                 graphics.SetTransform();
             };
+            // Port addition: the mouse. It moves the same focus and presses the same commands as pad and keyboard.
+            // The topmost widget under the point, with its place on the screen.
+            const auto under = [&](cSageMenu& menu, float x, float y) -> const Widget* {
+                const auto* minigame = dynamic_cast<const cPuzzleMenu*>(&menu);
+                const bool board = ui_shift > 0 && (minigame || dynamic_cast<const cGameMenu*>(&menu));
+                const bool on_map = ui_shift > 0 && menu.Name() == "MapMenu";
+                const std::vector<Widget>& widgets = menu.Layout().Widgets();
+                for (auto it = widgets.rbegin(); it != widgets.rend(); ++it) {
+                    if (!port::Clickable(*it)) continue;
+                    // PC buttons of the file, not seen on screen: a click there would be a surprise.
+                    if (it->name == "butt_close" || it->name == "butt_mini") continue;
+                    port::Area area = port::WidgetArea(menu.Layout(), *it);
+                    // The keyboard key is often wider than the pad symbol it stands for.
+                    if (it->kind == WidgetKind::GamepadButton || it->kind == WidgetKind::Icon) {
+                        const bool word = it->kind == WidgetKind::GamepadButton;
+                        const SDL_FRect drawn = graphics.DrawnArea(
+                            word ? it->Attribute("graphic_button") : it->graphic,
+                            {static_cast<float>(menu.Layout().X() + it->x), static_cast<float>(menu.Layout().Y() + it->y),
+                             static_cast<float>(word ? it->Number("buttonwidth") : it->width),
+                             static_cast<float>(it->height)});
+                        const int left = std::min(area.x, static_cast<int>(drawn.x));
+                        area.width = std::max(area.x + area.width, static_cast<int>(drawn.x + drawn.w)) - left;
+                        area.x = left;
+                    }
+                    if (menu.Name() == "MapMenu" && ui_shift > 0 && area.y >= 660 && area.x < 300) continue;  // not drawn
+                    DrawCommand moved{false, {it->graphic, area.x, area.y, area.width, area.height}, {}};
+                    if (on_map) PlaceOnMap(moved.image.x, moved.image.y);
+                    if (board && minigame) {
+                        PlaceOnPuzzle(moved, dynamic_cast<const cCaptureMenu*>(&menu) != nullptr);
+                    } else if (board) {
+                        PlaceInBattle(moved.image.x, moved.image.y);
+                    }
+                    const int shift_x = board || on_map ? 0 : static_cast<int>(ui_shift);
+                    if (port::Area{moved.image.x + shift_x, moved.image.y, moved.image.width, moved.image.height}.Holds(x, y)) {
+                        return &*it;
+                    }
+                }
+                return nullptr;
+            };
+            // `click`: the left button; otherwise the pointer has only moved.
+            const cSageMenu* entered_popup = nullptr;  // the place menu the pointer has been on
+            // The scrollbar held by the mouse: the screen it belongs to and where the thumb was taken.
+            std::string held_bar;
+            float grab = 0;
+            const auto scroll_to = [&](int first) {
+                stack.Run([&](cSageMenu& menu) {
+                    if (port::ScrollTo(menu, first)) audio.Play("snd_buttup");
+                });
+            };
+            // A gem held with the button down, to drag it onto a neighbour; `drop_gem`: a press on the chosen one,
+            // which releases it if the pointer does not leave.
+            std::optional<port::Cell> held_gem;
+            bool drop_gem = false;
+            const auto act = [&](const std::function<void()>& action) {
+                stack.Run([&action](cSageMenu&) { action(); });
+                Track(stack, open);
+                serve();
+            };
+            // The point of the 4:3 board under a point of the page.
+            const auto board_cell = [&](float x, float y) {
+                const SDL_FPoint at = ui_shift > 0 ? port::wide::ToBoard({x, y}) : SDL_FPoint{x, y};
+                return port::BoardCell(at.x, at.y);
+            };
+            const auto release_bar = [&] {
+                held_bar.clear();
+                if (drop_gem) {
+                    if (auto* game = dynamic_cast<cGameMenu*>(stack.Top()); game && game->mode() == cGameMenu::Mode::Gem) {
+                        act([game] { game->Button(cGameMenu::Pad::Cancel); });
+                    } else if (auto* solo = dynamic_cast<cPuzzleMenu*>(stack.Top()); solo && solo->selected()) {
+                        act([solo] { solo->Confirm(); });
+                    }
+                }
+                held_gem.reset();
+                drop_gem = false;
+            };
+            // The battle under the pointer: board and boxes. False if there is neither there.
+            const auto point_battle = [&](cGameMenu& game, float x, float y, bool click) {
+                using Mode = cGameMenu::Mode;
+                port::Battle& battle = *session.battle;
+                const std::optional<port::Cell> cell = board_cell(x, y);
+                if (cell) {
+                    if (battle.Busy()) return true;
+                    const int cx = cell->column + 1, cy = cell->row + 1;
+                    if (held_gem) {  // dragging the chosen gem
+                        if (*cell == *held_gem || game.mode() != Mode::Gem) return true;
+                        const port::Cell to = port::Towards(*held_gem, *cell);
+                        held_gem.reset();
+                        drop_gem = false;
+                        act([&] { game.Move(to.column + 1 - game.x(), to.row + 1 - game.y()); });
+                        return true;
+                    }
+                    if (!click) {
+                        act([&] { game.Point(cx, cy); });
+                        return true;
+                    }
+                    bubble.reset();
+                    const int away = std::abs(cx - game.x()) + std::abs(cy - game.y());
+                    if (game.mode() == Mode::Gem && away == 1) {
+                        act([&] { game.Move(cx - game.x(), cy - game.y()); });
+                    } else if (game.mode() == Mode::Gem && away == 0) {
+                        held_gem = cell;
+                        drop_gem = true;
+                    } else {
+                        act([&] {
+                            if (game.mode() == Mode::Gem) game.Button(cGameMenu::Pad::Cancel);
+                            game.Point(cx, cy);
+                            game.Button(cGameMenu::Pad::Confirm);
+                        });
+                        if (stack.Top() == &game && game.mode() == Mode::Gem) held_gem = cell;
+                    }
+                    return true;
+                }
+                if (held_gem) return true;
+                const int mover = battle.Duel() && battle.Current() == 1 ? 1 : 0;
+                for (int side = 0; side < 2; ++side) {
+                    const float left = side == 0 ? 50.0f : 724.0f + 2 * ui_shift;
+                    const bool enemy = side != mover;
+                    const auto entry = port::PanelAt(battle, enemy, x - left, y - 50);
+                    if (!entry) continue;
+                    const bool aiming = game.mode() == Mode::Target;
+                    act([&] {
+                        if (click && aiming && entry->spell) game.Button(cGameMenu::Pad::Cancel);  // another spell
+                        if (entry->spell) game.PointSpell(enemy, entry->index);
+                        else game.PointPart(enemy, entry->part, entry->index);
+                        if (click && entry->spell && !enemy && !battle.Busy()) {
+                            game.Button(cGameMenu::Pad::Confirm);
+                            if (game.mode() == Mode::Target) audio.Play("snd_extrainput");
+                        }
+                    });
+                    return true;
+                }
+                act([&game] { game.PointAway(); });
+                return false;
+            };
+            const auto point_puzzle = [&](cPuzzleMenu& solo, float x, float y, bool click) {
+                const std::optional<port::Cell> cell = board_cell(x, y);
+                if (!cell) return held_gem.has_value();
+                const int cx = cell->column, cy = cell->row + 1;
+                if (held_gem) {
+                    if (*cell == *held_gem || !solo.selected()) return true;
+                    const port::Cell to = port::Towards(*held_gem, *cell);
+                    held_gem.reset();
+                    drop_gem = false;
+                    act([&] { solo.Move(to.column - solo.x(), to.row + 1 - solo.y()); });
+                    return true;
+                }
+                if (!click) {
+                    act([&] { solo.Point(cx, cy); });
+                    return true;
+                }
+                const int away = std::abs(cx - solo.x()) + std::abs(cy - solo.y());
+                if (solo.selected() && away == 1) {
+                    act([&] { solo.Move(cx - solo.x(), cy - solo.y()); });
+                } else if (solo.selected() && away == 0) {
+                    held_gem = cell;
+                    drop_gem = true;
+                } else {
+                    act([&] {
+                        if (solo.selected()) solo.Confirm();
+                        solo.Point(cx, cy);
+                        solo.Confirm();
+                    });
+                    if (stack.Top() == &solo && solo.selected()) held_gem = cell;
+                }
+                return true;
+            };
+            // The arrows step by one row; the rest of the bar takes the thumb.
+            const auto press_scrollbar = [&](cSageMenu& menu, float x, float y) {
+                const std::optional<port::ScrollBar> bar = port::FindScrollbar(menu);
+                if (!bar || !bar->area.Holds(x - ui_shift, y)) return false;
+                if (y < static_cast<float>(bar->area.y + bar->Side())) {
+                    scroll_to(bar->first - 1);
+                } else if (y >= static_cast<float>(bar->area.y + bar->area.height - bar->Side())) {
+                    scroll_to(bar->first + 1);
+                } else {
+                    held_bar = menu.Name();
+                    const float from_top = y - static_cast<float>(bar->ThumbTop());
+                    grab = from_top >= 0 && from_top < static_cast<float>(bar->Side())
+                               ? from_top
+                               : static_cast<float>(bar->Side()) / 2;  // beside the thumb: it jumps there
+                    scroll_to(bar->RowAt(y - grab));
+                }
+                return true;
+            };
+            const auto point = [&](float x, float y, bool click) {
+                pointer_x = x, pointer_y = y;
+                if (overlay.open() || debug.open()) {
+                    (overlay.open() ? overlay : debug).Point(graphics, x - ui_shift, y, click);
+                    return;
+                }
+                cSageMenu* top = stack.Top();
+                if (!top) return;
+                if (!drop.widget.empty()) {
+                    const Widget* widget = top->Layout().Find(drop.widget);
+                    const int entry = widget ? port::DropEntryAt(top->Layout(), *widget, x - ui_shift, y) : -1;
+                    if (entry >= 0) drop.chosen = entry;
+                    if (click) handle(entry >= 0 ? "a" : "b");
+                    return;
+                }
+                if (dynamic_cast<cSplashMenu*>(top) || info) {  // any click goes on
+                    if (click) handle("a");
+                    return;
+                }
+                sync_tutorial();
+                if (tutorial.visible() && tutorial.modal()) {
+                    if (click) handle("a");
+                    return;
+                }
+                if (!held_bar.empty()) {  // dragging: nothing else is pointed at
+                    if (held_bar == top->Name()) {
+                        if (const auto bar = port::FindScrollbar(*top)) scroll_to(bar->RowAt(y - grab));
+                        return;
+                    }
+                    release_bar();  // the screen has changed under the button
+                }
+                const bool on_board = (session.battle && dynamic_cast<cGameMenu*>(top)) ||
+                                      (puzzle && dynamic_cast<cPuzzleMenu*>(top));
+                if (click && on_board && tutorial.visible()) {  // as ✕: first it closes the hint
+                    handle("a");
+                    return;
+                }
+                if (auto* game = dynamic_cast<cGameMenu*>(top); game && session.battle && point_battle(*game, x, y, click)) {
+                    return;
+                }
+                if (auto* solo = dynamic_cast<cPuzzleMenu*>(top); solo && puzzle && point_puzzle(*solo, x, y, click)) return;
+                if (const auto* popup = dynamic_cast<const cCampaignPopupMenu*>(top)) {
+                    // Port, at the user's request: the place menu closes when the pointer leaves it.
+                    if (campaign.InPopup(graphics, *popup, x, y, 16)) {
+                        entered_popup = popup;
+                    } else if (entered_popup == popup) {
+                        entered_popup = nullptr;
+                        handle("b");
+                        return;
+                    }
+                    if (campaign.PointPopup(graphics, *popup, x, y) && click) handle("a");
+                    return;
+                }
+                entered_popup = nullptr;
+                // On the map the circle is the pointer; a click is ✕ on what it is over: travel, or the place's menu.
+                if (!session.battle && campaign.active() && !campaign.playing_scene() && top->Name() == "MapMenu") {
+                    // The pointer stops at the edges of the screen, also with the mouse beyond them.
+                    x = std::clamp(x, 0.0f, static_cast<float>(page_width - 1));
+                    y = std::clamp(y, 0.0f, static_cast<float>(kHeight - 1));
+                    pointer_x = x, pointer_y = y;
+                    // Port, at the user's request: of the boxes only portrait, "+" and quests are clicked. In 16:9 the rest lets the map
+                    // show and be clicked; in 4:3 they never fade, so what is under them is left alone.
+                    const bool covered = ui_shift == 0 && (port::MapBox(false, false).Holds(x, y) ||
+                                                           port::MapBox(true, false).Holds(x, y));
+                    const Widget* widget = under(*top, x, y);
+                    const bool portrait = port::MapPortrait(ui_shift > 0).Holds(x, y);
+                    map_over_ui = covered || portrait || widget;
+                    campaign.PointMap(x, y, map_over_ui);
+                    const bool plain = widget && widget->kind == WidgetKind::Button;  // "+" and the quests
+                    const std::string name = plain ? widget->name : std::string();
+                    if (top->Focus() != name) {
+                        stack.Run([&name](cSageMenu& menu) { menu.SetFocus(name); });
+                    }
+                    if (plain) {
+                        // Pressed by name: ✕ on the map means the place under the circle.
+                        if (click && !campaign.Busy()) {
+                            stack.Press(name);
+                            Track(stack, open);
+                            serve();
+                        }
+                        return;
+                    }
+                    if (!widget) {
+                        if (!click) return;
+                        if (portrait) handle("left_bumper");  // the inventory, as L1
+                        else if (!covered) handle("a");
+                        return;
+                    }
+                }
+                if (click && press_scrollbar(*top, x, y)) return;
+                const Widget* widget = under(*top, x, y);
+                if (!widget) {
+                    // A talk, the slides or a hint that does not block: a click anywhere goes on.
+                    if (click && (dynamic_cast<cConversationMenu*>(top) || campaign.playing_scene() || tutorial.visible())) {
+                        handle("a");
+                    }
+                    return;
+                }
+                // Copied: moving the focus may rewrite the screen.
+                const WidgetKind kind = widget->kind;
+                const std::string name = widget->name, button = widget->Attribute("gp_button"), graphic = widget->graphic;
+                const bool own_button = kind == WidgetKind::GamepadButton || kind == WidgetKind::Icon ||
+                                        kind == WidgetKind::GamepadDroplist || kind == WidgetKind::Editor;
+                if (!own_button && !typing && top->Focus() != name) {
+                    stack.Run([&name](cSageMenu& menu) {
+                        menu.SetFocus(name);
+                        menu.OnFocusMoved();
+                    });
+                }
+                if (!click) return;
+                if (kind == WidgetKind::Icon) {
+                    std::string command = port::PadCommand(graphic);
+                    // In the two-player screen the second box has its own keys for the hero.
+                    if (name == "icon_prevhero2") command = "left";
+                    if (name == "icon_nexthero2") command = "right";
+                    handle(command);
+                } else if (own_button && !button.empty()) {
+                    handle(button);
+                } else {
+                    // [Verified in game by the user] the runes are chosen with square, not with cross.
+                    handle(dynamic_cast<cSelectRuneMenu*>(top) ? "x" : "a");
+                }
+            };
+            // The right button only goes back: it never opens the pause.
+            const auto point_back = [&] {
+                handle(!menu_open() && dynamic_cast<cPauseMenu*>(stack.Top()) ? "resume" : "b");
+            };
+            float wheel_turn = 0;  // not yet a whole row
+            const auto scroll = [&](float turn) {
+                if (turn == 0 || !stack.Top()) return;
+                if (!menu_open() && !drop.widget.empty()) return;  // the drop-downs show all their entries
+                // In a list the rows move and the focus stays under the pointer. Touchpads turn in fractions.
+                wheel_turn += turn;
+                for (; std::abs(wheel_turn) >= 1; wheel_turn -= std::copysign(1.0f, wheel_turn)) {
+                    const int direction = wheel_turn > 0 ? -1 : 1;
+                    if (menu_open()) {
+                        (overlay.open() ? overlay : debug).Wheel(direction);
+                        point(pointer_x, pointer_y, false);
+                        continue;
+                    }
+                    stack.Run([&](cSageMenu& menu) {
+                        if (port::ScrollList(menu, direction)) audio.Play("snd_buttup");
+                    });
+                    point(pointer_x, pointer_y, false);  // the row that has come under the pointer
+                }
+            };
+            // The pointer is the game's arrow, as large as the window makes the rest.
+            SDL_Cursor *arrow = nullptr, *crosshair = nullptr;
+            bool aiming_shown = false;
+            const auto make_cursor = [&](SDL_Cursor*& cursor, const char* name, int hot) {
+                const auto path = data_folder / "png/Assets/Cursors" / name;
+                SDL_Surface* image = SDL_LoadPNG(path.string().c_str());
+                if (!image) return;
+                int width = 0, height = 0;
+                SDL_GetWindowSize(window, &width, &height);
+                const float size = std::max(1.0f, static_cast<float>(height) / kHeight);
+                SDL_Surface* scaled = SDL_ScaleSurface(image, static_cast<int>(image->w * size),
+                                                       static_cast<int>(image->h * size), SDL_SCALEMODE_LINEAR);
+                if (scaled) {
+                    if (SDL_Cursor* made = SDL_CreateColorCursor(scaled, static_cast<int>(hot * size), static_cast<int>(hot * size))) {
+                        SDL_DestroyCursor(cursor);
+                        cursor = made;
+                    }
+                    SDL_DestroySurface(scaled);
+                }
+                SDL_DestroySurface(image);
+            };
+            const auto make_arrow = [&] {
+                make_cursor(arrow, "CursorMain.png.png", 2);
+                make_cursor(crosshair, "CursorSelect.png.png", 16);
+                SDL_SetCursor(aiming_shown ? crosshair : arrow);
+            };
+
             stack.Open(std::make_unique<cMainMenu>());
             Track(stack, open);
             if (!shot.empty()) {
@@ -2378,6 +2743,35 @@ int main(int argc, char** argv) {
                         settle();
                         return;
                     }
+                    if (key.rfind("hover:", 0) == 0 || key.rfind("click:", 0) == 0) {  // the mouse, in page points
+                        const std::size_t colon = key.find(':', 6);
+                        draw();
+                        point(static_cast<float>(std::atoi(key.c_str() + 6)),
+                              static_cast<float>(std::atoi(key.c_str() + colon + 1)), key[0] == 'c');
+                        release_bar();
+                        settle();
+                        return;
+                    }
+                    if (key.rfind("drag:", 0) == 0) {  // `drag:X:Y:TO_X:TO_Y`: pressed, moved, released
+                        float at[4] = {};
+                        std::size_t from = 4;
+                        for (float& value : at) {
+                            value = static_cast<float>(std::atoi(key.c_str() + from + 1));
+                            from = std::min(key.find(':', from + 1), key.size() - 1);
+                        }
+                        draw();
+                        point(at[0], at[1], true);
+                        point(at[2], at[3], false);
+                        release_bar();
+                        settle();
+                        return;
+                    }
+                    if (key == "rclick" || key == "wheelup" || key == "wheeldown") {
+                        if (key == "rclick") point_back();
+                        else scroll(key == "wheelup" ? 1.0f : -1.0f);
+                        settle();
+                        return;
+                    }
                     if (key == "splash") {  // the title screen, after the movies
                         open_splash();
                         return;
@@ -2495,6 +2889,9 @@ int main(int argc, char** argv) {
             // Port addition: the symbols on screen are those of the device used last; at the start the pad's, if one
             // is connected.
             device.set_keyboard(std::ranges::none_of(pads, [](const SDL_Gamepad* pad) { return pad != nullptr; }));
+            make_arrow();
+            SDL_HideCursor();  // until the mouse moves
+            bool mouse_in_use = false, pointer_shown = false;
             while (running) {
                 if (movies.active()) {
                     for (SDL_Event event; SDL_PollEvent(&event);) {
@@ -2503,7 +2900,7 @@ int main(int argc, char** argv) {
                         if (event.type == SDL_EVENT_QUIT) running = false;
                         if (event.type == SDL_EVENT_GAMEPAD_ADDED) add_pad(event.gdevice.which);
                         if ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) ||
-                            event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                            event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                             movies.Skip();
                         }
                     }
@@ -2537,6 +2934,40 @@ int main(int argc, char** argv) {
                     device.See(event);
                     if (switched(event)) continue;
                     if (event.type == SDL_EVENT_QUIT) running = false;
+                    // The pointer is there while the mouse is the thing in use.
+                    if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+                        !device.keyboard()) {
+                        mouse_in_use = false;
+                        campaign.ReleaseMap();
+                    }
+                    if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                        if (device.keyboard()) mouse_in_use = true;
+                    }
+                    if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) campaign.ReleaseMap();
+                    if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) make_arrow();
+                    if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                        const bool moved = event.type == SDL_EVENT_MOUSE_MOTION;
+                        float x = 0, y = 0;
+                        SDL_RenderCoordinatesFromWindow(renderer, moved ? event.motion.x : event.button.x,
+                                                        moved ? event.motion.y : event.button.y, &x, &y);
+                        if (moved) {
+                            if (!(event.motion.state & SDL_BUTTON_LMASK)) release_bar();  // let go out of sight
+                            if (device.keyboard()) point(x, y, false);
+                        } else if (event.button.button == SDL_BUTTON_LEFT) {
+                            point(x, y, true);
+                        } else if (event.button.button == SDL_BUTTON_RIGHT) {
+                            point_back();
+                        }
+                        continue;
+                    }
+                    if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+                        if (event.button.button == SDL_BUTTON_LEFT) release_bar();
+                        continue;
+                    }
+                    if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+                        scroll(event.wheel.y);
+                        continue;
+                    }
                     if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1) {
                         if (!event.key.repeat) handle("f1");
                         continue;
@@ -2662,6 +3093,37 @@ int main(int argc, char** argv) {
                 SDL_SetRenderLogicalPresentation(renderer, page_width, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
                 const SDL_FRect used{0, 0, static_cast<float>(page_width) * scale, kHeight * scale};
                 SDL_RenderTexture(renderer, page, &used, nullptr);
+                if (menu_open()) campaign.ReleaseMap();  // no scrolling below the F1 menu
+                // On the map the circle of the game takes the place of the arrow.
+                const bool circle = !session.battle && campaign.active() && !campaign.playing_scene() && stack.Top() &&
+                                    stack.Top()->Name() == "MapMenu" && !overlay.open() && !debug.open();
+                // Beyond the window no motion arrives: on the map the mouse is read, so that the scrolling goes on.
+                const bool place_menu = dynamic_cast<const cCampaignPopupMenu*>(stack.Top()) != nullptr;
+                if (mouse_in_use && (circle || place_menu) && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
+                    float mouse_x = 0, mouse_y = 0;
+                    int left = 0, top = 0, width = 0, height = 0;
+                    SDL_GetGlobalMouseState(&mouse_x, &mouse_y);
+                    SDL_GetWindowPosition(window, &left, &top);
+                    SDL_GetWindowSize(window, &width, &height);
+                    mouse_x -= static_cast<float>(left), mouse_y -= static_cast<float>(top);
+                    if (mouse_x < 0 || mouse_y < 0 || mouse_x >= static_cast<float>(width) ||
+                        mouse_y >= static_cast<float>(height)) {
+                        float x = 0, y = 0;
+                        SDL_RenderCoordinatesFromWindow(renderer, mouse_x, mouse_y, &x, &y);
+                        point(x, y, false);
+                    }
+                }
+                if (const bool shown = mouse_in_use && (!circle || map_over_ui); shown != pointer_shown) {
+                    pointer_shown = shown;
+                    if (shown) SDL_ShowCursor();
+                    else SDL_HideCursor();
+                }
+                // The crosshair while a target is chosen.
+                const auto* fighting = session.battle ? dynamic_cast<cGameMenu*>(stack.Top()) : nullptr;
+                if (const bool aiming = fighting && fighting->mode() == cGameMenu::Mode::Target; aiming != aiming_shown) {
+                    aiming_shown = aiming;
+                    SDL_SetCursor(aiming ? crosshair : arrow);
+                }
                 SDL_RenderPresent(renderer);
                 if (!vsync) SDL_Delay(4);  // without sync the loop must not spin idle
             }

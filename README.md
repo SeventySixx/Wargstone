@@ -148,6 +148,11 @@ program has no console window: redirect its output to read the diagnostic messag
 What each pad button does is shown on screen: with the pad's symbols after a pad was used, with keyboard keys (the ones
 assigned) after the keyboard was used. Keyboard keys can be changed in the "Controls" tab of the F1 menu; arrows,
 Enter, Esc and Backspace are fixed.
+The mouse works in the menus: point to highlight, left click to choose (also on the key symbols), right click to go
+back, wheel or scrollbar to scroll the lists. In battle and minigames click a gem and then its neighbour, or drag it;
+click a spell, then its target. On the map click a place to travel there, or your own to open
+its menu; the view scrolls when the pointer reaches the edges. In the F1 menu click tabs, rows and the « » arrows,
+and use the wheel on long tabs.
 Esc goes back or closes what is open; with nothing to close, on the map, in battle and in the trials it opens the pause.
 
 The F1 menu has five tabs:

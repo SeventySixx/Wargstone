@@ -655,6 +655,19 @@ void Graphics::KeyCap(const std::string& label, const SDL_FRect& icon, bool keep
     KeyLabel(label, Map(area), size * scale_);
 }
 
+SDL_FRect Graphics::DrawnArea(const std::string& tag, const SDL_FRect& target) const {
+    const std::vector<std::string> caps = key_caps_ ? key_caps_(tag) : std::vector<std::string>{};
+    SDL_FRect area = target;
+    for (std::size_t i = 0; i < caps.size(); ++i) {
+        if (caps[i].empty()) continue;
+        const float part = target.w / static_cast<float>(caps.size()), height = KeyHeight(target.h);
+        const SDL_FRect key = KeyPlace({target.x + part * static_cast<float>(i), target.y, part, target.h},
+                                       KeySize(caps[i], height), height, tag == "img_gamepad_start");
+        SDL_GetRectUnionFloat(&area, &key, &area);
+    }
+    return area;
+}
+
 void Graphics::Draw(const DrawImage& command) {
     std::string tag = command.tag;
     const SDL_FRect target{static_cast<float>(command.x), static_cast<float>(command.y),

@@ -84,6 +84,11 @@ public:
     void See(const SDL_Event& event) {
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) keyboard_ = true;
         if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) keyboard_ = false;
+        // The mouse goes with the keyboard; a touch of the desk does not.
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+            (event.type == SDL_EVENT_MOUSE_MOTION && std::abs(event.motion.xrel) + std::abs(event.motion.yrel) >= 3)) {
+            keyboard_ = true;
+        }
         // Sticks and triggers count beyond a quarter of the travel, so that a loose stick does not.
         if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && std::abs(static_cast<int>(event.gaxis.value)) > 8192) {
             keyboard_ = false;

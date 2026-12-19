@@ -77,6 +77,17 @@ public:
     bool ChoosingQuest() const { return quest_focus_ >= 0; }
     // The push of d-pad and stick on the map, while held (6 = the d-pad fully).
     void Steer(float x, float y) { steer_x_ = x, steer_y_ = y; }
+    // Port (mouse): the pointer on the map (see MapView::Point) and on the place menu, at points of the screen.
+    void PointMap(float x, float y, bool over_ui) {
+        if (quest_focus_ < 0) view_.Point(x, y, over_ui);  // while choosing the quests the cursor stays
+    }
+    // While travelling, or while a quest speaks, the map takes no commands.
+    bool Busy() const { return journey_ || quest_ || walk_ < 1 || intro_then_; }
+    // True if (x, y) is on the place menu or within `margin` of it.
+    bool InPopup(Graphics& graphics, const cCampaignPopupMenu& popup, float x, float y, float margin);
+    void ReleaseMap() { view_.Release(); }
+    // True if (x, y) is on an entry of the place menu, which becomes the chosen one.
+    bool PointPopup(Graphics& graphics, const cCampaignPopupMenu& popup, float x, float y);
     void Update(double seconds);
     // Drawing below the screens (map) and above (place menu, dialogue).
     void DrawMap(Graphics& graphics);
@@ -157,6 +168,11 @@ private:
     double intro_time_ = 0;
     void Intro(std::function<void()> then);
     void DrawIntro(Graphics& graphics);
+    struct PopupBox {
+        float x = 0, y = 0, width = 0;
+        std::vector<float> rows;  // top of every entry, 30 points high
+    };
+    PopupBox PopupPlace(Graphics& graphics, const cCampaignPopupMenu& popup);
     std::deque<std::string> entered_;  // quests to notify of the arrival
 
     // Place menu and dialogue.
