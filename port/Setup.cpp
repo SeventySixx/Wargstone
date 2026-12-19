@@ -240,7 +240,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
     const auto give_up = [&] {
         std::error_code error;
         std::filesystem::create_directories(options.failed.parent_path(), error);
-        std::ofstream(options.failed) << "failed\n";
+        std::ofstream(options.failed, std::ios::app) << "failed\n";
     };
     std::filesystem::path pending = options.image;
 
@@ -310,7 +310,13 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
             pictures_started = true;
             pictures->Start();
         }
-        if (pictures) pictures->Poll();
+        if (enlarging()) {
+            pictures->Poll();
+            if (pictures->state() == Remaster::State::Idle) {
+                std::error_code error;
+                std::filesystem::remove(options.failed, error);
+            }
+        }
         if (pictures && pictures->state() == Remaster::State::Failed) {
             pictures->Cancel();
             pictures_failed = true;
