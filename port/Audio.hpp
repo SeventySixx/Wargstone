@@ -37,7 +37,8 @@ public:
     // Music requested by a screen (victory, defeat).
     void RequestMusic(MusicState state);
     // Levels 0..5 of the settings.
-    void SetVolumes(int music, int effects);
+    // `narrating`: [Read] 0x001e0930: a third of the music under the voice of a story scene.
+    void SetVolumes(int music, int effects, bool narrating = false);
 
 private:
     struct Sound {

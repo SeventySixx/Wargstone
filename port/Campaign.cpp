@@ -1062,7 +1062,7 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
 void Campaign::DrawOverlay(Graphics& graphics) {
     DrawIntro(graphics);
     if (slides_) {
-        slides_->Draw(graphics);
+        slides_->Draw(graphics, wide_scenes_, remaster_);
         return;
     }
     cSageMenu* top = stack_.Top();
@@ -1102,8 +1102,8 @@ void Campaign::DrawOverlay(Graphics& graphics) {
     const std::filesystem::path better =
         remaster_ ? remaster_->Find(std::filesystem::path(backdrop).filename().string() + ".png")
                   : std::filesystem::path();
-    if (better.empty()) graphics.Cover(backdrop, art);
-    else graphics.Picture(better, art);
+    graphics.Cover(backdrop, art);
+    if (!better.empty()) graphics.Picture(better, art, Remaster::kShare);
     if (opening >= 1) {
         bool large[2]{};
         for (int side = 0; side < 2; ++side) {

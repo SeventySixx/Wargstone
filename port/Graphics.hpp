@@ -37,7 +37,10 @@ public:
     // A PNG of the port, outside the game's data, `height` high and centred on `x`; nothing if the file is missing.
     void Logo(const std::filesystem::path& file, float x, float y, float height);
     // Port: like Cover, from a file outside the game's data.
-    void Picture(const std::filesystem::path& file, const SDL_FRect& target);
+    void Picture(const std::filesystem::path& file, const SDL_FRect& target, float alpha = 1);
+    // A piece of an enlarged picture: `source` is in the pixels of the original, `original_width` wide.
+    void Enlarged(const std::filesystem::path& file, SDL_FRect source, float original_width, const SDL_FRect& target,
+                  float alpha);
     // The size of the crop of an `Assets.xml` image (zero if there is none).
     SDL_FPoint SourceSize(const std::string& tag) const {
         const auto image = images_.find(tag);

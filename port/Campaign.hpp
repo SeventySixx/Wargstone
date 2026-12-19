@@ -95,6 +95,7 @@ public:
     void SetGlowPath(bool glow) { view_.SetGlowPath(glow); }  // port: "Improved path"
     // Port: the dialogue across the whole 16:9 width; with `remaster` the enlarged backgrounds, if present.
     void SetWideDialogs(bool wide, const Remaster* remaster) { wide_dialogs_ = wide, remaster_ = remaster; }
+    void SetWideScenes(bool wide) { wide_scenes_ = wide; }  // the story scenes, with the same `remaster`
     // Whether the top box (`right`: the quest one) must let the map below show through.
     bool MapUnder(const SDL_FRect& area, bool right) const {
         return !(right && quest_focus_ >= 0) && view_.Under(area);  // while choosing the quests it stays solid
@@ -138,6 +139,7 @@ private:
     std::string pointed_;
     MapView view_;
     bool wide_dialogs_ = false;
+    bool wide_scenes_ = false;
     const Remaster* remaster_ = nullptr;
     MapMarks marks_;
     bool marked_ = false;
