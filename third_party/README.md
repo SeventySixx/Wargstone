@@ -11,6 +11,12 @@
 ## SDL 3
 - Solo il testo della licenza (`SDL3/LICENSE.txt`, dal pacchetto 3.4.22): la libreria sta fuori dal repository.
 
+## libchdr
+- Origine: https://github.com/rtissera/libchdr, commit `72db197125ab29f1ef3bec4066884ec0e10851c8` (BSD a 3 clausole).
+- Contenuto: `include/`, `src/`, `deps/`, `cmake/` e `CMakeLists.txt` senza modifiche; tolti i test e il decodificatore
+  alternativo `libchdr_flac_microflac.cpp`. Aggiunti i testi delle licenze di miniz (tag 3.1.2) e zstd.
+- Usata solo da `port/Install.cpp`.
+
 ## llvm-mingw
 - Solo i testi delle licenze (`llvm-mingw/`), copiati dal toolchain (clang 23.1.6): le librerie C e C++ finiscono
   dentro l'eseguibile. `LICENSE-LLVM.txt` è il `LICENSE.TXT` del toolchain, gli altri vengono da

@@ -48,16 +48,33 @@ Additions over the original:
 - **PC save files**, one per hero, with a backup copy; an existing PS2 save can be imported;
 - the game always saves by itself (the original autosave switch is not shown), without stopping the animations.
 
-Still missing, among other things: a ready-to-run package (data preparation is manual) and a full test of a long
-campaign.
+Still missing, among other things: a test of the package on a clean PC and a full test of a long campaign.
 
-## Requirements
-Tested on Windows 11 only.
+## Playing
+Windows 11 (the only system tested). You need the image of your own disc, `.chd` or `.iso`, PAL version
+`SLES-54995`; other versions are refused.
 
+1. Unzip the package into any folder and start `wargstone.exe`.
+2. The first time, drop the disc image on the window, or click the box to choose it. The log shows what is being done.
+3. When it says the installation is complete, press "Play". From then on the game starts directly.
+
+No other program is needed, and the image is only read. No ready-made package is published yet: it is built from the
+sources (see "Building").
+
+### Where things are kept
+Everything is in `%APPDATA%\Wargstone\Wargstone\`:
+
+| Folder | Contents |
+|---|---|
+| `data/` | game data prepared from your disc; delete it to run the installation again |
+| `saves/` | your heroes and records, one file each |
+| `upscaler/` | Real-ESRGAN, only if you asked for it |
+| `remaster/` | the remastered backdrops made on your computer |
+
+## Building requirements
 - C++20 compiler (llvm-mingw, clang), CMake 3.20 or later, Ninja;
 - SDL3 3.4.22 (`mingw` package);
-- Python 3.11;
-- to prepare the data: `chdman` (if the disc image is a `.chd`), Java and
+- for the package and the analysis tools: Python 3.11; for the analysis only, also `chdman`, Java and
   [unluac](https://sourceforge.net/projects/unluac/).
 
 ## Building
@@ -65,11 +82,13 @@ Tested on Windows 11 only.
 cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=<SDL3 folder>
 cmake --build build
 ctest --test-dir build
+py -3.11 tools/package.py   # optional: the zip to distribute, in build/dist/
 ```
-Without SDL3, only the `decomp/` library and the tests are built.
+Without SDL3, only the `decomp/` library and the tests are built. The package holds the program and the licences: no
+game data and no Real-ESRGAN.
 
-## Preparing the data
-From the repository root, in Git Bash. Everything goes into `analysis/`, which Git ignores.
+## Preparing the data by hand (for development)
+Players do not need this: it is how the data are extracted for analysis. From the repository root, in Git Bash. Everything goes into `analysis/`, which Git ignores.
 
 ```sh
 # 1. Disc image (with an .iso, skip this step and use that file in place of wargstone.bin)
@@ -98,12 +117,14 @@ py -3.11 tools/ps2_memcard.py <card.ps2> --only BESLES-54995 --extract analysis/
 The program saves to its own files in the user folder (on Windows `%APPDATA%\Wargstone\Wargstone\saves`): one file per
 hero and one for the records. On first run it imports the save extracted above. The memory card is never written.
 
-## Running
+## Running from the build folder
 ```sh
 build/port/wargstone
 ```
-The program looks for `analysis/` in the current folder and above the executable. Options: `--data FOLDER` (the folder
-holding `pak/`, `png/` and `lua_src/`), `--save FILE` (PS2 save to import), `--saves FOLDER` (where to keep the saves).
+The program first looks for `analysis/` in the current folder and above the executable; without it, it uses the installed
+data or opens the first-run window. Options: `--data FOLDER` (the folder holding `pak/`, `png/` and `lua_src/`),
+`--save FILE` (PS2 save to import), `--saves FOLDER` (where to keep the saves; the other folders go next to it). The
+program has no console window: redirect its output to read the diagnostic messages.
 
 ## Controls
 | Keyboard | PS2 pad | Main use |
@@ -118,6 +139,8 @@ holding `pak/`, `png/` and `lua_src/`), `--save FILE` (PS2 save to import), `--s
 | P | Start | pause, menu |
 | Tab | Select | |
 | F1 | | program options |
+| F12 | | debug menu |
+| Ctrl+B | | switch between original and remastered backdrops (16:9 only) |
 | Alt+Enter | | full screen |
 
 What each pad button does is shown on screen. Keyboard keys can be changed in the "Controls" tab of the F1 menu; arrows,
@@ -136,12 +159,26 @@ The F1 menu has five tabs:
 Settings are kept between sessions.
 
 ## Remastered backdrops
-Optional. The dialogue backdrops on the disc are 512x256. The "Remastered" choice enlarges them on your
-computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN): the first time, the game prepares them and keeps them
-next to the saves. On first use the game asks to download the tool (45 MB, checked by SHA-256) from its official
-release; it can also be placed by hand: it needs `realesrgan-ncnn-vulkan.exe` and its `models/` folder (from the
-[official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0)) in `analysis/upscaler/`, or in an
-`upscaler/` folder next to the program, and a graphics card with Vulkan. Without it the other choices work as usual. Licences:
+Optional. The dialogue backdrops on the disc are 512x256. The "Remastered" choice (F1, "Extras", "16:9 dialogues")
+enlarges them on your computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN). It has an effect in 16:9 only.
+
+**Real-ESRGAN is not part of this project or of its package.** The first time you choose "Remastered":
+
+1. the game asks whether to download it; nothing is downloaded without your consent;
+2. it downloads the official Windows archive of
+   [release v0.2.5.0](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0) (45 MB) from GitHub, with the `curl`
+   that comes with Windows;
+3. it checks the archive's SHA-256, extracts the four files it needs (program, `realesrgan-x4plus` model, `vcomp140.dll`)
+   into the `upscaler/` folder and removes the rest;
+4. it enlarges the backdrops, showing the progress, and keeps them in `remaster/`.
+
+Esc cancels. This happens once: afterwards neither the network nor the download is needed. You need a graphics card with
+Vulkan; if the download or the enlargement fails, the game says why and the previous choice stays.
+
+Without internet access, copy `realesrgan-ncnn-vulkan.exe`, `vcomp140.dll` and the `models/` folder from that archive
+into an `upscaler/` folder next to `wargstone.exe`.
+
+The enlarged pictures are still the game's art: do not distribute them. Licences of the tool and of the model:
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## Layout
@@ -151,7 +188,7 @@ release; it can also be placed by hand: it needs `realesrgan-ncnn-vulkan.exe` an
 | `port/` | native program |
 | `tools/` | data extraction, analysis, comparison with PCSX2 |
 | `tests/` | checks |
-| `third_party/` | Lua 5.0.2 sources; licence texts of the other components |
+| `third_party/` | Lua 5.0.2 and libchdr sources; licence texts of the other components |
 | `original/`, `analysis/` | game image and extracted files, not versioned |
 
 ## Licence

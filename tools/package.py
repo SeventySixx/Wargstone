@@ -20,6 +20,10 @@ LICENCES = [
     "THIRD_PARTY_LICENSES.md",
     "third_party/lua-5.0.2/COPYRIGHT",
     "third_party/SDL3/LICENSE.txt",
+    "third_party/libchdr/LICENSE.txt",
+    "third_party/libchdr/deps/lzma-26.02/LICENSE",
+    "third_party/libchdr/deps/miniz-3.1.2/LICENSE",
+    "third_party/libchdr/deps/zstd-1.6.0/LICENSE",
     "third_party/llvm-mingw/LICENSE-LLVM.txt",
     "third_party/llvm-mingw/COPYING.MinGW-w64.txt",
     "third_party/llvm-mingw/COPYING.MinGW-w64-runtime.txt",
@@ -32,8 +36,8 @@ LICENCES = [
 
 README = """Wargstone - unofficial native port of Puzzle Quest: Challenge of the Warlords (PS2)
 
-This package contains NO game data. The program needs the data extracted from your own disc (PAL, SLES-54995),
-in a folder named "analysis" next to wargstone.exe. How to prepare it: see the project's repository.
+This package contains NO game data. Run wargstone.exe: the first time it asks for the image of your own disc
+(PAL, SLES-54995; .chd or .iso) and prepares the data in %APPDATA%\\Wargstone. From then on it starts the game.
 
 Optional remastered dialogue backdrops: on first use the game asks to download Real-ESRGAN (45 MB) from its
 official release. It needs a graphics card with Vulkan.

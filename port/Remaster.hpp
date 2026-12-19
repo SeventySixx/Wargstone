@@ -43,7 +43,9 @@ public:
 private:
     bool Next();  // avvia la prossima immagine
     void Upscale();
+    // Il programma parte senza finestra di console, anche se il gioco non ne ha una sua.
     bool Spawn(const std::vector<std::string>& args);
+    bool Finished(int& code);  // vero quando il programma avviato è uscito
     void Fail(Problem problem);
     void Extract();  // controlla l'archivio scaricato ed estrae i file che servono
     void Install();
@@ -51,7 +53,7 @@ private:
     std::filesystem::path tool_, download_, staging_, sources_, output_, partial_;
     Problem problem_ = Problem::Tool;
     std::vector<std::filesystem::path> queue_;
-    SDL_Process* process_ = nullptr;
+    void* process_ = nullptr;  // HANDLE di Windows
     State state_ = State::Idle;
     int done_ = 0, total_ = 0;
 };
