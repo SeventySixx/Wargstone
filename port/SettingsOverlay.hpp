@@ -38,6 +38,8 @@ public:
     void SetPopup(std::function<std::optional<OverlayPopup>()> popup, std::function<void()> dismiss) {
         popup_ = std::move(popup), dismiss_ = std::move(dismiss);
     }
+    // Titolo e riga d'aiuto, per un menu diverso dalle opzioni (quello di debug, F12).
+    void SetTexts(std::string title, std::string hint) { title_ = std::move(title), hint_ = std::move(hint); }
     bool open() const { return open_; }
     void Toggle();  // mentre aspetta un tasto, F1 annulla solo l'attesa
     // Aspetta il prossimo tasto della tastiera e lo passa a `done`; `what` è il comando da assegnare.
@@ -55,6 +57,7 @@ public:
 private:
     std::vector<OverlayTab> tabs_;
     std::filesystem::path logo_;
+    std::string title_ = "Options", hint_ = "F1 close      L1/R1 change tab";
     bool open_ = false;
     int tab_ = 0, row_ = 0;
     std::string what_;

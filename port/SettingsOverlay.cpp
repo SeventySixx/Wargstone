@@ -80,7 +80,7 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
     graphics.Draw(DrawImage{"img_mist", 0, 0, 1024, 768});  // la nebbia del gioco, in movimento
     graphics.Logo(logo_, 512, (kTop - kLogoHeight) / 2, kLogoHeight);
     Frame(graphics, kLeft, kTop, kColumns, kLines);
-    graphics.Text("font_heading", Tr("Options"), 512, static_cast<int>(kTop) + 42, kTextCenter);
+    graphics.Text("font_heading", Tr(title_), 512, static_cast<int>(kTop) + 42, kTextCenter);
     constexpr int kTabWidth = 152, kTabHeight = 54;
     const int first = 512 - kTabWidth * static_cast<int>(tabs_.size()) / 2;
     for (int i = 0; i < static_cast<int>(tabs_.size()); ++i) {
@@ -117,7 +117,7 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
     std::string prompt = Tr("Press the new key for «%»  (Esc cancels)");
     prompt.replace(prompt.find('%'), 1, Tr(what_));
     graphics.Text("font_system",
-                  done_ ? prompt : Tr("F1 close      L1/R1 change tab"),
+                  done_ ? prompt : Tr(hint_),
                   512,
                   static_cast<int>(kTop + kLines * kTile) - 92, kTextCenter);
     const std::optional<OverlayPopup> popup = popup_ ? popup_() : std::nullopt;

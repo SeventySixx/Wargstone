@@ -1445,6 +1445,40 @@ int main(int argc, char** argv) {
             if (const char* base = SDL_GetBasePath()) {
                 overlay.SetLogo(std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "logo.png");
             }
+            // Aggiunta del porting: il menu di debug (F12) elenca le combinazioni di tasti per le verifiche.
+            port::SettingsOverlay debug;
+            if (const char* base = SDL_GetBasePath()) {
+                debug.SetLogo(std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "logo.png");
+            }
+            debug.SetTexts("Debug", "F12 close");
+            const auto menu_open = [&] { return overlay.open() || debug.open(); };
+            Uint64 notice_until = 0;  // fin quando resta a schermo il nome dei fondi scelti con Ctrl+B
+            const auto backdrops_name = [&] {
+                static constexpr const char* kNames[] = {"Off", "Original art", "Remastered"};
+                return port::Tr(wide ? kNames[dialogs] : "16:9 only");
+            };
+            // Ctrl+B: passa dai fondi originali ai rimasterizzati e ritorno, anche a dialogo aperto.
+            const auto cycle_backdrops = [&] {
+                if (overlay.open() || remaster.state() != port::Remaster::State::Idle) return;
+                if (!wide) {  // in 4:3 non ha effetto: si dice solo perché
+                    notice_until = SDL_GetTicks() + 2000;
+                    return;
+                }
+                const int before = dialogs;
+                dialogs = dialogs == 1 ? 2 : 1;
+                if (dialogs == 2 && !remaster.Ready()) {
+                    // Mancano i fondi: si preparano come dal menu F1, che ne mostra l'avanzamento.
+                    if (debug.open()) debug.Toggle();
+                    overlay.Toggle();
+                    dialogs_before = before;
+                    remaster.Start();
+                    return;
+                }
+                save_settings();
+                notice_until = SDL_GetTicks() + 2000;
+            };
+            debug.SetTabs({{"Debug",
+                            {{"Backdrops (Ctrl+B)", backdrops_name, [&](int) { cycle_backdrops(); }}}}});
             {
                 cOptionsManager& options = data->game.options;
                 const auto yes_no = [&](std::string label, bool& flag, std::function<void()> apply = {}) {
@@ -1635,7 +1669,20 @@ int main(int argc, char** argv) {
             };
             const auto handle = [&](const std::string& key) {
                 if (key == "f1") {
+                    if (debug.open()) debug.Toggle();
                     overlay.Toggle();
+                    return;
+                }
+                if (key == "f12") {
+                    if (!overlay.open()) debug.Toggle();
+                    return;
+                }
+                if (key == "backdrops") {
+                    cycle_backdrops();
+                    return;
+                }
+                if (debug.open()) {
+                    debug.Key(key);
                     return;
                 }
                 if (overlay.open()) {
@@ -1975,7 +2022,7 @@ int main(int argc, char** argv) {
                 // Il dialogo in 16:9 copre tutto, qualunque schermata abbia sotto.
                 const bool talking = wide && dialogs > 0 && !session.battle && campaign.active() &&
                                      dynamic_cast<cConversationMenu*>(stack.Top());
-                campaign.SetWideDialogs(talking, dialogs == 2 ? &remaster : nullptr);
+                campaign.SetWideDialogs(talking, wide && dialogs == 2 ? &remaster : nullptr);
                 remaster.Poll();
                 const float shift =
                     talking || (wide && !backdrop && (session.battle || map_wide || minigame)) ? port::wide::kShift : 0;
@@ -2089,7 +2136,11 @@ int main(int argc, char** argv) {
                 graphics.SetTransform(1, shift);
                 if (data->save_icon > 0) graphics.SaveIcon({kWidth - 68, kHeight - 68, 56, 56});
                 graphics.SetTransform(1, shift / 2);
+                if (SDL_GetTicks() < notice_until && !menu_open()) {
+                    graphics.Text("font_system_yellow", backdrops_name(), 16, 8);
+                }
                 overlay.Draw(graphics);
+                debug.Draw(graphics);
                 graphics.SetTransform();
             };
             stack.Open(std::make_unique<cMainMenu>());
@@ -2341,7 +2392,7 @@ int main(int argc, char** argv) {
                 }
                 const SDL_FPoint push = HeldDirection(pads, bindings);
                 // Col menu F1 aperto il gioco sta fermo (la musica continua).
-                campaign.Steer(overlay.open() ? 0 : push.x, overlay.open() ? 0 : push.y);
+                campaign.Steer(menu_open() ? 0 : push.x, menu_open() ? 0 : push.y);
                 const Uint64 now = SDL_GetTicksNS();
                 const double elapsed = static_cast<double>(now - last) / 1e9;
                 double step = elapsed;
@@ -2354,7 +2405,7 @@ int main(int argc, char** argv) {
                     const double period = 1.0 / mode->refresh_rate, frames = std::round(elapsed / period);
                     if (frames >= 1 && std::abs(elapsed - frames * period) < 0.3 * period) step = frames * period;
                 }
-                if (!overlay.open()) update(std::min(step, 0.05));
+                if (!menu_open()) update(std::min(step, 0.05));
                 hear(elapsed);
                 last = now;
                 for (SDL_Event event; SDL_PollEvent(&event);) {
@@ -2362,6 +2413,11 @@ int main(int argc, char** argv) {
                     if (event.type == SDL_EVENT_QUIT) running = false;
                     if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1) {
                         if (!event.key.repeat) handle("f1");
+                        continue;
+                    }
+                    if (event.type == SDL_EVENT_KEY_DOWN && !overlay.capturing() &&
+                        (event.key.key == SDLK_F12 || (event.key.key == SDLK_B && (event.key.mod & SDL_KMOD_CTRL)))) {
+                        if (!event.key.repeat) handle(event.key.key == SDLK_F12 ? "f12" : "backdrops");
                         continue;
                     }
                     // Il menu F1 sta assegnando un tasto: è questo.
@@ -2375,7 +2431,7 @@ int main(int argc, char** argv) {
                         }
                         continue;
                     }
-                    if (typing && !overlay.open() && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
+                    if (typing && !menu_open() && (event.type == SDL_EVENT_TEXT_INPUT || event.type == SDL_EVENT_KEY_DOWN)) {
                         if (event.type == SDL_EVENT_TEXT_INPUT) {
                             // Solo Latin-1, come i caratteri del gioco.
                             const char* text = event.text.text;
@@ -2397,7 +2453,7 @@ int main(int argc, char** argv) {
                     if (event.type == SDL_EVENT_KEY_DOWN) {
                         std::string key = bindings.Action(event.key.key);
                         // Le rune si scelgono solo col quadrato, dove la croce non fa nulla: lì vale anche il tasto della croce.
-                        if (event.key.key == bindings.Key(4) && !overlay.open() &&
+                        if (event.key.key == bindings.Key(4) && !menu_open() &&
                             dynamic_cast<cSelectRuneMenu*>(stack.Top())) {
                             key = "x";
                         }
@@ -2441,7 +2497,7 @@ int main(int argc, char** argv) {
                     static const SDL_GamepadButton kCross[4] = {SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
                                                                 SDL_GAMEPAD_BUTTON_DPAD_LEFT,
                                                                 SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
-                    bool held = (!typing || overlay.open()) && (keys[kArrows[d]] || bindings.Held(static_cast<std::size_t>(d), keys));
+                    bool held = (!typing || menu_open()) && (keys[kArrows[d]] || bindings.Held(static_cast<std::size_t>(d), keys));
                     int holder = -1;
                     for (std::size_t slot = 0; slot < pads.size(); ++slot) {
                         SDL_Gamepad* pad = pads[slot];
