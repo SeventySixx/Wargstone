@@ -75,7 +75,35 @@ void cGameMenu::Prompt(Mode before) {
     else if (before == Mode::Target) Refresh();
 }
 
+void cGameMenu::Point(int x, int y) {
+    PointAway();
+    if (mode_ == Mode::Gem) return;  // the ring stays on the chosen gem
+    if (mode_ != Mode::Target) mode_ = Mode::Grid;
+    x_ = std::clamp(x, 1, 8);
+    y_ = std::clamp(y, 1, 8);
+}
+
+void cGameMenu::PointSpell(bool enemy, int slot) {
+    if (mode_ == Mode::Gem || mode_ == Mode::Target) return;
+    info_enemy_ = enemy;
+    FocusSpell(slot);
+    pointed_ = true;
+}
+
+void cGameMenu::PointPart(bool enemy, Part part, int index) {
+    if (mode_ == Mode::Gem || mode_ == Mode::Target) return;
+    info_enemy_ = enemy;
+    Focus(part, index);
+    pointed_ = true;
+}
+
+void cGameMenu::PointAway() {
+    if (pointed_ && (mode_ == Mode::Spells || mode_ == Mode::EnemySpells || mode_ == Mode::Info)) mode_ = Mode::Grid;
+    pointed_ = false;
+}
+
 void cGameMenu::Button(Pad button) {
+    pointed_ = false;
     const Mode before = mode_;
     Handle(button);
     if (before != mode_ && !done_) Prompt(before);
@@ -191,6 +219,7 @@ void cGameMenu::MoveInfo(int dx, int dy) {
 }
 
 void cGameMenu::Move(int dx, int dy) {
+    pointed_ = false;
     if (mode_ == Mode::Spells || mode_ == Mode::EnemySpells) {
         if (dy < 0 && slot_ == 0) Focus(Part::Resistances, 1);
         else slot_ = std::clamp(slot_ + dy, 0, std::max(0, battle_.SpellCount(info_enemy_) - 1));

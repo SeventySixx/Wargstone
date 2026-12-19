@@ -976,9 +976,16 @@ void Campaign::DrawQuests(Graphics& graphics, const SDL_FRect& area) {
 // [Read] 0x00101fc8: frame of 15 points above and below, entries of 30 with their icon, separator of 5 before "Cancel",
 // centred on the place ([Verified] on the hero's place; the limits at the edges are [Hypothesis]). 256 wide, plus 64
 // until the longest entry fits with 48 points of margin (0x00173858).
-void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
+// An entry of the place menu that opens a group of quests, after a separator.
+static bool OpensQuests(const std::vector<cCampaignPopupMenu::Entry>& entries, std::size_t i) {
+    return !entries[i].cancel && entries[i].action == PlaceAction::QuestStep &&
+           (i == 0 || entries[i - 1].cancel || entries[i - 1].action != PlaceAction::QuestStep);
+}
+
+Campaign::PopupBox Campaign::PopupPlace(Graphics& graphics, const cCampaignPopupMenu& popup) {
+    PopupBox box;
     const auto place = program_.map.places.find(Hero().location);
-    if (place == program_.map.places.end()) return;
+    if (place == program_.map.places.end()) return box;
     const SDL_FPoint at = view_.Screen(static_cast<float>(place->second.x), static_cast<float>(place->second.y));
     const auto& entries = popup.Entries();
     // [Verified in PCSX2, 2026-12-16] the menu elements (0x00101fc8, type 11 = separator of 5): one before the group of
@@ -986,12 +993,47 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
     const bool has_quests = std::any_of(entries.begin(), entries.end(),
                                         [](const auto& entry) { return !entry.cancel && entry.action == PlaceAction::QuestStep; });
     const float height = 15 + 30.0f * entries.size() + 5 + (has_quests ? 5 : 0) + 15;
-    float width = 256;
+    box.width = 256;
     for (const auto& entry : entries) {
-        while (width < static_cast<float>(graphics.Width("font_button", entry.label) + 48)) width += 64;
+        while (box.width < static_cast<float>(graphics.Width("font_button", entry.label) + 48)) box.width += 64;
     }
-    const float x = std::floor(std::clamp(at.x - width / 2, 0.0f, view_.Width() - width));
-    float y = std::floor(std::clamp(at.y - height / 2, 0.0f, kScreenHeight - height));
+    box.x = std::floor(std::clamp(at.x - box.width / 2, 0.0f, view_.Width() - box.width));
+    box.y = std::floor(std::clamp(at.y - height / 2, 0.0f, kScreenHeight - height));
+    float top = box.y + 15;
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        if (entries[i].cancel) top += 5;
+        if (OpensQuests(entries, i)) top += 5;
+        box.rows.push_back(top);
+        top += 30;
+    }
+    return box;
+}
+
+bool Campaign::InPopup(Graphics& graphics, const cCampaignPopupMenu& popup, float x, float y, float margin) {
+    const PopupBox box = PopupPlace(graphics, popup);
+    if (box.rows.empty()) return false;
+    // The box ends 15 points below the last entry.
+    return x >= box.x - margin && x < box.x + box.width + margin && y >= box.y - margin &&
+           y < box.rows.back() + 45 + margin;
+}
+
+bool Campaign::PointPopup(Graphics& graphics, const cCampaignPopupMenu& popup, float x, float y) {
+    const PopupBox box = PopupPlace(graphics, popup);
+    if (x < box.x || x >= box.x + box.width) return false;
+    for (std::size_t i = 0; i < box.rows.size(); ++i) {
+        if (y < box.rows[i] || y >= box.rows[i] + 30) continue;
+        popup_choice_ = static_cast<int>(i);
+        return true;
+    }
+    return false;
+}
+
+void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
+    const PopupBox box = PopupPlace(graphics, popup);
+    if (box.rows.empty()) return;
+    const auto& entries = popup.Entries();
+    const float x = box.x, width = box.width;
+    float y = box.y;
     // The bar is made of a 128 end, 64 tiles and a 64 end.
     const auto bar = [&graphics, x, &y, width](float top, float tall, float target) {
         graphics.Blit("bmp_skin_buttmisc", {256, top, 128, tall}, {x, y, 128, target});
@@ -1005,10 +1047,7 @@ void Campaign::DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup) {
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const auto& entry = entries[i];
         if (entry.cancel) bar(428, 5, 5);
-        if (!entry.cancel && entry.action == PlaceAction::QuestStep && (i == 0 || entries[i - 1].cancel ||
-                                                                        entries[i - 1].action != PlaceAction::QuestStep)) {
-            bar(428, 5, 5);
-        }
+        if (OpensQuests(entries, i)) bar(428, 5, 5);
         // [Read] 0x00101a28: the entry's code also chooses the icon.
         const int kind = entry.cancel ? 7 : entry.action == PlaceAction::SeekRune ? 8 : static_cast<int>(entry.action);
         const float row = y;

@@ -88,6 +88,8 @@ public:
     void SetKeyCaps(KeyCaps caps) { key_caps_ = std::move(caps); }
     // A key with its label, in the place of the icon `icon`; `keep_left` as in KeyPlace.
     void KeyCap(const std::string& label, const SDL_FRect& icon, bool keep_left = false);
+    // What the image `tag` placed at `target` covers once drawn: the keys can stick out of the icon's place.
+    SDL_FRect DrawnArea(const std::string& tag, const SDL_FRect& target) const;
 
     int Width(const std::string& font, const std::string& text) const override;
     // The words of `text` laid out in lines no wider than `width`.

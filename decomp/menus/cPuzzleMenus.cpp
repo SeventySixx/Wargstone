@@ -45,6 +45,12 @@ void cPuzzleMenu::Tick() {
     over_(puzzle_.won());
 }
 
+void cPuzzleMenu::Point(int x, int y) {
+    if (selected_) return;
+    x_ = std::clamp(x, 0, 7);
+    y_ = std::clamp(y, 1, 8);
+}
+
 void cPuzzleMenu::Move(int dx, int dy) {
     const int x = std::clamp(x_ + dx, 0, 7), y = std::clamp(y_ + dy, 1, 8);
     if (!selected_) {

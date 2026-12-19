@@ -27,6 +27,7 @@ public:
 
     const std::vector<Row>& Rows() const { return rows_; }
     int First() const { return first_; }  // first row shown
+    int Visible() const { return visible_; }
     int Selected() const { return selected_; }
 
 protected:

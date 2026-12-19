@@ -75,6 +75,12 @@ public:
     void SetStarting(bool starting);
     // D-pad: moves the cursor, swaps the chosen gem or scrolls the list. y grows downwards.
     void Move(int dx, int dy);
+    // Port (mouse): the pointer over a cell of the board or over an entry of a panel (`enemy` as in the lists); away
+    // from the panels the focus goes back to the board. While aiming only the board follows the pointer.
+    void Point(int x, int y);
+    void PointSpell(bool enemy, int slot);
+    void PointPart(bool enemy, Part part, int index);
+    void PointAway();
     // The monster's turn, called by the program when the animations are over: first the choice, shown on the board
     // (true if it is a swap), then the execution.
     bool PrepareEnemy();
@@ -86,7 +92,7 @@ public:
     int x() const { return x_; }
     int y() const { return y_; }
     int slot() const { return slot_; }
-    bool help() const { return help_; }
+    bool help() const { return help_ || pointed_; }  // port: pointing with the mouse opens the box
     // With Mode::Info: the entry, the panel (true = the opponent); `slot()` is its index.
     Part part() const { return part_; }
     bool info_enemy() const { return info_enemy_; }
@@ -112,6 +118,7 @@ private:
     int x_ = 5, y_ = 4, slot_ = 0;  // [Verified in game] starts from the fifth column
     std::optional<Action> enemy_;  // the monster's move already chosen
     bool help_ = false, done_ = false;
+    bool pointed_ = false;  // port: the focus on a panel comes from the mouse
     Part part_ = Part::Resistances;
     bool info_enemy_ = false;
     std::pair<int, int> button_sound_turn_{-1, -1};  // (round, player) of the last L1/R1 `snd_buttdown`

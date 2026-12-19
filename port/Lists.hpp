@@ -6,9 +6,11 @@
 
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 
 #include "Graphics.hpp"
+#include "Pointer.hpp"
 #include "menus/cSageMenu.hpp"
 
 namespace wargstone::port {
@@ -31,6 +33,16 @@ void DrawScrollbar(Graphics& graphics, cSageMenu& menu);
 // Up and down in the list screens, where the files do not state the neighbours: focus to the next row, with scrolling
 // (`vf18` of the bar, id 50). False if the screen is not a list. [Hypothesis] the cursor's behaviour.
 bool MoveInList(cSageMenu& menu, int direction);
+
+// The scrollbar of the screen's list, if in view.
+std::optional<ScrollBar> FindScrollbar(cSageMenu& menu);
+
+// Port (mouse): brings row `first` to the top of the list, within its limits. True if the list has moved.
+bool ScrollTo(cSageMenu& menu, int first);
+
+// Port (mouse wheel): moves the rows of a list under the pointer by `direction`, leaving the focus on its place on the
+// screen. False if the screen has no list in view.
+bool ScrollList(cSageMenu& menu, int direction);
 
 // "More info": the description of the focused entry in Inventory, Shop, Tavern or in the Citadel choices. False if the
 // screen has no entries to describe. [Hypothesis] the box is ours.

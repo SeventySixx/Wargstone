@@ -53,6 +53,10 @@ public:
     }
     // The keys with the names of the game's menus: up, down, left, right, a, b, left_bumper, right_bumper.
     void Key(const std::string& key);
+    // Mouse, at a point of the 4:3 page: the row under it is chosen; `click` presses a tab, a row or one of its
+    // arrows, or answers a question. `graphics` measures the value, to know where the arrows are.
+    void Point(const Graphics& graphics, float x, float y, bool click);
+    void Wheel(int rows);  // scrolls a long tab
     void Draw(Graphics& graphics) const;
 
 private:
@@ -61,6 +65,7 @@ private:
     std::string title_ = "Options", hint_ = "F1 close      L1/R1 change tab";
     bool open_ = false;
     int tab_ = 0, row_ = 0;
+    int top_ = 0;  // first row shown
     std::string what_;
     std::function<void(SDL_Keycode)> done_;
     std::function<std::optional<OverlayPopup>()> popup_;

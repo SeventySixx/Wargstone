@@ -45,6 +45,11 @@ public:
     // Advances animations and particles; `x`, `y` are the push of d-pad and stick (6 = the d-pad).
     void Advance(double seconds, const SaveHero& hero, const WorldMap& map, const MapMarks& marks);
     void Steer(double seconds, float x, float y, const SaveHero& hero, const WorldMap& map);
+    // Port (mouse): the cursor goes under the pointer, at a point of the screen, and stays there until a push of pad or
+    // keyboard; at the edges of the screen the map scrolls. `over_ui`: the pointer is on a box or a button, so there is
+    // no circle and no place under it. `Release`: the window is no longer in use, the scrolling stops.
+    void Point(float x, float y, bool over_ui);
+    void Release() { scroll_ = false; }
     // While travelling the camera follows the hero ([Hypothesis]).
     // Where a point of the map falls on the screen.
     SDL_FPoint Screen(float x, float y) const { return {x - camera_x_, y - camera_y_}; }
@@ -86,6 +91,9 @@ private:
     void Figure(Graphics& graphics, const std::string& id, SpriteAnimationType type, float x, float y, float angle);
     std::string MonsterSprite(const std::string& monster);
     void ClampCamera();
+    void CursorToPointer() {
+        if (pointed_) cursor_x_ = camera_x_ + pointer_x_, cursor_y_ = camera_y_ + pointer_y_;
+    }
     void DrawGlowPath(Graphics& graphics, const std::vector<SDL_FPoint>& points) const;
     void Announce(const SaveHero& hero, const WorldMap& map, int now);
 
@@ -115,6 +123,8 @@ private:
     float camera_x_ = 0, camera_y_ = 0;  // point of the map in the corner of the screen
     float cursor_x_ = 0, cursor_y_ = 0;  // point of the map
     float hero_x_ = 0, hero_y_ = 0;      // where the hero was drawn, on the map
+    bool pointed_ = false, scroll_ = false, over_ui_ = false;  // port: the mouse holds the cursor, at (pointer_x_, pointer_y_)
+    float pointer_x_ = 0, pointer_y_ = 0;
 };
 
 }  // namespace wargstone::port
