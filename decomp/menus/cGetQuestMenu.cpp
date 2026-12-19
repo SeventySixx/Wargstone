@@ -96,7 +96,8 @@ void cGetQuestConfirmMenu::OnCommand(int id) {
         const std::string code = quest_->code;
         Close();
         stack.Close("GetQuestMenu");
-        stack.Ask({MenuRequest::Kind::SaveHeroes, chosen});
+        // Porting: qui non si salva. La missione appena accettata non ha ancora il suo stato: chiudendo il gioco durante
+        // il primo dialogo restava su disco a metà, senza più modo di proseguirla. Si salva quando è avviata.
         stack.Ask({MenuRequest::Kind::QuestAccepted, chosen, code});
     }
 }

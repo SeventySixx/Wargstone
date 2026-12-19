@@ -641,7 +641,11 @@ void Campaign::Serve(const QuestRequest& request) {
         case QuestRequestKind::Tutorial:
             // Le lezioni (`Quest_T1b`, `Quest_T2b`) concludono la missione quando si chiudono: se il suggerimento non
             // compare più, si conclude subito.
-            if (!program_.tutorial(request.text) && (request.text == "Quest_T1b" || request.text == "Quest_T2b")) {
+            if (program_.tutorial(request.text)) {
+                // Porting: il suggerimento ferma la missione finché resta aperto; chiudendo il gioco intanto si perdeva
+                // tutto ciò che il dialogo aveva appena fatto.
+                if (quest_->requests().empty()) program_.save();
+            } else if (request.text == "Quest_T1b" || request.text == "Quest_T2b") {
                 quest_->Complete(quest_code_);
             }
             break;
