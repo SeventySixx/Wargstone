@@ -28,6 +28,8 @@
 #include "Battle.hpp"
 #include "Campaign.hpp"
 #include "Tutorial.hpp"
+#include "Install.hpp"
+#include "Setup.hpp"
 #include "Graphics.hpp"
 #include "Lists.hpp"
 #include "Movies.hpp"
@@ -436,7 +438,7 @@ std::filesystem::path FindData() {
             folder = folder.parent_path();
         }
     }
-    return "analysis";
+    return {};
 }
 
 // Disegna le schermate dalla prima aperta all'ultima; il widget col fuoco è evidenziato.
@@ -630,17 +632,19 @@ void Track(cMenuStack& stack, std::vector<std::string>& open) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::filesystem::path data_folder, save_file, saves_folder;
+    std::filesystem::path data_folder, save_file, saves_folder, install_image;
     std::string keys, shot;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i];
         if (option == "--data") data_folder = argv[i + 1];
         if (option == "--save") save_file = argv[i + 1];
         if (option == "--saves") saves_folder = argv[i + 1];
+        if (option == "--install") install_image = argv[i + 1];  // prove: il primo avvio con questo file
         if (option == "--keys") keys = argv[i + 1];
         if (option == "--shot") shot = argv[i + 1];
     }
-    if (data_folder.empty()) data_folder = FindData();
+    const bool data_given = !data_folder.empty();
+    if (!data_given) data_folder = FindData();
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("SDL: %s", SDL_GetError());
         return 1;
@@ -663,6 +667,34 @@ int main(int argc, char** argv) {
         // La lingua del sistema, finché non se ne sceglie una dal menu F1.
         port::Language() = port::SystemLanguage();
         bool language_chosen = false;
+        // Primo avvio: senza `analysis/` e senza `--data` valgono i dati installati accanto ai salvataggi; se non ci sono
+        // ancora, la finestra li prepara dal disco di chi gioca. Non si installa mai sopra una cartella che ne ha già.
+        std::error_code missing;
+        if (data_folder.empty() || (data_given && !std::filesystem::exists(data_folder / "pak", missing))) {
+            if (!data_given) {
+                std::filesystem::path own = saves_folder;
+                if (own.empty() && shot.empty()) {
+                    if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
+                        own = std::filesystem::path(reinterpret_cast<const char8_t*>(pref)) / "saves";
+                        SDL_free(pref);
+                    }
+                }
+                data_folder = own.empty() ? std::filesystem::path("data") : own.parent_path() / "data";
+            }
+            if (!port::HasGameData(data_folder)) {
+                const char* base = SDL_GetBasePath();
+                const std::filesystem::path logo =
+                    std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "logo.png";
+                if (!port::RunSetup(window, renderer, {data_folder, logo, install_image, shot})) {
+                    SDL_Quit();
+                    return 0;
+                }
+                if (!shot.empty()) {  // la prova finisce con la schermata dell'installazione
+                    SDL_Quit();
+                    return 0;
+                }
+            }
+        }
         if (shot.empty()) {
             std::ifstream in(data_folder / "save/port/settings.txt");
             for (std::string word; in >> word;) {
@@ -2387,6 +2419,11 @@ int main(int argc, char** argv) {
                 }
                 return true;
             };
+            // I pad già collegati alla finestra del primo avvio non si annunciano di nuovo.
+            if (int count = 0; SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
+                for (int i = 0; i < count; ++i) add_pad(ids[i]);
+                SDL_free(ids);
+            }
             while (running) {
                 if (movies.active()) {
                     for (SDL_Event event; SDL_PollEvent(&event);) {

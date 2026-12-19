@@ -9,6 +9,8 @@ their authors and keep their own licences. Nothing here grants any right over th
 |---|---|---|---|
 | [Lua 5.0.2](https://www.lua.org/) | runs the game's scripts; sources in the repository, compiled into the program | MIT | [third_party/lua-5.0.2/COPYRIGHT](third_party/lua-5.0.2/COPYRIGHT) |
 | [SDL 3](https://libsdl.org/) | window, graphics, audio, input; `SDL3.dll` next to the program | zlib | [third_party/SDL3/LICENSE.txt](third_party/SDL3/LICENSE.txt) |
+| [libchdr](https://github.com/rtissera/libchdr) | reads `.chd` disc images on first run; sources in the repository | BSD 3-Clause | [LICENSE.txt](third_party/libchdr/LICENSE.txt) |
+| [LZMA SDK](https://www.7-zip.org/sdk.html), [miniz](https://github.com/richgel999/miniz), [Zstandard](https://github.com/facebook/zstd), [dr_flac](https://github.com/mackron/dr_libs) | decompression, inside libchdr | public domain; MIT; BSD 3-Clause; public domain or MIT-0 | [LZMA](third_party/libchdr/deps/lzma-26.02/LICENSE), [miniz](third_party/libchdr/deps/miniz-3.1.2/LICENSE), [zstd](third_party/libchdr/deps/zstd-1.6.0/LICENSE), dr_flac: end of its source |
 | [LLVM libc++ and runtime](https://llvm.org/), [mingw-w64](https://www.mingw-w64.org/) | C++ and C runtime linked into the program by the llvm-mingw toolchain | Apache 2.0 with LLVM exception; mingw-w64 permissive licences | [LLVM](third_party/llvm-mingw/LICENSE-LLVM.txt), [mingw-w64](third_party/llvm-mingw/COPYING.MinGW-w64.txt), [runtime](third_party/llvm-mingw/COPYING.MinGW-w64-runtime.txt), [winpthreads](third_party/llvm-mingw/COPYING.winpthreads.txt) |
 
 ## Optional: remastered backdrops (downloaded on first use)

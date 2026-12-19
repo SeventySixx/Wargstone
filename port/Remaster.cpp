@@ -138,13 +138,44 @@ void Remaster::Fail(Problem problem) {
     state_ = State::Failed;
 }
 
+// SDL_CreateProcess nasconde la finestra solo ai processi "in background", di cui però perde il codice d'uscita.
 bool Remaster::Spawn(const std::vector<std::string>& args) {
-    std::vector<const char*> pointers;
-    for (const std::string& arg : args) pointers.push_back(arg.c_str());
-    pointers.push_back(nullptr);
-    process_ = SDL_CreateProcess(pointers.data(), false);
-    if (!process_) SDL_Log("rimasterizzazione: %s", SDL_GetError());
-    return process_ != nullptr;
+#ifdef _WIN32
+    // Tutti fra virgolette: sono percorsi di file (senza virgolette né barra finale) e opzioni.
+    std::string line;
+    for (const std::string& arg : args) line += (line.empty() ? "\"" : " \"") + arg + '"';
+    std::wstring wide(static_cast<std::size_t>(MultiByteToWideChar(CP_UTF8, 0, line.c_str(), -1, nullptr, 0)), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, line.c_str(), -1, wide.data(), static_cast<int>(wide.size()));
+    STARTUPINFOW startup{};
+    startup.cb = sizeof startup;
+    PROCESS_INFORMATION made{};
+    if (!CreateProcessW(nullptr, wide.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup,
+                        &made)) {
+        SDL_Log("rimasterizzazione: programma non avviato (%lu)", GetLastError());
+        return false;
+    }
+    CloseHandle(made.hThread);
+    process_ = made.hProcess;
+    return true;
+#else
+    (void)args;
+    return false;
+#endif
+}
+
+bool Remaster::Finished(int& code) {
+#ifdef _WIN32
+    if (!process_ || WaitForSingleObject(process_, 0) != WAIT_OBJECT_0) return false;
+    DWORD status = 1;
+    GetExitCodeProcess(process_, &status);
+    CloseHandle(process_);
+    process_ = nullptr;
+    code = static_cast<int>(status);
+    return true;
+#else
+    (void)code;
+    return false;
+#endif
 }
 
 void Remaster::Download() {
@@ -207,11 +238,8 @@ bool Remaster::Next() {
 }
 
 void Remaster::Poll() {
-    if (!process_) return;
     int code = 0;
-    if (!SDL_WaitProcess(process_, false, &code)) return;
-    SDL_DestroyProcess(process_);
-    process_ = nullptr;
+    if (!Finished(code)) return;
     if (state_ == State::Downloading || state_ == State::Extracting) {
         if (code != 0) {
             SDL_Log("rimasterizzazione: strumento non scaricato (%d)", code);
@@ -241,9 +269,11 @@ void Remaster::Poll() {
 
 void Remaster::Cancel() {
     if (process_) {
-        SDL_KillProcess(process_, true);
-        SDL_WaitProcess(process_, true, nullptr);
-        SDL_DestroyProcess(process_);
+#ifdef _WIN32
+        TerminateProcess(process_, 1);
+        WaitForSingleObject(process_, INFINITE);
+        CloseHandle(process_);
+#endif
         process_ = nullptr;
         std::error_code error;
         if (state_ == State::Running) fs::remove(partial_, error);
