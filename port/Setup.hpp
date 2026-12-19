@@ -17,7 +17,8 @@ struct SetupOptions {
     std::string shot;             // tests: save the screen here and exit
     // Makes the remastered pictures once the data are there (nullptr: none to make).
     Remaster* remaster = nullptr;
-    std::filesystem::path failed;   // written when they cannot be made: not tried again at every start
+    // One line for every start on which they failed; removed when they are all made.
+    std::filesystem::path failed;
     bool installed = false;         // the data are already there: only the pictures are missing
 };
 

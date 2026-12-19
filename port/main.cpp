@@ -726,11 +726,16 @@ int main(int argc, char** argv) {
                        own.empty() ? std::filesystem::path() : own.parent_path() / "remaster/Conversations");
         const bool installing = own_data && !port::HasGameData(data_folder);
         // The first-run window installs the data and then makes the pictures; with the data already there it comes
-        // back for the pictures alone, unless they could not be made. Tests (`--shot`) see it only with `--install`.
+        // back for the pictures alone. A failure may be a mere interruption (the program that makes them was
+        // stopped), so it gives up only after three of them. Tests (`--shot`) see it only with `--install`.
         const std::filesystem::path failed =
             own.empty() ? std::filesystem::path() : own.parent_path() / "remaster/failed";
+        int failures = 0;
+        std::ifstream failed_log(failed);
+        for (std::string line; std::getline(failed_log, line);) ++failures;
+        failed_log.close();
         const bool enlarge = remaster.Available() && (shot.empty() || !install_image.empty()) &&
-                             !std::filesystem::exists(failed, missing) && (installing || !remaster.Ready());
+                             failures < 3 && (installing || !remaster.Ready());
         if (installing || enlarge) {
             port::SetupOptions setup{data_folder, base / "logo.png", install_image, shot};
             setup.remaster = enlarge ? &remaster : nullptr;

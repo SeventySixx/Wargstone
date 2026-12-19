@@ -27,7 +27,7 @@ Additions over the original:
 
 **Extras** (the bolder changes, in their own tab of the F1 menu; off by default unless noted)
 - **16:9 dialogues** (on by default, remastered): the backdrop takes the whole width and the portraits grow with it, using either the original art or
-  a **remastered** version enlarged on your computer (see "Remastered backdrops"). The illustrated story scenes follow
+  a **remastered** version enlarged on your computer (see "Remastered pictures"). The illustrated story scenes follow
   the same choice: their paintings take the whole width, with the text below;
 - **improved path** on the map (on by default): instead of the thick line, small white lights with a trail of sparks
   flow along the roads from your hero to the place under the cursor, also while travelling.
@@ -63,7 +63,7 @@ Windows 11 (the only system tested). You need the image of your own disc, `.chd`
 1. Unzip the package into any folder and start `wargstone.exe`.
 2. The first time, drop the disc image on the window, or click the box to choose it. The log shows what is being done.
 3. The window then makes the remastered pictures (see below); this needs a graphics card with Vulkan, and without one
-   the game starts with the original art.
+   the game starts with the original art. If the process is interrupted, it resumes at the next start.
 4. Press "Play". From then on the game starts directly.
 
 No other program is needed, and the image is only read. No ready-made package is published yet: it is built from the
@@ -180,9 +180,12 @@ computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) and shown by
 The package includes Real-ESRGAN (program and `realesrgan-x4plus` model, in `upscaler/`), taken unchanged from its
 [official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0): nothing is downloaded by the game.
 The pictures are made right after the data are prepared from your disc (or at the next start, if the data were already
-there), and kept in `remaster/`; the choice in F1 only switches between the two versions. On screen the enlarged picture is laid over the original one at 40%, for a
-soft result. They are made whatever the choice; without a Vulkan graphics card the game says so and uses the original
-art.
+there), whatever the choice, and kept in `remaster/`; the choice in F1 only switches between the two versions, and
+"Remastered" is the default. On screen the enlarged picture is laid over the original one at 40%, for a soft result.
+
+- If the process is interrupted (window closed, computer switched off), it resumes at the next start with the missing
+  pictures; a missing picture is shown with the original art.
+- It needs a graphics card with Vulkan. After three failed starts the game stops trying and uses the original art.
 
 For a build of your own, copy `realesrgan-ncnn-vulkan.exe`, `vcomp140.dll` and the `models/` folder from that archive
 into an `upscaler/` folder next to `wargstone.exe`.
