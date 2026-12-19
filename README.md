@@ -17,7 +17,7 @@ screens have been compared on screen with the original running in PCSX2.
 Additions over the original:
 
 **Display**
-- **16:9** (default) for map, battles and minigames (the other screens stay in 4:3 between black bars);
+- **16:9** (default) for map, battles and minigames (the other screens stay in 4:3 between black bars; the title, main menu, single player, local multiplayer and record screens fade into the sides with a soft halo);
 - **enhanced rendering** (default): the game is drawn at the window or screen resolution instead of 1024x768, so pictures
   larger than their place, such as portraits, keep their detail; "original" is one click away;
 - resizable window and full screen (Alt+Enter).
@@ -163,12 +163,12 @@ The F1 menu has five tabs:
 | Video | full screen, vertical sync, aspect ratio, rendering (original or enhanced) |
 | Sound | music and effects volume |
 | Controls | vibration, keyboard keys |
-| Extras | 16:9 dialogues (off, with the original art, or remastered), improved path |
+| Mods | 16:9 dialogues (off, with the original art, or remastered), improved path |
 
 Settings are kept between sessions.
 
 ## Remastered backdrops
-Optional. The dialogue backdrops on the disc are 512x256. The "Remastered" choice (F1, "Extras", "16:9 dialogues")
+Optional. The dialogue backdrops on the disc are 512x256. The "Remastered" choice (F1, "Mods", "16:9 dialogues")
 enlarges them on your computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN). It has an effect in 16:9 only.
 
 **Real-ESRGAN is not part of this project or of its package.** The first time you choose "Remastered":
