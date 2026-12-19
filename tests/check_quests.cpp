@@ -54,7 +54,7 @@ Outcome Play(const std::string& code, const SaveHero& saved, const QuestContext&
     }
     QuestHost host(hero, context);
     if (!AcceptQuest(hero, code) || !host.Load(code, "analysis/lua_src/Assets/Quests/" + code + ".lua")) {
-        return {false, "non caricata: " + host.error(), ""};
+        return {false, "not loaded: " + host.error(), ""};
     }
     host.Begin();
     std::string location, missing, last, progress;
@@ -109,10 +109,10 @@ Outcome Play(const std::string& code, const SaveHero& saved, const QuestContext&
             host.Callback(request.callback);
         }
     }
-    if (!missing.empty()) return {false, "conversazione mancante " + missing, ""};
+    if (!missing.empty()) return {false, "missing conversation " + missing, ""};
     if (!host.error().empty()) return {false, host.error(), ""};
     if (host.completed() || host.abandoned()) return {true, "", ""};
-    return {false, "", "ferma a «" + host.ProgressText() + "» (ultima azione: " + location + " " + last + ")"};
+    return {false, "", "stuck at «" + host.ProgressText() + "» (last action: " + location + " " + last + ")"};
 }
 
 }  // namespace
@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
     const auto records = ReadSaveRecords("analysis/save/pq/BESLES-54995/BESLES-54995");
     const auto saved = records && !records->empty() ? ParseHero(records->front()) : std::nullopt;
     if (!saved || !fs::exists("analysis/lua_src/Assets/Quests")) {
-        std::printf("salvataggio o script non trovati: eseguire dalla radice del progetto\n");
+        std::printf("save or scripts not found: run from the project root\n");
         return 2;
     }
     TextLibrary texts;
@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
         if (first == std::string::npos || tag.size() != first + 11 || tag.compare(first + 5, 6, "_NAME]") != 0) continue;
         places.push_back(tag.substr(first + 1, 4));
     }
-    std::printf("luoghi: %zu\n", places.size());
+    std::printf("places: %zu\n", places.size());
 
     int completed = 0, errors = 0, stuck = 0;
     for (const std::string& code : codes) {
@@ -158,13 +158,13 @@ int main(int argc, char** argv) {
         if (outcome.done) {
             ++completed;
         } else if (!outcome.error.empty()) {
-            std::printf("%s: errore: %s\n", code.c_str(), outcome.error.c_str());
+            std::printf("%s: error: %s\n", code.c_str(), outcome.error.c_str());
             ++errors;
         } else {
             std::printf("%s: %s\n", code.c_str(), outcome.stopped.c_str());
             ++stuck;
         }
     }
-    std::printf("missioni %zu: concluse %d, ferme %d, con errori %d\n", codes.size(), completed, stuck, errors);
+    std::printf("quests %zu: completed %d, stuck %d, with errors %d\n", codes.size(), completed, stuck, errors);
     return errors ? 1 : 0;
 }

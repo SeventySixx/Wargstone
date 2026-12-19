@@ -72,9 +72,9 @@ void Show(const cGridManager& grid) {
 }
 
 char Direction(const Move& move) {
-    if (move.to_x > move.x) return 'd';
-    if (move.to_x < move.x) return 's';
-    return move.to_y > move.y ? 'a' : 'g';
+    if (move.to_x > move.x) return 'r';
+    if (move.to_x < move.x) return 'l';
+    return move.to_y > move.y ? 'u' : 'd';
 }
 
 }  // namespace
@@ -94,16 +94,16 @@ int main(int argc, char** argv) {
             if (Solve(CapturePuzzle(*data), moves, seen)) {
                 ++solved;
             } else {
-                std::printf("%s: nessuna soluzione (%zu posizioni)%s\n", data->code.c_str(), seen.size(),
+                std::printf("%s: no solution (%zu positions)%s\n", data->code.c_str(), seen.size(),
                             data->boss ? " [boss]" : "");
             }
         }
-        std::printf("risolte %d griglie su %d\n", solved, total);
+        std::printf("solved %d grids of %d\n", solved, total);
         return solved == total ? 0 : 1;
     }
     const auto data = LoadMonsterData(kMonsters + first + ".xml");
     if (!data) {
-        std::printf("mostro non trovato: eseguire dalla radice del progetto\n");
+        std::printf("monster not found: run from the project root\n");
         return 2;
     }
     CapturePuzzle puzzle(*data);
@@ -112,16 +112,16 @@ int main(int argc, char** argv) {
         std::unordered_set<std::string> seen;
         Show(puzzle.grid());
         if (!Solve(puzzle, moves, seen)) {
-            std::printf("nessuna soluzione\n");
+            std::printf("no solution\n");
             return 1;
         }
-        std::printf("mosse (riga colonna direzione):\n");
+        std::printf("moves (row column direction):\n");
         for (const Move& move : moves) std::printf("  %d %d %c\n", move.y, move.x + 1, Direction(move));
         return 0;
     }
     while (!puzzle.Over()) {
         Show(puzzle.grid());
-        std::printf("mossa (riga colonna s|d|a|g, q esce): ");
+        std::printf("move (row column l|r|u|d, q quits): ");
         std::fflush(stdout);
         std::string line;
         if (!std::getline(std::cin, line) || line == "q") return 0;
@@ -130,11 +130,11 @@ int main(int argc, char** argv) {
         char direction = 0;
         in >> row >> column >> direction;
         const int x = column - 1;
-        const int to_x = x + (direction == 'd') - (direction == 's');
-        const int to_y = row + (direction == 'a') - (direction == 'g');
-        if (!puzzle.Play(x, row, to_x, to_y)) std::printf("mossa non ammessa\n");
+        const int to_x = x + (direction == 'r') - (direction == 'l');
+        const int to_y = row + (direction == 'u') - (direction == 'd');
+        if (!puzzle.Play(x, row, to_x, to_y)) std::printf("move not allowed\n");
     }
     Show(puzzle.grid());
-    std::printf("%s\n", puzzle.Captured() ? "catturato" : "cattura fallita");
+    std::printf("%s\n", puzzle.Captured() ? "captured" : "capture failed");
     return 0;
 }

@@ -24,7 +24,7 @@ void Show(const SpellStudy& study) {
         }
         std::printf("\n");
     }
-    const char* const names[5] = {"terra", "fuoco", "aria", "acqua", "pergamene"};
+    const char* const names[5] = {"earth", "fire", "air", "water", "scrolls"};
     for (int k = 0; k < 5; ++k) std::printf("  %s %d/%d", names[k], study.progress()[k], study.targets()[k]);
     std::printf("\n");
 }
@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
     const auto records = ReadSaveRecords("analysis/save/pq/BESLES-54995/BESLES-54995");
     const auto saved = records && !records->empty() ? ParseHero(records->front()) : std::nullopt;
     if (!setup.Load() || !saved || !spells.LoadXmlFile("analysis/pak/Assets/Spells/" + code + ".xml")) {
-        std::printf("dati, salvataggio o incantesimo non trovati: eseguire dalla radice del progetto\n");
+        std::printf("data, save or spell not found: run from the project root\n");
         return 2;
     }
     auto hero = setup.Hero(saved->Setup());
@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
             continue;
         }
         Show(study);
-        std::printf("mossa (riga colonna s|d|a|g, q esce): ");
+        std::printf("move (row column l|r|u|d, q quits): ");
         std::fflush(stdout);
         std::string line;
         if (!std::getline(std::cin, line) || line == "q") return 0;
@@ -87,11 +87,11 @@ int main(int argc, char** argv) {
         char direction = 0;
         in >> row >> column >> direction;
         const int x = column - 1;
-        if (!study.Play(x, row, x + (direction == 'd') - (direction == 's'), row + (direction == 'a') - (direction == 'g'))) {
-            std::printf("mossa non ammessa\n");
+        if (!study.Play(x, row, x + (direction == 'r') - (direction == 'l'), row + (direction == 'u') - (direction == 'd'))) {
+            std::printf("move not allowed\n");
         }
     }
     Show(study);
-    std::printf("%s\n", study.Learned() ? "incantesimo appreso" : "studio fallito");
+    std::printf("%s\n", study.Learned() ? "spell learned" : "study failed");
     return 0;
 }

@@ -10,7 +10,7 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 int main() {
@@ -20,12 +20,12 @@ int main() {
     CHECK(BattleScore({50, 500, 1}, {{1, 10, 0, 0}}, {true, 200, 0, 0, 0}) == 1);
 
     cHiScoreTable table;
-    for (int i = 1; i <= 20; ++i) CHECK(table.Add({i * 10, u"Eroe", u"Mago", u"Ratto", u"01-01-26", i}));
+    for (int i = 1; i <= 20; ++i) CHECK(table.Add({i * 10, u"Hero", u"Mago", u"Ratto", u"01-01-26", i}));
     CHECK(table.Entries().size() == 20 && table.Entries().front().score == 200 && table.Entries().back().score == 10);
     CHECK(!table.Qualifies(10) && !table.Add({10}) && table.Qualifies(11));
     CHECK(table.Add({100, u"Nuovo"}));
     CHECK(table.Entries().size() == 20 && table.Entries().back().score == 20);
-    CHECK(table.Entries()[10].score == 100 && table.Entries()[10].name == u"Eroe" &&
+    CHECK(table.Entries()[10].score == 100 && table.Entries()[10].name == u"Hero" &&
           table.Entries()[11].name == u"Nuovo");
 
     cHiScoreTable copy;
@@ -39,6 +39,6 @@ int main() {
         const HiScoreEntry& first = copy.Entries().front();
         CHECK(first.score == 448 && first.name == u"Forthas" && first.opponent == u"Mau" && first.level == 1);
     }
-    std::printf("record: tutto bene\n");
+    std::printf("records: all good\n");
     return 0;
 }

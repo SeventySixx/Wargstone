@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
     auto hero = records && !records->empty() ? ParseHero(records->front()) : std::nullopt;
     const ItemTable table = LoadItemTable("analysis/pak/Assets/Items");
     if (!hero || table.empty()) {
-        std::printf("salvataggio o oggetti non trovati: eseguire dalla radice del progetto\n");
+        std::printf("save or items not found: run from the project root\n");
         return 2;
     }
     if (argc == 3) {
@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     TextLibrary texts;
     texts.Load("analysis/pak/Italian/StandardItemsText.xml");
     const auto print = [&](const char* title, const std::vector<ShopRow>& rows) {
-        static const char* const kHeadings[] = {"Elmi e corone", "Abiti e corazze", "Armi", "Varie"};
+        static const char* const kHeadings[] = {"Helms and crowns", "Robes and armour", "Armi", "Varie"};
         std::printf("\n== %s ==\n", title);
         for (const ShopRow& row : rows) {
             if (row.heading) {
@@ -34,11 +34,11 @@ int main(int argc, char** argv) {
             }
             const std::string name = texts.Get("[ITEM_" + row.code + "_NAME]");
             std::printf("  %5d  %s  %s%s\n", row.price, row.code.c_str(), name.c_str(),
-                        row.allowed ? "" : "  (requisiti mancanti)");
+                        row.allowed ? "" : "  (requirements not met)");
         }
     };
-    std::printf("battaglie %d, vittorie %d, oro %d\n", hero->battles, hero->wins, hero->gold);
-    print("Compra", ShopStock(*hero, table));
-    print("Vendi", ShopSales(*hero, table));
+    std::printf("battles %d, wins %d, gold %d\n", hero->battles, hero->wins, hero->gold);
+    print("Buy", ShopStock(*hero, table));
+    print("Sell", ShopSales(*hero, table));
     return 0;
 }

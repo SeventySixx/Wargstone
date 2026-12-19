@@ -68,7 +68,7 @@ Tutorial::Tutorial(const std::filesystem::path& data, const MenuGame& game) : ga
 
     const std::string script = (data / "lua_src/Assets/Tutorials/Tutorials.lua").string();
     if (luaL_loadfile(state_, script.c_str()) != 0 || lua_pcall(state_, 0, 0, 0) != 0) {
-        SDL_Log("suggerimenti: %s", lua_tostring(state_, -1));
+        SDL_Log("hints: %s", lua_tostring(state_, -1));
         lua_settop(state_, 0);
         return;
     }
@@ -125,7 +125,7 @@ bool Tutorial::Show(const std::string& name) {
     if (seen_[key] >= definition->appearances) return false;
     ++seen_[key];
     current_ = name;
-    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "suggerimento %s", name.c_str());
+    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "hint %s", name.c_str());
     if (record_.empty()) return true;
     std::error_code error;
     std::filesystem::create_directories(record_.parent_path(), error);
@@ -209,7 +209,7 @@ void Tutorial::Event(const std::string& code, const std::string& name, const std
             lua_pushstring(state_, detail.c_str());
             lua_pushnumber(state_, 0);
             lua_pushnumber(state_, 0);
-            if (lua_pcall(state_, 5, 0, 0) != 0) SDL_Log("suggerimenti: %s", lua_tostring(state_, -1));
+            if (lua_pcall(state_, 5, 0, 0) != 0) SDL_Log("hints: %s", lua_tostring(state_, -1));
         }
         lua_settop(state_, 0);
     }

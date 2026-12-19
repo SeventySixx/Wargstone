@@ -21,14 +21,14 @@ public class ExportDecompiled extends GhidraScript {
                 Function f = args[i].startsWith("0x") ? getFunctionAt(toAddr(args[i]))
                     : getGlobalFunctions(args[i]).stream().findFirst().orElse(null);
                 if (f == null) {
-                    out.println("// non trovata: " + args[i]);
+                    out.println("// not found: " + args[i]);
                     continue;
                 }
                 int callers = 0;
                 for (Reference r : getReferencesTo(f.getEntryPoint())) {
                     callers++;
                 }
-                out.println("// ===== " + f.getName(true) + " @ " + f.getEntryPoint() + " riferimenti=" + callers);
+                out.println("// ===== " + f.getName(true) + " @ " + f.getEntryPoint() + " references=" + callers);
                 out.println(decompiler.decompileFunction(f, 60, monitor).getDecompiledFunction().getC());
             }
         }

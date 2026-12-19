@@ -66,7 +66,7 @@ bool Audio::Open(const std::filesystem::path& data) {
     const auto assets = LoadBinaryXml((pak_ / "Assets/ps2/Assets.xml").string());
     if (!assets || !registry_.Load(*assets)) return false;
     const auto themes = LoadBinaryXml((pak_ / "Assets/Music/StandardThemes.xml").string());
-    if (!themes || !manager_.LoadThemes(*themes)) SDL_Log("temi dei dialoghi non letti");
+    if (!themes || !manager_.LoadThemes(*themes)) SDL_Log("dialogue themes not read");
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return false;
     device_ = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
     if (!device_) return false;
@@ -102,7 +102,7 @@ Audio::Sound Audio::Read(const std::filesystem::path& pak, const std::string& pa
         sound.rate = static_cast<int>(bytes[0] | bytes[1] << 8 | bytes[2] << 16 | bytes[3] << 24);
         sound.samples = Decode(bytes.data() + 12, bytes.size() - 12);
     }
-    if (sound.samples.empty()) SDL_Log("suono non letto: %s", path.c_str());
+    if (sound.samples.empty()) SDL_Log("sound not read: %s", path.c_str());
     return sound;
 }
 
@@ -139,7 +139,7 @@ void Audio::Play(const std::string& tag) {
         SDL_PutAudioStreamData(voice, sound->samples.data(), static_cast<int>(sound->samples.size() * 2));
         SDL_FlushAudioStream(voice);
         sound->last = now;
-        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "suono %s", tag.c_str());
+        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "sound %s", tag.c_str());
         return;
     }
 }
@@ -196,7 +196,7 @@ void Audio::Update(const MusicSituation& situation, double seconds) {
         if (fade_ > 0) return;
     }
     if (!sound) return;
-    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "brano %s", next_.c_str());
+    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "track %s", next_.c_str());
     next_.clear();
     SDL_ClearAudioStream(music_);
     fade_ = 1;

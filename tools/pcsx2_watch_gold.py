@@ -118,8 +118,8 @@ def watch(server, addresses, deadline, log, rescan):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minutes", type=float, default=60)
-    parser.add_argument("--log", help="file JSON Lines su cui registrare gli eventi")
-    parser.add_argument("--address", type=lambda s: int(s, 16), help="sorveglia solo questo indirizzo")
+    parser.add_argument("--log", help="JSON Lines file to record the events to")
+    parser.add_argument("--address", type=lambda s: int(s, 16), help="watch only this address")
     args = parser.parse_args()
 
     def log(record):

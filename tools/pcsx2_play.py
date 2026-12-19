@@ -38,7 +38,7 @@ def press(server, button, frames=HELD_FRAMES, port=0):
                 server.call("resume")
                 done += 1
             elif time.time() > deadline:
-                raise RuntimeError("il gioco non legge il pad (è in pausa?)")
+                raise RuntimeError("the game is not reading the pad (is it paused?)")
     finally:
         server.call("remove_breakpoint", address=AFTER_READ)
         status = server.call("status")["data"]

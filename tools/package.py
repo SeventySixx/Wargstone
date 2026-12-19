@@ -57,7 +57,7 @@ def main() -> int:
     files.update({name: ROOT / name for name in LICENCES})
     missing = [str(path) for path in [*files.values(), Path(args.strip)] if not path.is_file()]
     if missing:
-        print("Mancano:\n  " + "\n  ".join(missing), file=sys.stderr)
+        print("Missing:\n  " + "\n  ".join(missing), file=sys.stderr)
         return 1
 
     git = ["git", "-C", str(ROOT)]
@@ -78,7 +78,7 @@ def main() -> int:
                 package.write(path, f"{name}/{inside}")
             package.writestr(f"{name}/README.txt", README)
 
-    print(f"{out} ({out.stat().st_size / 1e6:.0f} MB, {len(files) + 1} file)")
+    print(f"{out} ({out.stat().st_size / 1e6:.0f} MB, {len(files) + 1} files)")
     return 0
 
 

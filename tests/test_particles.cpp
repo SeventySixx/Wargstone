@@ -10,7 +10,7 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 namespace {
@@ -48,7 +48,7 @@ int main() {
 
     const std::filesystem::path folder = "analysis/pak/Assets/Particles";
     if (!std::filesystem::exists(folder)) {
-        std::printf("dati non estratti: controllo dei file saltato\n");
+        std::printf("data not extracted: file check skipped\n");
         return 0;
     }
     std::mt19937 engine(1);
@@ -66,6 +66,6 @@ int main() {
         most = std::max(most, live.size());
         for (const ParticleQuad& quad : live) CHECK(quad.x == quad.x && quad.y == quad.y);
     }
-    std::printf("emettitori 51, al massimo %zu quadrati, %zu ancora vivi dopo 10 s\n", most, game.Quads().size());
+    std::printf("emitters 51, at most %zu quads, %zu still alive after 10 s\n", most, game.Quads().size());
     return 0;
 }

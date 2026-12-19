@@ -11,7 +11,7 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 int main() {
@@ -28,6 +28,6 @@ int main() {
     const BuildResult statues = Build(hero, Building::Statues, true);
     CHECK(statues.award == "AKNG" && statues.title_text == "[KING_Xa]" && hero.gold == 1900);
     CHECK(Unbuilt(hero).size() == 6);
-    std::printf("cittadella: tutto bene\n");
+    std::printf("citadel: all good\n");
     return 0;
 }

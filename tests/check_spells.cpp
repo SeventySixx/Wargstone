@@ -12,7 +12,7 @@ int failures = 0;
 #define CHECK(condition)                                                          \
     do {                                                                          \
         if (!(condition)) {                                                       \
-            std::printf("fallito, riga %d: %s%c", __LINE__, #condition, 10);      \
+            std::printf("failed, line %d: %s%c", __LINE__, #condition, 10);      \
             ++failures;                                                           \
         }                                                                         \
     } while (0)
@@ -46,6 +46,6 @@ int main(int argc, char** argv) {
     const Spell* fireball = table.Find("SFBA");
     CHECK(fireball && fireball->cost == (std::array<int, 4>{0, 9, 6, 0}) && fireball->input == SpellInput::Grid &&
           fireball->cooldown == 1);
-    std::printf("%s%c", failures ? "ERRORI" : "tutto bene", 10);
+    std::printf("%s%c", failures ? "ERRORS" : "all good", 10);
     return failures ? 1 : 0;
 }

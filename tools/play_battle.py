@@ -81,7 +81,7 @@ def main():
         here = cursor(cells)
         swap = find_swap(board)
         if here is None or swap is None:
-            print("niente da fare (cursore o scambio non trovati)")
+            print("nothing to do (cursor or swap not found)")
             time.sleep(3)
             continue
         target, button = swap
@@ -89,7 +89,7 @@ def main():
         play.press(server, "cross", 4, PORT)
         time.sleep(0.4)
         play.press(server, button, 8, PORT)
-        print(f"scambio {target} verso {button}")
+        print(f"swap {target} towards {button}")
         time.sleep(6)
 
 

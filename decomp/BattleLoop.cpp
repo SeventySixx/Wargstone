@@ -8,7 +8,7 @@ namespace wargstone {
 
 namespace {
 
-const char* Name(int player) { return player == 0 ? "Eroe" : "Mostro"; }
+const char* Name(int player) { return player == 0 ? "Hero" : "Monster"; }
 
 }  // namespace
 
@@ -59,7 +59,7 @@ void BattleLoop::Report() {
     for (int p = 0; p < 2; ++p) {
         const int life = combatants_[p]->life;
         if (life != shown_life_[p]) {
-            Log(std::string(Name(p)) + ": vita " + std::to_string(shown_life_[p]) + " -> " + std::to_string(life));
+            Log(std::string(Name(p)) + ": life " + std::to_string(shown_life_[p]) + " -> " + std::to_string(life));
             shown_life_[p] = life;
         }
     }
@@ -127,7 +127,7 @@ void BattleLoop::Start(int starter) {
     ToScripts();
     Report();
     CheckOver();
-    Log(std::string("Inizia: ") + Name(turns_.Current()));
+    Log(std::string("Starts: ") + Name(turns_.Current()));
     Finish();
     Step(BattleStep::Settled);
 }
@@ -218,7 +218,7 @@ void BattleLoop::Pass() {
     if (Over()) return;
     ToScripts();
     consecutive_ = 0;
-    Log(std::string(Name(turns_.Current())) + ": tempo scaduto");
+    Log(std::string(Name(turns_.Current())) + ": time is up");
     // [Verified in game] 0x00110060: 5 damage, as for an illegal move but without the flag that turns it off.
     RewardFlags flags = battle_.flags;
     flags.illegal_move_damage = true;
@@ -241,7 +241,7 @@ bool BattleLoop::Play(const Action& action) {
         const Spell& spell = *spells_.Find(caster.spells[action.slot]);
         scripts_.SetInputData(0, action.input0);
         scripts_.SetInputData(1, action.input1);
-        Log(std::string(Name(player)) + " lancia " + spell.code);
+        Log(std::string(Name(player)) + " casts " + spell.code);
         std::vector<Combatant*> enemies{&other};
         // [Read] 0x001634e0 recomputes the resistances about every 1000 milliseconds: at casting time they are the
         // current ones.
@@ -252,7 +252,7 @@ bool BattleLoop::Play(const Action& action) {
         });
         if (outcome.resisted) {
             resisted_element_ = outcome.element;
-            Log("Incantesimo contrastato");
+            Log("Spell resisted");
         }
         FromScripts();
         Report();
@@ -264,15 +264,15 @@ bool BattleLoop::Play(const Action& action) {
         const auto inside = [](int x, int y) { return x >= 0 && x < cGridManager::kWidth && y >= 1 && y < cGridManager::kRows; };
         if (!inside(x1, y1) || !inside(x2, y2) || std::abs(x1 - x2) + std::abs(y1 - y2) != 1) return false;
         // In the messages the row comes first, then the column.
-        Log(std::string(Name(player)) + " scambia (" + std::to_string(action.y1) + "," + std::to_string(action.x1) +
-            ") con (" + std::to_string(action.y2) + "," + std::to_string(action.x2) + ")");
+        Log(std::string(Name(player)) + " swaps (" + std::to_string(action.y1) + "," + std::to_string(action.x1) +
+            ") with (" + std::to_string(action.y2) + "," + std::to_string(action.x2) + ")");
         Refill();
         if (grid_.IsLegalMove(x1, y1, x2, y2)) {
             grid_.Swap(x1, y1, x2, y2);
             Step(BattleStep::Swapped);
         } else {  // the gems go back to their places and the turn passes
             const int damage = ApplyIllegalMovePenalty(Active(), battle_.flags);
-            Log("Mossa illecita: -" + std::to_string(damage));
+            Log("Illegal move: -" + std::to_string(damage));
             Report();
             Step(BattleStep::Refused);
         }
@@ -300,7 +300,7 @@ void BattleLoop::ResolveMatches(const std::vector<Match>& matches) {
             gain.cells.emplace_back(match.x + (match.horizontal ? i : 0), match.y + (match.horizontal ? 0 : i));
         }
         if (reward.extra_turn && !pending) {
-            Log("Turno extra");
+            Log("Extra turn");
             battle_.extra_turn = true;
         }
         // [Read] 0x001acd38: the text appears only if the wildcard finds the cell free.
@@ -316,7 +316,7 @@ void BattleLoop::ResolveMatches(const std::vector<Match>& matches) {
 
 void BattleLoop::Drain() {
     // [Read] 0x001a9e78: with no possible moves everyone loses their mana and the board is redone.
-    Log("Nessuna mossa possibile: mana azzerato, nuovo tabellone");
+    Log("No possible move: mana reset, new board");
     for (Combatant* combatant : combatants_) combatant->mana = {};
     grid_ = {};
     Step(BattleStep::Drained);
@@ -352,7 +352,7 @@ void BattleLoop::Resolve() {
             Drain();
             continue;
         }
-        if (!Over() && turns_.Current() == before) Log(std::string(Name(before)) + " muove ancora");
+        if (!Over() && turns_.Current() == before) Log(std::string(Name(before)) + " moves again");
         break;
     }
 }

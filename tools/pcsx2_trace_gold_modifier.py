@@ -23,7 +23,7 @@ def registers(server):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minutes", type=float, default=60)
-    parser.add_argument("--log", required=True, help="file JSON Lines su cui registrare gli eventi")
+    parser.add_argument("--log", required=True, help="JSON Lines file to record the events to")
     args = parser.parse_args()
 
     server = DebugServer()

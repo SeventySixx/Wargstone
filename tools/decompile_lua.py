@@ -35,15 +35,15 @@ def decompile(java, jar, source, target):
     chunk = load(source.read_bytes())
     result = subprocess.run([java, "-jar", jar, str(source)], capture_output=True, timeout=120)
     if result.returncode or not result.stdout:
-        return source, "errore", result.stderr.decode("latin-1")[:200]
+        return source, "error", result.stderr.decode("latin-1")[:200]
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(result.stdout)
     text = result.stdout.decode("latin-1")
     missing = check(chunk, text)
     if missing:
-        return source, "costanti mancanti", ", ".join(missing[:5])
+        return source, "missing constants", ", ".join(missing[:5])
     if result.stderr or "unluac" in text.lower() or "decompiler error" in text.lower():
-        return source, "avviso", (result.stderr.decode("latin-1") or "marcatore nel sorgente")[:200]
+        return source, "warning", (result.stderr.decode("latin-1") or "marker in the source")[:200]
     return source, "ok", ""
 
 
@@ -55,7 +55,7 @@ def main():
     parser.add_argument("--jar", default="<TOOLS_DIR>/unluac/unluac_2025_12_23.jar")
     args = parser.parse_args()
     if hashlib.sha256(Path(args.jar).read_bytes()).hexdigest() != UNLUAC_SHA256:
-        raise SystemExit("unluac diverso dalla copia registrata")
+        raise SystemExit("unluac differs from the recorded copy")
     root = Path(args.source)
     scripts = sorted(p for p in root.rglob("*") if p.suffix.lower() == ".lua")
     with ThreadPoolExecutor(8) as pool:
@@ -67,8 +67,8 @@ def main():
     for status in sorted({r[1] for r in results}):
         print(status, sum(r[1] == status for r in results))
     protos = [p for s in scripts for p in load(s.read_bytes()).walk()]
-    print("script", len(scripts), "funzioni", len(protos),
-          "con righe", sum(p.lines > 0 for p in protos), "variabili locali", sum(len(p.locals) for p in protos))
+    print("script", len(scripts), "functions", len(protos),
+          "with lines", sum(p.lines > 0 for p in protos), "local variables", sum(len(p.locals) for p in protos))
 
 
 if __name__ == "__main__":

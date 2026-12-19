@@ -43,8 +43,8 @@ while time.time() < end:
         break
     time.sleep(0.02)
 else:
-    raise SystemExit("trampolino non eseguito")
+    raise SystemExit("trampoline not executed")
 s.call("write_memory", address=PATCH, data=struct.pack("<I", ORIGINAL).hex())
 s.call("remove_breakpoint", address=TRAMP)
 s.call("resume")
-print("chiamata fatta")
+print("call done")

@@ -38,11 +38,11 @@ def symbols(classes):
         name = class_name(record["name"])
         for vtable in record["vtables"]:
             rows.append(("label", vtable["address"], name, "vtable",
-                         f"[Ricostruito] vtable di {name} (nome di classe originale da RTTI)"))
+                         f"[Reconstructed] vtable of {name} (original class name from RTTI)"))
         for function in record["typeinfo_functions"]:
             # The same function registers the bases too: only its own class counts.
             rows.append(("function", function, name, "typeinfo_fn",
-                         f"[Ricostruito] funzione typeinfo di {name}"))
+                         f"[Reconstructed] typeinfo function of {name}"))
         for slot, pointer in enumerate(methods(record)):
             # Index in the vtable: entry 0 is the typeinfo one.
             uses.setdefault(pointer, set()).add((introducer(classes, node, slot), slot + 1))
@@ -51,11 +51,11 @@ def symbols(classes):
         if len(listed) == 1:
             name, index = listed[0]
             rows.append(("function", pointer, name, f"vf{index:02d}",
-                         f"[Ricostruito] metodo virtuale, voce {index} della vtable, introdotto in {name}"))
+                         f"[Reconstructed] virtual method, vtable entry {index}, introduced in {name}"))
         else:
             text = ", ".join(f"{name}[{index}]" for name, index in listed[:12])
             rows.append(("comment", pointer, "", "",
-                         f"[Ricostruito] condivisa tra {len(listed)} voci di vtable: {text}"))
+                         f"[Reconstructed] shared by {len(listed)} vtable entries: {text}"))
     return sorted(rows, key=lambda row: (row[1], row[0]))
 
 
@@ -72,7 +72,7 @@ def main():
     for kind in ("label", "function", "comment"):
         print(kind, sum(row[0] == kind for row in rows))
     functions = [row[1] for row in rows if row[0] == "function"]
-    print("indirizzi funzione duplicati", len(functions) - len(set(functions)))
+    print("duplicate function addresses", len(functions) - len(set(functions)))
 
 
 if __name__ == "__main__":

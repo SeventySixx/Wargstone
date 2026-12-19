@@ -29,12 +29,12 @@ def find_bindings(sequence):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf")
-    parser.add_argument("--symbols", required=True, help="TSV per ApplyClassSymbols.java")
+    parser.add_argument("--symbols", required=True, help="TSV for ApplyClassSymbols.java")
     parser.add_argument("--markdown", required=True)
     args = parser.parse_args()
     data = Path(args.elf).read_bytes()
     if hashlib.sha1(data).hexdigest() != EXPECTED_SHA1:
-        raise SystemExit("eseguibile diverso da quello analizzato")
+        raise SystemExit("the executable differs from the analysed one")
     image = Image(data)
     sequence = list(calls(words_of(data[LOAD_OFFSET:LOAD_OFFSET + TEXT_SIZE]), LOAD_ADDRESS, GP))
     found = [(image.string(n), f, up, reg) for n, f, up, reg in find_bindings(sequence)]
@@ -42,16 +42,16 @@ def main():
     for name, function, _, _ in found:
         uses.setdefault(function, []).append(name)
 
-    rows = [f"function\t{address:08x}\t\t{label}\t[Ricostruito] {text}" for address, label, text in (
-        (PUSHSTRING, "lua_pushstring", "supporto dell'API Lua 5.0"),
-        (PUSHCCLOSURE, "lua_pushcclosure", "supporto dell'API Lua 5.0"),
-        (SETTABLE, "lua_settable", "supporto dell'API Lua 5.0"))]
+    rows = [f"function\t{address:08x}\t\t{label}\t[Reconstructed] {text}" for address, label, text in (
+        (PUSHSTRING, "lua_pushstring", "Lua 5.0 API support"),
+        (PUSHCCLOSURE, "lua_pushcclosure", "Lua 5.0 API support"),
+        (SETTABLE, "lua_settable", "Lua 5.0 API support"))]
     for function, names in sorted(uses.items()):
         if len(names) == 1:
             rows.append(f"function\t{function:08x}\t\tluaapi_{names[0]}\t"
-                        f"[Ricostruito] funzione C esposta a Lua con il nome originale {names[0]}")
+                        f"[Reconstructed] C function exposed to Lua with the original name {names[0]}")
         else:
-            rows.append(f"comment\t{function:08x}\t\t\tEsposta a Lua con piu' nomi: {', '.join(names)}")
+            rows.append(f"comment\t{function:08x}\t\t\tExposed to Lua with several names: {', '.join(names)}")
     Path(args.symbols).write_text("\n".join(rows) + "\n", encoding="utf-8")
 
     lines = ["# Funzioni esposte a Lua", "",
@@ -62,12 +62,12 @@ def main():
     Path(args.markdown).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     closures = [c for c in sequence if c[2] == PUSHCCLOSURE]
-    print("registrazioni", len(found), "nomi distinti", len({f[0] for f in found}), "funzioni distinte", len(uses))
-    print("chiamate a pushcclosure", len(closures))
-    print("registranti", sorted({hex(f[3]) for f in found}), "upvalue", sorted({str(f[2]) for f in found}))
-    print("nomi non maiuscoli", sorted(f[0] for f in found if not f[0].isupper()))
-    print("condivise", [v for v in uses.values() if len(v) > 1])
-    print("chiamate fuori schema", [hex(c[1]) for c in closures
+    print("registrations", len(found), "distinct names", len({f[0] for f in found}), "distinct functions", len(uses))
+    print("calls to pushcclosure", len(closures))
+    print("registrars", sorted({hex(f[3]) for f in found}), "upvalue", sorted({str(f[2]) for f in found}))
+    print("names not in upper case", sorted(f[0] for f in found if not f[0].isupper()))
+    print("shared", [v for v in uses.values() if len(v) > 1])
+    print("calls outside the pattern", [hex(c[1]) for c in closures
                                     if c[3].get(5) not in uses])
 
 

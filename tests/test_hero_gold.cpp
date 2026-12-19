@@ -8,7 +8,7 @@ using namespace wargstone;
 #define CHECK(condition)                                              \
     do {                                                              \
         if (!(condition)) {                                           \
-            std::printf("fallito, riga %d: %s\n", __LINE__, #condition); \
+            std::printf("failed, line %d: %s\n", __LINE__, #condition); \
             std::exit(1);                                             \
         }                                                             \
     } while (false)

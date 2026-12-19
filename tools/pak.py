@@ -20,7 +20,7 @@ class PakFile:
 def safe_name(name):
     """The names come from the archive: they must not be able to leave the destination folder."""
     if name in ("", ".", "..") or any(c in '/\:*?"<>|' or ord(c) < 32 for c in name):
-        raise ValueError(f"nome non valido nell'archivio: {name!r}")
+        raise ValueError(f"invalid name in the archive: {name!r}")
     return name
 
 
@@ -28,7 +28,7 @@ def parse_directory(stream, base=0):
     stream.seek(base)
     data_size, table_size, version, table_offset = struct.unpack("<4I", stream.read(16))
     if version != 1:
-        raise ValueError(f"versione sconosciuta: {version}")
+        raise ValueError(f"unknown version: {version}")
     stream.seek(base + table_offset)
     data = stream.read(data_size)
     words = struct.unpack(f"<{table_size // 4}I", data[:table_size])
@@ -43,7 +43,7 @@ def parse_directory(stream, base=0):
         nonlocal cursor
         _, file_count, zero_a, dir_count, zero_b = record
         if zero_a or zero_b:
-            raise ValueError("campo di cartella inatteso")
+            raise ValueError("unexpected folder field")
         for _ in range(file_count):
             name, sector, size = words[cursor:cursor + 3]
             cursor += 3
@@ -56,7 +56,7 @@ def parse_directory(stream, base=0):
 
     walk("", words[:5])  # the root's name ("\") does not enter the paths
     if cursor != len(words):
-        raise ValueError(f"tabella non consumata per intero: {cursor} di {len(words)} parole")
+        raise ValueError(f"table not fully consumed: {cursor} of {len(words)} words")
     return files
 
 
@@ -66,7 +66,7 @@ def extract(stream, base, entry, out):
     stream.seek(base + entry.sector * SECTOR)
     data = stream.read(entry.size)
     if len(data) != entry.size:
-        raise ValueError(f"archivio troncato: {entry.path}")
+        raise ValueError(f"truncated archive: {entry.path}")
     with open(target, "xb") as output:  # does not overwrite
         output.write(data)
 
@@ -74,9 +74,9 @@ def extract(stream, base, entry, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive")
-    parser.add_argument("--offset", type=int, default=0, help="byte di inizio dell'archivio nel file")
-    parser.add_argument("--extract", metavar="DIR", help="estrae in DIR")
-    parser.add_argument("--suffix", action="append", help="limita alle estensioni indicate, es. .lua")
+    parser.add_argument("--offset", type=int, default=0, help="start byte of the archive in the file")
+    parser.add_argument("--extract", metavar="DIR", help="extracts into DIR")
+    parser.add_argument("--suffix", action="append", help="limit to the given extensions, e.g. .lua")
     args = parser.parse_args()
     with open(args.archive, "rb") as stream:
         files = parse_directory(stream, args.offset)
@@ -88,7 +88,7 @@ def main():
             else:
                 print(f"{entry.sector:>7} {entry.size:>10} {entry.path}")
     if args.extract:
-        print("estratti", len(files))
+        print("extracted", len(files))
 
 
 if __name__ == "__main__":

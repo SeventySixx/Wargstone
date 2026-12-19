@@ -164,7 +164,7 @@ def main():
     finally:
         for address in sites:
             server.call("remove_breakpoint", address=address)
-        print(f"mosse registrate: {moves}")
+        print(f"moves recorded: {moves}")
 
 
 if __name__ == "__main__":

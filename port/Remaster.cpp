@@ -151,7 +151,7 @@ bool Remaster::Spawn(const std::vector<std::string>& args) {
     PROCESS_INFORMATION made{};
     if (!CreateProcessW(nullptr, wide.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup,
                         &made)) {
-        SDL_Log("rimasterizzazione: programma non avviato (%lu)", GetLastError());
+        SDL_Log("remaster: program not started (%lu)", GetLastError());
         return false;
     }
     CloseHandle(made.hThread);
@@ -203,7 +203,7 @@ int Remaster::downloaded() const {
 void Remaster::Extract() {
     const fs::path archive = staging_ / "tool.zip";
     if (Sha256(archive) != kSha256) {
-        SDL_Log("rimasterizzazione: l'archivio scaricato non e' quello atteso");
+        SDL_Log("remaster: the downloaded archive is not the expected one");
         Fail(Problem::Download);
         return;
     }
@@ -220,7 +220,7 @@ void Remaster::Install() {
         if (!error) fs::rename(staging_ / file, download_ / file, error);
     }
     if (error) {
-        SDL_Log("rimasterizzazione: strumento non installato: %s", error.message().c_str());
+        SDL_Log("remaster: tool not installed: %s", error.message().c_str());
         Fail(Problem::Download);
         return;
     }
@@ -242,7 +242,7 @@ void Remaster::Poll() {
     if (!Finished(code)) return;
     if (state_ == State::Downloading || state_ == State::Extracting) {
         if (code != 0) {
-            SDL_Log("rimasterizzazione: strumento non scaricato (%d)", code);
+            SDL_Log("remaster: tool not downloaded (%d)", code);
             Fail(Problem::Download);
         } else if (state_ == State::Downloading) {
             Extract();
@@ -254,7 +254,7 @@ void Remaster::Poll() {
     std::error_code error;
     // Without a suitable Vulkan card the tool exits with an error or writes nothing.
     if (code != 0 || fs::file_size(partial_, error) == 0 || error) {
-        SDL_Log("rimasterizzazione non riuscita (%d): %s", code, Utf8(queue_.back()).c_str());
+        SDL_Log("remaster failed (%d): %s", code, Utf8(queue_.back()).c_str());
         fs::remove(partial_, error);
         Fail(Problem::Card);
         return;

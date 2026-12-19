@@ -34,8 +34,8 @@ int main(int argc, char** argv) {
         const auto data = LoadProfessionData(entry.path().string());
         data && data->life_per_level > 0 ? ++professions : ++bad;
     }
-    std::printf("professioni %d\n", professions);
-    std::printf("mostri %zu, oggetti %d, effetti %d, file non letti %d\n", monsters.size(), items, effects, bad);
+    std::printf("professions %d\n", professions);
+    std::printf("monsters %zu, items %d, effects %d, files not read %d\n", monsters.size(), items, effects, bad);
 
     int checked = 0, different = 0;
     std::set<std::string> seen;
@@ -84,12 +84,12 @@ int main(int argc, char** argv) {
                 if (candidates.empty()) continue;
                 ++checked;
                 if (matches.empty()) ++different;
-                std::printf("%s: livello %d, vita %d, mana %d,%d,%d,%d -> con gli stessi oggetti %s, coincidono %s\n",
+                std::printf("%s: level %d, life %d, mana %d,%d,%d,%d -> with the same items %s, matching %s\n",
                             argv[a], level, max_life, max_mana[0], max_mana[1], max_mana[2], max_mana[3],
-                            candidates.c_str(), matches.empty() ? "nessuno" : matches.c_str());
+                            candidates.c_str(), matches.empty() ? "none" : matches.c_str());
             }
         }
     }
-    std::printf("mostri osservati confrontati %d (diversi %d)\n", checked, different);
+    std::printf("observed monsters compared %d (different %d)\n", checked, different);
     return bad || different ? 1 : 0;
 }

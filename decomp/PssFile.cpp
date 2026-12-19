@@ -48,14 +48,14 @@ PssFile ParsePss(const std::vector<std::uint8_t>& data) {
     if (audio.empty()) return file;
 
     // `SShd`: length, encoding, frequency, channels, interleave; `SSbd`: length and data.
-    if (audio.size() < 32 || std::memcmp(audio.data(), "SShd", 4) != 0) throw std::runtime_error("PSS: audio non riconosciuto");
+    if (audio.size() < 32 || std::memcmp(audio.data(), "SShd", 4) != 0) throw std::runtime_error("PSS: unrecognised audio");
     const std::uint32_t header_size = Le32(&audio[4]), codec = Le32(&audio[8]);
     file.audio.rate = static_cast<int>(Le32(&audio[12]));
     file.audio.channels = static_cast<int>(Le32(&audio[16]));
     const std::uint32_t interleave = Le32(&audio[20]);
     const std::size_t body = 8 + header_size;
     if (codec != 1 || body + 8 > audio.size() || std::memcmp(&audio[body], "SSbd", 4) != 0 || file.audio.channels < 1 || interleave < 2)
-        throw std::runtime_error("PSS: audio in un formato non previsto");
+        throw std::runtime_error("PSS: audio in an unexpected format");
     const std::size_t size = std::min<std::size_t>(Le32(&audio[body + 4]), audio.size() - body - 8);
     const std::uint8_t* pcm = &audio[body + 8];
     const std::size_t channels = static_cast<std::size_t>(file.audio.channels), group = channels * interleave;
@@ -71,7 +71,7 @@ PssFile ParsePss(const std::vector<std::uint8_t>& data) {
 
 PssFile LoadPss(const std::filesystem::path& path) {
     std::ifstream stream(path, std::ios::binary);
-    if (!stream) throw std::runtime_error("PSS: file non trovato: " + path.string());
+    if (!stream) throw std::runtime_error("PSS: file not found: " + path.string());
     const std::vector<std::uint8_t> data((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
     return ParsePss(data);
 }

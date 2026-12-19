@@ -141,7 +141,7 @@ def call_game_function(server, address, arguments, timeout=5.0):
             if status["paused"] and int(status["pc"], 16) == SAFE_RETURN:
                 return
             time.sleep(0.005)
-        raise RuntimeError("la funzione del gioco non è tornata")
+        raise RuntimeError("the game function did not return")
     finally:
         server.call("remove_breakpoint", address=SAFE_RETURN)
         for index, value in saved:
@@ -161,7 +161,7 @@ def set_item_code(server, character, slot, code):
     table = server.word(server.word(ITEM_TABLE))
     index = struct.unpack("<4i", server.read(character + 0x88, 16))[slot]
     if index < 0:
-        raise RuntimeError(f"posizione {slot} senza oggetto")
+        raise RuntimeError(f"no item in slot {slot}")
     address = table + index * 0x28
     old = server.read(address, 4)
     server.call("write_memory", address=address, data=code.encode("ascii").hex())
@@ -185,11 +185,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minutes", type=float, default=30)
     parser.add_argument("--log", required=True)
-    parser.add_argument("--inject", action="append", default=[], metavar="CODICE:GIOCATORE:COPIE:DOPO_PASSI")
-    parser.add_argument("--keep", action="append", default=[], metavar="CODICE:GIOCATORE")
-    parser.add_argument("--feed", metavar="GIOCATORE:VALORE",
-                        help="a ogni cambio di turno porta i quattro mana del giocatore a VALORE")
-    parser.add_argument("--rune", action="append", default=[], metavar="SLOT:CODICE:DOPO_PASSI")
+    parser.add_argument("--inject", action="append", default=[], metavar="CODE:PLAYER:COPIES:AFTER_STEPS")
+    parser.add_argument("--keep", action="append", default=[], metavar="CODE:PLAYER")
+    parser.add_argument("--feed", metavar="PLAYER:VALUE",
+                        help="at every turn change set the player's four mana to VALUE")
+    parser.add_argument("--rune", action="append", default=[], metavar="SLOT:CODE:AFTER_STEPS")
     args = parser.parse_args()
     runes = [[int(a), c, int(s)] for s, c, a in (item.split(":") for item in args.rune)]
     restore = []
@@ -294,7 +294,7 @@ def main():
             server.call("remove_breakpoint", address=address)
         for address, old in restore:
             server.call("write_memory", address=address, data=old.hex())
-        print(f"arresti registrati: {count}")
+        print(f"stops recorded: {count}")
 
 
 if __name__ == "__main__":

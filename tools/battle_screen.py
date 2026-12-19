@@ -39,7 +39,7 @@ def gp_global(server, accessor):
         if word >> 26 == 0x23 and (word >> 21) & 31 == 28:
             offset = word & 0xFFFF
             return GP + offset - (0x10000 if offset & 0x8000 else 0)
-    raise RuntimeError(f"singleton non trovato in {accessor:#x}")
+    raise RuntimeError(f"singleton not found at {accessor:#x}")
 
 
 def source_rect(gem):
@@ -518,7 +518,7 @@ def live_effects(server, html):
         layers = effect_snapshot(name, elapsed, GRID_X + x, GRID_Y + y)
         html.extend(layers)
         if layers:
-            print(f"effetto {name} a {elapsed:.2f} s in ({x}, {y})")
+            print(f"effect {name} at {elapsed:.2f} s in ({x}, {y})")
 
 
 BOLT_GROUPS = (2, 1, 1, 0, 0)  # [Read] 0x002c03b8: strip type of each of the 5 polylines of a bolt
@@ -680,7 +680,7 @@ function draw(canvas, additive) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       textures[name] = t;
-      if (--pending === 0) for (const group of Q) {  // un gruppo per emettitore, nell'ordine del gioco
+      if (--pending === 0) for (const group of Q) {  // one group per emitter, in the game's order
         if (!!group.add !== additive) continue;
         const data = [];
         for (const [x, y, h, r, g, b, al] of group.quads)
@@ -744,7 +744,7 @@ def particles(server, html):
                     "pointer-events:none'></canvas>")
     html.append("<script>" + PARTICLE_SCRIPT.replace("__QUADS__", json.dumps(quads)).replace(
         "__TEX__", json.dumps(textures)) + "</script>")
-    print("particelle:", sum(len(g["quads"]) for g in quads), "quadrati in", len(quads), "emettitori")
+    print("particles:", sum(len(g["quads"]) for g in quads), "quads in", len(quads), "emitters")
 
 
 def record_address(server, side):
@@ -850,7 +850,7 @@ def main():
     server = DebugServer()
     grid = server.word(gp_global(server, 0x1A87D0))  # the grid singleton
     cells = server.read(grid, 8 * 9 * 8)  # 8 columns of 9 rows of 8 bytes; row 0 is off screen
-    html = ["<!DOCTYPE html><meta charset='utf-8'><title>Battaglia</title>",
+    html = ["<!DOCTYPE html><meta charset='utf-8'><title>Battle</title>",
             f"<body style='margin:0;background:#000'><div style='position:relative;width:{1228 if WIDE else 1024}px;"
             "height:768px;overflow:hidden'>", colour_filters()]
     if WIDE:  # wide background in the centre (1024) and two side bands of 103 (Skin_SidePanel_Battle); [Hypothesis] the positions
@@ -883,7 +883,7 @@ def main():
         html = pillarbox(html)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(html) + "</div>", encoding="utf-8")
-    print("scritto", out.resolve())
+    print("written", out.resolve())
 
 
 if __name__ == "__main__":

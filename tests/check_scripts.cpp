@@ -28,7 +28,7 @@ int main() {
     SpellTable spells;
     BattleSetup setup(scripts, spells);
     if (!setup.Load()) {
-        std::printf("preparazione fallita\n");
+        std::printf("setup failed\n");
         return 1;
     }
     std::map<std::string, std::string> failures;  // message -> first code
@@ -105,7 +105,7 @@ int main() {
         collect(code);
     }
     for (const auto& [error, code] : failures) std::printf("%s: %s\n", code.c_str(), error.c_str());
-    std::printf("incantesimi %d, oggetti %d, compagni %d, mostri %d; non caricati %d; errori diversi %zu\n",
+    std::printf("spells %d, items %d, companions %d, monsters %d; not loaded %d; distinct errors %zu\n",
                 spell_count, item_count, companion_count, monster_count, missing, failures.size());
     return 0;
 }

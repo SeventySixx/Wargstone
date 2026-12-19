@@ -145,7 +145,7 @@ def page(names):
         out, skipped = [], []
         layers(name, 0.0, 130, 130, cycle, out, counter, skipped)
         rules += [rule for _, rule in out]
-        note = f" · particelle non riprodotte: {', '.join(sorted(set(skipped)))}" if skipped else ""
+        note = f" · particles not reproduced: {', '.join(sorted(set(skipped)))}" if skipped else ""
         cells.append(f"<div style='position:relative;width:260px;height:290px;background:#222;overflow:hidden'>"
                      f"<div style='position:absolute;left:129px;top:0;width:1px;height:260px;background:#444'></div>"
                      f"<div style='position:absolute;left:0;top:129px;width:260px;height:1px;background:#444'></div>"
@@ -162,7 +162,7 @@ def main():
     out = Path("analysis/ui/effects.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page(names), encoding="utf-8")
-    print("scritto", out.resolve(), f"({len(names)} effetti)")
+    print("written", out.resolve(), f"({len(names)} effects)")
 
 
 if __name__ == "__main__":

@@ -59,7 +59,7 @@ Graphics::~Graphics() {
 }
 
 void Graphics::Missing(const std::string& what) {
-    if (missing_.insert(what).second) SDL_Log("non disegnato: %s", what.c_str());
+    if (missing_.insert(what).second) SDL_Log("not drawn: %s", what.c_str());
 }
 
 const Graphics::Texture* Graphics::LoadTexture(const std::filesystem::path& file) {
@@ -164,7 +164,7 @@ void Graphics::Blit(const std::string& bitmap, SDL_FRect source, const SDL_FRect
 void Graphics::Picture(const std::string& path, SDL_FRect source, const SDL_FRect& target) {
     const Texture* texture = path.empty() ? nullptr : GameFile(path);
     if (!texture) {
-        Missing(path.empty() ? "immagine senza nome" : path);
+        Missing(path.empty() ? "image without a name" : path);
         return;
     }
     const float scale = texture->width < 256 ? 256 / texture->width : 1;
@@ -435,7 +435,7 @@ bool Graphics::LoadFonts(const std::filesystem::path& file) {
             while (font.texture && right > font.texture->width * font.scale) font.scale *= 2;
             break;
         }
-        if (!font.texture) Missing("carattere " + font.file);
+        if (!font.texture) Missing("character " + font.file);
         fonts_[node->Attribute("tag")] = std::move(font);
     }
     return true;

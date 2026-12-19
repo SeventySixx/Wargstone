@@ -65,7 +65,7 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         write_png(out, texture[0], texture[1], texture[4])
         done += 1
-    print("convertite", done, "non riconosciute", skipped)
+    print("converted", done, "not recognised", skipped)
 
 
 if __name__ == "__main__":

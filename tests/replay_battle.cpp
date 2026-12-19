@@ -124,7 +124,7 @@ void Apply(Combatant& c, std::map<std::string, Words>& values, BattleSetup& setu
         if (code == "-") continue;
         Combatant scratch;
         if (!setup.Equip(scratch, code)) {
-            std::printf("oggetto non caricato: %s\n", code.c_str());
+            std::printf("item not loaded: %s\n", code.c_str());
             continue;
         }
         c.items[slot] = code;
@@ -134,12 +134,12 @@ void Apply(Combatant& c, std::map<std::string, Words>& values, BattleSetup& setu
     for (const std::string& entry : values["effects"]) {
         const std::size_t colon = entry.rfind(':');
         if (!scripts.AddEffect(c, entry.substr(0, colon), std::stoi(entry.substr(colon + 1)))) {
-            std::printf("effetto sconosciuto: %s\n", entry.c_str());
+            std::printf("unknown effect: %s\n", entry.c_str());
         }
     }
     c.spells = values["spells"];
     for (const std::string& code : c.spells) {
-        if (!setup.LoadSpell(code)) std::printf("incantesimo non caricato: %s\n", code.c_str());
+        if (!setup.LoadSpell(code)) std::printf("spell not loaded: %s\n", code.c_str());
     }
     c.learned_spells = values["learned"];
     c.spell_cooldown_base.clear();
@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
                move.players[1].empty();
     });
     if (moves.size() < 2) {
-        std::printf("servono almeno due stati registrati, trovati %zu\n", moves.size());
+        std::printf("at least two recorded states are needed, found %zu\n", moves.size());
         return 2;
     }
 
@@ -205,7 +205,7 @@ int main(int argc, char** argv) {
     SpellTable spells;
     BattleSetup setup(scripts, spells);
     if (!setup.Load()) {
-        std::printf("script comuni non caricati (analysis/lua_src)\n");
+        std::printf("common scripts not loaded (analysis/lua_src)\n");
         return 2;
     }
 
@@ -220,7 +220,7 @@ int main(int argc, char** argv) {
                 combatants[p] = *monster;
                 combatants[p].hooks.clear();
             } else {
-                std::printf("mostro non caricato: %s\n", code.c_str());
+                std::printf("monster not loaded: %s\n", code.c_str());
             }
         }
         combatants[p].index = p;
@@ -291,9 +291,9 @@ int main(int argc, char** argv) {
         const int mover = loop.Current();
 
         std::vector<std::string> differences;
-        if (move.kind == "cast" && Int(move.args, 0) != mover) differences.push_back("a lanciare non è chi ha il turno");
+        if (move.kind == "cast" && Int(move.args, 0) != mover) differences.push_back("the caster is not the one whose turn it is");
         if ((move.kind == "cast" && action.slot < 0) || !loop.Play(action)) {
-            differences.push_back("il nostro codice non ammette la mossa");
+            differences.push_back("our code does not allow the move");
         } else {
             const bool last = next.kind == "end";
             const cGridManager expected = Grid(next);
@@ -301,60 +301,60 @@ int main(int argc, char** argv) {
             for (int x = 0; x < cGridManager::kWidth; ++x) {
                 for (int y = 1; y < cGridManager::kRows; ++y) cells += loop.grid().at(x, y) != expected.at(x, y);
             }
-            if (cells) differences.push_back("griglia: " + std::to_string(cells) + " celle diverse");
+            if (cells) differences.push_back("grid: " + std::to_string(cells) + " different cells");
             const auto compare = [&](const std::string& what, const std::vector<int>& ours,
                                      const std::vector<int>& game) {
-                if (ours != game) differences.push_back(what + ": nostro " + Join(ours) + ", gioco " + Join(game));
+                if (ours != game) differences.push_back(what + ": ours " + Join(ours) + ", game " + Join(game));
             };
             for (int p = 0; p < 2; ++p) {
                 const Combatant& c = combatants[p];
                 auto& values = next.players[p];
-                const std::string who = p == 0 ? "eroe " : "mostro ";
+                const std::string who = p == 0 ? "hero " : "monster ";
                 const Words& stats = values["stats"];
-                compare(who + "vita", {c.life, c.max_life}, {Int(stats, 3), Int(stats, 0)});
+                compare(who + "life", {c.life, c.max_life}, {Int(stats, 3), Int(stats, 0)});
                 compare(who + "mana", Vector(c.mana), Ints(stats, 4, 4));
-                compare(who + "mana massimo", Vector(c.max_mana), Ints(stats, 8, 4));
+                compare(who + "maximum mana", Vector(c.max_mana), Ints(stats, 8, 4));
                 if (!last) {  // at the end of the battle our code has already given the reward
-                    compare(who + "esperienza e oro", {c.xp, c.gold}, {Int(stats, 2), Int(stats, 12)});
-                    compare(who + "abilità temporanee", Vector(c.skill_bonus), Ints(values["bonus"], 0, 7));
-                    compare(who + "attese", c.spell_cooldown, Ints(values["cooldown"], 0, c.spells.size()));
+                    compare(who + "experience and gold", {c.xp, c.gold}, {Int(stats, 2), Int(stats, 12)});
+                    compare(who + "temporary skills", Vector(c.skill_bonus), Ints(values["bonus"], 0, 7));
+                    compare(who + "cooldowns", c.spell_cooldown, Ints(values["cooldown"], 0, c.spells.size()));
                     std::string ours, game;
                     for (const ActiveEffect& e : c.effects) ours += e.code + ":" + std::to_string(e.duration) + " ";
                     for (const std::string& e : values["effects"]) game += e + " ";
-                    if (ours != game) differences.push_back(who + "effetti: nostro " + ours + "| gioco " + game);
+                    if (ours != game) differences.push_back(who + "effects: ours " + ours + "| game " + game);
                 }
             }
             if (!last) {
                 const int players_count = Int(next.turns, 4);
                 const int position = Int(next.turns, 0);
-                compare("turno (chi, round, extra)", {loop.Current(), loop.Turn(), loop.turns().extra_turn},
+                compare("turn (who, round, extra)", {loop.Current(), loop.Turn(), loop.turns().extra_turn},
                         {Int(next.turns, 5 + position), Int(next.turns, 1), Int(next.turns, 2)});
-                compare("turni da saltare", loop.turns().missed, Ints(next.turns, 5 + players_count, players_count));
+                compare("turns to skip", loop.turns().missed, Ints(next.turns, 5 + players_count, players_count));
                 const auto dice = [&](char key, const cDice& ours, const char* what) {
                     cDice game(0);
                     next.dice[key].ApplyTo(game);
                     const int mine = Draws(move.dice[key], ours), theirs = Draws(move.dice[key], game);
                     if (mine != theirs) {
-                        differences.push_back(std::string(what) + ": tiri nostri " + std::to_string(mine) + ", gioco " +
+                        differences.push_back(std::string(what) + ": our rolls " + std::to_string(mine) + ", game " +
                                               std::to_string(theirs));
                     }
                 };
                 // The script die is reseeded at every move and is not compared.
-                dice('g', loop.grid_dice(), "dado delle gemme");
-                dice('c', loop.chance_dice(), "dado del turno extra");
+                dice('g', loop.grid_dice(), "gem die");
+                dice('c', loop.chance_dice(), "extra turn die");
             }
             if (loop.resist_dice().Forced() || loop.resist_dice().Starved() != starved) {
-                differences.push_back("tiri di resistenza: numero diverso");
+                differences.push_back("resistance rolls: different number");
             }
         }
         for (std::size_t i = errors; i < scripts.errors().size(); ++i) differences.push_back("script: " + scripts.errors()[i]);
 
         ++checked;
         different += !differences.empty();
-        std::printf("%3zu %-7s %s%s\n", m + 1, mover == 0 ? "eroe" : "mostro", name.c_str(),
+        std::printf("%3zu %-7s %s%s\n", m + 1, mover == 0 ? "hero" : "monster", name.c_str(),
                     differences.empty() ? ": uguale" : ":");
         for (const std::string& difference : differences) std::printf("      %s\n", difference.c_str());
     }
-    std::printf("mosse confrontate %d, diverse %d\n", checked, different);
+    std::printf("moves compared %d, different %d\n", checked, different);
     return different ? 1 : 0;
 }

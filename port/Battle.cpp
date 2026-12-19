@@ -132,7 +132,7 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
         // [Hypothesis] at the centre of the board or below the portrait; following lines lower down.
         const float x = target == 0 ? 175.f : target == 1 ? 849.f : 512.f;
         const float y = (target < 0 ? 330.f : 150.f) + 24.f * static_cast<float>(self->pending_messages_.size() % 4);
-        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "messaggio %s", self->game_.Text(text).c_str());
+        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "message %s", self->game_.Text(text).c_str());
         self->pending_messages_.push_back({self->game_.Text(text), kFonts[std::clamp(colour, 0, 6)], x, y});
     });
     // [Read] an animation on a fighter starts 50 points below the centre of the portrait (0x001bc690), on a cell at its
@@ -181,10 +181,10 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
         self->pending_gains_.push_back({{{x, y}}, shown});
     });
     battle->loop_->SetLog([self](const std::string& text) {
-        if (text == "Turno extra") self->pending_banner_ = "[EXTRATURN]";
+        if (text == "Extra turn") self->pending_banner_ = "[EXTRATURN]";
         // [Read] 0x001a9e78 and 0x00113a28.
-        if (text.starts_with("Nessuna mossa possibile")) self->pending_sounds_.push_back("snd_manadrain");
-        if (text == "Incantesimo contrastato") {
+        if (text.starts_with("No possible move")) self->pending_sounds_.push_back("snd_manadrain");
+        if (text == "Spell resisted") {
             self->pending_sounds_.push_back("snd_resistspell");
             self->resisted_frame_ = self->loop_->resisted_element();
         }
@@ -195,7 +195,7 @@ std::unique_ptr<Battle> Battle::Create(const std::filesystem::path& data, const 
             battle->scripts_.SetOpenMenu("GameMenu");
             battle->scripts_.SetBattleScript(lesson->script);
         } else {
-            SDL_Log("lezione non letta: %s", lesson->file.c_str());
+            SDL_Log("lesson not read: %s", lesson->file.c_str());
         }
     }
     // Before the initial board the fighters are visible.
@@ -249,7 +249,7 @@ bool Battle::Play(const Action& action) {
     const std::size_t errors = scripts_.errors().size();
     const bool played = loop_->Play(action);
     for (std::size_t i = errors; i < scripts_.errors().size(); ++i) {
-        SDL_Log("errore di script: %s", scripts_.errors()[i].c_str());
+        SDL_Log("script error: %s", scripts_.errors()[i].c_str());
     }
     return played;
 }

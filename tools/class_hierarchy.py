@@ -48,7 +48,7 @@ def read_classes(image):
         base = regs[6] if target == RTTI_SI else None
         record = classes.setdefault(node, {"name": name, "base": base, "typeinfo_functions": []})
         if (record["name"], record["base"]) != (name, base):
-            raise ValueError(f"registrazioni incoerenti per il nodo {node:#x}")
+            raise ValueError(f"inconsistent registrations for node {node:#x}")
         own[start] = node
     for function, node in own.items():
         classes[node]["typeinfo_functions"].append(function)
@@ -82,7 +82,7 @@ def find_vtables(image, classes):
 
 def analyze(data):
     if hashlib.sha1(data).hexdigest() != EXPECTED_SHA1:
-        raise ValueError("eseguibile diverso da quello analizzato")
+        raise ValueError("the executable differs from the analysed one")
     image = Image(data)
     classes = read_classes(image)
     find_vtables(image, classes)
@@ -136,15 +136,15 @@ def main():
         "Una classe senza vtable indicata non ne ha una individuata.\n\n")
     Path(args.markdown).write_text(header + render(classes) + "\n", encoding="utf-8")
     records = classes.values()
-    print("classi", len(classes))
-    print("con base", sum(r["base"] is not None for r in records))
-    print("base non risolta", sum(r["base"] is not None and r["base"] not in classes for r in records))
-    print("vtable per classe", {n: sum(len(r["vtables"]) == n for r in records) for n in range(4)})
-    print("figlie con vtable più corta della base", [
+    print("classes", len(classes))
+    print("with a base", sum(r["base"] is not None for r in records))
+    print("unresolved base", sum(r["base"] is not None and r["base"] not in classes for r in records))
+    print("vtables per class", {n: sum(len(r["vtables"]) == n for r in records) for n in range(4)})
+    print("children with a vtable shorter than the base", [
         r["name"] for r in records
         if r["base"] in classes and methods_of(r) is not None and methods_of(classes[r["base"]]) is not None
         and len(methods_of(r)) < len(methods_of(classes[r["base"]]))])
-    print("metodi distinti", len({m for r in records for v in r["vtables"] for m in v["methods"]}))
+    print("distinct methods", len({m for r in records for v in r["vtables"] for m in v["methods"]}))
 
 
 if __name__ == "__main__":

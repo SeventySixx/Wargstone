@@ -66,7 +66,7 @@ def draw(server, html, *_):
 
 
 def render(scroll, ending=False):
-    html = ["<!DOCTYPE html><meta charset='utf-8'><title>Titoli di coda</title><body style='margin:0;background:#000'>",
+    html = ["<!DOCTYPE html><meta charset='utf-8'><title>End credits</title><body style='margin:0;background:#000'>",
             "<div style='position:relative;width:1024px;height:768px;overflow:hidden;background:#000'>",
             battle.colour_filters()]
     lines(html, scroll, ending)
@@ -78,7 +78,7 @@ def main():
     scroll = float(sys.argv[1]) if len(sys.argv) > 1 else 475
     out = Path("analysis/ui/credits.html")
     out.write_text("\n".join(render(scroll, "--end" in sys.argv)), encoding="utf-8")
-    print("scritto", out.resolve())
+    print("written", out.resolve())
 
 
 if __name__ == "__main__":

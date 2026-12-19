@@ -227,7 +227,7 @@ struct Mpeg2Decoder::Impl {
 
     int Lookup(const Vlc& table) {
         const Vlc::Entry& e = table.At(bits.Peek(table.width()));
-        if (e.len == 0) Fail("codice non valido");
+        if (e.len == 0) Fail("invalid code");
         bits.Skip(e.len);
         return e.a;
     }
@@ -280,8 +280,8 @@ struct Mpeg2Decoder::Impl {
         bits.Skip(16);  // vbv_delay
         if (picture.coding_type == kPFrame || picture.coding_type == kBFrame) bits.Skip(4);
         if (picture.coding_type == kBFrame) bits.Skip(4);
-        if (picture.coding_type < kIFrame || picture.coding_type > kBFrame) Fail("tipo di immagine non gestito");
-        if (!have_sequence) Fail("immagine prima della sequenza");
+        if (picture.coding_type < kIFrame || picture.coding_type > kBFrame) Fail("unsupported picture type");
+        if (!have_sequence) Fail("picture before the sequence");
         picture.active = true;
         current = std::make_shared<YuvFrame>();
         current->width = mb_width * 16;  // coded dimensions (multiples of 16)
@@ -314,7 +314,7 @@ struct Mpeg2Decoder::Impl {
 
     // ---- decoding ----
     int QuantiserScale(int code) const {
-        if (code == 0) Fail("quantiser_scale_code nullo");
+        if (code == 0) Fail("zero quantiser_scale_code");
         return picture.q_scale_type ? kNonLinearScale[code] : code * 2;
     }
 
@@ -325,7 +325,7 @@ struct Mpeg2Decoder::Impl {
 
     void Slice(int row) {
         if (!picture.active) return;
-        if (picture.structure != 3) Fail("immagini a campo non gestite");
+        if (picture.structure != 3) Fail("field pictures not supported");
         quantiser_scale = QuantiserScale(static_cast<int>(bits.Get(5)));
         if (bits.Get1()) {
             bits.Skip(8);
@@ -351,7 +351,7 @@ struct Mpeg2Decoder::Impl {
             }
             address += first ? increment : 1;
             first = false;
-            if (address >= mb_width * mb_height) Fail("macroblock oltre l'immagine");
+            if (address >= mb_width * mb_height) Fail("macroblock past the picture");
             Macroblock(address);
             if (bits.Peek(23) == 0) break;
             if (bits.AtEnd()) break;
@@ -383,11 +383,11 @@ struct Mpeg2Decoder::Impl {
         if (modes & kQuant) quantiser_scale = QuantiserScale(static_cast<int>(bits.Get(5)));
 
         if (modes & kIntra) {
-            if (picture.concealment) Fail("vettori di occultamento non gestiti");
+            if (picture.concealment) Fail("concealment vectors not supported");
             ResetMotion();
         } else {
-            if (motion_type == kMotionDualPrime) Fail("dual prime non gestito");
-            if (motion_type == 0) Fail("tipo di movimento non valido");
+            if (motion_type == kMotionDualPrime) Fail("dual prime not supported");
+            if (motion_type == 0) Fail("invalid motion type");
             if (modes & kForward) MotionVectors(0, motion_type);
             if (modes & kBackward) MotionVectors(1, motion_type);
             if (!(modes & (kForward | kBackward))) {
@@ -452,7 +452,7 @@ struct Mpeg2Decoder::Impl {
 // ---- motion vectors ----
 int Mpeg2Decoder::Impl::DecodeComponent(int f_code, int prediction) {
     const Vlc::Entry& e = tables.motion.At(bits.Peek(tables.motion.width()));
-    if (e.len == 0) Fail("codice di movimento non valido");
+    if (e.len == 0) Fail("invalid motion code");
     bits.Skip(e.len);
     const int magnitude = e.a;
     const int r_size = f_code - 1;
@@ -531,7 +531,7 @@ void Mpeg2Decoder::Impl::Predict(int address, int directions, int motion_type) {
         if (!(directions & (s == 0 ? kForward : kBackward))) continue;
         const std::shared_ptr<YuvFrame>& ref = (picture.coding_type == kPFrame) ? newer : (s == 0 ? older : newer);
         // In a P picture the reference is the last decoded I/P (`newer` before this picture replaces it).
-        if (!ref) Fail("riferimento mancante");
+        if (!ref) Fail("missing reference");
         const bool average = !first;
         first = false;
         std::uint8_t* luma = current->y.data() + (mby * 16) * luma_stride + mbx * 16;
@@ -593,7 +593,7 @@ void Mpeg2Decoder::Impl::Block(int address, int index, bool intra, bool interlac
         const Vlc& use = first ? tables.dct_first : table;
         first = false;
         const Vlc::Entry& e = use.At(bits.Peek(use.width()));
-        if (e.len == 0) Fail("codice DCT non valido");
+        if (e.len == 0) Fail("invalid DCT code");
         bits.Skip(e.len);
         if (e.a == 64) break;  // end of block
         int run, level;
@@ -607,7 +607,7 @@ void Mpeg2Decoder::Impl::Block(int address, int index, bool intra, bool interlac
             if (bits.Get1()) level = -level;
         }
         position += run;
-        if (position >= 64) Fail("coefficiente oltre il blocco");
+        if (position >= 64) Fail("coefficient past the block");
         const int at = scan[position];
         const int magnitude = std::abs(level);
         int value;

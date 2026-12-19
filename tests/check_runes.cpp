@@ -14,7 +14,7 @@ int failures = 0;
 #define CHECK(condition)                                                          \
     do {                                                                          \
         if (!(condition)) {                                                       \
-            std::printf("fallito, riga %d: %s\n", __LINE__, #condition);          \
+            std::printf("failed, line %d: %s\n", __LINE__, #condition);          \
             ++failures;                                                           \
         }                                                                         \
     } while (0)
@@ -27,13 +27,13 @@ int main(int argc, char** argv) {
     ScriptHost host(sync);
     if (!host.runes().Load(xml) || !host.LoadStandardScripts(assets) ||
         !host.LoadFile("JXXX", assets + "/Runes/JXXX.lua")) {
-        std::printf("dati non disponibili\n");
+        std::printf("data not available\n");
         return 2;
     }
     // Effects applied by powers 9 and A (duration and copies from Assets/StatusEffects/*.xml).
     if (!host.LoadFile("Poison", assets + "/StatusEffects/Poison.lua") ||
         !host.LoadFile("Disease", assets + "/StatusEffects/Disease.lua")) {
-        std::printf("effetti non disponibili\n");
+        std::printf("effects not available\n");
         return 2;
     }
     host.DefineEffect("EPOI", {"Poison", 6, 4});
@@ -155,8 +155,8 @@ int main(int argc, char** argv) {
         }
     }
     CHECK(host.errors().empty());
-    for (std::size_t i = 0; i < host.errors().size() && i < 5; ++i) std::printf("errore script: %s\n", host.errors()[i].c_str());
-    std::printf("combinazioni provate %d; errori di script %zu; controlli falliti %d\n", combinations,
+    for (std::size_t i = 0; i < host.errors().size() && i < 5; ++i) std::printf("script error: %s\n", host.errors()[i].c_str());
+    std::printf("combinations tried %d; script errors %zu; checks failed %d\n", combinations,
                 host.errors().size(), failures);
     return failures ? 1 : 0;
 }

@@ -81,7 +81,7 @@ def main():
     name, time_ms = sys.argv[1], int(sys.argv[2])
     out = Path("analysis/ui/cutscene.html")
     out.write_text("\n".join(render(name, time_ms)) + "</div>", encoding="utf-8")
-    print("scritto", out.resolve())
+    print("written", out.resolve())
 
 
 if __name__ == "__main__":

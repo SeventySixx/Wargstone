@@ -19,7 +19,7 @@ class Card:
     def __init__(self, path):
         self.raw = Path(path).read_bytes()
         if not self.raw.startswith(MAGIC):
-            raise ValueError("non è una memory card PS2 formattata")
+            raise ValueError("not a formatted PS2 memory card")
         self.page, self.pages_per_cluster = struct.unpack_from("<2H", self.raw, 0x28)
         clusters, self.first_data, _, self.root = struct.unpack_from("<4I", self.raw, 0x30)
         self.ifc = struct.unpack_from("<32I", self.raw, 0x50)
@@ -70,8 +70,8 @@ class Card:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("card")
-    parser.add_argument("--only", metavar="NOME")
-    parser.add_argument("--extract", metavar="CARTELLA")
+    parser.add_argument("--only", metavar="NAME")
+    parser.add_argument("--extract", metavar="FOLDER")
     args = parser.parse_args()
     for name, data in Card(args.card).walk():
         if args.only and not name.startswith(args.only + "/"):
@@ -80,7 +80,7 @@ def main():
         if args.extract:
             target = Path(args.extract) / name
             if ".." in target.parts:
-                raise ValueError(f"nome non valido: {name}")
+                raise ValueError(f"invalid name: {name}")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
 

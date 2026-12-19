@@ -1087,7 +1087,7 @@ def watch():
         name = page()
         if name != shown:
             shown = name
-            print(f"pagina aperta: {ascii(name)}", flush=True)
+            print(f"page open: {ascii(name)}", flush=True)
         time.sleep(1)
         if name and name not in seen and page() == name:
             data = b"".join(server.read(address, 0x10000) for address in range(0, 0x2000000, 0x10000))
@@ -1095,7 +1095,7 @@ def watch():
                 continue  # page changed during the copy
             seen.append(name)
             (folder / f"hero{len(seen)}.bin").write_bytes(data)
-            print(f"salvata hero{len(seen)}.bin: {ascii(name)}", flush=True)
+            print(f"saved hero{len(seen)}.bin: {ascii(name)}", flush=True)
 
 
 def main():
@@ -1117,8 +1117,8 @@ def main():
     if "--list" in sys.argv:
         for entry in names:
             print(ascii(entry))
-    print("non disegnate:", ", ".join(missing) or "nessuna")
-    print("scritto", out.resolve())
+    print("not drawn:", ", ".join(missing) or "none")
+    print("written", out.resolve())
 
 
 if __name__ == "__main__":

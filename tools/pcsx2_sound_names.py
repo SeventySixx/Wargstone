@@ -51,7 +51,7 @@ def main():
             match = re.search(r"a0=0x([0-9a-f]+)", line)
             label = names.get(int(match.group(1), 16), "?") if match else ""
             print(f"{line[:9]}{label:<22}{line[9:].split(' a0=')[0].strip()}")
-    print(len(names), "voci", file=sys.stderr)
+    print(len(names), "entries", file=sys.stderr)
 
 
 if __name__ == "__main__":

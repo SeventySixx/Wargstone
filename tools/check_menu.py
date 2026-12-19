@@ -58,8 +58,8 @@ def main():
             matched += 1
             if exact[0][5] is not None and exact[0][5] != option:
                 flags.append((name, hex(option), hex(exact[0][5])))
-        print(f"{menu}: {matched} uguali, {len(moved)} spostati, {len(missing)} assenti, {len(flags)} opzioni diverse")
-        for label, items in (("spostati", moved), ("assenti", missing[:10]), ("opzioni (file, gioco)", flags)):
+        print(f"{menu}: {matched} equal, {len(moved)} moved, {len(missing)} missing, {len(flags)} different flags")
+        for label, items in (("moved", moved), ("missing", missing[:10]), ("flags (file, game)", flags)):
             if items:
                 print("  ", label, items[:12])
 
