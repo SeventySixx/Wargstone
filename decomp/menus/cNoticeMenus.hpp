@@ -81,6 +81,7 @@ public:
     // `ending`: at the end of the story, with the notice that you can keep playing.
     explicit cCreditsMenu(bool ending = false) : cSageMenu("CreditsMenu"), ending_(ending) {}
     void OnCommand(int id) override;  // 0x0010e618
+    bool ending() const { return ending_; }
 
 private:
     bool ending_;

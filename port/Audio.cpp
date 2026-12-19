@@ -208,8 +208,8 @@ void Audio::Update(const MusicSituation& situation, double seconds) {
     }
 }
 
-void Audio::SetVolumes(int music, int effects) {
-    music_gain_ = VolumeGain(music);
+void Audio::SetVolumes(int music, int effects, bool narrating) {
+    music_gain_ = VolumeGain(music) / (narrating ? 3 : 1);
     effects_gain_ = VolumeGain(effects);
     if (music_) SDL_SetAudioStreamGain(music_, music_gain_ * (next_.empty() ? 1 : fade_));
 }

@@ -82,9 +82,10 @@ std::string Sha256(const fs::path& file) {
 
 }  // namespace
 
-void Remaster::Setup(const std::vector<fs::path>& tools, fs::path download, const fs::path& sources, fs::path output) {
+void Remaster::Setup(const std::vector<fs::path>& tools, fs::path download, const fs::path& talks, const fs::path& scenes, fs::path output) {
     download_ = std::move(download);
-    sources_ = sources;
+    talks_ = talks;
+    scenes_ = scenes;
     output_ = std::move(output);
     std::error_code error;
     for (const fs::path& folder : tools) {
@@ -97,6 +98,15 @@ void Remaster::Setup(const std::vector<fs::path>& tools, fs::path download, cons
     }
 }
 
+std::vector<fs::path> Remaster::Originals() const {
+    std::vector<fs::path> files;
+    for (const fs::path& name : Images(talks_)) files.push_back(talks_ / name);
+    for (const fs::path& name : Images(scenes_)) {
+        if (Utf8(name).starts_with("Chap")) files.push_back(scenes_ / name);  // the others are publishers' logos
+    }
+    return files;
+}
+
 fs::path Remaster::Find(const fs::path& name) const {
     std::error_code error;
     if (output_.empty() || !fs::exists(output_ / name, error)) return {};
@@ -104,9 +114,9 @@ fs::path Remaster::Find(const fs::path& name) const {
 }
 
 bool Remaster::Ready() const {
-    const std::vector<fs::path> names = Images(sources_);
-    return !names.empty() && std::all_of(names.begin(), names.end(), [this](const fs::path& name) {
-        return !Find(name).empty();
+    const std::vector<fs::path> files = Originals();
+    return !files.empty() && std::all_of(files.begin(), files.end(), [this](const fs::path& file) {
+        return !Find(file.filename()).empty();
     });
 }
 
@@ -115,13 +125,13 @@ void Remaster::Start() {
     std::error_code error;
     if (!output_.empty()) fs::create_directories(output_, error);
     queue_.clear();
-    const std::vector<fs::path> names = Images(sources_);
-    for (const fs::path& name : names) {
-        if (Find(name).empty()) queue_.push_back(name);
+    const std::vector<fs::path> files = Originals();
+    for (const fs::path& file : files) {
+        if (Find(file.filename()).empty()) queue_.push_back(file);
     }
-    total_ = static_cast<int>(names.size());
+    total_ = static_cast<int>(files.size());
     done_ = total_ - static_cast<int>(queue_.size());
-    if (output_.empty() || error || names.empty()) Fail(Problem::Tool);
+    if (output_.empty() || error || files.empty()) Fail(Problem::Tool);
     else if (queue_.empty()) state_ = State::Idle;
     else if (!tool_.empty()) Upscale();
     else if (!download_.empty() && !SystemTool("curl.exe").empty()) state_ = State::Confirm;
@@ -232,7 +242,7 @@ void Remaster::Install() {
 bool Remaster::Next() {
     // It is written under another name: a half image must not look ready.
     partial_ = output_ / "partial.png";
-    const std::string program = Utf8(tool_), input = Utf8(sources_ / queue_.back()), result = Utf8(partial_),
+    const std::string program = Utf8(tool_), input = Utf8(queue_.back()), result = Utf8(partial_),
                       models = Utf8(tool_.parent_path() / "models");
     return Spawn({program, "-i", input, "-o", result, "-m", models, "-n", kModel, "-s", "4"});
 }
@@ -259,7 +269,7 @@ void Remaster::Poll() {
         Fail(Problem::Card);
         return;
     }
-    fs::rename(partial_, output_ / queue_.back(), error);
+    fs::rename(partial_, output_ / queue_.back().filename(), error);
     queue_.pop_back();
     ++done_;
     if (error) Fail(Problem::Card);

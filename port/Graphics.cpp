@@ -302,12 +302,26 @@ void Graphics::Cover(const std::string& path, const SDL_FRect& target) {
     Render(texture->handle, &source, placed);
 }
 
-void Graphics::Picture(const std::filesystem::path& file, const SDL_FRect& target) {
+void Graphics::Picture(const std::filesystem::path& file, const SDL_FRect& target, float alpha) {
     const Texture* texture = LoadTexture(file);
     if (!texture) return;
     const SDL_FRect source{0, 0, texture->width, std::min(texture->height, texture->width * target.h / target.w)};
     const SDL_FRect placed = Map(target);
-    Render(texture->handle, &source, placed);
+    SDL_SetTextureAlphaMod(texture->handle, Faded(alpha * 255));
+    SDL_RenderTexture(renderer_, texture->handle, &source, &placed);
+    SDL_SetTextureAlphaMod(texture->handle, 255);
+}
+
+void Graphics::Enlarged(const std::filesystem::path& file, SDL_FRect source, float original_width,
+                        const SDL_FRect& target, float alpha) {
+    const Texture* texture = LoadTexture(file);
+    if (!texture || original_width <= 0) return;
+    const float scale = texture->width / original_width;
+    source = {source.x * scale, source.y * scale, source.w * scale, source.h * scale};
+    const SDL_FRect placed = Map(target);
+    SDL_SetTextureAlphaMod(texture->handle, Faded(alpha * 255));
+    SDL_RenderTexture(renderer_, texture->handle, &source, &placed);
+    SDL_SetTextureAlphaMod(texture->handle, 255);
 }
 
 void Graphics::Logo(const std::filesystem::path& file, float x, float y, float height) {

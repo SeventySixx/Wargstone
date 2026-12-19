@@ -39,6 +39,7 @@
 #include "KeyBindings.hpp"
 #include "KeyCap.hpp"
 #include "Pointer.hpp"
+#include "Credits.hpp"
 #include "EdgeGlow.hpp"
 #include "Language.hpp"
 #include "SettingsOverlay.hpp"
@@ -589,7 +590,12 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
         // Port, the user's design for 16:9: on the monster screen the map stays behind, and in place of the monster
         // twice the hero comes from the left and the monster from the right, over the parchment and under its words.
         const bool encounter = shift > 0 && dynamic_cast<const cMonsterInfoMenu*>(menu);
+        // In the same way the victory or defeat sheet leaves the battle behind, under its mist.
+        const bool over_battle = shift > 0 && dynamic_cast<const cVictoryMenu*>(menu);
+        // Port: the credits' black background and title bar leave a few rows uncovered at the top and bottom.
+        if (dynamic_cast<const cCreditsMenu*>(menu)) graphics.Fill({0, 0, 1024, 768}, {0, 0, 0, 255});
         for (DrawCommand command : menu->Layout().Draw()) {
+            if (over_battle && !command.is_text && command.image.tag == "img_backdrop_fading") continue;
             if (encounter && !command.is_text) {
                 const std::string& tag = command.image.tag;
                 // The background, the two monsters of the original and the framed portrait, now redundant.
@@ -862,7 +868,7 @@ int main(int argc, char** argv) {
                             data_folder / "upscaler",
                             saves_folder.empty() ? std::filesystem::path() : saves_folder.parent_path() / "upscaler"},
                            saves_folder.empty() ? std::filesystem::path() : saves_folder.parent_path() / "upscaler",
-                           data_folder / "png/Assets/Conversations",
+                           data_folder / "png/Assets/Conversations", data_folder / "png/Assets/CutScenes",
                            saves_folder.empty() ? std::filesystem::path()
                                                 : saves_folder.parent_path() / "remaster/Conversations");
             port::ItemIcons item_icons = port::LoadIcons(data_folder / "pak/Assets/Items");
@@ -870,6 +876,7 @@ int main(int argc, char** argv) {
             cSageMenu* drawing = nullptr;
             port::Campaign* campaign_shown = nullptr;
             double monster_shown = 0;  // seconds since the monster sheet was opened
+            port::CreditsRoll credits_roll;
             std::optional<std::pair<Building, float>> built;  // building just erected and seconds elapsed
             std::unique_ptr<port::Puzzle> puzzle;
             const cHeadToHeadMenu* duel_shown = nullptr;  // the sheet shows the heroes chosen for the duel
@@ -952,6 +959,10 @@ int main(int argc, char** argv) {
                     }
                     graphics.Sheet(port::MonsterPortrait(data_folder / "pak/Assets", info->monster()), {0, 0, 256, 256},
                                    {target.x + target.w - kFigure + offset, top, kFigure, kFigure}, true);
+                    return true;
+                }
+                if (tag == "img_credits") {
+                    credits_roll.Draw(graphics, target);
                     return true;
                 }
                 if (tag == "img_citybuildeffect") {
@@ -1043,7 +1054,8 @@ int main(int argc, char** argv) {
             // Music according to the situation, with the volumes of the settings.
             bool credits = false;  // the credits were already open
             const auto hear = [&](double seconds) {
-                audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume);
+                audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume,
+                                 campaign_shown && campaign_shown->playing_scene());
                 MusicSituation music;
                 // [Verified] the initial theme starts already with the title screen.
                 music.main_menu = stack.Find("MainMenu") != nullptr || stack.Find("SplashMenu") != nullptr;
@@ -2009,6 +2021,15 @@ int main(int argc, char** argv) {
                 }
                 if (release > 0 && (release -= seconds) <= 0) audio.Play("snd_buttup");
                 monster_shown = stack.Find("MonsterInfoMenu") ? monster_shown + seconds : 0;
+                if (auto* names = dynamic_cast<cCreditsMenu*>(stack.Find("CreditsMenu"))) {
+                    if (credits_roll.finished()) {
+                        credits_roll.Close();
+                        static_cast<cSageMenu*>(names)->OnCommand(0);
+                    } else if (credits_roll.open()) credits_roll.Update(seconds);
+                    else credits_roll.Open(data_folder, names->ending() ? data->game.Text("[THE_END]") : std::string());
+                } else {
+                    credits_roll.Close();
+                }
                 // Port: in 16:9 the boxes at the top of the map, with their keys, fade away during the encounter.
                 const float hud_step = static_cast<float>(seconds) / 0.4f;
                 hud_fade += std::clamp((wide && stack.Find("MonsterInfoMenu") ? 0.0f : 1.0f) - hud_fade, -hud_step, hud_step);
@@ -2173,6 +2194,7 @@ int main(int argc, char** argv) {
                     cSageMenu* menu = stack.Find(name);
                     // Over the map the monster sheet lets it show (see Render).
                     if (!menu || (map_wide && name == "MonsterInfoMenu")) return false;
+                    if (session.battle && name == "VictoryMenu") return false;  // over the battle, likewise
                     const auto& widgets = menu->Layout().Widgets();
                     return std::any_of(widgets.begin(), widgets.end(), [](const Widget& widget) {
                         return widget.graphic == "img_backdrop_fading";
@@ -2182,19 +2204,25 @@ int main(int argc, char** argv) {
                 const bool talking = wide && dialogs > 0 && !session.battle && campaign.active() &&
                                      dynamic_cast<cConversationMenu*>(stack.Top());
                 campaign.SetWideDialogs(talking, wide && dialogs == 2 ? &remaster : nullptr);
+                // The story scenes follow the same choice.
+                const bool sliding = wide && dialogs > 0 && !session.battle && campaign.active() && campaign.playing_scene();
+                campaign.SetWideScenes(sliding);
                 remaster.Poll();
-                // The title, the main, single player and multiplayer menus and the records, also with a window over
-                // them: in 16:9 their edges fade into the sides. What counts is the topmost screen as wide as 4:3.
+                // The title, the main, single player and multiplayer menus, the records, the Citadel and the credits, also
+                // with a window over them: in 16:9 their edges fade into the sides. What counts is the topmost screen as
+                // wide as 4:3, talks and hints aside.
                 std::string full;
                 for (const std::string& name : open) {
                     cSageMenu* menu = stack.Find(name);
-                    if (menu && menu->Layout().Width() >= kWidth) full = name;
+                    if (menu && menu->Layout().Width() >= kWidth && name != "ConversationMenu" && name != "TutorialMenu") {
+                        full = name;
+                    }
                 }
-                const bool glowing = wide && !backdrop && !session.battle && !campaign.active() && !minigame &&
+                const bool glowing = wide && !backdrop && !session.battle && !campaign.playing_scene() && !minigame &&
                                      (full == "SplashMenu" || full == "MainMenu" || full == "SinglePlayerMenu" ||
-                                     full == "HeadToHeadMenu" || full == "HiScoreMenu");
+                                      full == "HeadToHeadMenu" || full == "HiScoreMenu" || full == "CityMenu" || full == "CreditsMenu");
                 const float shift =
-                    talking || glowing || (wide && !backdrop && (session.battle || map_wide || minigame))
+                    talking || sliding || glowing || (wide && !backdrop && (session.battle || map_wide || minigame))
                         ? port::wide::kShift
                         : 0;
                 page_width = kWidth + static_cast<int>(shift);
@@ -2270,7 +2298,9 @@ int main(int argc, char** argv) {
                        &boxes);
                 // The minigame bands pass over portraits and rules.
                 graphics.SetTransform();
-                if (glowing) edge_glow.Draw(renderer, page, scale, shift / 2, kWidth, kHeight);
+                // From 3 points inside the screen: the outermost columns of some pictures are half transparent (the
+                // Citadel on the right) and would give a dark halo with a step.
+                if (glowing) edge_glow.Draw(renderer, page, scale, shift / 2 + 3, kWidth - 6, kHeight);
                 if (puzzle && dynamic_cast<cPuzzleMenu*>(stack.Top())) puzzle->DrawBanners(graphics);
                 if (session.battle && dynamic_cast<cGameMenu*>(stack.Top())) session.battle->DrawBanners(graphics);
                 ui_shift = shift / 2;
@@ -3146,7 +3176,10 @@ int main(int argc, char** argv) {
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
                 SDL_SetRenderLogicalPresentation(renderer, page_width, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-                const SDL_FRect used{0, 0, static_cast<float>(page_width) * scale, kHeight * scale};
+                // Whole pixels only: a row or column the page covers in part is never drawn over, and would still show
+                // what was there before (the map under the Citadel). The margin forgives the rounding of the scale.
+                const SDL_FRect used{0, 0, std::floor(static_cast<float>(page_width) * scale + 0.01f),
+                                     std::floor(kHeight * scale + 0.01f)};
                 SDL_RenderTexture(renderer, page, &used, nullptr);
                 if (menu_open()) campaign.ReleaseMap();  // no scrolling below the F1 menu
                 // On the map the circle of the game takes the place of the arrow.

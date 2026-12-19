@@ -17,14 +17,15 @@ screens have been compared on screen with the original running in PCSX2.
 Additions over the original:
 
 **Display**
-- **16:9** (default) for map, battles and minigames (the monster encounter shows hero against monster over the map; the other screens stay in 4:3 between black bars; the title, main menu, single player, local multiplayer and record screens fade into the sides with a soft halo);
+- **16:9** (default) for map, battles and minigames (the monster encounter shows hero against monster over the map, victory and defeat keep the battle behind, and the Citadel fades into the sides like the menus; the other screens stay in 4:3 between black bars; the title, main menu, single player, local multiplayer and record screens fade into the sides with a soft halo);
 - **enhanced rendering** (default): the game is drawn at the window or screen resolution instead of 1024x768, so pictures
   larger than their place, such as portraits, keep their detail; "original" is one click away;
 - resizable window and full screen (Alt+Enter).
 
 **Extras** (the bolder changes, in their own tab of the F1 menu; off by default unless noted)
 - **16:9 dialogues**: the backdrop takes the whole width and the portraits grow with it, using either the original art or
-  a **remastered** version enlarged on your computer (see "Remastered backdrops");
+  a **remastered** version enlarged on your computer (see "Remastered backdrops"). The illustrated story scenes follow
+  the same choice and take the whole width too;
 - **improved path** on the map (on by default): instead of the thick line, small white lights with a trail of sparks
   flow along the roads from your hero to the place under the cursor, also while travelling.
 
@@ -168,7 +169,7 @@ The F1 menu has five tabs:
 Settings are kept between sessions.
 
 ## Remastered backdrops
-Optional. The dialogue backdrops on the disc are 512x256. The "Remastered" choice (F1, "Mods", "16:9 dialogues")
+Optional. The dialogue backdrops on the disc are 512x256 (and the paintings of the story scenes 512x315). The "Remastered" choice (F1, "Mods", "16:9 dialogues")
 enlarges them on your computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN). It has an effect in 16:9 only.
 
 **Real-ESRGAN is not part of this project or of its package.** The first time you choose "Remastered":
@@ -179,7 +180,8 @@ enlarges them on your computer with [Real-ESRGAN](https://github.com/xinntao/Rea
    that comes with Windows;
 3. it checks the archive's SHA-256, extracts the four files it needs (program, `realesrgan-x4plus` model, `vcomp140.dll`)
    into the `upscaler/` folder and removes the rest;
-4. it enlarges the backdrops, showing the progress, and keeps them in `remaster/`.
+4. it enlarges the backdrops and the paintings, showing the progress, and keeps them in `remaster/`. On screen the
+   enlarged picture is laid over the original one at 40%, for a soft result.
 
 Esc cancels. This happens once: afterwards neither the network nor the download is needed. You need a graphics card with
 Vulkan; if the download or the enlargement fails, the game says why and the previous choice stays.
