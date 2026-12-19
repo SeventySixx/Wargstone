@@ -28,6 +28,7 @@ struct OverlayTab {
 // Una finestra sopra il menu: un lavoro in corso o un avviso.
 struct OverlayPopup {
     std::string title, line, hint;
+    std::function<void()> confirm;  // se c'è, è una domanda: il tasto di conferma la esegue
 };
 
 class SettingsOverlay {

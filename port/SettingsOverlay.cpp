@@ -36,8 +36,9 @@ void SettingsOverlay::Key(const std::string& key) {
         if (key == "b" || key == "y") done_ = {};
         return;
     }
-    if (popup_ && popup_()) {
-        if (key == "a" || key == "b") dismiss_();
+    if (const std::optional<OverlayPopup> popup = popup_ ? popup_() : std::nullopt) {
+        if (key == "a" && popup->confirm) popup->confirm();
+        else if (key == "a" || key == "b") dismiss_();
         return;
     }
     const int tabs = static_cast<int>(tabs_.size());

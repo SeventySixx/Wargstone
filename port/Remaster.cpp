@@ -1,7 +1,13 @@
 #include "Remaster.hpp"
 
 #include <algorithm>
-#include <string>
+#include <cstring>
+#include <fstream>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <bcrypt.h>
+#endif
 
 namespace wargstone::port {
 
@@ -11,6 +17,15 @@ namespace fs = std::filesystem;
 
 constexpr const char* kProgram = "realesrgan-ncnn-vulkan.exe";
 constexpr const char* kModel = "realesrgan-x4plus";  // scelto dall'utente sul confronto: resta una pittura
+
+// Il rilascio ufficiale (v0.2.5.0 di xinntao/Real-ESRGAN): dimensione e SHA-256 di quello provato.
+constexpr const char* kUrl =
+    "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip";
+constexpr std::uintmax_t kBytes = 45474481;
+constexpr const char* kSha256 = "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d";
+// I soli file che si estraggono (mai `vcomp140d.dll`); il programma per ultimo: la sua presenza dice «installato».
+constexpr const char* kFiles[] = {"models/realesrgan-x4plus.bin", "models/realesrgan-x4plus.param", "vcomp140.dll",
+                                  kProgram};
 
 std::string Utf8(const fs::path& path) {
     const std::u8string text = path.u8string();
@@ -27,9 +42,48 @@ std::vector<fs::path> Images(const fs::path& folder) {
     return names;
 }
 
+// `curl` e `tar` di Windows (dal 10 in poi), per percorso intero: non si cercano nel PATH.
+fs::path SystemTool(const char* name) {
+#ifdef _WIN32
+    wchar_t folder[MAX_PATH];
+    const UINT length = GetSystemDirectoryW(folder, MAX_PATH);
+    if (length > 0 && length < MAX_PATH) return fs::path(folder) / name;
+#endif
+    return {};
+}
+
+std::string Sha256(const fs::path& file) {
+    std::string text;
+#ifdef _WIN32
+    BCRYPT_ALG_HANDLE algorithm = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    std::ifstream in(file, std::ios::binary);
+    if (!in || BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0) return text;
+    if (BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) == 0) {
+        std::vector<char> block(1 << 20);
+        bool ok = true;
+        while (ok && in) {
+            in.read(block.data(), static_cast<std::streamsize>(block.size()));
+            ok = BCryptHashData(hash, reinterpret_cast<PUCHAR>(block.data()), static_cast<ULONG>(in.gcount()), 0) == 0;
+        }
+        unsigned char digest[32];
+        if (ok && BCryptFinishHash(hash, digest, sizeof digest, 0) == 0) {
+            for (const unsigned char byte : digest) {
+                text += "0123456789abcdef"[byte >> 4];
+                text += "0123456789abcdef"[byte & 15];
+            }
+        }
+        BCryptDestroyHash(hash);
+    }
+    BCryptCloseAlgorithmProvider(algorithm, 0);
+#endif
+    return text;
+}
+
 }  // namespace
 
-void Remaster::Setup(const std::vector<fs::path>& tools, const fs::path& sources, fs::path output) {
+void Remaster::Setup(const std::vector<fs::path>& tools, fs::path download, const fs::path& sources, fs::path output) {
+    download_ = std::move(download);
     sources_ = sources;
     output_ = std::move(output);
     std::error_code error;
@@ -67,13 +121,81 @@ void Remaster::Start() {
     }
     total_ = static_cast<int>(names.size());
     done_ = total_ - static_cast<int>(queue_.size());
-    if (tool_.empty() || output_.empty() || error || names.empty()) {
-        state_ = State::Failed;
+    if (output_.empty() || error || names.empty()) Fail(Problem::Tool);
+    else if (queue_.empty()) state_ = State::Idle;
+    else if (!tool_.empty()) Upscale();
+    else if (!download_.empty() && !SystemTool("curl.exe").empty()) state_ = State::Confirm;
+    else Fail(Problem::Tool);
+}
+
+void Remaster::Upscale() {
+    state_ = State::Running;
+    if (!Next()) Fail(Problem::Card);
+}
+
+void Remaster::Fail(Problem problem) {
+    problem_ = problem;
+    state_ = State::Failed;
+}
+
+bool Remaster::Spawn(const std::vector<std::string>& args) {
+    std::vector<const char*> pointers;
+    for (const std::string& arg : args) pointers.push_back(arg.c_str());
+    pointers.push_back(nullptr);
+    process_ = SDL_CreateProcess(pointers.data(), false);
+    if (!process_) SDL_Log("rimasterizzazione: %s", SDL_GetError());
+    return process_ != nullptr;
+}
+
+void Remaster::Download() {
+    if (state_ != State::Confirm) return;
+    // Si lavora in una cartella a parte: uno scaricamento a metà non deve sembrare installato.
+    staging_ = download_;
+    staging_ += ".partial";
+    std::error_code error;
+    fs::remove_all(staging_, error);
+    fs::create_directories(staging_, error);
+    state_ = State::Downloading;
+    if (error || !Spawn({Utf8(SystemTool("curl.exe")), "--location", "--fail", "--silent", "--show-error",
+                         "--proto", "=https", "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", "60",
+                         "--output", Utf8(staging_ / "tool.zip"), kUrl})) {
+        Fail(Problem::Download);
+    }
+}
+
+int Remaster::downloaded() const {
+    std::error_code error;
+    const std::uintmax_t size = fs::file_size(staging_ / "tool.zip", error);
+    return error ? 0 : static_cast<int>(std::min<std::uintmax_t>(size * 100 / kBytes, 100));
+}
+
+void Remaster::Extract() {
+    const fs::path archive = staging_ / "tool.zip";
+    if (Sha256(archive) != kSha256) {
+        SDL_Log("rimasterizzazione: l'archivio scaricato non e' quello atteso");
+        Fail(Problem::Download);
         return;
     }
-    state_ = State::Running;
-    if (queue_.empty()) state_ = State::Idle;
-    else if (!Next()) state_ = State::Failed;
+    std::vector<std::string> args{Utf8(SystemTool("tar.exe")), "-xf", Utf8(archive), "-C", Utf8(staging_)};
+    args.insert(args.end(), std::begin(kFiles), std::end(kFiles));
+    state_ = State::Extracting;
+    if (!Spawn(args)) Fail(Problem::Download);
+}
+
+void Remaster::Install() {
+    std::error_code error;
+    fs::create_directories(download_ / "models", error);
+    for (const char* file : kFiles) {
+        if (!error) fs::rename(staging_ / file, download_ / file, error);
+    }
+    if (error) {
+        SDL_Log("rimasterizzazione: strumento non installato: %s", error.message().c_str());
+        Fail(Problem::Download);
+        return;
+    }
+    fs::remove_all(staging_, error);
+    tool_ = download_ / kProgram;
+    Upscale();
 }
 
 bool Remaster::Next() {
@@ -81,33 +203,40 @@ bool Remaster::Next() {
     partial_ = output_ / "partial.png";
     const std::string program = Utf8(tool_), input = Utf8(sources_ / queue_.back()), result = Utf8(partial_),
                       models = Utf8(tool_.parent_path() / "models");
-    const char* const args[] = {program.c_str(), "-i", input.c_str(), "-o",   result.c_str(), "-m", models.c_str(),
-                                "-n",            kModel, "-s",        "4", nullptr};
-    process_ = SDL_CreateProcess(args, false);
-    if (!process_) SDL_Log("rimasterizzazione: %s", SDL_GetError());
-    return process_ != nullptr;
+    return Spawn({program, "-i", input, "-o", result, "-m", models, "-n", kModel, "-s", "4"});
 }
 
 void Remaster::Poll() {
-    if (state_ != State::Running || !process_) return;
+    if (!process_) return;
     int code = 0;
     if (!SDL_WaitProcess(process_, false, &code)) return;
     SDL_DestroyProcess(process_);
     process_ = nullptr;
+    if (state_ == State::Downloading || state_ == State::Extracting) {
+        if (code != 0) {
+            SDL_Log("rimasterizzazione: strumento non scaricato (%d)", code);
+            Fail(Problem::Download);
+        } else if (state_ == State::Downloading) {
+            Extract();
+        } else {
+            Install();
+        }
+        return;
+    }
     std::error_code error;
     // Senza una scheda Vulkan adatta lo strumento esce con un errore o non scrive nulla.
     if (code != 0 || fs::file_size(partial_, error) == 0 || error) {
         SDL_Log("rimasterizzazione non riuscita (%d): %s", code, Utf8(queue_.back()).c_str());
         fs::remove(partial_, error);
-        state_ = State::Failed;
+        Fail(Problem::Card);
         return;
     }
     fs::rename(partial_, output_ / queue_.back(), error);
     queue_.pop_back();
     ++done_;
-    if (error) state_ = State::Failed;
+    if (error) Fail(Problem::Card);
     else if (queue_.empty()) state_ = State::Idle;
-    else if (!Next()) state_ = State::Failed;
+    else if (!Next()) Fail(Problem::Card);
 }
 
 void Remaster::Cancel() {
@@ -117,8 +246,10 @@ void Remaster::Cancel() {
         SDL_DestroyProcess(process_);
         process_ = nullptr;
         std::error_code error;
-        fs::remove(partial_, error);
+        if (state_ == State::Running) fs::remove(partial_, error);
     }
+    std::error_code error;
+    if (!staging_.empty()) fs::remove_all(staging_, error);
     state_ = State::Idle;
 }
 

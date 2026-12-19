@@ -9,11 +9,13 @@ their authors and keep their own licences. Nothing here grants any right over th
 |---|---|---|---|
 | [Lua 5.0.2](https://www.lua.org/) | runs the game's scripts; sources in the repository, compiled into the program | MIT | [third_party/lua-5.0.2/COPYRIGHT](third_party/lua-5.0.2/COPYRIGHT) |
 | [SDL 3](https://libsdl.org/) | window, graphics, audio, input; `SDL3.dll` next to the program | zlib | [third_party/SDL3/LICENSE.txt](third_party/SDL3/LICENSE.txt) |
-| [LLVM libc++ and runtime](https://llvm.org/), [mingw-w64](https://www.mingw-w64.org/) | C++ and C runtime linked into the program by the llvm-mingw toolchain | Apache 2.0 with LLVM exception; mingw-w64 permissive licences | from the toolchain |
+| [LLVM libc++ and runtime](https://llvm.org/), [mingw-w64](https://www.mingw-w64.org/) | C++ and C runtime linked into the program by the llvm-mingw toolchain | Apache 2.0 with LLVM exception; mingw-w64 permissive licences | [LLVM](third_party/llvm-mingw/LICENSE-LLVM.txt), [mingw-w64](third_party/llvm-mingw/COPYING.MinGW-w64.txt), [runtime](third_party/llvm-mingw/COPYING.MinGW-w64-runtime.txt), [winpthreads](third_party/llvm-mingw/COPYING.winpthreads.txt) |
 
-## Optional: remastered backdrops (`upscaler/`)
+## Optional: remastered backdrops (downloaded on first use)
 
-These files are **not** in the repository. Whoever distributes the program together with them must include these licences.
+These files are **not** in the repository nor in the program's package. On first use, if the player agrees, the program
+downloads them from the [official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0). Whoever
+distributes them together with the program must include these licences.
 
 | Component | Licence | Text |
 |---|---|---|
@@ -22,11 +24,6 @@ These files are **not** in the repository. Whoever distributes the program toget
 | [ncnn](https://github.com/Tencent/ncnn), inside the program | BSD 3-Clause, with third-party parts listed in its file | [LICENSE-ncnn.txt](third_party/realesrgan/LICENSE-ncnn.txt) |
 | [libwebp](https://github.com/webmproject/libwebp), inside the program | BSD 3-Clause | [LICENSE-libwebp.txt](third_party/realesrgan/LICENSE-libwebp.txt) |
 | `vcomp140.dll` (Visual C++ OpenMP runtime) | Microsoft Visual Studio licence, redistributable code | [Microsoft's terms](https://visualstudio.microsoft.com/license-terms/) |
-
-`vcomp140.dll` is Microsoft software: it must be the unmodified release version (never `vcomp140d.dll`), it is
-distributed only together with this program, it stays under Microsoft's licence terms and is not covered by the MIT
-licence of this project. You may not use it apart from the program it comes with, modify it, or reverse engineer it beyond
-what the law allows.
 
 The model's authors publish it under the licence above. It was trained on public photo collections (DIV2K, Flickr2K,
 OutdoorSceneTraining), some of which are offered for research use: check this yourself before any commercial use.

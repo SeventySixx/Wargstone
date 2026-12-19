@@ -791,7 +791,9 @@ int main(int argc, char** argv) {
             port::Remaster remaster;
             const char* base = SDL_GetBasePath();
             remaster.Setup({std::filesystem::path(reinterpret_cast<const char8_t*>(base ? base : "")) / "upscaler",
-                            data_folder / "upscaler"},
+                            data_folder / "upscaler",
+                            saves_folder.empty() ? std::filesystem::path() : saves_folder.parent_path() / "upscaler"},
+                           saves_folder.empty() ? std::filesystem::path() : saves_folder.parent_path() / "upscaler",
                            data_folder / "png/Assets/Conversations",
                            saves_folder.empty() ? std::filesystem::path()
                                                 : saves_folder.parent_path() / "remaster/Conversations");
@@ -1623,6 +1625,17 @@ int main(int argc, char** argv) {
                 overlay.SetPopup(
                     [&]() -> std::optional<port::OverlayPopup> {
                         using State = port::Remaster::State;
+                        if (remaster.state() == State::Confirm) {
+                            return port::OverlayPopup{port::Tr("Download Real-ESRGAN?"),
+                                                      port::Tr("45 MB from the official page github.com/xinntao"),
+                                                      port::Tr("Cross: download      Esc: cancel"),
+                                                      [&remaster] { remaster.Download(); }};
+                        }
+                        if (remaster.state() == State::Downloading || remaster.state() == State::Extracting) {
+                            return port::OverlayPopup{port::Tr("Downloading Real-ESRGAN"),
+                                                      std::to_string(remaster.downloaded()) + " %",
+                                                      port::Tr("Esc cancels")};
+                        }
                         if (remaster.state() == State::Running) {
                             return port::OverlayPopup{port::Tr("Improving backdrops"),
                                                       std::to_string(remaster.done()) + " / " +
@@ -1630,11 +1643,13 @@ int main(int argc, char** argv) {
                                                       port::Tr("Esc cancels")};
                         }
                         if (remaster.state() != State::Failed) return std::nullopt;
-                        return port::OverlayPopup{
-                            port::Tr("Backdrops not improved"),
-                            port::Tr(remaster.missing_tool() ? "The upscaling tool is missing"
-                                                             : "This graphics card may not be supported"),
-                            port::Tr("Esc closes")};
+                        using Problem = port::Remaster::Problem;
+                        const char* reason = remaster.problem() == Problem::Download ? "Download failed: check the connection"
+                                             : remaster.problem() == Problem::Tool
+                                                 ? "The upscaling tool is missing"
+                                                 : "This graphics card may not be supported";
+                        return port::OverlayPopup{port::Tr("Backdrops not improved"), port::Tr(reason),
+                                                  port::Tr("Esc closes")};
                     },
                     [&] {
                         remaster.Cancel();
@@ -2226,7 +2241,9 @@ int main(int argc, char** argv) {
                         return;
                     }
                     if (key == "remaster") {  // aspetta la fine della rimasterizzazione
-                        while (remaster.state() == port::Remaster::State::Running) {
+                        using State = port::Remaster::State;
+                        while (remaster.state() == State::Downloading || remaster.state() == State::Extracting ||
+                               remaster.state() == State::Running) {
                             SDL_Delay(50);
                             remaster.Poll();
                         }
