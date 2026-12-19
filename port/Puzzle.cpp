@@ -298,7 +298,7 @@ bool Puzzle::Suggest(int& x1, int& y1, int& x2, int& y2) const {
 void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMenu& menu) {
     if (wide_) graphics.SetTransform(wide::kScale, wide::kShiftX, wide::kShiftY);
     DrawGems(graphics, shown_, movements_);
-    if (!Busy()) DrawRing(graphics, menu.x() + 1, menu.y(), menu.selected(), false, clock_);
+    if (!Busy()) DrawRing(graphics, menu.x() + 1, menu.y(), menu.selected(), false, clock_, false, wide_);
     if (wide_ && grid_effects_) grid_effects_->Draw(graphics);
     graphics.SetTransform();
     if (effects_) effects_->Draw(graphics);

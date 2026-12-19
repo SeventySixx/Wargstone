@@ -70,8 +70,13 @@ void AddFalls(cGemMovementManager& movements, const cGridManager& before, const 
     }
 }
 
-void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, double clock, bool red) {
-    const float cx = kGridX + (static_cast<float>(x) - 1) * kCell + 1, cy = kGridY + (static_cast<float>(y) - 1) * kCell + 1;
+void DrawRing(Graphics& graphics, int x, int y, bool picking, bool waiting, double clock, bool red,
+              bool centred) {
+    // Il gioco disegna l'anello 1 punto a destra e in basso rispetto al centro della casella; in 16:9, dove il
+    // tabellone è ingrandito e lo scarto si nota, lo si centra (porting).
+    const float nudge = centred ? 0.0f : 1.0f;
+    const float cx = kGridX + (static_cast<float>(x) - 1) * kCell + nudge,
+                cy = kGridY + (static_cast<float>(y) - 1) * kCell + nudge;
     SDL_Color tint{255, 255, 255, 255};
     if (waiting) {
         tint = {128, 128, 128, 102};  // [Letta] grigio e trasparente nel turno del mostro
@@ -893,7 +898,7 @@ void Battle::DrawCursor(Graphics& graphics, const cGameMenu& menu) {
     const bool mine = shown_.current == 0 || duel_;
     if (mine && Busy()) return;
     DrawRing(graphics, menu.x(), menu.y(), menu.mode() == Mode::Gem || menu.mode() == Mode::Target, !mine, clock_,
-             duel_ && shown_.current == 1);  // porting: nella sfida il secondo giocatore ha l'anello rosso
+             duel_ && shown_.current == 1, wide_);  // porting: nella sfida il secondo giocatore ha l'anello rosso
 }
 
 // [Letta] 0x001082a8 e 0x00108030: dissolvenza di mezzo secondo, fermo fino a 3 s, spento a 5 s.

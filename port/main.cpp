@@ -731,7 +731,8 @@ int main(int argc, char** argv) {
             const std::filesystem::path settings = data_folder / "save/port/settings.txt";
             std::string stored_hero;  // l'ultimo eroe usato, in UTF-8, sulla sua riga
             // Le opzioni del porting (menu F1), nello stesso file.
-            bool fullscreen = false, vsync = true, intro_movies = true, wide = false;
+            bool fullscreen = false, vsync = true, intro_movies = true;
+            bool wide = shot.empty();  // si parte in 16:9; le schermate di prova restano in 4:3, come l'originale
             // Velocità delle animazioni sul tabellone (battaglie e minigiochi): il timer del turno non cambia.
             static constexpr double kSpeeds[] = {1, 1.5, 2};
             int speed = 0;
@@ -810,7 +811,10 @@ int main(int argc, char** argv) {
                 if (!shot.empty() || fullscreen || (SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED)) return;
                 SDL_SetWindowSize(window, wide ? static_cast<int>(port::wide::kWidth) : kWidth, kHeight);
             };
-            if (wide) apply_wide();
+            if (wide) {
+                apply_wide();
+                if (shot.empty()) SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+            }
             if (fullscreen) apply_fullscreen();
             int page_width = kWidth;  // la parte della pagina usata dall'ultimo fotogramma
             SDL_SetRenderVSync(renderer, vsync ? 1 : 0);

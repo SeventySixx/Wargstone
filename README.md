@@ -17,7 +17,7 @@ screens have been compared on screen with the original running in PCSX2.
 Additions over the original:
 
 **Display**
-- **16:9** for map, battles and minigames (the other screens stay in 4:3 between black bars);
+- **16:9** (default) for map, battles and minigames (the other screens stay in 4:3 between black bars);
 - **enhanced rendering** (default): the game is drawn at the window or screen resolution instead of 1024x768, so pictures
   larger than their place, such as portraits, keep their detail; "original" is one click away;
 - resizable window and full screen (Alt+Enter).

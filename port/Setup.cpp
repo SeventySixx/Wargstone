@@ -312,7 +312,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
             const SDL_FRect at{(kWidth - width) / 2, 24, width, height};
             SDL_RenderTexture(renderer, logo, nullptr, &at);
         }
-        writer.Write("© 2026 SeventySixx", 15, kDim, 512, 170);
+        writer.Write("© 2026 SeventySixx", 15, kDim, 160, 170, true);  // sotto l'inizio della scritta del logo
         const bool started = job.thread.joinable();
         const bool failed = started && job.finished && !job.succeeded;
         const bool over = !busy() && !installed && SDL_PointInRectFloat(&mouse, &kBox);
