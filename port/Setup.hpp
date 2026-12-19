@@ -17,7 +17,7 @@ struct SetupOptions {
     std::string shot;             // tests: save the screen here and exit
     // Makes the remastered pictures once the data are there (nullptr: none to make).
     Remaster* remaster = nullptr;
-    std::filesystem::path skipped;  // written when the player skips them, or they fail: not asked again
+    std::filesystem::path failed;   // written when they cannot be made: not tried again at every start
     bool installed = false;         // the data are already there: only the pictures are missing
 };
 

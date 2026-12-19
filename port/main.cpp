@@ -726,15 +726,15 @@ int main(int argc, char** argv) {
                        own.empty() ? std::filesystem::path() : own.parent_path() / "remaster/Conversations");
         const bool installing = own_data && !port::HasGameData(data_folder);
         // The first-run window installs the data and then makes the pictures; with the data already there it comes
-        // back for the pictures alone, unless they were skipped. Tests (`--shot`) see it only with `--install`.
-        const std::filesystem::path skipped =
-            own.empty() ? std::filesystem::path() : own.parent_path() / "remaster/skipped";
+        // back for the pictures alone, unless they could not be made. Tests (`--shot`) see it only with `--install`.
+        const std::filesystem::path failed =
+            own.empty() ? std::filesystem::path() : own.parent_path() / "remaster/failed";
         const bool enlarge = remaster.Available() && (shot.empty() || !install_image.empty()) &&
-                             !std::filesystem::exists(skipped, missing) && (installing || !remaster.Ready());
+                             !std::filesystem::exists(failed, missing) && (installing || !remaster.Ready());
         if (installing || enlarge) {
             port::SetupOptions setup{data_folder, base / "logo.png", install_image, shot};
             setup.remaster = enlarge ? &remaster : nullptr;
-            setup.skipped = skipped;
+            setup.failed = failed;
             setup.installed = !installing;
             if (!installing) setup.image.clear();
             if (!port::RunSetup(window, renderer, setup)) {
@@ -792,7 +792,7 @@ int main(int argc, char** argv) {
             bool enhanced = true;
             float scale = 1;  // page points per game point
             // "Mods" tab: 16:9 dialogues off, with the disc backgrounds or with the enlarged ones.
-            int dialogs = 0;
+            int dialogs = 2;  // remastered (D-024); without the pictures the original art shows
             int dialogs_before = 0;  // the choice to go back to if the remastering fails
             bool trail = shot.empty();  // "Mods": path as a trail of lights; on, except in tests
             // Move hint: off, or after so many seconds without buttons in your own turn.
