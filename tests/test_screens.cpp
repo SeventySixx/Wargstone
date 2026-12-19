@@ -264,6 +264,29 @@ void HeroAndOpponent(const std::string& folder) {
     cSinglePlayerMenu::OpenOn(stack);
     auto* create = dynamic_cast<cCreateHeroMenu*>(stack.Top());
     CHECK(create && create->HeroName() == u"Bo");
+    // Port: the name takes 15 letters at most, and fewer if they are too wide.
+    const auto written = [&](char16_t letter) {
+        create->BeginEdit();
+        for (int i = 0; i < 20; ++i) create->Type(letter);
+        create->EndEdit(true);
+        const std::u16string name = create->HeroName();
+        create->SetName(u"Bo");
+        return name;
+    };
+    CHECK(written(u'a') == u"Bo" + std::u16string(13, u'a'));  // typed after the proposed name
+    struct Wide : cTextMetrics {
+        int Width(const std::string&, const std::string& text) const override { return 40 * static_cast<int>(text.size()); }
+        int LineHeight(const std::string&) const override { return 20; }
+    } wide;
+    game.metrics = &wide;
+    CHECK(written(u'W') == u"BoWWW");
+    create->BeginEdit();
+    create->StepLetter(1);  // a letter under the cursor, so that advancing adds letters too
+    for (int i = 0; i < 20; ++i) create->Advance();
+    create->EndEdit(true);
+    CHECK(create->HeroName() == u"BoAAA");
+    create->SetName(u"Bo");
+    game.metrics = nullptr;
     stack.Press("gp_portraitnext");
     CHECK(create->HeroName() == u"Ada");
     stack.Press("gp_okay");

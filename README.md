@@ -145,8 +145,10 @@ program has no console window: redirect its output to read the diagnostic messag
 | Ctrl+B | | switch between original and remastered backdrops (16:9 only) |
 | Alt+Enter | | full screen |
 
-What each pad button does is shown on screen. Keyboard keys can be changed in the "Controls" tab of the F1 menu; arrows,
+What each pad button does is shown on screen: with the pad's symbols after a pad was used, with keyboard keys (the ones
+assigned) after the keyboard was used. Keyboard keys can be changed in the "Controls" tab of the F1 menu; arrows,
 Enter, Esc and Backspace are fixed.
+Esc goes back or closes what is open; with nothing to close, on the map, in battle and in the trials it opens the pause.
 
 The F1 menu has five tabs:
 

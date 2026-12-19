@@ -4,7 +4,8 @@
 // in its own files in the user's folder (PcSave, D-014), or in that of --saves. FILE of --save: the `BESLES-54995` file
 // extracted from the memory card (tools/ps2_memcard.py), from which to import the first time; it is only read.
 // KEYS: comma-separated list of up, down, left, right, a, b, x, y, start, back, left_bumper... With --shot the window
-// stays hidden: the keys are executed, the image is saved and the program exits.
+// stays hidden: the keys are executed, the image is saved and the program exits; `--icons keys` puts the keyboard
+// symbols in it (the pad's otherwise).
 #include <cstring>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -36,6 +37,7 @@
 #include "PcSave.hpp"
 #include "Puzzle.hpp"
 #include "KeyBindings.hpp"
+#include "KeyCap.hpp"
 #include "Language.hpp"
 #include "SettingsOverlay.hpp"
 #include "WideLayout.hpp"
@@ -569,8 +571,13 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
                               std::atoi(field->Attribute("buttonwidth").c_str());
             const int x = menu->Layout().X() + field->x + shift + std::atoi(field->Attribute("textx").c_str()) +
                           graphics.Advance(field->font, before);
-            graphics.Draw(DrawImage{"img_editor_blink", x, menu->Layout().Y() + field->y + 5,
-                                    std::max(graphics.Width(field->font, letter), 8), 40});
+            // Port, at the user's request: a light box that blinks, in place of the dark `img_editor_blink`. It is
+            // drawn under the letter, so it is fainter when there is one.
+            if (SDL_GetTicks() / 500 % 2 == 0) {
+                graphics.Fill({static_cast<float>(x), static_cast<float>(menu->Layout().Y() + field->y + 5),
+                               static_cast<float>(std::max(graphics.Width(field->font, letter), 8)), 40},
+                              {245, 235, 210, static_cast<Uint8>(letter == " " ? 255 : 110)});
+            }
         };
         // In 16:9 the screens stay centred; the pieces of GameMenu follow the battle.
         const auto* minigame = dynamic_cast<const cPuzzleMenu*>(menu);
@@ -634,7 +641,7 @@ void Track(cMenuStack& stack, std::vector<std::string>& open) {
 
 int main(int argc, char** argv) {
     std::filesystem::path data_folder, save_file, saves_folder, install_image;
-    std::string keys, shot;
+    std::string keys, shot, icons;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i];
         if (option == "--data") data_folder = argv[i + 1];
@@ -643,6 +650,7 @@ int main(int argc, char** argv) {
         if (option == "--install") install_image = argv[i + 1];  // tests: the first run with this file
         if (option == "--keys") keys = argv[i + 1];
         if (option == "--shot") shot = argv[i + 1];
+        if (option == "--icons") icons = argv[i + 1];  // tests: `keys` shows the keyboard symbols in a --shot
     }
     const bool data_given = !data_folder.empty();
     if (!data_given) data_folder = FindData();
@@ -751,6 +759,9 @@ int main(int argc, char** argv) {
             int hint = 0;
             double hint_idle = 0;
             port::KeyBindings bindings;
+            port::InputDevice device;
+            // The test screens show the pad's symbols, like the original, unless `--icons keys`.
+            device.set_keyboard(shot.empty() || icons == "keys");
             if (shot.empty()) {
                 std::ifstream in(settings);
                 cOptionsManager& options = data->game.options;
@@ -971,6 +982,14 @@ int main(int argc, char** argv) {
             data->game.random_name = [&](bool female) { return names[female ? 1 : 0].Make(name_random); };
             // The new hero's name is typed on the keyboard (in the game there is an on-screen keyboard).
             bool typing = false;  // the hero's name is being written
+            graphics.SetKeyCaps([&](const std::string& tag) {
+                std::vector<std::string> caps = device.keyboard() ? bindings.Caps(tag) : std::vector<std::string>{};
+                // While writing, the letter keys write: only Enter and Esc still stand for pad buttons.
+                if (typing && !caps.empty()) {
+                    caps = {tag == "img_gamepad_a" ? "ENTER" : tag == "img_gamepad_b" ? "ESC" : ""};
+                }
+                return caps;
+            });
             bool info = false;  // "More info" box open
             struct {
                 std::string widget;
@@ -1728,6 +1747,22 @@ int main(int argc, char** argv) {
                 return pad < 0 || key == "start" || !two_pads() || !session.battle || !session.battle->Duel() ||
                        !dynamic_cast<cGameMenu*>(stack.Top()) || pad == session.battle->Current();
             };
+            // Port addition, at the user's request: the keyboard's Esc goes back while there is something to close, and
+            // otherwise opens the pause, where the game has one (map, battle, trials). The pad's triangle stays as is.
+            const auto escape_key = [&]() -> std::string {
+                if (overlay.open() || debug.open() || typing || info || !drop.widget.empty()) return "b";
+                cSageMenu* top = stack.Top();
+                if (dynamic_cast<cPauseMenu*>(top)) return "resume";  // the pause has no button that goes back
+                bool idle = false;
+                if (auto* game = dynamic_cast<cGameMenu*>(top)) {
+                    idle = game->mode() == cGameMenu::Mode::Grid;  // no gem, spell or target chosen
+                } else if (auto* trial = dynamic_cast<cPuzzleMenu*>(top)) {
+                    idle = !trial->selected();
+                } else if (dynamic_cast<cMapMenu*>(top)) {
+                    idle = !campaign.ChoosingQuest();
+                }
+                return idle ? "start" : "b";
+            };
             const auto handle = [&](const std::string& key) {
                 if (key == "f1") {
                     if (debug.open()) debug.Toggle();
@@ -1755,6 +1790,13 @@ int main(int argc, char** argv) {
                         audio.Play("snd_buttdown");
                         stack.Run([](cSageMenu& menu) { menu.OnCommand(666); });  // the invisible pad of the screen
                     }
+                    return;
+                }
+                if (key == "resume") {
+                    audio.Play("snd_buttdown");
+                    stack.Run([](cSageMenu& menu) { menu.OnCommand(0); });  // "Resume game"
+                    Track(stack, open);
+                    serve();
                     return;
                 }
                 if (key.empty() || !allowed(input_pad, key)) return;
@@ -2061,6 +2103,13 @@ int main(int argc, char** argv) {
                 serve();
             };
             const auto draw = [&] {
+                // The hints on how to write with the pad are of no use to who writes on the keyboard. The menu shows
+                // them again at every letter, so they are set here.
+                if (auto* create = dynamic_cast<cCreateHeroMenu*>(stack.Top()); typing && create) {
+                    for (const char* hint : {"icon_hlp0", "str_hlp0", "icon_hlp1", "str_hlp1", "icon_hlp2", "str_hlp2"}) {
+                        if (Widget* widget = create->Layout().Find(hint)) widget->visible = !device.keyboard();
+                    }
+                }
                 graphics.BeginFrame(SDL_GetTicks());
                 SDL_SetRenderTarget(renderer, page);
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -2368,7 +2417,7 @@ int main(int argc, char** argv) {
                         settle();
                         return;
                     }
-                    handle(key);
+                    handle(key == "esc" ? escape_key() : key);  // `esc`: the keyboard's, not the pad's triangle
                     settle();
                 };
                 const auto snapshot = [&](int wait_ms) {
@@ -2443,9 +2492,13 @@ int main(int argc, char** argv) {
                 for (int i = 0; i < count; ++i) add_pad(ids[i]);
                 SDL_free(ids);
             }
+            // Port addition: the symbols on screen are those of the device used last; at the start the pad's, if one
+            // is connected.
+            device.set_keyboard(std::ranges::none_of(pads, [](const SDL_Gamepad* pad) { return pad != nullptr; }));
             while (running) {
                 if (movies.active()) {
                     for (SDL_Event event; SDL_PollEvent(&event);) {
+                        device.See(event);
                         if (switched(event)) continue;
                         if (event.type == SDL_EVENT_QUIT) running = false;
                         if (event.type == SDL_EVENT_GAMEPAD_ADDED) add_pad(event.gdevice.which);
@@ -2481,6 +2534,7 @@ int main(int argc, char** argv) {
                 hear(elapsed);
                 last = now;
                 for (SDL_Event event; SDL_PollEvent(&event);) {
+                    device.See(event);
                     if (switched(event)) continue;
                     if (event.type == SDL_EVENT_QUIT) running = false;
                     if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1) {
@@ -2524,6 +2578,10 @@ int main(int argc, char** argv) {
                     }
                     if (event.type == SDL_EVENT_KEY_DOWN) {
                         std::string key = bindings.Action(event.key.key);
+                        if (event.key.key == SDLK_ESCAPE) {
+                            if (event.key.repeat) continue;  // held down it would open and close the pause
+                            key = escape_key();
+                        }
                         // Runes are chosen only with square, where cross does nothing: there the cross button counts
                         // too.
                         if (event.key.key == bindings.Key(4) && !menu_open() &&
@@ -2540,6 +2598,9 @@ int main(int argc, char** argv) {
                             std::ranges::replace(pads, gone, static_cast<SDL_Gamepad*>(nullptr));
                             SDL_CloseGamepad(gone);
                             ready[0] = ready[1] = false;
+                        }
+                        if (std::ranges::none_of(pads, [](const SDL_Gamepad* pad) { return pad != nullptr; })) {
+                            device.set_keyboard(true);
                         }
                     }
                     if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
