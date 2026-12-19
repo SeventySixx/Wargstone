@@ -15,15 +15,16 @@ their authors and keep their own licences. Nothing here grants any right over th
 
 ## Optional: remastered backdrops (downloaded on first use)
 
-These files are **not** in the repository nor in the program's package. On first use, if the player agrees, the program
-downloads them from the [official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0). Whoever
-distributes them together with the program must include these licences.
+These files are not in the repository, but the program's package includes them in `upscaler/`
+(`tools/package.py` takes them, unchanged, from the
+[official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0)).
 
 | Component | Licence | Text |
 |---|---|---|
 | [realesrgan-ncnn-vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) (program) | MIT | [LICENSE-realesrgan-ncnn-vulkan.txt](third_party/realesrgan/LICENSE-realesrgan-ncnn-vulkan.txt) |
 | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (model `realesrgan-x4plus`) | BSD 3-Clause | [LICENSE-Real-ESRGAN.txt](third_party/realesrgan/LICENSE-Real-ESRGAN.txt) |
 | [ncnn](https://github.com/Tencent/ncnn), inside the program | BSD 3-Clause, with third-party parts listed in its file | [LICENSE-ncnn.txt](third_party/realesrgan/LICENSE-ncnn.txt) |
+| [glslang](https://github.com/KhronosGroup/glslang), inside the program | several permissive licences, listed in its file | [LICENSE-glslang.txt](third_party/realesrgan/LICENSE-glslang.txt) |
 | [libwebp](https://github.com/webmproject/libwebp), inside the program | BSD 3-Clause | [LICENSE-libwebp.txt](third_party/realesrgan/LICENSE-libwebp.txt) |
 | `vcomp140.dll` (Visual C++ OpenMP runtime) | Microsoft Visual Studio licence, redistributable code | [Microsoft's terms](https://visualstudio.microsoft.com/license-terms/) |
 

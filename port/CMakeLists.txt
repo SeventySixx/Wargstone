@@ -20,7 +20,6 @@ add_subdirectory(${CMAKE_SOURCE_DIR}/third_party/libchdr ${CMAKE_BINARY_DIR}/lib
 target_link_libraries(wargstone PRIVATE chdr-static)
 if(WIN32)
     target_link_libraries(wargstone PRIVATE gdi32)  # the text of the first-run window (Setup.cpp)
-    target_link_libraries(wargstone PRIVATE bcrypt)  # SHA-256 of the downloaded tool (Remaster.cpp)
 endif()
 target_compile_options(wargstone PRIVATE -Wall -Wextra)
 add_custom_command(TARGET wargstone POST_BUILD
