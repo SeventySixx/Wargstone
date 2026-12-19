@@ -20,6 +20,13 @@ inline float GlowSharp(float t) {
     return left * left * (3 - 2 * left);
 }
 
+// How much of the very last column of the screen is left there: the band starts exactly as the screen ends, or the
+// thin lines of the frames would stop short at the seam.
+inline float GlowEdge(float t) {
+    const float left = std::clamp(1.0f - t / 0.14f, 0.0f, 1.0f);
+    return left * left * (3 - 2 * left);
+}
+
 // The blurred colours are the edge columns of the page, halved again and again into small textures: every halving with
 // linear filtering averages four pixels, and stretching the last ones back gives the blur.
 class EdgeGlow {
@@ -34,12 +41,14 @@ public:
         for (auto& side : chains_) {
             for (SDL_Texture*& texture : side) SDL_DestroyTexture(texture), texture = nullptr;
         }
+        for (SDL_Texture*& texture : last_) SDL_DestroyTexture(texture), texture = nullptr;
     }
 
     // `page` is the current render target, `scale` its pixels per point; the 4:3 screen starts `side` points from the
     // left, and as much is free on the right.
     void Draw(SDL_Renderer* renderer, SDL_Texture* page, float scale, float side, float width, float height) {
-        if (side <= 0 || !Make(renderer)) return;
+        float page_width = 0, page_height = 0;
+        if (side <= 0 || !SDL_GetTextureSize(page, &page_width, &page_height) || !Make(renderer, page_height)) return;
         SDL_BlendMode blend = SDL_BLENDMODE_NONE;
         SDL_ScaleMode filter = SDL_SCALEMODE_LINEAR;
         SDL_GetTextureBlendMode(page, &blend);
@@ -56,6 +65,9 @@ public:
                 SDL_RenderTexture(renderer, from, part, nullptr);
                 from = to, part = nullptr;
             }
+            const SDL_FRect last{right ? (side + width) * scale - 1 : side * scale, 0, 1, height * scale};
+            SDL_SetRenderTarget(renderer, last_[static_cast<std::size_t>(right)]);
+            SDL_RenderTexture(renderer, page, &last, nullptr);
         }
         SDL_SetRenderTarget(renderer, page);
         SDL_SetTextureBlendMode(page, blend);
@@ -67,29 +79,41 @@ public:
             const float seam = right ? side + width : side, out = right ? side : -side;
             Band(renderer, chain[kSoft], seam, out, height, [](float) { return SDL_FColor{1, 1, 1, 1}; });
             Band(renderer, chain[kSharp], seam, out, height, [](float t) { return SDL_FColor{1, 1, 1, GlowSharp(t)}; });
+            Band(renderer, last_[static_cast<std::size_t>(right)], seam, out, height,
+                 [](float t) { return SDL_FColor{1, 1, 1, GlowEdge(t)}; });
             Band(renderer, nullptr, seam, out, height, [](float t) { return SDL_FColor{0, 0, 0, 1 - GlowLight(t)}; });
         }
     }
 
 private:
     static constexpr float kStrip = 8;  // points of the screen taken at each edge
-    static constexpr int kSteps = 7, kSharp = 2, kSoft = 6, kSlices = 16;
+    static constexpr int kSteps = 7, kSharp = 2, kSoft = 6, kSlices = 48;
     static constexpr int kWidths[kSteps] = {4, 2, 1, 1, 1, 1, 1};
     static constexpr int kHeights[kSteps] = {384, 192, 96, 96, 48, 24, 24};
 
-    bool Make(SDL_Renderer* renderer) {
+    bool Make(SDL_Renderer* renderer, float page_height) {
+        for (SDL_Texture*& texture : last_) {
+            if (!texture) texture = MakeTarget(renderer, 1, static_cast<int>(page_height));
+            if (!texture) return false;
+        }
         for (auto& side : chains_) {
             for (int i = 0; i < kSteps; ++i) {
                 SDL_Texture*& texture = side[static_cast<std::size_t>(i)];
                 if (texture) continue;
-                texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, kWidths[i],
-                                            kHeights[i]);
+                texture = MakeTarget(renderer, kWidths[i], kHeights[i]);
                 if (!texture) return false;
-                SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
-                SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
             }
         }
         return true;
+    }
+
+    static SDL_Texture* MakeTarget(SDL_Renderer* renderer, int width, int height) {
+        SDL_Texture* texture =
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, width, height);
+        if (!texture) return nullptr;
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+        return texture;
     }
 
     // A band from the seam outwards (`out` negative to the left), with the colour and opacity that `colour` gives along
@@ -115,6 +139,7 @@ private:
     }
 
     std::array<std::array<SDL_Texture*, kSteps>, 2> chains_{};
+    std::array<SDL_Texture*, 2> last_{};  // the outermost column of each side
 };
 
 }  // namespace wargstone::port
