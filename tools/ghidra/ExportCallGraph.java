@@ -1,6 +1,6 @@
-// Esporta per ogni funzione indirizzo, nome, dimensione e funzioni chiamate direttamente.
-// Argomento: file TSV di output (da non versionare). Le chiamate virtuali non compaiono.
-//@category Wargstone
+// Exports for every function address, name, size and directly called functions.
+// Argument: output TSV file (not to be versioned). Virtual calls do not appear.
+// @category Wargstone
 
 import java.io.PrintWriter;
 import java.util.stream.Collectors;

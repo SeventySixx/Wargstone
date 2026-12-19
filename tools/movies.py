@@ -1,13 +1,13 @@
-"""Filmati del gioco: `.pss` (MPEG-2 in un program stream; l'audio, se c'è, nei pacchetti privati 0xBD).
+"""Game movies: `.pss` (MPEG-2 in a program stream; the audio, if any, in the private packets 0xBD).
 
-Audio [Verificato sui file]: ogni pacchetto 0xBD ha 4 byte di prefisso (ff a0 00 00); il flusso comincia con `SShd`
-(lunghezza 0x18, codifica, frequenza, canali, interleave) e `SSbd` (lunghezza, dati). Codifica 1 = PCM a 16 bit,
-canali alternati a blocchi di `interleave` byte.
+Audio [Verified on the files]: every 0xBD packet has 4 bytes of prefix (ff a0 00 00); the stream begins with `SShd`
+(length 0x18, encoding, frequency, channels, interleave) and `SSbd` (length, data). Encoding 1 = 16-bit PCM, channels
+alternated in blocks of `interleave` bytes.
 
-Uso: py -3.11 tools/movies.py --reference YUV di riferimento (ffmpeg) in analysis/movies_ref/ per tests/test_mpeg2.cpp
-     py -3.11 tools/movies.py --frames fotogrammi e audio (non più usati: il porting decodifica i .pss)
-     py -3.11 tools/movies.py          converte i .pss estratti in analysis/movies/*.mp4 (richiede ffmpeg)
-     py -3.11 tools/movies.py --list   elenca video e audio di ogni filmato
+Usage: py -3.11 tools/movies.py --reference reference YUV (ffmpeg) in analysis/movies_ref/ for tests/test_mpeg2.cpp
+     py -3.11 tools/movies.py --frames frames and audio (no longer used: the port decodes the .pss)
+     py -3.11 tools/movies.py          converts the extracted .pss into analysis/movies/*.mp4 (requires ffmpeg)
+     py -3.11 tools/movies.py --list   lists video and audio of every movie
 """
 import struct
 import subprocess
@@ -21,7 +21,7 @@ PREFIX = 4
 
 
 def private_stream(data):
-    """Dati dei pacchetti 0xBD, senza intestazioni PES e prefisso."""
+    """Data of the 0xBD packets, without PES headers and prefix."""
     out = bytearray()
     at = 0
     while at + 6 <= len(data):
@@ -31,10 +31,10 @@ def private_stream(data):
                 break
             continue
         stream = data[at + 3]
-        if stream == 0xBA:  # intestazione di pacco
+        if stream == 0xBA:  # pack header
             at += 14 + (data[at + 13] & 7)
             continue
-        if stream == 0xB9:  # fine del programma
+        if stream == 0xB9:  # end of the program
             break
         length = struct.unpack_from(">H", data, at + 4)[0]
         if stream == 0xBD:
@@ -45,7 +45,7 @@ def private_stream(data):
 
 
 def audio(data):
-    """(frequenza, canali, campioni PCM interlacciati) o None se il filmato è muto."""
+    """(frequency, channels, interleaved PCM samples) or None if the movie is silent."""
     stream = private_stream(data)
     if not stream:
         return None
@@ -59,7 +59,7 @@ def audio(data):
 
 
 def weave(pcm, channels, interleave):
-    """Da blocchi alternati di `interleave` byte per canale a campioni interlacciati."""
+    """From alternating blocks of `interleave` bytes per channel to interleaved samples."""
     out = bytearray()
     group = channels * interleave
     for at in range(0, len(pcm) - group + 1, group):
@@ -81,7 +81,7 @@ def probe(path):
 
 
 def frames(path, sound, folder):
-    """Fotogrammi PNG e audio WAV per il porting (`port/Movies.cpp`)."""
+    """PNG frames and WAV audio for the port (`port/Movies.cpp`)."""
     folder.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), str(folder / "%04d.png")], check=True)
     if sound:
@@ -94,7 +94,7 @@ def frames(path, sound, folder):
 
 
 def reference(path):
-    """Fotogrammi YUV 4:2:0 decodificati da ffmpeg, per confrontare il nostro decodificatore."""
+    """YUV 4:2:0 frames decoded by ffmpeg, to compare our decoder."""
     target = Path("analysis/movies_ref") / path.with_suffix(".yuv").name
     target.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-map", "0:v", "-f", "rawvideo", "-pix_fmt", "yuv420p",
@@ -130,7 +130,7 @@ def main():
                 output.setframerate(sound[0])
                 output.writeframes(sound[2])
             command += ["-i", str(temporary), "-map", "0:v", "-map", "1:a", "-c:a", "aac"]
-        # i pixel non sono quadrati: l'immagine PAL 512x512 riempie uno schermo 4:3
+        # the pixels are not square: the 512x512 PAL picture fills a 4:3 screen
         command += ["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-aspect", "4:3", str(target)]
         subprocess.run(command, check=True)
         temporary.unlink(missing_ok=True)

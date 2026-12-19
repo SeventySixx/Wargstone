@@ -1,6 +1,5 @@
-// Prova la mappa con l'eroe salvato: `play_map [DESTINAZIONE [PARTENZA]] [--lose] [--seed N]`.
-// Senza destinazione elenca i luoghi raggiungibili. Gli incontri si vincono (con --lose si perdono).
-// Il salvataggio non viene riscritto.
+// Tests the map with the saved hero: `play_map [DESTINATION [START]] [--lose] [--seed N]`. Without a destination it
+// lists the reachable places. Encounters are won (with --lose they are lost). The save is not rewritten.
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -21,7 +20,7 @@ int main(int argc, char** argv) {
     for (int a = 1; a < argc; ++a) {
         const std::string option = argv[a];
         if (option == "--lose") lose = true;
-        else if (option == "--at" && a + 1 < argc) menu_at = argv[++a];  // il menu di un luogo
+        else if (option == "--at" && a + 1 < argc) menu_at = argv[++a];  // the menu of a place
         else if (option == "--seed" && a + 1 < argc) seed = static_cast<unsigned>(std::atoi(argv[++a]));
         else places.push_back(option);
     }

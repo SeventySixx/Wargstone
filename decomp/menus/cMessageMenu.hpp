@@ -1,15 +1,15 @@
-// Finestre di avviso e di conferma: cMessageMenu e cYesNoMenu (nomi originali, RTTI).
+// Notice and confirmation windows: cMessageMenu and cYesNoMenu (original names, RTTI).
 #pragma once
 
 #include "cSageMenu.hpp"
 
 namespace wargstone {
 
-// Titolo e testo sono chiavi della libreria.
+// Title and text are library keys.
 class cMessageMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary& before) override;  // porting
-    // `screen`: cMessageMenu o cQuestMessageMenu, che hanno gli stessi widget.
+    void Retext(const TextLibrary& before) override;  // port
+    // `screen`: cMessageMenu or cQuestMessageMenu, which have the same widgets.
     cMessageMenu(std::string title, std::string text, std::function<void()> done = {},
                  std::string screen = "MessageMenu");
     void OnOpen() override;
@@ -22,12 +22,12 @@ private:
 
 class cYesNoMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
-    // `yes` e `no`: chiavi delle scritte dei pulsanti.
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
+    // `yes` and `no`: keys of the button writings.
     cYesNoMenu(std::string title, std::string text, std::function<void(bool)> answer, std::string yes = "[YES]",
                std::string no = "[NO]");
     void OnOpen() override;
-    void OnCommand(int id) override;  // [Letta] 0x0015bb20: 0 no, 1 sì
+    void OnCommand(int id) override;  // [Read] 0x0015bb20: 0 no, 1 yes
 
 private:
     std::string title_, text_;

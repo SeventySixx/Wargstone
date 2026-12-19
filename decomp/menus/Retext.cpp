@@ -1,5 +1,5 @@
-// Aggiunta del porting (non è nel gioco originale): dopo un cambio di lingua ogni schermata aperta riscrive i testi
-// che aveva composto, senza riaprirsi: scelta, fuoco e scorrimento restano. Le altre schermate lo fanno nel loro header.
+// Port addition (not in the original game): after a language change every open screen rewrites the texts it had
+// composed, without reopening: choice, focus and scrolling stay. The other screens do it in their header.
 #include <algorithm>
 
 #include "cChooseOpponentMenu.hpp"
@@ -25,7 +25,7 @@ void cConversationMenu::Retext(const TextLibrary&) {
     if (line_key_.empty()) return;
     line_ = Game().Text(line_key_);
     SetText("str_help", line_);
-    Wrap();  // nella lingua nuova la battuta si ripresenta intera, dalla prima pagina
+    Wrap();  // in the new language the line is shown again whole, from the first page
     page_ = 0;
     typed_ = Ready() ? PageLetters() : 0;
 }
@@ -76,7 +76,7 @@ void cOptionsMenu::Retext(const TextLibrary&) {
                                                                             {"drop_rumble", &choice},
                                                                             {"drop_autosave", &choice}};
     for (const auto& [name, keys] : drops) {
-        if (const Widget* drop = Layout().Find(name)) SetItems(name, *keys, drop->selection);  // le scelte restano
+        if (const Widget* drop = Layout().Find(name)) SetItems(name, *keys, drop->selection);  // the choices stay
     }
 }
 
@@ -87,10 +87,10 @@ void cSinglePlayerMenu::Retext(const TextLibrary&) {
 }
 
 void cItemGameMenu::Retext(const TextLibrary& before) {
-    // Nome e descrizione dell'oggetto arrivano già scritti: si risale alla chiave con la lingua di prima.
+    // Name and description of the item arrive already written: we go back to the key with the previous language.
     const std::string name = before.KeyOf(Utf8(item_name_)), description = before.KeyOf(description_);
     if (!name.empty()) {
-        const std::string text = Game().Text(name);  // UTF-8; i nomi stanno nel piano base
+        const std::string text = Game().Text(name);  // UTF-8; the names are in the basic plane
         item_name_.clear();
         for (std::size_t i = 0; i < text.size();) {
             const unsigned char first = static_cast<unsigned char>(text[i++]);
@@ -110,7 +110,7 @@ void cSelectMenu::Retext(const TextLibrary&) {
 }
 
 void cSelectRuneMenu::Retext(const TextLibrary& before) {
-    const auto chosen = chosen_;  // Fill li azzera
+    const auto chosen = chosen_;  // Fill resets them
     const auto recipe = recipe_;
     cSelectMenu::Retext(before);
     chosen_ = chosen;

@@ -1,4 +1,4 @@
-// Il disegno segue `tools/menu_screen.py` e `tools/battle_screen.py`, confrontati col gioco.
+// Drawing follows `tools/menu_screen.py` and `tools/battle_screen.py`, compared with the game.
 #include "Graphics.hpp"
 #include "Language.hpp"
 
@@ -16,7 +16,7 @@ namespace {
 
 int Number(const XmlElement& element, const char* key) { return std::atoi(element.Attribute(key).c_str()); }
 
-// Tutti gli elementi con quel nome, a qualunque profondità.
+// All the elements with that name, at any depth.
 void Collect(const XmlElement& node, const std::string& name, std::vector<const XmlElement*>& out) {
     if (node.name == name) out.push_back(&node);
     for (const XmlElement& child : node.children) Collect(child, name, out);
@@ -43,7 +43,7 @@ std::u32string Decode(const std::string& text) {
     return out;
 }
 
-// Nei testi della libreria l'a capo è scritto `\n`.
+// In the library texts the line break is written `\n`.
 std::string Unescape(std::string text) {
     for (std::size_t at = text.find("\\n"); at != std::string::npos; at = text.find("\\n", at)) {
         text.replace(at, 2, "\n");
@@ -77,8 +77,8 @@ const Graphics::Texture* Graphics::LoadTexture(const std::filesystem::path& file
     return &textures_.emplace(file, texture).first->second;
 }
 
-// I due anelli si compongono in una tessitura a parte (alfa premoltiplicata): il verde, più piccolo, specchiato e
-// sommato al rosso; poi l'insieme si posa sullo schermo.
+// The two rings are composed in a separate texture (premultiplied alpha): the green one, smaller, mirrored and added to
+// the red one; then the whole is placed on the screen.
 void Graphics::SaveIcon(const SDL_FRect& target) {
     int scale = 1;
     const Texture* sheet = Bitmap("bmp_skin_battlemisc", scale);
@@ -100,7 +100,7 @@ void Graphics::SaveIcon(const SDL_FRect& target) {
     SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 0);
     SDL_RenderClear(renderer_);
     SDL_SetTextureBlendMode(sheet->handle, light);
-    // I fotogrammi di `anim_shieldred` e `anim_shieldgreen`: 9, di 32x32, ogni 33 punti, 90 ms l'uno.
+    // The frames of `anim_shieldred` and `anim_shieldgreen`: 9, of 32x32, every 33 points, 90 ms each.
     const float frame = static_cast<float>(now_ / 90 % 9);
     const auto ring = [&](float top, float size, SDL_FlipMode flip) {
         const SDL_FRect source{(173 + 33 * frame) / scale, top / scale, 32.0f / scale, 32.0f / scale};
@@ -120,7 +120,7 @@ const Graphics::Texture* Graphics::GameFile(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
     if (const auto at = path.find("English/"); at != std::string::npos) path.replace(at, 8, LanguageFolder() + "/");
     const std::filesystem::path relative = path;
-    // La versione in `ps2/` sostituisce l'omonima.
+    // The version in `ps2/` replaces the one with the same name.
     for (const auto& candidate : {relative.parent_path() / "ps2" / relative.filename(), relative}) {
         const auto file = data_ / "png" / (candidate.generic_string() + ".png");
         if (std::filesystem::exists(file)) return LoadTexture(file);
@@ -244,11 +244,11 @@ std::vector<std::string> Graphics::Wrap(const std::string& font, const std::stri
     return lines;
 }
 
-// [Letto] 0x00119858 e 0x00143ab0: ritaglio (462,0,50,50) di bmp_skin_buttmisc all'80%, bordo di 0x0023cec0.
+// [Read] 0x00119858 and 0x00143ab0: crop (462,0,50,50) of bmp_skin_buttmisc at 80%, border of 0x0023cec0.
 void Graphics::HelpBox(float x, float bottom, float width, const std::string& title, const std::string& text,
                        int title_y, int first, int step, const std::array<int, 4>* costs, const std::string& warning) {
     const std::vector<std::string> lines = Wrap("font_small", text, static_cast<int>(width) - 12);
-    // [Verificato in gioco] incantesimi: sotto il nome i costi e, in rosso, la ricarica.
+    // [Verified in game] spells: under the name the costs and, in red, the recharge.
     const int extra = (costs ? 20 : 0) + (warning.empty() ? 0 : 20);
     const float height = static_cast<float>(first + 30 + step * (static_cast<int>(lines.size()) - 1) + extra);
     const float y = std::max(0.0f, bottom - height);
@@ -261,7 +261,7 @@ void Graphics::HelpBox(float x, float bottom, float width, const std::string& ti
     Text("font_system_dark", title, middle, static_cast<int>(y) + title_y, kTextCenter);
     int top = static_cast<int>(y) + first;
     if (costs) {
-        std::vector<std::pair<int, int>> paid;  // elemento, punti
+        std::vector<std::pair<int, int>> paid;  // element, points
         for (int element = 0; element < 4; ++element) {
             if ((*costs)[static_cast<std::size_t>(element)] > 0) paid.emplace_back(element, (*costs)[static_cast<std::size_t>(element)]);
         }
@@ -288,7 +288,7 @@ void Graphics::Cover(const std::string& path, const SDL_FRect& target) {
         Missing(path);
         return;
     }
-    // I fondi sono salvati in immagini quadrate: vale la parte in alto, con le proporzioni del rettangolo.
+    // The backgrounds are saved in square images: the top part counts, with the proportions of the rectangle.
     const SDL_FRect source{0, 0, texture->width, std::min(texture->height, texture->width * target.h / target.w)};
     const SDL_FRect placed = Map(target);
     Render(texture->handle, &source, placed);
@@ -382,7 +382,7 @@ bool Graphics::Load() {
     for (const XmlElement* node : All(*document, "Animation")) {
         const auto frames = All(*node, "Frame");
         if (frames.empty()) continue;
-        // I `Frame` stanno nel file nell'ordine di `sequence`.
+        // The `Frame`s are in the file in `sequence` order.
         Animation animation;
         for (const XmlElement* frame : frames) {
             const auto found = images_.find(frame->Attribute("image"));
@@ -395,7 +395,7 @@ bool Graphics::Load() {
         images_[node->Attribute("tag")] = animation.frames.front().first;
         animations_[node->Attribute("tag")] = std::move(animation);
     }
-    // StartupFont dopo: i suoi caratteri restano quelli caricati all'avvio.
+    // StartupFont afterwards: its fonts stay those loaded at startup.
     return LoadLanguageFonts();
 }
 
@@ -415,7 +415,7 @@ bool Graphics::LoadFonts(const std::filesystem::path& file) {
         font.colour = {static_cast<Uint8>(Number(*node, "r")), static_cast<Uint8>(Number(*node, "g")),
                        static_cast<Uint8>(Number(*node, "b")), 255};
         font.y_offset = Number(*node, "yoffset");
-        // [Verificato in memoria] il passo fra le righe è quello di Font.xml, non l'altezza dei glifi.
+        // [Verified in memory] the step between lines is that of Font.xml, not the glyph height.
         const int spacing = Number(*node, "lineheight");
         for (const std::string folder : {"Assets/Fonts/ps2", "Assets/Fonts"}) {
             const auto description = LoadBinaryXml((data_ / "pak" / folder / (font.file + ".xml")).string());
@@ -447,7 +447,7 @@ const Graphics::Glyph* Graphics::FindGlyph(const Font& font, char32_t code) cons
     return found == font.glyphs.end() ? nullptr : &found->second;
 }
 
-// [Letta] 0x0022cb10: il primo e l'ultimo segno sono contati a parte.
+// [Read] 0x0022cb10: the first and last character are counted apart.
 int Graphics::Advance(const std::string& font, const std::string& text) const {
     const auto found = fonts_.find(font);
     if (found == fonts_.end()) return 0;
@@ -488,8 +488,8 @@ void Graphics::BeginFrame(Uint64 now) {
     mist_drawn_ = false;
 }
 
-// [Letta] 0x001317b8: due strati di quattro riquadri 1566x968 di `Mist.png` (ritaglio 1, 1, 254, 254) attorno a due
-// punti che girano col tempo; [Verificato] seno per x e coseno per y, orologio in millisecondi, comparsa in 1500 ms.
+// [Read] 0x001317b8: two layers of four 1566x968 boxes of `Mist.png` (crop 1, 1, 254, 254) around two points that turn
+// with time; [Verified] sine for x and cosine for y, clock in milliseconds, appearance in 1500 ms.
 void Graphics::DrawMist(const SDL_FRect& target) {
     int scale = 1;
     const Texture* texture = Bitmap("bmp_mist", scale);
@@ -497,7 +497,7 @@ void Graphics::DrawMist(const SDL_FRect& target) {
         Missing("img_mist");
         return;
     }
-    // [Ipotesi] la dissolvenza riparte ogni volta che la nebbia ricompare.
+    // [Hypothesis] the fade starts over every time the mist reappears.
     if (!mist_before_ && !mist_drawn_) mist_start_ = now_;
     mist_drawn_ = true;
     const double alpha = std::min(static_cast<double>(now_ - mist_start_) / 1500.0, 1.0);
@@ -511,7 +511,7 @@ void Graphics::DrawMist(const SDL_FRect& target) {
     SDL_SetTextureAlphaMod(texture->handle, static_cast<Uint8>(alpha * 255));
     const SDL_FRect source{1, 1, 254, 254};
     for (const auto& point : points) {
-        // Porting: una tessera in più a sinistra, o in 16:9 (schermo più largo e spostato) entrano i bordi.
+        // Port: one more tile on the left, or in 16:9 (wider and shifted screen) the edges come in.
         for (const float left : {point[0] - 3132, point[0] - 1566, point[0]}) {
             for (const float top : {point[1] - 968, point[1]}) {
                 const SDL_FRect tile = Map({target.x + left, target.y + top, 1566, 968});
@@ -525,13 +525,13 @@ void Graphics::Draw(const DrawImage& command) {
     std::string tag = command.tag;
     const SDL_FRect target{static_cast<float>(command.x), static_cast<float>(command.y),
                            static_cast<float>(command.width), static_cast<float>(command.height)};
-    // [Ipotesi] senza la dissolvenza di 0x00157ef8: il fondo è subito pieno.
+    // [Hypothesis] without the fade of 0x00157ef8: the background is full at once.
     if (tag == "img_backdrop_fading") tag = "img_backdrop";
     if (tag == "img_mist") {
         DrawMist(target);
         return;
     }
-    // Le ultime due righe di `bmp_cityfull` sono quasi trasparenti: nel gioco sotto c'è il nero, non la mappa.
+    // The last two rows of `bmp_cityfull` are almost transparent: in the game there is black below, not the map.
     if (tag == "img_city_bg" && command.height >= 768) Fill(target, {0, 0, 0, 255});
     const auto image = images_.find(tag);
     if (image == images_.end()) {
@@ -539,7 +539,8 @@ void Graphics::Draw(const DrawImage& command) {
         return;
     }
     const Image* shown = &image->second;
-    // [Ipotesi] tutte le animazioni seguono l'orologio comune: non si sa se ripartono quando il pulsante è scelto.
+    // [Hypothesis] all animations follow the common clock: it is not known whether they restart when the button is
+    // chosen.
     if (const auto animation = animations_.find(tag); animation != animations_.end()) {
         int left = static_cast<int>(now_ % static_cast<Uint64>(animation->second.duration));
         for (const auto& [frame, time] : animation->second.frames) {
@@ -550,7 +551,7 @@ void Graphics::Draw(const DrawImage& command) {
     Blit(shown->bitmap, shown->source, target);
 }
 
-// [Letta] 0x0022ce78: le lettere non sono scalate; dopo la prima si arretra di `leading` e si avanza di `trailing`.
+// [Read] 0x0022ce78: the letters are not scaled; after the first one moves back by `leading` and forward by `trailing`.
 void Graphics::Draw(const DrawText& command) {
     const auto found = fonts_.find(command.font);
     if (found == fonts_.end() || !found->second.texture) return;

@@ -1,4 +1,4 @@
-// La scheda di un compagno (cCompanionMenu) e il congedo (cDepartureMenu); nomi originali, RTTI.
+// A companion's page (cCompanionMenu) and the dismissal (cDepartureMenu); original names, RTTI.
 #pragma once
 
 #include <string>
@@ -9,8 +9,8 @@ namespace wargstone {
 
 class cCompanionMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { Refresh(); }  // porting
-    // `joined`: compagno appena arrivato (da una missione), senza azioni.
+    void Retext(const TextLibrary&) override { Refresh(); }  // port
+    // `joined`: companion just arrived (from a quest), without actions.
     cCompanionMenu(int hero, const CompanionData& companion, bool joined = false,
                    std::function<void()> done = {})
         : cSageMenu("CompanionMenu"), hero_(hero), companion_(&companion), joined_(joined), done_(std::move(done)) {}
@@ -29,7 +29,7 @@ private:
 
 class cDepartureMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
     cDepartureMenu(int hero, const CompanionData& companion)
         : cSageMenu("DepartureMenu"), hero_(hero), companion_(&companion) {}
     void OnOpen() override;           // 0x0010ec70

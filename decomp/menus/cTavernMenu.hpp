@@ -1,4 +1,4 @@
-// Le voci della Taverna (cTavernMenu) e il negozio (cShopMenu); nomi originali, RTTI.
+// The Tavern entries (cTavernMenu) and the shop (cShopMenu); original names, RTTI.
 #pragma once
 
 #include <string>
@@ -10,15 +10,15 @@ namespace wargstone {
 
 class cTavernMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { Refresh(); }  // porting
+    void Retext(const TextLibrary&) override { Refresh(); }  // port
     static constexpr int kRows = 7;
     cTavernMenu(int hero, std::string place) : cSageMenu("TavernMenu"), hero_(hero), place_(std::move(place)) {}
     void OnOpen() override;                     // 0x001586a0
     void OnCommand(int id) override;            // 0x001586e8
-    void OnSelect(int id, int index) override;  // 0x001588f8: barra di scorrimento
+    void OnSelect(int id, int index) override;  // 0x001588f8: scrollbar
 
-    const std::vector<const Rumor*>& Rows() const { return rows_; }  // dalla meno cara
-    int First() const { return first_; }  // prima riga mostrata
+    const std::vector<const Rumor*>& Rows() const { return rows_; }  // from the cheapest
+    int First() const { return first_; }  // first row shown
 
 private:
     void Refresh();  // 0x00158ac0, 0x00159010
@@ -30,7 +30,7 @@ private:
 
 class cShopMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { Refresh(); }  // porting
+    void Retext(const TextLibrary&) override { Refresh(); }  // port
     static constexpr int kRows = 10;
     explicit cShopMenu(int hero) : cSageMenu("ShopMenu"), hero_(hero) {}
     void OnOpen() override;                     // 0x0014a3f0
@@ -39,7 +39,7 @@ public:
 
     const std::vector<ShopRow>& Rows() const { return rows_; }
     bool buying() const { return buying_; }  // +0xdc
-    int First() const { return first_; }  // prima riga mostrata
+    int First() const { return first_; }  // first row shown
     int hero() const { return hero_; }
 
 private:

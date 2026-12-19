@@ -1,6 +1,6 @@
-// Porta ogni missione dall'accettazione alla conclusione, vincendo tutte le battaglie, e segnala gli errori degli
-// script e le missioni che si fermano. Non tocca il salvataggio.
-//   check_quests [CODICE...]
+// Takes every quest from acceptance to completion, winning all battles, and reports script errors and quests that
+// stall. It does not touch the save.
+//   check_quests [CODE...]
 #include <cstdio>
 #include <filesystem>
 #include <map>
@@ -23,7 +23,7 @@ struct Outcome {
     std::string error, stopped;
 };
 
-// Le funzioni chiamate da una conversazione; un nome che inizia con '!' è il file mancante.
+// The functions called by a conversation; a name starting with '!' is the missing file.
 std::vector<std::string> Callbacks(std::string file) {
     for (char& c : file) {
         if (c == '\\') c = '/';
@@ -39,12 +39,12 @@ std::vector<std::string> Callbacks(std::string file) {
     return functions;
 }
 
-// Porta la missione più avanti possibile; torna vero se si conclude (o viene abbandonata) senza errori.
+// Takes the quest as far as possible; returns true if it completes (or is abandoned) without errors.
 Outcome Play(const std::string& code, const SaveHero& saved, const QuestContext& context,
              const std::vector<std::string>& places, bool with_companions) {
     SaveHero hero = saved;
     hero.active_quests.clear();
-    // Alcune missioni vogliono oro o compagni precisi, altre che un compagno manchi: si provano tutti e nessuno.
+    // Some quests want gold or specific companions, others that a companion be missing: all and none are tried.
     hero.gold = 99999;
     hero.companions.clear();
     if (with_companions) {
@@ -58,7 +58,7 @@ Outcome Play(const std::string& code, const SaveHero& saved, const QuestContext&
     }
     host.Begin();
     std::string location, missing, last, progress;
-    std::map<std::string, int> visits;  // quante volte si è agito in ogni luogo
+    std::map<std::string, int> visits;  // how many times we acted in each place
     const auto moved = [&] { return !host.requests().empty() || host.completed() || host.abandoned(); };
     for (int step = 0; step < 400 && missing.empty(); ++step) {
         if (host.requests().empty()) {
@@ -68,8 +68,8 @@ Outcome Play(const std::string& code, const SaveHero& saved, const QuestContext&
                 progress = host.ProgressText();
                 visits.clear();
             }
-            hero.date += 7;  // qualche missione aspetta dei giorni
-            // Si va nel luogo con un'azione visitato meno volte, e la si esegue.
+            hero.date += 7;  // some quest waits for some days
+            // We go to the place with an action visited the fewest times, and carry it out.
             std::string best;
             for (const std::string& at : places) {
                 if (!host.Action(at).empty() && (best.empty() || visits[at] < visits[best])) best = at;
@@ -79,10 +79,10 @@ Outcome Play(const std::string& code, const SaveHero& saved, const QuestContext&
                 location = best;
                 last = host.Action(best);
                 host.Execute(best);
-                if (!moved()) host.EnterLocation(best);  // l'azione può essere solo un segnale: basta arrivare
+                if (!moved()) host.EnterLocation(best);  // the action may be only a signal: arriving is enough
                 continue;
             }
-            // Altrimenti si passa per i luoghi: alcune missioni avanzano arrivando.
+            // Otherwise we go through the places: some quests advance on arrival.
             bool resumed = false;
             for (const std::string& at : places) {
                 location = at;
@@ -91,7 +91,7 @@ Outcome Play(const std::string& code, const SaveHero& saved, const QuestContext&
                 if (resumed || moved()) break;
             }
             if (resumed || moved() || host.ProgressText() != progress) continue;
-            // Ultimo tentativo: l'incontro sulla strada è stato sconfitto.
+            // Last attempt: the encounter on the road has been defeated.
             if (hero.encounters.size() <= saved.encounters.size()) break;
             hero.encounters.pop_back();
             continue;
@@ -139,7 +139,7 @@ int main(int argc, char** argv) {
         }
         codes.assign(all.begin(), all.end());
     }
-    // Tutti i luoghi della mappa: città, punti e rovine nominati nei testi.
+    // All the places on the map: cities, points and ruins named in the texts.
     std::vector<std::string> places;
     const auto sites = LoadBinaryXml("analysis/pak/Italian/StandardSitesText.xml");
     const XmlElement* library = sites ? sites->Child("TextLibrary") : nullptr;

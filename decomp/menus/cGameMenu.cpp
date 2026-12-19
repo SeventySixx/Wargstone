@@ -28,7 +28,8 @@ void cGameMenu::Play(const Action& action) {
     }
 }
 
-// [Letto] 0x001aa1d8: la mossa si sceglie, se è uno scambio si segnano le due celle, e si esegue dopo un secondo.
+// [Read] 0x001aa1d8: the move is chosen, if it is a swap the two cells are marked, and it is carried out after one
+// second.
 bool cGameMenu::PrepareEnemy() {
     if (enemy_ || battle_.Over() || battle_.Duel() || battle_.Current() != 1) return false;
     enemy_ = battle_.Suggest();
@@ -47,7 +48,7 @@ void cGameMenu::PlayEnemy() {
 void cGameMenu::PlayHero() {
     if (!HeroTurn()) return;
     Action action = battle_.Suggest();
-    // Il suggerimento è quello dei mostri, che non hanno incantesimi con un bersaglio libero: se manca, il centro.
+    // The hint is the monsters' one, which have no spells with a free target: if missing, the centre.
     if (action.slot >= 0 && battle_.InputOf(action.slot) != SpellInput::None && action.input0 < 1) {
         action.input0 = action.input1 = 4;
     }
@@ -66,10 +67,10 @@ void cGameMenu::Cast(int slot) {
     }
 }
 
-// [Letto] 0x00112970: con una gemma scelta o con una lista aperta, Annulla, L1 e R1 tornano al tabellone (anche il
-// tasto della lista opposta); in Gem anche la conferma, e nella scelta del bersaglio ogni tasto diverso da essa.
+// [Read] 0x00112970: with a gem chosen or a list open, Cancel, L1 and R1 go back to the board (also the button of the
+// opposite list); in Gem also confirm, and in target choice every button other than it.
 void cGameMenu::Prompt(Mode before) {
-    // [Verificato in gioco] mirando, al posto del turno: «Seleziona bersaglio» ([Letto] cGameMenu::vf03).
+    // [Verified in game] while aiming, in place of the turn: "Select target" ([Read] cGameMenu::vf03).
     if (mode_ == Mode::Target) SetText("str_turn", Game().Text("[RCLICKCANCELSPELL_GP]"));
     else if (before == Mode::Target) Refresh();
 }
@@ -92,13 +93,14 @@ void cGameMenu::Handle(Pad button) {
         case Pad::HeroSpells:
         case Pad::EnemySpells:
             info_enemy_ = button == Pad::EnemySpells;
-            // [Verificato in PCSX2, 2026-12-16] la prima volta in ogni turno, L1 e R1 (stesso widget `butt_mini`, 0x00224f68)
-            // fanno suonare `snd_buttdown`; poi tacciono fino al turno dopo. [Ipotesi] la regola esatta del ripristino.
+            // [Verified in PCSX2, 2026-12-16] the first time in each turn, L1 and R1 (same widget `butt_mini`,
+            // 0x00224f68) play `snd_buttdown`; then they are silent until the next turn. [Hypothesis] the exact rule of
+            // the reset.
             if (const std::pair<int, int> turn{battle_.Turn(), battle_.Current()}; turn != button_sound_turn_) {
                 button_sound_turn_ = turn;
                 Stack().Sound("snd_buttdown");
             }
-            // [Letto] 0x00112970: senza incantesimi il fuoco va sugli oggetti.
+            // [Read] 0x00112970: without spells the focus goes to the items.
             if (battle_.SpellCount(info_enemy_) > 0) FocusSpell(0);
             else FocusItemsFromBelow();
             break;
@@ -135,7 +137,7 @@ void cGameMenu::Focus(Part part, int index) {
 
 void cGameMenu::FocusAboveItems() { Focus(battle_.EffectCount(info_enemy_) > 0 ? Part::Effects : Part::Skills, 0); }
 
-// Le caselle vuote si saltano (scelta dell'utente: nell'originale prendono il fuoco senza riquadro).
+// Empty cells are skipped (user's choice: in the original they take focus without a frame).
 void cGameMenu::FocusItemsFromBelow() {
     for (int slot = 3; slot >= 0; --slot) {
         if (battle_.HasItem(info_enemy_, slot)) return Focus(Part::Items, slot);
@@ -197,7 +199,7 @@ void cGameMenu::Move(int dx, int dy) {
     if (mode_ == Mode::Info) return MoveInfo(dx, dy);
     const int x = std::clamp(x_ + dx, 1, 8), y = std::clamp(y_ + dy, 1, 8);
     if (mode_ == Mode::Gem) {
-        // [Ipotesi] con la gemma scelta la direzione indica con quale vicina scambiarla.
+        // [Hypothesis] with the gem chosen the direction tells which neighbour to swap it with.
         if (!HeroTurn() || (x == x_ && y == y_)) return;
         Action action;
         action.x1 = x_;
@@ -222,7 +224,7 @@ void cGameMenu::OnCommand(int id) {
         }));
     } else if (id >= 40 && id <= 46) {
         const Mode before = mode_;
-        Cast(id - 40);  // gli incantesimi dell'eroe toccati col puntatore
+        Cast(id - 40);  // the hero's spells touched with the pointer
         if (before != mode_ && !done_) Prompt(before);
     }
 }

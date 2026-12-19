@@ -9,9 +9,9 @@ namespace wargstone {
 
 namespace {
 
-constexpr std::size_t kMaxName = 8;  // `maxchars` di edit_name
+constexpr std::size_t kMaxName = 8;  // `maxchars` of edit_name
 
-// [Letta] le lettere che su e giù fanno scorrere (`0x002ea9e8`).
+// [Read] the letters that up and down scroll through (`0x002ea9e8`).
 const std::u16string kLetters =
     u" ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz1234567890"
     u"\u00c4\u00c5\u00c6\u00c9\u00d1\u00d6\u00dc\u00e0\u00e1\u00e2\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb"
@@ -35,7 +35,8 @@ void cCreateHeroMenu::OnOpen() {
     if (codes_.empty()) return;
     SetItems("drop_profession", names, 0);
     SetItems("gp_profession", names, 0);
-    // [Verificato in gioco] col pad: tendina col quadrato, L1 e R1 per i ritratti; gli aiuti solo mentre si scrive.
+    // [Verified in game] with the pad: drop-down with square, L1 and R1 for the portraits; the hints only while
+    // writing.
     for (const char* hidden : {"drop_profession", "butt_portraitprev", "butt_portraitnext", "butt_okay",
                                "butt_cancel"}) {
         Show(hidden, false);
@@ -54,7 +55,7 @@ std::string cCreateHeroMenu::PortraitFile() const {
     return profession.portraits[static_cast<std::size_t>(portrait_)].file;
 }
 
-// [Letta] il nome proposto cambia quando cambia il sesso del ritratto.
+// [Read] the proposed name changes when the portrait's sex changes.
 void cCreateHeroMenu::Refresh() {
     const ProfessionData& profession = Profession();
     SetText("str_profdesc", Game().Text("[PROF_" + profession.code + "_DESC]"));
@@ -63,7 +64,7 @@ void cCreateHeroMenu::Refresh() {
         named_ = true;
         female_ = female;
         if (Game().random_name) {
-            // [Letta] fino a 100 tentativi per un nome non usato.
+            // [Read] up to 100 attempts for an unused name.
             for (int tries = 0; tries < 100; ++tries) {
                 name_ = Game().random_name(female);
                 bool taken = false;
@@ -102,7 +103,7 @@ void cCreateHeroMenu::StepLetter(int direction) {
 
 void cCreateHeroMenu::Advance() {
     if (!editing() || buffer_.size() >= kMaxName) return;
-    buffer_ += buffer_.back() == u' ' ? u' ' : u'A';  // [Letta] la cella nuova
+    buffer_ += buffer_.back() == u' ' ? u' ' : u'A';  // [Read] the new cell
     ShowEditor();
 }
 
@@ -149,7 +150,7 @@ void cCreateHeroMenu::OnCommand(int id) {
     switch (id) {
         case 0:
             Close();
-            if (game.heroes.empty()) {  // senza eroi si torna al menu principale
+            if (game.heroes.empty()) {  // without heroes it goes back to the main menu
                 stack.Close("SinglePlayerMenu");
                 stack.Open(std::make_unique<cMainMenu>());
             }
@@ -162,7 +163,7 @@ void cCreateHeroMenu::OnCommand(int id) {
         case 10: stack.Ask({MenuRequest::Kind::OpenScreen, -1, "Keyboard"}); break;
         case 1: {
             if (name_.empty()) return;
-            // [Ipotesi] 0x0016d278 rifiuta un nome già usato.
+            // [Hypothesis] 0x0016d278 refuses an already used name.
             for (const SaveHero& hero : game.heroes) {
                 if (hero.name == name_) {
                     stack.Open(std::make_unique<cMessageMenu>("[CANNOTCREATEHERO]", "[CANNOTCREATEHERO_HELP]"));
@@ -185,8 +186,8 @@ void cCreateHeroMenu::OnCommand(int id) {
             hero.max_life = hero.life = start.base_life;
             hero.class_spells = start.spells;
             hero.location = profession.start_city;
-            // [Letta] 0x001888c0 → 0x0018c1c0: la città di partenza entra fra i luoghi dell'eroe, sua (+4), non ribelle
-            // (+5), capitale (+6) e con +7 a 1.
+            // [Read] 0x001888c0 → 0x0018c1c0: the starting city joins the hero's places, theirs (+4), not rebel (+5),
+            // capital (+6) and with +7 at 1.
             SaveBytes<12> home{};
             std::copy_n(hero.location.begin(), std::min<std::size_t>(hero.location.size(), 4), home.begin());
             home[4] = home[6] = home[7] = 1;

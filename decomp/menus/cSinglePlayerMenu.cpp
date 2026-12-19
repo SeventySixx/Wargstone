@@ -30,7 +30,7 @@ void cSinglePlayerMenu::OnOpen() {
     SetItems("drop_timelimit",
              {"[TIMELIMIT0]", "[TIMELIMIT1]", "[TIMELIMIT2]", "[TIMELIMIT3]", "[TIMELIMIT4]"}, Game().time_limit);
     SetItems("drop_difficulty", {"[AILEVEL0]", "[AILEVEL1]", "[AILEVEL2]"}, Game().difficulty);
-    // [Verificato] col pad si usano L1 e R1: le frecce a video sono nascoste.
+    // [Verified] with the pad L1 and R1 are used: the on-screen arrows are hidden.
     Show("butt_prevhero", false);
     Show("butt_nexthero", false);
     Show("butt_levelup", false);
@@ -50,11 +50,11 @@ void cSinglePlayerMenu::Select(int hero) {
     hero_ = hero;
     SaveHero& chosen = Game().heroes[static_cast<std::size_t>(hero)];
     Game().last_hero = chosen.name;
-    // [Letta]: i livelli arretrati si prendono qui.
+    // [Read]: the levels in arrears are taken here.
     const auto profession = Game().professions.find(chosen.profession);
     if (profession != Game().professions.end()) chosen.LevelUp(profession->second);
     const bool points = chosen.skill_points >= 1;
-    Show("butt_levelup", points);  // [Verificato in gioco] il «+» verde nel bagliore
+    Show("butt_levelup", points);  // [Verified in game] the green "+" in the glow
     Show("gp_levelup", points);
     Show("icon_levelup", points);
 }

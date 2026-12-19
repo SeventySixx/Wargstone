@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Cattura dal gioco le linee riconosciute e le estrazioni casuali del tabellone.
+"""Captures from the game the recognised lines and the random draws of the board.
 
-Scrive righe di testo lette da tests/replay_board.cpp:
-  M x y orizzontale lunghezza moltiplicatore totali[10] griglia[72]
-  R valore_a_16_bit risultato
-  G gemma
-  S griglia[72] coda[64] turno extra n, poi per ogni combattente: squadra vivo xp vita
-    mana[4] massimo[4] oro abilità[7]   (solo con --steps: ingresso del passo di risoluzione)
-Richiede PCSX2 con DebugServer (docs/TOOLS.md). Solo SLES-54995.
+Writes text lines read by tests/replay_board.cpp:
+  M x y horizontal length multiplier totals[10] grid[72]
+  R 16_bit_value result
+  G gem
+  S grid[72] queue[64] turn extra n, then for every fighter: team alive xp life
+    mana[4] maximum[4] gold skills[7]   (only with --steps: entry of the resolution step) Requires PCSX2 with
+    DebugServer (docs/TOOLS.md). SLES-54995 only.
 """
 import argparse
 import struct
@@ -15,10 +15,10 @@ import time
 
 from pcsx2_watch_gold import DebugServer
 
-MATCH = 0x001AC0B8                       # linea valida, prima di applicare il moltiplicatore
-ROLLS = (0x001A861C, 0x001A8480)         # ritorno dell'estrazione: in partita, iniziale
-GEMS = (0x001A86B0,)                     # ritorno della gemma in arrivo
-STEP = 0x001AA6F8                        # passo di risoluzione: griglia ferma
+MATCH = 0x001AC0B8                       # valid line, before applying the multiplier
+ROLLS = (0x001A861C, 0x001A8480)         # return of the draw: in game, initial
+GEMS = (0x001A86B0,)                     # return of the incoming gem
+STEP = 0x001AA6F8                        # resolution step: grid still
 MAX_MATCHES = 400
 
 
@@ -46,7 +46,7 @@ def step_state(server, grid):
 
 
 def combatants(server):
-    """Turno (singleton a 0x002f5d78) e personaggi (record da 0xa8 byte, 0x002f5a68)."""
+    """Turn (singleton at 0x002f5d78) and characters (0xa8-byte records, 0x002f5a68)."""
     turn = server.word(0x002F5D78)
     current = server.word(turn + server.word(turn + 0x24) * 4)
     extra = server.read(turn + 0x2E, 1)[0]
@@ -63,12 +63,12 @@ def combatants(server):
 
 
 def last_raw_value(server, grid):
-    """Parola appena consumata dallo stato MT del dado della griglia, già temperata."""
+    """Word just consumed from the MT state of the grid die, already tempered."""
     return raw_value(server, grid + 0x38C)
 
 
 def raw_value(server, dice):
-    """Parola appena consumata dallo stato MT di un cDice (stato a +8), già temperata."""
+    """Word just consumed from the MT state of a cDice (state at +8), already tempered."""
     state = server.word(dice + 8)
     y = server.word(server.word(state + 0x9C0) - 4)
     y ^= y >> 11

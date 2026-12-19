@@ -68,8 +68,8 @@ const std::vector<BoardNote>& Puzzle::Notes() const {
     return capture_ ? capture_->notes() : study_ ? study_->notes() : forge_->notes();
 }
 
-// [Letto] 0x00116498 e i suoi chiamanti: la fascia (100 punti d'altezza) scorre e svanisce nella seconda metà. Le
-// linee lunghe partono 20 punti sopra le gemme e salgono di altri 20 in 2 s; le altre vanno da (512, 384) a (512, 512).
+// [Read] 0x00116498 and its callers: the band (100 points high) scrolls and fades in the second half. The long lines
+// start 20 points above the gems and rise by another 20 in 2 s; the others go from (512, 384) to (512, 512).
 void Puzzle::Announce(const BoardNote& note) {
     switch (note.kind) {
         case BoardNote::Kind::LongLine: {
@@ -81,7 +81,7 @@ void Puzzle::Announce(const BoardNote& note) {
         }
         case BoardNote::Kind::HeroicEffort:
             banners_.push_back({400, 512, 384, 512, 512, 0, 2});
-            Sound("snd_voice_heroiceffort");  // stesso ordine dell'originale (0x001ab828, poi 0x001ab834)
+            Sound("snd_voice_heroiceffort");  // same order as the original (0x001ab828, then 0x001ab834)
             Sound("snd_heroiceffort");
             break;
         case BoardNote::Kind::Category:
@@ -97,7 +97,7 @@ void Puzzle::Announce(const BoardNote& note) {
 
 std::unique_ptr<cPuzzleMenu> Puzzle::Menu(Finished finished) {
     std::unique_ptr<cPuzzleMenu> menu;
-    // La schermata dice quali celle sta per scambiare attraverso `play`: qui le si ricorda per l'animazione.
+    // The screen says which cells it is about to swap through `play`: here they are remembered for the animation.
     if (capture_) menu = std::make_unique<cCaptureMenu>(hero_index_, name_, *capture_, std::move(finished));
     else if (study_) menu = std::make_unique<cSpellGameMenu>(name_, *study_, std::move(finished), hero_index_);
     else menu = std::make_unique<cItemGameMenu>(item_name_, *forge_, std::move(finished), description_, hero_index_);
@@ -130,13 +130,13 @@ void Puzzle::DrawBackdrop(Graphics& graphics) const {
     const auto piece = [&](SDL_FRect from, SDL_FRect to) {
         graphics.Sheet(back, {from.x / 2, from.y / 2, from.w / 2, from.h / 2}, to);
     };
-    // Sopra la griglia: la targa del titolo, o per la cattura lo scudo ai due lati della scritta.
+    // Above the grid: the title plate, or for the capture the shield on both sides of the writing.
     if (!capture_) return piece({324, 61, 376, 80}, {495, 47, 376, 80});
     for (const float x : {548.0f, 758.0f}) piece({482, 86, 60, 74}, {x, 49, 60, 74});
 }
 
-// [Verificato in gioco] nello studio ogni colore abbinato mostra «+N» sulle gemme e manda una scia al suo obiettivo.
-// [Ipotesi] nomi e tempi delle scie, presi dalla battaglia (0x001a97a8, 0x001ac2d8).
+// [Verified in game] in the study every matched colour shows "+N" on the gems and sends a trail to its target.
+// [Hypothesis] names and times of the trails, taken from the battle (0x001a97a8, 0x001ac2d8).
 void Puzzle::Gains(const Frame& frame) {
     static const char* const kFonts[5] = {"font_msg_green", "font_msg_red", "font_msg_yellow", "font_msg_cyan",
                                           "font_msg_white"};
@@ -152,10 +152,10 @@ void Puzzle::Gains(const Frame& frame) {
                 if (shown_.at(x, y) != gem || frame.grid.at(x, y) == gem) continue;
                 const float cx = 312 + (static_cast<float>(x) + 0.5f) * 50, cy = 196 + (static_cast<float>(y) - 0.5f) * 50;
                 sum_x += cx, sum_y += cy, ++cells;
-                // Il centro del simbolo dell'obiettivo (SpellGameMenu.xml, icon_target0..4).
+                // The centre of the target's symbol (SpellGameMenu.xml, icon_target0..4).
                 if (amount > 0) {
                     const SDL_FPoint to = Placed(763, 386 + 72.0f * static_cast<float>(target));
-                    // In 16:9 la scia si ingrandisce col tabellone.
+                    // In 16:9 the trail is enlarged with the board.
                     const SDL_FPoint end = wide_ ? wide::ToBoard(to) : to;
                     (wide_ ? grid_effects_ : effects_)->Trail(kTrails[target], cx, cy, end.x, end.y, 0.5);
                 }
@@ -170,7 +170,7 @@ void Puzzle::Gains(const Frame& frame) {
 
 void Puzzle::Show(const Frame& frame) {
     if (frame.refused) {
-        // [Letto] 0x001a8dd8: le gemme vanno una verso l'altra e tornano.
+        // [Read] 0x001a8dd8: the gems go towards each other and return.
         Sound("snd_illegal");
         movements_.AddIllegal(frame.from.first, frame.from.second, frame.to.first, frame.to.second);
         movements_.AddIllegal(frame.to.first, frame.to.second, frame.from.first, frame.from.second);
@@ -178,7 +178,7 @@ void Puzzle::Show(const Frame& frame) {
     }
     if (frame.step == BoardStep::Swapped) {
         cascade_ = 0;
-        // Le celle scambiate sono quelle che differiscono dal tabellone mostrato.
+        // The swapped cells are those that differ from the board shown.
         std::pair<int, int> cells[2];
         int found = 0;
         for (int x = 0; x < cGridManager::kWidth; ++x) {
@@ -190,11 +190,11 @@ void Puzzle::Show(const Frame& frame) {
             for (const auto& [x, y] : cells) CellEffect("SwapGem", x, y);
             movements_.AddSwap(cells[0].first, cells[0].second, cells[1].first, cells[1].second, true);
             movements_.AddSwap(cells[1].first, cells[1].second, cells[0].first, cells[0].second, false);
-            return;  // il tabellone cambia quando lo scambio arriva
+            return;  // the board changes when the swap arrives
         }
     }
     if (frame.step == BoardStep::Cleared) {
-        // [Letto] 0x001a97a8: su ogni gemma tolta la scintilla del suo colore. [Verificato in gioco] nella forgia.
+        // [Read] 0x001a97a8: on every removed gem the sparkle of its colour. [Verified in game] in the forge.
         bool heard[7] = {};
         for (int x = 0; x < cGridManager::kWidth; ++x) {
             for (int y = 1; y < cGridManager::kRows; ++y) {
@@ -216,7 +216,7 @@ void Puzzle::Show(const Frame& frame) {
         }
         if (study_) Gains(frame);
         for (const BoardNote& note : frame.notes) Announce(note);
-        // [Letto] 0x001ab6d8: dalla seconda cascata un suono per ognuna.
+        // [Read] 0x001ab6d8: from the second cascade one sound for each.
         if (++cascade_ >= 2) Sound("snd_cascade" + std::to_string(std::min(cascade_ - 1, 6)));
         wait_ = 0.3;
     }
@@ -232,7 +232,7 @@ void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
     if (!effects_) return;
     clock_ += seconds;
     landing_ -= seconds;
-    // [Letto] 0x00112970: l'anello che si allarga quando si sceglie o si lascia una gemma.
+    // [Read] 0x00112970: the ring that widens when a gem is chosen or released.
     if (menu.selected() != was_selected_) {
         if (menu.selected()) {
             selected_x_ = menu.x(), selected_y_ = menu.y();
@@ -248,7 +248,7 @@ void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
     std::erase_if(floating_, [](const Floating& text) { return text.age > 2.6; });
     UpdateBanners(banners_, seconds);
     for (const GemEvent& event : movements_.Update(static_cast<float>(seconds))) {
-        // [Letto] 0x001a73b0: un tonfo a caso, non più di uno ogni 50 ms.
+        // [Read] 0x001a73b0: a random thud, no more than one every 50 ms.
         if (event.kind == GemEventKind::Landed && landing_ <= 0) {
             Sound("snd_stopgem" + std::to_string(SDL_rand(4)));
             landing_ = 0.05;
@@ -260,14 +260,14 @@ void Puzzle::Update(double seconds, const cPuzzleMenu& menu) {
         wait_ -= seconds;
         return;
     }
-    // Senza più mosse compare «Game Over», poi l'esito ([Ipotesi] l'attesa di 2,5 s).
+    // With no more moves "Game Over" appears, then the outcome ([Hypothesis] the 2.5 s wait).
     const bool lost = study_ ? study_->Over() && !study_->Learned()
                       : forge_ ? forge_->Over() && !forge_->Forged()
                                : capture_->Over() && !capture_->Captured();
     if (frames_.empty() && lost && !ended_ && !capture_) {
         ended_ = true;
         banners_.push_back({0, 512, 384, 512, 512, 0, 5});
-        Sound("snd_manadrain");  // [Letto] 0x001a9e78
+        Sound("snd_manadrain");  // [Read] 0x001a9e78
         wait_ = 2.5;
         return;
     }
@@ -302,7 +302,7 @@ void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMe
     if (wide_ && grid_effects_) grid_effects_->Draw(graphics);
     graphics.SetTransform();
     if (effects_) effects_->Draw(graphics);
-    // [Letto] 0x001acd38: il «+N» scende di 80 punti in 2,6 s e svanisce nella seconda metà.
+    // [Read] 0x001acd38: the "+N" goes down 80 points in 2.6 s and fades in the second half.
     for (const Floating& text : floating_) {
         const float life = static_cast<float>(text.age / 2.6);
         const SDL_FPoint at = Placed(text.x, text.y);
@@ -311,7 +311,7 @@ void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMe
         graphics.Text(text.font, text.text, static_cast<int>(at.x), static_cast<int>(at.y + fall), kTextCenter,
                       life > 0.5f ? std::max(0.0f, 2 - 2 * life) : 1.0f, size);
     }
-    // [Verificato in gioco] i conteggi, al centro di str_target0..4.
+    // [Verified in game] the counts, at the centre of str_target0..4.
     if (study_) {
         if (wide_) graphics.SetTransform(1, wide::kShift);
         static const int kRows[5] = {374, 446, 518, 590, 662};
@@ -319,7 +319,7 @@ void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMe
             graphics.Text("font_system",
                           std::to_string(shown_progress_[i]) + " / " + std::to_string(study_->targets()[i]), 890, kRows[i],
                           kTextCenter);
-            // [Letto] 0x00154a98: l'obiettivo completato ha la spunta (icon_done0..4).
+            // [Read] 0x00154a98: the completed target has the tick (icon_done0..4).
             if (shown_progress_[i] >= study_->targets()[i]) {
                 graphics.Draw(DrawImage{"img_button_act", 940, 370 + 72 * static_cast<int>(i), 32, 32});
             }
@@ -329,7 +329,7 @@ void Puzzle::Draw(Graphics& graphics, const SDL_FRect& /*area*/, const cPuzzleMe
 }
 
 void Puzzle::DrawBanners(Graphics& graphics) const {
-    // [Letto] i fogli delle fasce: studio e forgia ne hanno uno proprio.
+    // [Read] the band sheets: study and forge have their own.
     const char* sheet = study_ ? "English/Messages_Spell.png" : "English/Messages_Item.png";
     std::vector<Banner> placed = banners_;
     for (Banner& banner : placed) {

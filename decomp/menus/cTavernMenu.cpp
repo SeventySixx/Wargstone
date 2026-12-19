@@ -18,7 +18,7 @@ void cTavernMenu::OnOpen() {
     Show("butt_done", false);
     Show("butt_help", false);
     Refresh();
-    if (!rows_.empty()) SetFocus("butt_buy0");  // [Verificato in gioco] la scelta parte dalla prima voce
+    if (!rows_.empty()) SetFocus("butt_buy0");  // [Verified in game] the choice starts from the first entry
 }
 
 void cTavernMenu::Refresh() {
@@ -30,7 +30,7 @@ void cTavernMenu::Refresh() {
     SetText("str_gold", Format("[YOUHAVEGOLD]", hero.gold));
     SetText("str_norumors", Game().Text("[NORUMORS]"));
     Show("str_norumors", rows_.empty());
-    Show("sbar_list", true);  // [Verificato in gioco] c'è anche con poche voci
+    Show("sbar_list", true);  // [Verified in game] present even with few entries
     for (int i = 0; i < kRows; ++i) {
         const std::string button = "butt_buy" + std::to_string(i);
         const std::size_t row = static_cast<std::size_t>(first_ + i);
@@ -56,21 +56,21 @@ void cTavernMenu::OnCommand(int id) {
     if (id < 10 || id >= 10 + kRows || row >= rows_.size()) return;
     const Rumor& rumor = *rows_[row];
     if (!HearRumor(Game().heroes.at(static_cast<std::size_t>(hero_)), rumor)) return;
-    Stack().Sound("snd_buy");  // [Letto] cTavernMenu::vf11
+    Stack().Sound("snd_buy");  // [Read] cTavernMenu::vf11
     Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
     const std::string code = rumor.code;
     Refresh();
-    if (!rows_.empty()) SetFocus("butt_buy0");  // [Letta] 0x00158ac0
+    if (!rows_.empty()) SetFocus("butt_buy0");  // [Read] 0x00158ac0
     Stack().Open(std::make_unique<cMessageMenu>("[RUMOR_" + code + "_NAME]", "[RUMOR_" + code + "_DESC]",
                                                 std::function<void()>{}, "QuestMessageMenu"));
 }
 
 void cShopMenu::OnOpen() {
-    // [Verificato] col pad si usano i tasti, non i pulsanti a video.
+    // [Verified] with the pad the keys are used, not the on-screen buttons.
     for (const char* button : {"butt_done", "butt_mode", "butt_help"}) Show(button, false);
     buying_ = true;
     Stock();
-    // [Verificato in gioco] la scelta parte dalla prima voce in vendita.
+    // [Verified in game] the choice starts from the first entry on sale.
     for (std::size_t i = 0; i < rows_.size() && i < static_cast<std::size_t>(kRows); ++i) {
         if (rows_[i].heading) continue;
         SetFocus("butt_buy" + std::to_string(i));
@@ -99,12 +99,12 @@ void cShopMenu::Refresh() {
     for (int i = 0; i < kRows; ++i) {
         const std::string button = "butt_buy" + std::to_string(i);
         const std::size_t row = static_cast<std::size_t>(first_ + i);
-        // Le intestazioni non hanno il pulsante.
+        // The headers have no button.
         Show(button, row < rows_.size() && !rows_[row].heading);
         if (row >= rows_.size() || rows_[row].heading) continue;
         const ShopRow& entry = rows_[row];
         SetText(button, Game().Text("[ITEM_" + entry.code + "_NAME]"));
-        // [Letta] si compra se l'oro basta e l'eroe può usarlo; si vende sempre.
+        // [Read] you buy if the gold is enough and the hero can use it; you can always sell.
         Enable(button, !buying_ || (entry.allowed && hero.gold >= entry.price));
     }
 }
@@ -116,7 +116,7 @@ void cShopMenu::OnSelect(int id, int index) {
 }
 
 void cShopMenu::OnCommand(int id) {
-    // La scritta «Compra oggetto» / «Vendi oggetto» (`gp_action`, ✕) vale per la riga scelta.
+    // The writing "Buy item" / "Sell item" (`gp_action`, ✕) applies to the chosen row.
     if (id == 30 && Focus().rfind("butt_buy", 0) == 0) id = 10 + std::stoi(Focus().substr(8));
     if (id == 0) {
         Close();
@@ -127,7 +127,8 @@ void cShopMenu::OnCommand(int id) {
         const std::size_t row = static_cast<std::size_t>(first_ + id - 10);
         if (row >= rows_.size() || rows_[row].heading) return;
         const ShopRow chosen = rows_[row];
-        // [Letta] 0x0014b560 (0x0014b6c4, 0x0014b6d0): senza oro o senza requisito non si chiede nemmeno conferma.
+        // [Read] 0x0014b560 (0x0014b6c4, 0x0014b6d0): without gold or without the requirement not even confirmation is
+        // asked.
         const int gold = Game().heroes.at(static_cast<std::size_t>(hero_)).gold;
         if (buying_ && (!chosen.allowed || gold < chosen.price)) return;
         Stack().Open(std::make_unique<cYesNoMenu>(
@@ -136,13 +137,13 @@ void cShopMenu::OnCommand(int id) {
                 SaveHero& hero = Game().heroes.at(static_cast<std::size_t>(hero_));
                 const bool done = buying_ ? Buy(hero, chosen, *Game().items) : Sell(hero, chosen);
                 if (!done) return;
-                Stack().Sound("snd_buy");  // [Letto] 0x0014bb80, 0x0014be30
+                Stack().Sound("snd_buy");  // [Read] 0x0014bb80, 0x0014be30
                 Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
                 const int first = first_;
                 Stock();
                 first_ = first;
                 Refresh();
-                // [Verificato in gioco] un oggetto comprato e non indossato si può indossare subito (0x0014bb80).
+                // [Verified in game] an item bought and not worn can be worn at once (0x0014bb80).
                 if (buying_ && FindItem(*Game().items, chosen.code) && !Wearing(hero, chosen.code)) {
                     Stack().Open(std::make_unique<cYesNoMenu>(
                         "[OFFERTOEQUIP0]", "[OFFERTOEQUIP1]", [this, code = chosen.code](bool equip) {

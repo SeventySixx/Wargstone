@@ -1,4 +1,4 @@
-// La schermata di battaglia (cGameMenu, RTTI): cursore sulla griglia, liste degli incantesimi, bersagli.
+// The battle screen (cGameMenu, RTTI): cursor on the grid, spell lists, targets.
 #pragma once
 
 #include <functional>
@@ -10,25 +10,25 @@
 
 namespace wargstone {
 
-// Quello che la schermata chiede alla battaglia; LoopControl lo lega al BattleLoop.
+// What the screen asks of the battle; LoopControl ties it to the BattleLoop.
 class BattleControl {
 public:
     virtual ~BattleControl() = default;
     virtual bool Over() const = 0;
-    virtual int Current() const = 0;  // 0 l'eroe, 1 il mostro
+    virtual int Current() const = 0;  // 0 the hero, 1 the monster
     virtual int Turn() const = 0;
-    // Sfida a due: anche il lato 1 è mosso da un giocatore.
+    // Two-player duel: side 1 is moved by a player too.
     virtual bool Duel() const { return false; }
-    virtual int Spells() const = 0;   // incantesimi dell'eroe
+    virtual int Spells() const = 0;   // hero's spells
     virtual bool CanCast(int slot) = 0;
     virtual SpellInput InputOf(int slot) const = 0;
     virtual Action Suggest() = 0;
     virtual bool Play(const Action& action) = 0;
-    // Quello su cui può andare il fuoco nel pannello di chi muove (`enemy` falso) o dell'avversario.
+    // What the focus can go to in the panel of the mover (`enemy` false) or of the opponent.
     virtual int SpellCount(bool enemy) const { return enemy ? 0 : Spells(); }
-    virtual bool HasItem(bool /*enemy*/, int /*slot*/) const { return false; }  // slot 0..3, a due a due
+    virtual bool HasItem(bool /*enemy*/, int /*slot*/) const { return false; }  // slots 0..3, two by two
     virtual int EffectCount(bool /*enemy*/) const { return 0; }
-    // La mossa che il mostro sta per fare, per segnarla sul tabellone.
+    // The move the monster is about to make, to mark it on the board.
     virtual void ShowEnemyMove(const Action&) {}
 };
 
@@ -56,12 +56,12 @@ private:
 
 class cGameMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { Refresh(); }  // porting
-    // Stati di +0x10c: griglia, gemma scelta, incantesimi dell'eroe o del nemico; in più la scelta del bersaglio.
-    // Info: il fuoco è su un'altra voce del pannello (stati 4..12 di +0x10c), detta da `part()`.
+    void Retext(const TextLibrary&) override { Refresh(); }  // port
+    // States of +0x10c: grid, gem chosen, spells of the hero or of the enemy; plus the target choice. Info: the focus
+    // is on another entry of the panel (states 4..12 of +0x10c), told by `part()`.
     enum class Mode { Grid, Gem, Spells, EnemySpells, Target, Info };
     enum class Part { Resistances, Items, Effects, Skills };
-    // Tasti del pad come li riceve vf23 (0x00112970).
+    // Pad buttons as vf23 receives them (0x00112970).
     enum class Pad { Confirm = 0, Cancel = 1, Help = 3, HeroSpells = 4, EnemySpells = 5, Pause = 7 };
 
     cGameMenu(BattleControl& battle, std::function<void()> finished)
@@ -71,15 +71,15 @@ public:
     void OnFocusBack() override { Refresh(); }
 
     void Button(Pad button);
-    // Sotto il tabellone, prima del primo turno, «Avvio della partita...» ([Letto] cGameMenu::vf03).
+    // Below the board, before the first turn, "Starting game..." ([Read] cGameMenu::vf03).
     void SetStarting(bool starting);
-    // Croce direzionale: muove il cursore, scambia la gemma scelta o scorre la lista. y cresce verso il basso.
+    // D-pad: moves the cursor, swaps the chosen gem or scrolls the list. y grows downwards.
     void Move(int dx, int dy);
-    // Il turno del mostro, chiamato dal programma quando le animazioni sono finite: prima la scelta, mostrata sul
-    // tabellone (vero se è uno scambio), poi l'esecuzione.
+    // The monster's turn, called by the program when the animations are over: first the choice, shown on the board
+    // (true if it is a swap), then the execution.
     bool PrepareEnemy();
     void PlayEnemy();
-    // La mossa suggerita anche per l'eroe (prove automatiche del programma).
+    // The suggested move for the hero too (automatic tests of the program).
     void PlayHero();
 
     Mode mode() const { return mode_; }
@@ -87,7 +87,7 @@ public:
     int y() const { return y_; }
     int slot() const { return slot_; }
     bool help() const { return help_; }
-    // Con Mode::Info: la voce, il pannello (vero = l'avversario); `slot()` è il suo indice.
+    // With Mode::Info: the entry, the panel (true = the opponent); `slot()` is its index.
     Part part() const { return part_; }
     bool info_enemy() const { return info_enemy_; }
 
@@ -95,10 +95,10 @@ private:
     bool HeroTurn() const { return !battle_.Over() && (battle_.Current() == 0 || battle_.Duel()); }
     void Cast(int slot);
     void Handle(Pad button);
-    void Prompt(Mode before);  // il testo sotto il tabellone dopo un cambio di stato
+    void Prompt(Mode before);  // the text below the board after a state change
     void Play(const Action& action);
     void Refresh();
-    // [Letto] 0x00112220, 0x0011b188..0x0011b3b8: il fuoco fra le voci di un pannello.
+    // [Read] 0x00112220, 0x0011b188..0x0011b3b8: the focus among the entries of a panel.
     void FocusSpell(int index);
     void Focus(Part part, int index);
     void FocusAboveItems();
@@ -109,12 +109,12 @@ private:
     BattleControl& battle_;
     std::function<void()> finished_;
     Mode mode_ = Mode::Grid;
-    int x_ = 5, y_ = 4, slot_ = 0;  // [Verificato in gioco] si parte dalla quinta colonna
-    std::optional<Action> enemy_;  // la mossa del mostro già scelta
+    int x_ = 5, y_ = 4, slot_ = 0;  // [Verified in game] starts from the fifth column
+    std::optional<Action> enemy_;  // the monster's move already chosen
     bool help_ = false, done_ = false;
     Part part_ = Part::Resistances;
     bool info_enemy_ = false;
-    std::pair<int, int> button_sound_turn_{-1, -1};  // (giro, giocatore) dell'ultimo `snd_buttdown` di L1/R1
+    std::pair<int, int> button_sound_turn_{-1, -1};  // (round, player) of the last L1/R1 `snd_buttdown`
 };
 
 }  // namespace wargstone

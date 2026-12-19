@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Ridisegna un fotogramma dei titoli di coda (`CreditsMenu`, callback `img_credits`) a un dato scorrimento.
+"""Redraws a frame of the credits (`CreditsMenu`, callback `img_credits`) at a given scroll.
 
-Uso: py -3.11 tools/credits.py SCORRIMENTO [--end]   (scrive analysis/ui/credits.html; senza gioco in esecuzione)
+Usage: py -3.11 tools/credits.py SCROLL [--end]   (writes analysis/ui/credits.html; without the game running)
 
-[Letto] (non verificato dal vivo: nessun menu del gioco apre i titoli di coda, `0x0010cd08` li apre con un parametro
-che fissa +0x68, «dopo la fine»):
-- `0x0010e7c8`: elenco di voci (testo, tipo) a +0x44; scorrimento (float) a +0x54, all'apertura 475 (`0x43ed8000`) e cala di
-  40 pixel al secondo (`vf02` 0x0010e720); fonti: tipo 1 `font_button_yellow` (major_heading), tipo 2 `font_button`
-  (minor_heading), tipo 3 `font_button` (text), tipo 4 `font_heading` («Fine», [THE_END], messa per prima solo se +0x68);
-  tipo 0 (blank) lascia spazio. La riga y = scorrimento + somma delle altezze precedenti; visibile fra 0 e 0x203 (515); alpha =
-  y·255/125 sotto 126, 255 − (y−0x186)·255/125 da 0x186, altrimenti 255. Testo centrato a metà del widget (512),
-  a y = 117 + riga. L'altezza di un tipo è il campo +6 del carattere ([Ipotesi]: `lineheight` di Font.xml, 34).
-- Layout: `Assets/Screens/ps2/CreditsMenu.xml` (fondo nero 0,117 1024×649, bordo superiore 0,0 1024×117, pannelli laterali).
-- Testi: `Italian/ps2/Credits.xml` (righe con `type`).
+[Read] (not verified live: no menu of the game opens the credits, `0x0010cd08` opens them with a parameter that sets
++0x68, "after the end"):
+- `0x0010e7c8`: list of entries (text, type) at +0x44; scroll (float) at +0x54, on opening 475 (`0x43ed8000`) and it
+  drops by
+  40 pixels per second (`vf02` 0x0010e720); fonts: type 1 `font_button_yellow` (major_heading), type 2 `font_button`
+  (minor_heading), type 3 `font_button` (text), type 4 `font_heading` ("The End", [THE_END], put first only if +0x68);
+  type 0 (blank) leaves space. Row y = scroll + sum of the previous heights; visible between 0 and 0x203 (515); alpha =
+  y·255/125 below 126, 255 − (y−0x186)·255/125 from 0x186, otherwise 255. Text centred at the middle of the widget
+  (512),
+  at y = 117 + row. The height of a type is field +6 of the font ([Hypothesis]: `lineheight` of Font.xml, 34).
+- Layout: `Assets/Screens/ps2/CreditsMenu.xml` (black background 0,117 1024×649, top border 0,0 1024×117, side panels).
+- Texts: `Italian/ps2/Credits.xml` (rows with `type`).
 """
 import re
 import sys
@@ -29,7 +31,7 @@ def entries(ending=False):
     source = to_text(load("analysis/pak/Italian/ps2/Credits.xml")[0])
     lines = []
     if ending:
-        lines.append(("Fine", 4))  # [Letto] testo di [THE_END] in italiano
+        lines.append(("Fine", 4))  # [Read] text of [THE_END] in Italian
     for kind, value in re.findall(r'<Line type="(\w+)"(?:/>|>([^<]*)</Line>)', source):
         lines.append((value, KIND.get(kind, 0)))
     return lines
@@ -56,7 +58,8 @@ def lines(html, scroll, ending=False):
 
 
 def draw(server, html, *_):
-    """Callback `img_credits` per `menu_screen`: scorrimento (float) a +0x54 e «dopo la fine» a +0x68 del menu 0x002F8FC0."""
+    """`img_credits` callback for `menu_screen`: scroll (float) at +0x54 and "after the end" at +0x68 of menu
+0x002F8FC0."""
     import struct
     scroll = struct.unpack("<f", server.read(0x2F8FC0 + 0x54, 4))[0]
     lines(html, scroll, bool(server.read(0x2F8FC0 + 0x68, 1)[0]))

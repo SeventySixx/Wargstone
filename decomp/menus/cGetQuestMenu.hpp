@@ -1,5 +1,5 @@
-// Le missioni offerte da una città (cGetQuestMenu, cGetQuestConfirmMenu) e il riquadro di quella in corso
-// (cQuestInfoMenu); nomi originali, RTTI.
+// The quests offered by a city (cGetQuestMenu, cGetQuestConfirmMenu) and the box of the one in progress
+// (cQuestInfoMenu); original names, RTTI.
 #pragma once
 
 #include <string>
@@ -11,24 +11,24 @@ namespace wargstone {
 
 struct QuestRow {
     const QuestData* quest = nullptr;
-    bool repeat = false;  // già riuscita: [_REPEAT_]
-    bool locked = false;  // livello troppo basso: [_LEVELN_]
+    bool repeat = false;  // already succeeded: [_REPEAT_]
+    bool locked = false;  // level too low: [_LEVELN_]
 };
 
 constexpr std::size_t kQuestRows = 10;
 
-// [Letta] 0x0011bbb0 e 0x0011c898: prima quelle accessibili, le importanti in testa, poi le nuove, per nome; in coda
-// quelle di livello troppo alto, per livello. [Ipotesi] oltre le dieci righe le altre restano fuori.
+// [Read] 0x0011bbb0 and 0x0011c898: first the accessible ones, the important ones at the top, then the new ones, by
+// name; at the end those of too high a level, by level. [Hypothesis] beyond ten rows the others are left out.
 std::vector<QuestRow> CityQuests(const MenuGame& game, const SaveHero& hero, const std::string& place);
 
 class cGetQuestMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary& before) override;  // porting
+    void Retext(const TextLibrary& before) override;  // port
     cGetQuestMenu(int hero, std::string place)
         : cSageMenu("GetQuestMenu"), hero_(hero), place_(std::move(place)) {}
     void OnOpen() override;                     // 0x0011bbb0
     void OnCommand(int id) override;            // 0x0011c950
-    void OnSelect(int id, int index) override;  // riga scelta
+    void OnSelect(int id, int index) override;  // chosen row
 
     const std::vector<QuestRow>& Rows() const { return rows_; }
 
@@ -40,7 +40,7 @@ private:
 
 class cGetQuestConfirmMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
     cGetQuestConfirmMenu(int hero, const QuestData& quest)
         : cSageMenu("GetQuestConfirmMenu"), hero_(hero), quest_(&quest) {}
     void OnOpen() override;           // 0x0011b5f0
@@ -53,7 +53,7 @@ private:
 
 class cQuestInfoMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
     cQuestInfoMenu(int hero, const QuestData& quest, QuestStatus status)
         : cSageMenu("QuestInfoMenu"), hero_(hero), quest_(&quest), status_(std::move(status)) {}
     void OnOpen() override;           // 0x0013e130

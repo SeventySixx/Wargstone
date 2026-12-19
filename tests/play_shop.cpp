@@ -1,5 +1,5 @@
-// Mostra il negozio come lo vedrebbe l'eroe salvato. Non tocca il salvataggio.
-//   play_shop [BATTAGLIE VITTORIE]     (per allineare la merce a una partita più avanzata)
+// Shows the shop as the saved hero would see it. Does not touch the save.
+//   play_shop [BATTLES VICTORIES]     (to align the goods with a more advanced game)
 #include <cstdio>
 #include <cstdlib>
 #include <string>

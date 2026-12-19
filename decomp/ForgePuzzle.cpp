@@ -8,7 +8,7 @@ namespace wargstone {
 namespace {
 
 constexpr Gem kHammer = Gem::Hammer;
-constexpr int kHammerTotal = 9;  // voce dei martelli in LineMatch::totals
+constexpr int kHammerTotal = 9;  // hammer entry in LineMatch::totals
 
 }  // namespace
 
@@ -20,7 +20,7 @@ ForgePuzzle::ForgePuzzle(int target, unsigned seed) : target_(target), dice_(see
     const std::array<Gem, 64> initial = MakeInitialGems(dice_);
     IncomingGems incoming{};
     std::copy(initial.begin(), initial.end(), incoming.begin());
-    // Un martello nelle colonne 0..2, uno in 5..7 e uno in 3..4.
+    // One hammer in columns 0..2, one in 5..7 and one in 3..4.
     for (const auto& [low, high] : {std::pair{0, 2}, std::pair{5, 7}, std::pair{3, 4}}) {
         const int x = dice_.Roll(low, high);
         incoming[x * 8 + dice_.Roll(0, 7)] = kHammer;
@@ -44,7 +44,7 @@ void ForgePuzzle::Resolve() {
     while (!Forged()) {
         const auto matches = grid_.FindMatches(0.0f);
         if (matches.empty()) break;
-        // Prima si svuotano tutte le linee, poi se ne applicano gli effetti.
+        // First all the lines are cleared, then their effects are applied.
         for (const Match& match : matches) grid_.ClearLine(match, dice_, false);
         for (const Match& match : matches) {
             const int length = match.line.length, middle = (length - 1) / 2;
@@ -54,7 +54,7 @@ void ForgePuzzle::Resolve() {
             }
             ResolveLine(match, matches);
         }
-        // [Letta] 0x001ab6d8 e 0x0012d1a8: alla quinta cascata di fila compare un martello.
+        // [Read] 0x001ab6d8 and 0x0012d1a8: at the fifth cascade in a row a hammer appears.
         if (++cascades == 5 && !Forged()) {
             int x = 0, y = 0;
             do {
@@ -74,8 +74,8 @@ void ForgePuzzle::Resolve() {
 void ForgePuzzle::ResolveLine(const Match& match, const std::vector<Match>& matches) {
     const int length = match.line.length;
     if (length >= 4) {
-        // [Letta] 0x0012d2d8: i punti oltre il primo si sommano prima, perché il primo martello distrutto svuota
-        // il tabellone.
+        // [Read] 0x0012d2d8: the points beyond the first are added first, because the first destroyed hammer empties
+        // the board.
         const auto cell = [&](int i) {
             return match.horizontal ? std::pair{i, match.y} : std::pair{match.x, i + 1};
         };
@@ -85,7 +85,7 @@ void ForgePuzzle::ResolveLine(const Match& match, const std::vector<Match>& matc
         for (int i = 0; i < 8; ++i) Destroy(cell(i).first, cell(i).second);
     }
     if (length >= 5) {
-        // [Letta] 0x001ac2d8 e 0x0012d440: il tipo è la prima voce della linea che vale almeno 5.
+        // [Read] 0x001ac2d8 and 0x0012d440: the type is the first entry of the line that is worth at least 5.
         constexpr std::pair<int, Gem> kKinds[] = {{0, Gem::Earth}, {1, Gem::Fire}, {2, Gem::Air},  {3, Gem::Water},
                                                   {4, Gem::Skull}, {5, Gem::Gold}, {6, Gem::Star}, {9, kHammer}};
         for (const auto& [total, gem] : kKinds) {
@@ -102,7 +102,7 @@ void ForgePuzzle::ResolveLine(const Match& match, const std::vector<Match>& matc
     Score(match.line.totals[kHammerTotal]);
 }
 
-// [Letta] 0x001a95a8: la gemma colpita vale come una linea di una sola.
+// [Read] 0x001a95a8: the gem hit counts as a line of one.
 void ForgePuzzle::Destroy(int x, int y) {
     const Gem gem = grid_.at(x, y);
     grid_.set(x, y, Gem::Empty);

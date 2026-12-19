@@ -23,15 +23,15 @@ int IndexOf(const char* const* names, int count, const std::string& value) {
     return 0;
 }
 
-// [Letta] 0x00149e58, senza le righe delle rune: per posizione, prima l'intestazione, poi per prezzo.
+// [Read] 0x00149e58, without the rune rows: by position, first the header, then by price.
 bool Before(const ShopRow& a, const ShopRow& b) {
     if (a.location != b.location) return a.location < b.location;
     if (a.heading || b.heading) return a.heading && !b.heading;
     return a.price < b.price;
 }
 
-// L'ordinamento del gioco (0x0029a0c8, introsort della STL SGI), perché l'ordine fra righe equivalenti sia lo stesso.
-// Il ripiego a heapsort non serve con così poche righe.
+// The game's sorting (0x0029a0c8, introsort of the SGI STL), so that the order among equivalent rows is the same. The
+// heapsort fallback is not needed with so few rows.
 void QuickPass(ShopRow* first, ShopRow* last) {
     while (last - first > kSortThreshold) {
         const ShopRow a = *first, b = first[(last - first) / 2], c = *(last - 1);
@@ -54,7 +54,7 @@ void QuickPass(ShopRow* first, ShopRow* last) {
 
 void SortRows(std::vector<ShopRow>& rows) {
     QuickPass(rows.data(), rows.data() + rows.size());
-    for (std::size_t i = 1; i < rows.size(); ++i) {  // inserimento finale
+    for (std::size_t i = 1; i < rows.size(); ++i) {  // final insertion
         for (std::size_t j = i; j > 0 && Before(rows[j], rows[j - 1]); --j) std::swap(rows[j], rows[j - 1]);
     }
 }
@@ -148,7 +148,7 @@ bool Wearing(const SaveHero& hero, const std::string& code) {
 std::vector<ShopRow> ShopStock(const SaveHero& hero, const ItemTable& table) {
     const std::uint32_t initial = hero.name.empty() ? 0 : hero.name.front();
     cDice dice(initial | static_cast<std::uint32_t>(hero.battles) << 8 | static_cast<std::uint32_t>(hero.wins) << 16);
-    // Ogni oggetto compare nell'urna tante volte quanto la sua rarità; si estraggono fino a 20 oggetti diversi.
+    // Each item appears in the urn as many times as its rarity; up to 20 different items are drawn.
     std::vector<int> urn, picked;
     for (std::size_t i = 0; i < table.size(); ++i) urn.insert(urn.end(), std::max(table[i].rarity, 0), static_cast<int>(i));
     if (urn.empty()) return {};
@@ -159,7 +159,7 @@ std::vector<ShopRow> ShopStock(const SaveHero& hero, const ItemTable& table) {
     std::vector<ShopRow> rows;
     for (int index : picked) {
         const ShopItem& item = table[index];
-        if (HasItem(hero, item.code)) continue;  // quelli già posseduti non si sostituiscono
+        if (HasItem(hero, item.code)) continue;  // those already owned are not replaced
         rows.push_back({false, item.location, item.code, item.cost, CanUse(hero, item)});
     }
     AddHeadings(rows);
@@ -191,7 +191,8 @@ bool Buy(SaveHero& hero, const ShopRow& row, const ItemTable& table) {
 bool Sell(SaveHero& hero, const ShopRow& row) {
     if (row.heading || !HasItem(hero, row.code)) return false;
     hero.gold = std::min(hero.gold + row.price, kGoldCap);
-    // Difetto originale: per un oggetto runico il gioco paga ma cerca il codice fuori dalla tabella e non lo toglie.
+    // Original defect: for a runic item the game charges but looks for the code outside the table and does not remove
+    // it.
     if (row.code[0] != 'J') RemoveItem(hero, row.code);
     return true;
 }

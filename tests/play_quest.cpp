@@ -1,6 +1,6 @@
-// Porta avanti una missione in corso dell'eroe salvato, senza scrivere il salvataggio:
-//   play_quest [CODICE] [--lose]
-// Visita i luoghi richiesti; le battaglie sono solo annunciate, con esito vinto (o perso con --lose, una volta).
+// Advances a quest in progress of the saved hero, without writing the save:
+//   play_quest [CODE] [--lose]
+// It visits the requested places; battles are only announced, with the outcome won (or lost with --lose, once).
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -18,7 +18,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-// Percorso del gioco ("Assets\...") nella cartella dei file estratti.
+// Game path ("Assets\...") in the folder of the extracted files.
 std::string DataPath(std::string game_path) {
     for (char& c : game_path) {
         if (c == '\\') c = '/';
@@ -26,7 +26,7 @@ std::string DataPath(std::string game_path) {
     return "analysis/pak/" + game_path;
 }
 
-// Mostra le battute (di ogni gruppo la prima variante) e restituisce la funzione chiamata alla fine.
+// Shows the lines (of every group the first variant) and returns the function called at the end.
 std::string Converse(const std::string& file, TextLibrary& texts, const SaveHero& hero) {
     const auto document = LoadBinaryXml(DataPath(file));
     const XmlElement* root = document ? document->Child("Conversation") : nullptr;
@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
     const auto place = [&](const std::string& at) {
         return texts.Get((at.rfind('C', 0) == 0 ? "[CITY_" : "[WAYPOINT_") + at + "_NAME]") + " (" + at + ")";
     };
-    // I luoghi in cui cercare un'azione: tutte le città e i punti della mappa del salvataggio.
+    // The places where to look for an action: all the cities and map points of the save.
     std::vector<std::string> places;
     for (const auto& entry : hero->places) places.emplace_back(reinterpret_cast<const char*>(entry.data()), 4);
 
@@ -174,7 +174,7 @@ int main(int argc, char** argv) {
             case QuestRequestKind::Cutscene:
                 std::printf("  filmato %s\n", request.file.c_str());
                 break;
-            case QuestRequestKind::Tutorial: break;  // con TUTORIAL_ACTIVE spento non arrivano
+            case QuestRequestKind::Tutorial: break;  // with TUTORIAL_ACTIVE off they do not arrive
             case QuestRequestKind::Credits:
                 std::printf("  titoli di coda\n");
                 break;

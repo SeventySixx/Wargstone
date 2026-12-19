@@ -1,5 +1,5 @@
-// Aggiunta del porting: prepara i dati del gioco dall'immagine del disco di chi gioca (.chd o .iso), senza programmi
-// esterni. Il risultato ha la stessa disposizione di `analysis/`: `pak/`, `png/`, `lua_src/`.
+// Port addition: prepares the game data from the player's disc image (.chd or .iso), without external programs. The
+// result has the same layout as `analysis/`: `pak/`, `png/`, `lua_src/`.
 #pragma once
 
 #include <atomic>
@@ -10,15 +10,16 @@
 namespace wargstone::port {
 
 struct InstallProgress {
-    std::function<void(std::string)> log;  // una riga per volta, nella lingua scelta
-    std::atomic<float> fraction{0};        // da 0 a 1
+    std::function<void(std::string)> log;  // one line at a time, in the chosen language
+    std::atomic<float> fraction{0};        // from 0 to 1
     std::atomic<bool> cancel{false};
 };
 
-// Vero se in `folder` ci sono i dati (messi lì da InstallGame, che li fa comparire solo a lavoro finito).
+// True if the data are in `folder` (put there by InstallGame, which makes them appear only when the work is finished).
 bool HasGameData(const std::filesystem::path& folder);
 
-// Estrae in `destination` passando da `destination`.partial. In caso di errore lo dice nel log e non lascia nulla.
+// Extracts into `destination` going through `destination`.partial. In case of error it says so in the log and leaves
+// nothing.
 bool InstallGame(const std::filesystem::path& image, const std::filesystem::path& destination, InstallProgress& progress);
 
 }  // namespace wargstone::port

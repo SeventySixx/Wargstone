@@ -2,7 +2,7 @@
 
 ## Convenzioni (D-007)
 - C++ moderno; un file per classe; i nomi delle classi sono quelli originali (RTTI).
-- Identificatori in inglese, commenti in italiano.
+- Identificatori e commenti in inglese.
 - Ogni funzione ricostruita riporta l'indirizzo di origine e uno stato:
   - `[Ipotesi]` ricostruzione non ancora controllata sul disassemblato;
   - `[Letta]` confrontata con il disassemblato;

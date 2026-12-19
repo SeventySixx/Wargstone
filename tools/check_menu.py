@@ -1,8 +1,8 @@
-"""Confronta un menu letto da `decomp/cMenu` (build/list_menu) con le finestre del gioco in esecuzione su PCSX2.
+"""Compares a menu read by `decomp/cMenu` (build/list_menu) with the windows of the game running on PCSX2.
 
-Uso: py -3.11 tools/check_menu.py NomeMenu [NomeMenu...]     es. SinglePlayerMenu
-Il menu deve essere aperto. Per ogni widget del file cerca una finestra con lo stesso nome e rettangolo e, per testi e
-pulsanti, confronta le opzioni del testo.
+Usage: py -3.11 tools/check_menu.py MenuName [MenuName...]     e.g. SinglePlayerMenu
+The menu must be open. For every widget of the file it looks for a window with the same name and rectangle and, for
+texts and buttons, compares the text options.
 """
 import struct
 import subprocess
@@ -12,7 +12,7 @@ from pathlib import Path
 import battle_screen as battle
 from pcsx2_watch_gold import DebugServer
 
-FLAGS_AT = {0x2CC808: 0x68, 0x2CCA80: 0x88, 0x2CB638: 0x78, 0x2CBA00: 0x88}  # classe -> scostamento delle opzioni
+FLAGS_AT = {0x2CC808: 0x68, 0x2CCA80: 0x88, 0x2CB638: 0x78, 0x2CBA00: 0x88}  # class -> offset of the options
 
 
 def live(server):

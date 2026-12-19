@@ -1,6 +1,6 @@
-// Prova le rune con la tabella e lo script originali (non versionati, in analysis/):
-// carica Runes.xml e Assets/Runes/JXXX.lua e ripete ogni combinazione di base, modificatore e potere.
-// Uso: check_runes [Runes.xml] [Assets]
+// Tests the runes with the original table and script (not versioned, in analysis/):
+// loads Runes.xml and Assets/Runes/JXXX.lua and repeats every combination of base, modifier and power. Usage:
+// check_runes [Runes.xml] [Assets]
 #include <array>
 #include <cstdio>
 #include <string>
@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
         std::printf("dati non disponibili\n");
         return 2;
     }
-    // Effetti applicati dai poteri 9 e A (durata e copie da Assets/StatusEffects/*.xml).
+    // Effects applied by powers 9 and A (duration and copies from Assets/StatusEffects/*.xml).
     if (!host.LoadFile("Poison", assets + "/StatusEffects/Poison.lua") ||
         !host.LoadFile("Disease", assets + "/StatusEffects/Disease.lua")) {
         std::printf("effetti non disponibili\n");
@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
     host.DefineEffect("EPOI", {"Poison", 6, 4});
     host.DefineEffect("EDIS", {"Disease", 6, 4});
     const std::string bases = "0123456789ABCDE", modifiers = "0123456789", powers = "0123456789ABC";
-    // Valori della tabella: dati base (con modificatore 0) e dati dei poteri.
+    // Table values: base data (with modifier 0) and power data.
     const int base_data[] = {1, 2, 3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 1, 2, 1};
     const int power_data[] = {2, 2, 2, 2, 8, 4, 4, 4, 4, 20, 20, 20, 20};
     for (std::size_t b = 0; b < bases.size(); ++b) {
@@ -48,9 +48,9 @@ int main(int argc, char** argv) {
     for (std::size_t p = 0; p < powers.size(); ++p) {
         CHECK(host.runes().PowerData(std::string("J00") + powers[p]) == power_data[p]);
     }
-    // Modificatori, secondo le descrizioni inglesi del gioco (base +N, potere +N%): Maestria base +2,
-    // Goblin +1 e +25%, Nani +2 e +50%, Maghi +100%, Caos -1 e +150%, Elfi +1 e +75%, Giganti +3 e -50%,
-    // Draghi +4, Dei +3 e +100%. Prova su base '2' (dato 3) e potere '4' (dato 8).
+    // Modifiers, according to the game's English descriptions (base +N, power +N%): Mastery base +2, Goblin +1 and
+    // +25%, Dwarves +2 and +50%, Mages +100%, Chaos -1 and +150%, Elves +1 and +75%, Giants +3 and -50%, Dragons +4,
+    // Gods +3 and +100%. Test on base '2' (datum 3) and power '4' (datum 8).
     const int expected_base[] = {3, 5, 4, 5, 3, 2, 4, 6, 7, 6};
     const int expected_power[] = {8, 8, 10, 12, 16, 20, 14, 4, 8, 16};
     for (int m = 0; m < 10; ++m) {
@@ -59,38 +59,38 @@ int main(int argc, char** argv) {
         CHECK(host.runes().PowerData(code) == expected_power[m]);
     }
 
-    // Effetti attesi, dalle descrizioni del gioco. Le rune sono indossate da `w`; `f` è l'avversario.
+    // Expected effects, from the game's descriptions. The runes are worn by `w`; `f` is the opponent.
     const auto wear = [&](const std::string& code, Combatant& w) { w.hooks = host.Hooks(code); };
     {
         Combatant w, f;
         f.index = 1;
         w.max_life = w.life = 20;
-        wear("J004", w);  // potere dei Troll: +8 alla vita massima e alla vita all'inizio del combattimento
+        wear("J004", w);  // Troll power: +8 to maximum life and to life at the start of the fight
         RunHooks(HookKind::StartBattle, 0, 0, w, f);
         CHECK(w.max_life == 28 && w.life == 28);
         Combatant m;
         m.max_mana = {50, 50, 50, 50};
-        wear("J000", m);  // potere del Fuoco: +2 al mana rosso (indice 1)
+        wear("J000", m);  // Fire power: +2 to red mana (index 1)
         RunHooks(HookKind::StartBattle, 0, 0, m, f);
         CHECK(m.mana[1] == 2 && m.mana[0] == 0);
-        wear("J00B", w);  // potere dell'Avidità: +20 oro alla vittoria
+        wear("J00B", w);  // Greed power: +20 gold on victory
         RunHooks(HookKind::Victory, 0, 0, w, f);
         CHECK(w.gold == 20);
-        wear("J00C", w);  // potere della Vita: +20 esperienza
+        wear("J00C", w);  // Life power: +20 experience
         RunHooks(HookKind::Victory, 0, 0, w, f);
         CHECK(w.xp == 20);
-        // Base dei Pugnali: +1 danno se il danno è almeno 3; base delle Asce: +3 se è almeno 6.
+        // Dagger base: +1 damage if the damage is at least 3; Axe base: +3 if it is at least 6.
         wear("J000", w);
         CHECK(RunHooks(HookKind::GiveDamage, 2, 0, w, f) == 2 && RunHooks(HookKind::GiveDamage, 3, 0, w, f) == 4);
         wear("J900", w);
         CHECK(RunHooks(HookKind::GiveDamage, 5, 0, w, f) == 5 && RunHooks(HookKind::GiveDamage, 6, 0, w, f) == 9);
-        // Base dei Gioielli (dato 2): +2 per ogni riserva di mana piena, solo con danno almeno 3.
+        // Jewel base (datum 2): +2 for every full mana reserve, only with damage at least 3.
         Combatant j;
         j.max_mana = {5, 5, 5, 5};
         j.mana = {5, 5, 0, 5};
         wear("JD00", j);
         CHECK(RunHooks(HookKind::GiveDamage, 4, 0, j, f) == 10 && RunHooks(HookKind::GiveDamage, 2, 0, j, f) == 2);
-        // Base degli Scudi (dato 1): rimanda fino a 1 danno se i danni subiti sono almeno 6.
+        // Shield base (datum 1): sends back up to 1 damage if the damage taken is at least 6.
         Combatant s, attacker;
         attacker.index = 1;
         attacker.life = 10;
@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
         CHECK(attacker.life == 10);
         RunHooks(HookKind::ReceiveDamage, 6, 0, s, attacker);
         CHECK(attacker.life == 9);
-        // Corone (morale, indice 6 dell'abilità? solo il valore 3 conta qui) e Bastoni (+1 ai quattro mana).
+        // Crowns (morale, index 6 of the skill? only value 3 matters here) and Staves (+1 to the four mana).
         Combatant k;
         wear("J200", k);
         int morale = -1;
@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
         int boosted = 0;
         for (int skill = 0; skill < 7; ++skill) boosted += Skill(staff, skill) == 1;
         CHECK(boosted == 4);
-        // Rune della Musica: +1 a tutti i mana con 4 o 5 gemme; Sfere: quando l'avversario lancia un incantesimo.
+        // Runes of Music: +1 to all mana with 4 or 5 gems; Orbs: when the opponent casts a spell.
         Combatant music;
         music.max_mana = {9, 9, 9, 9};
         wear("JC00", music);
@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
         wear("JB00", music);
         RunHooks(HookKind::EnemyCastSpell, 0, 0, music, f);
         CHECK(music.mana == (std::array<int, 4>{2, 2, 2, 2}));
-        // Resistenze: Conchiglie +4% all'acqua (mana 3 dopo la conversione degli indici del gioco).
+        // Resistances: Shells +4% to water (mana 3 after the conversion of the game's indices).
         Combatant r;
         wear("J005", r);
         int resisted = 0;

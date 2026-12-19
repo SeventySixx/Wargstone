@@ -1,6 +1,6 @@
-// Aggiunta del porting: i fondi dei dialoghi ingranditi con Real-ESRGAN (`realesrgan-ncnn-vulkan`). Lo strumento non
-// accompagna il gioco: al primo uso, col consenso di chi gioca, si scarica dal rilascio ufficiale. Le immagini si
-// generano sul PC di chi gioca, dai suoi dati, e non si distribuiscono.
+// Port addition: the dialogue backgrounds enlarged with Real-ESRGAN (`realesrgan-ncnn-vulkan`). The tool does not come
+// with the game: on first use, with the player's consent, it is downloaded from the official release. The images are
+// generated on the player's PC, from their data, and are not distributed.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -13,47 +13,47 @@ namespace wargstone::port {
 
 class Remaster {
 public:
-    // Confirm: manca lo strumento e si aspetta il consenso a scaricarlo.
+    // Confirm: the tool is missing and consent to download it is awaited.
     enum class State { Idle, Confirm, Downloading, Extracting, Running, Failed };
-    enum class Problem { Tool, Download, Card };  // perché si è in Failed
+    enum class Problem { Tool, Download, Card };  // why we are in Failed
 
     Remaster() = default;
     Remaster(const Remaster&) = delete;
     Remaster& operator=(const Remaster&) = delete;
     ~Remaster() { Cancel(); }
 
-    // `tools`: le cartelle dove cercare lo strumento; `download`: dove metterlo se si scarica (vuota: non si scarica);
-    // `sources`: i PNG originali; `output`: dove finiscono i nuovi (vuota: non si elabora).
+    // `tools`: the folders where to look for the tool; `download`: where to put it if downloaded (empty: not
+    // downloaded); `sources`: the original PNGs; `output`: where the new ones end up (empty: nothing is processed).
     void Setup(const std::vector<std::filesystem::path>& tools, std::filesystem::path download,
                const std::filesystem::path& sources, std::filesystem::path output);
-    bool Ready() const;  // ogni originale ha la sua versione ingrandita
-    // Elabora quelli che mancano, un'immagine per processo. Con esito si vede da state().
+    bool Ready() const;  // every original has its enlarged version
+    // Processes the missing ones, one image per process. The outcome is seen from state().
     void Start();
-    void Download();  // il consenso dato in Confirm
+    void Download();  // the consent given in Confirm
     void Poll();
-    void Cancel();  // ferma scaricamento ed elaborazione, o chiude la richiesta e l'errore
+    void Cancel();  // stops download and processing, or closes the request and the error
     State state() const { return state_; }
     Problem problem() const { return problem_; }
-    int downloaded() const;  // percentuale dello scaricamento
+    int downloaded() const;  // download percentage
     int done() const { return done_; }
     int total() const { return total_; }
-    // La versione ingrandita di `name` (nome del file originale), o vuota se non c'è.
+    // The enlarged version of `name` (name of the original file), or empty if there is none.
     std::filesystem::path Find(const std::filesystem::path& name) const;
 
 private:
-    bool Next();  // avvia la prossima immagine
+    bool Next();  // starts the next image
     void Upscale();
-    // Il programma parte senza finestra di console, anche se il gioco non ne ha una sua.
+    // The program starts without a console window, even if the game has none of its own.
     bool Spawn(const std::vector<std::string>& args);
-    bool Finished(int& code);  // vero quando il programma avviato è uscito
+    bool Finished(int& code);  // true when the started program has exited
     void Fail(Problem problem);
-    void Extract();  // controlla l'archivio scaricato ed estrae i file che servono
+    void Extract();  // checks the downloaded archive and extracts the needed files
     void Install();
 
     std::filesystem::path tool_, download_, staging_, sources_, output_, partial_;
     Problem problem_ = Problem::Tool;
     std::vector<std::filesystem::path> queue_;
-    void* process_ = nullptr;  // HANDLE di Windows
+    void* process_ = nullptr;  // Windows HANDLE
     State state_ = State::Idle;
     int done_ = 0, total_ = 0;
 };

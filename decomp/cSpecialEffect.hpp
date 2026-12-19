@@ -1,5 +1,5 @@
-// Effetti speciali (`Assets/Effects/*.xml`), gestiti da cSpecialEffectManager (RTTI). I nomi di metodi e campi sono
-// nostri. Il modulo calcola cosa disegnare: il disegno vero e le particelle restano a chi lo usa.
+// Special effects (`Assets/Effects/*.xml`), handled by cSpecialEffectManager (RTTI). Method and field names are ours.
+// The module computes what to draw: the actual drawing and the particles are left to whoever uses it.
 #pragma once
 
 #include <array>
@@ -10,41 +10,41 @@
 
 namespace wargstone {
 
-// [Letta] 0x001b0140: ordine dei parametri di `Initialize` e `Animate`.
+// [Read] 0x001b0140: order of the parameters of `Initialize` and `Animate`.
 enum EffectParameter {
     kSourceX, kSourceY, kSourceW, kSourceH, kDestX, kDestY, kDestW, kDestH, kAlpha, kRotation, kColorR, kColorG,
     kColorB, kEffectParameters
 };
 
 struct EffectKey {
-    int value = 0;     // alpha e colori in 0..255
-    float angle = 0;   // solo per `rotation`, in radianti
-    float time = 0;    // secondi dall'inizio dell'effetto
-    bool linear = false;  // altrimenti `discrete`: il valore cambia allo scadere del tempo
+    int value = 0;     // alpha and colours in 0..255
+    float angle = 0;   // only for `rotation`, in radians
+    float time = 0;    // seconds from the start of the effect
+    bool linear = false;  // otherwise `discrete`: the value changes when the time expires
 };
 
 struct EffectChild {
     std::string name;
     bool particle = false;
-    bool global = false;  // position="global": resta dov'è nato
+    bool global = false;  // position="global": stays where it was born
     int x = 0, y = 0;
     float time = 0, duration = 0;
 };
 
 struct cSpecialEffect {
     std::string name;
-    std::string bitmap;  // identificatore `bmp_...`, vuoto se l'effetto non disegna
+    std::string bitmap;  // `bmp_...` identifier, empty if the effect does not draw
     float duration = 0;
     std::array<EffectKey, kEffectParameters> initial{};
     std::array<std::vector<EffectKey>, kEffectParameters> keys;
     std::vector<EffectChild> children;
 
-    // [Letta] 0x001b0e70 / 0x001b0f18: valore di un parametro dopo `seconds` secondi.
+    // [Read] 0x001b0e70 / 0x001b0f18: value of a parameter after `seconds` seconds.
     int ValueAt(int parameter, float seconds) const;
     float AngleAt(float seconds) const;
 };
 
-// Un rettangolo da disegnare: [Letta] 0x001b0fa8.
+// A rectangle to draw: [Read] 0x001b0fa8.
 struct EffectQuad {
     const cSpecialEffect* effect = nullptr;
     int source_x = 0, source_y = 0, source_w = 0, source_h = 0;
@@ -57,7 +57,7 @@ class cEffectRenderer {
 public:
     virtual ~cEffectRenderer() = default;
     virtual void Draw(const EffectQuad& quad) = 0;
-    // Sistema di particelle: crea un emettitore (restituisce un identificatore non nullo), lo sposta, lo ferma.
+    // Particle system: creates an emitter (returns a non-null identifier), moves it, stops it.
     virtual int CreateParticles(const std::string& name, int x, int y) = 0;
     virtual void MoveParticles(int handle, int x, int y) = 0;
     virtual void StopParticles(int handle) = 0;
@@ -65,19 +65,19 @@ public:
 
 class cSpecialEffectManager {
 public:
-    // Aggiunge un effetto dal documento XML; restituisce false se non è un effetto.
+    // Adds an effect from the XML document; returns false if it is not an effect.
     bool Add(const XmlElement& document);
-    // Tutti i file `.xml` di una cartella (0x001b1690). Restituisce quanti ne ha letti.
+    // All the `.xml` files of a folder (0x001b1690). Returns how many it read.
     int LoadDirectory(const std::string& directory);
     const cSpecialEffect* Find(const std::string& name) const;
-    // Aggiunta del porting: una copia di `name`, chiamata `as`, che ritaglia il foglio da `source_x`. Prima di `Start`.
+    // Port addition: a copy of `name`, called `as`, that crops the sheet from `source_x`. Before `Start`.
     void Variant(const std::string& name, const std::string& as, int source_x);
 
-    // [Letta] 0x001b1c78 / 0x001b1cd8: avvia un effetto in (x, y); posto occupato dall'istanza, o -1.
+    // [Read] 0x001b1c78 / 0x001b1cd8: starts an effect at (x, y); slot taken by the instance, or -1.
     int Start(const std::string& name, int x, int y, int now);
-    // [Letta] 0x001b23f8.
+    // [Read] 0x001b23f8.
     void Stop(int index, cEffectRenderer& renderer);
-    // [Letta] 0x001b2510: avanza e disegna tutte le istanze attive; (origin_x, origin_y) sposta tutto.
+    // [Read] 0x001b2510: advances and draws all the active instances; (origin_x, origin_y) moves everything.
     void Update(int now, int origin_x, int origin_y, cEffectRenderer& renderer);
     bool Active(int index) const;
 
@@ -85,12 +85,12 @@ private:
     struct Child {
         const EffectChild* definition = nullptr;
         const cSpecialEffect* effect = nullptr;
-        int state = 0;  // 0 in attesa, 1 in corso, 2 finito
+        int state = 0;  // 0 waiting, 1 running, 2 finished
         int x = 0, y = 0;
         int particles = 0;
     };
     struct Instance {
-        const cSpecialEffect* effect = nullptr;  // nullptr: posto libero
+        const cSpecialEffect* effect = nullptr;  // nullptr: free slot
         int start = 0;
         int x = 0, y = 0;
         std::vector<Child> children;

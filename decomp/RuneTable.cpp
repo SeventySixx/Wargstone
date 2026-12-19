@@ -39,7 +39,7 @@ bool RuneTable::LoadFromBytes(const std::string& bytes) {
     std::memcpy(&nodes, bytes.data(), 4);
     const std::size_t start = 8 + static_cast<std::size_t>(nodes);
     if (start >= bytes.size()) return false;
-    // Stringhe UTF-16LE: le sole usate sono ASCII, quindi basta il byte basso.
+    // UTF-16LE strings: the only ones used are ASCII, so the low byte is enough.
     std::vector<std::string> tokens(1);
     for (std::size_t i = start; i + 1 < bytes.size(); i += 2) {
         const unsigned char low = static_cast<unsigned char>(bytes[i]), high = static_cast<unsigned char>(bytes[i + 1]);

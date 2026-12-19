@@ -1,5 +1,5 @@
-// Aggiunta del porting: la battaglia in 16:9 (1366x768), disposizione approvata dall'utente. Il programma ragiona
-// sempre sulle coordinate 4:3 del gioco; qui si dice dove finisce ciascuna.
+// Port addition: the battle in 16:9 (1366x768), layout approved by the user. The program always reasons in the game's
+// 4:3 coordinates; here it says where each one ends up.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -7,23 +7,23 @@
 namespace wargstone::port::wide {
 
 constexpr float kWidth = 1366;
-constexpr float kShift = kWidth - 1024;      // il riquadro del nemico va al bordo destro
-constexpr float kCentre = kShift / 2;        // le schermate 4:3 restano al centro
-constexpr float kScale = 1.36f;              // caselle di 68 invece di 50
-constexpr float kGridX = 411, kGridY = 130;  // angolo della griglia
+constexpr float kShift = kWidth - 1024;      // the enemy's box goes to the right edge
+constexpr float kCentre = kShift / 2;        // the 4:3 screens stay centred
+constexpr float kScale = 1.36f;              // cells of 68 instead of 50
+constexpr float kGridX = 411, kGridY = 130;  // corner of the grid
 constexpr float kGridSide = 8 * 50 * kScale;
 constexpr float kShiftX = kGridX - 312 * kScale, kShiftY = kGridY - 196 * kScale;
 
-// Vero per i punti 4:3 nella zona della griglia, che si ingrandisce.
+// True for the 4:3 points in the grid area, which is enlarged.
 inline bool InGrid(float x, float y) { return x >= 303 && x < 721 && y >= 190 && y < 600; }
 
-// Le scritte del tabellone: comprende quelle che nascono poco sopra la prima riga.
+// The board's writings: includes those born just above the first row.
 inline bool OnBoard(float x, float y) { return x >= 303 && x < 721 && y >= 150 && y < 600; }
 
-// Il punto 4:3 del tabellone che, ingrandito con lui, finisce in `at`.
+// The 4:3 point of the board which, enlarged with it, ends up at `at`.
 inline SDL_FPoint ToBoard(SDL_FPoint at) { return {(at.x - kShiftX) / kScale, (at.y - kShiftY) / kScale}; }
 
-// I riquadri restano ai bordi, la griglia si ingrandisce, il resto della zona centrale si sposta al centro.
+// The boxes stay at the edges, the grid is enlarged, the rest of the central area moves to the centre.
 inline SDL_FPoint Place(float x, float y) {
     if (x >= 721) return {x + kShift, y};
     if (x < 303) return {x, y};

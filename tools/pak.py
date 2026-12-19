@@ -1,6 +1,6 @@
-"""Legge DATA.PAK (elenco ed estrazione). Formato ricostruito: vedi docs/FORMATS.md.
+"""Reads DATA.PAK (listing and extraction). Reconstructed format: see docs/FORMATS.md.
 
-L'archivio può essere un file a sé o un intervallo dell'immagine disco (--offset).
+The archive may be a file of its own or an interval of the disc image (--offset).
 """
 import argparse
 import struct
@@ -18,7 +18,7 @@ class PakFile:
 
 
 def safe_name(name):
-    """I nomi vengono dall'archivio: non devono poter uscire dalla cartella di destinazione."""
+    """The names come from the archive: they must not be able to leave the destination folder."""
     if name in ("", ".", "..") or any(c in '/\:*?"<>|' or ord(c) < 32 for c in name):
         raise ValueError(f"nome non valido nell'archivio: {name!r}")
     return name
@@ -48,13 +48,13 @@ def parse_directory(stream, base=0):
             name, sector, size = words[cursor:cursor + 3]
             cursor += 3
             files.append(PakFile(prefix + safe_name(name_at(name)), sector, size))
-        # Le intestazioni delle sottocartelle sono contigue; i contenuti seguono in profondità.
+        # The subfolder headers are contiguous; the contents follow depth first.
         children = [words[cursor + 5 * i:cursor + 5 * i + 5] for i in range(dir_count)]
         cursor += 5 * dir_count
         for child in children:
             walk(f"{prefix}{safe_name(name_at(child[0]))}/", child)
 
-    walk("", words[:5])  # il nome della radice ("\") non entra nei percorsi
+    walk("", words[:5])  # the root's name ("\") does not enter the paths
     if cursor != len(words):
         raise ValueError(f"tabella non consumata per intero: {cursor} di {len(words)} parole")
     return files
@@ -67,7 +67,7 @@ def extract(stream, base, entry, out):
     data = stream.read(entry.size)
     if len(data) != entry.size:
         raise ValueError(f"archivio troncato: {entry.path}")
-    with open(target, "xb") as output:  # non sovrascrive
+    with open(target, "xb") as output:  # does not overwrite
         output.write(data)
 
 

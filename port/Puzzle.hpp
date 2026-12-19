@@ -1,5 +1,5 @@
-// I giochi senza avversario (cattura, studio di un incantesimo, forgia): la prova di `decomp/` con la sua schermata
-// (`cPuzzleMenu`). Scambi, cadute, scintille e cursore sono quelli della battaglia.
+// The games without opponent (capture, study of a spell, forge): the trial of `decomp/` with its screen
+// (`cPuzzleMenu`). Swaps, falls, sparkles and cursor are those of the battle.
 #pragma once
 
 #include <deque>
@@ -20,7 +20,7 @@ namespace wargstone::port {
 
 class Puzzle {
 public:
-    // `finished(riuscito)` arriva quando la prova termina o si abbandona; la schermata è già chiusa.
+    // `finished(succeeded)` arrives when the trial ends or is abandoned; the screen is already closed.
     using Finished = std::function<void(bool)>;
     static std::unique_ptr<Puzzle> Capture(const std::filesystem::path& data, int hero, const std::string& monster);
     static std::unique_ptr<Puzzle> Study(const std::filesystem::path& data, const SaveHero& hero,
@@ -32,25 +32,25 @@ public:
     int hero_index() const { return hero_index_; }
     bool capture() const { return capture_ != nullptr; }
     bool forge() const { return forge_ != nullptr; }
-    const std::string& code() const { return name_; }  // il mostro della cattura o l'incantesimo studiato
-    // La chiave dei testi del gioco: `[X]` è il titolo, `[X_HELP]` l'obiettivo.
+    const std::string& code() const { return name_; }  // the monster of the capture or the studied spell
+    // The key of the game's texts: `[X]` is the title, `[X_HELP]` the objective.
     const char* text_key() const { return capture_ ? "CAPTURE" : study_ ? "SPELLGAME" : "ITEMGAME"; }
 
-    // Uno scambio che forma una linea (per le prove senza finestra); falso se non ce n'è.
+    // A swap that forms a line (for the tests without a window); false if there is none.
     bool Suggest(int& x1, int& y1, int& x2, int& y2) const;
-    // Effetti e suoni delle animazioni; da chiamare prima di `Menu`.
+    // Effects and sounds of the animations; to be called before `Menu`.
     void SetUp(const std::filesystem::path& data, std::function<void(const std::string&)> sound);
-    // Vero finché ci sono passi da mostrare.
+    // True while there are steps to show.
     bool abandoned() const { return abandoned_; }
     void SetAbandoned() { abandoned_ = true; }
     bool Busy() const { return !frames_.empty() || movements_.Busy() || wait_ > 0; }
     void Update(double seconds, const cPuzzleMenu& menu);
-    // La schermata, da mettere sulla pila; va chiamata una volta.
+    // The screen, to put on the stack; to be called once.
     std::unique_ptr<cPuzzleMenu> Menu(Finished finished);
-    // Gemme, cursore e obiettivi nel riquadro di `img_grid`.
+    // Gems, cursor and targets in the `img_grid` box.
     void Draw(Graphics& graphics, const SDL_FRect& area, const cPuzzleMenu& menu);
-    void DrawBanners(Graphics& graphics) const;  // dopo la schermata
-    // Aggiunta del porting: la disposizione 16:9 (WideLayout.hpp).
+    void DrawBanners(Graphics& graphics) const;  // after the screen
+    // Port addition: the 16:9 layout (WideLayout.hpp).
     void SetWide(bool wide) { wide_ = wide; }
     void DrawBackdrop(Graphics& graphics) const;
 
@@ -60,8 +60,8 @@ private:
     struct Frame {
         BoardStep step = BoardStep::Fallen;
         cGridManager grid;
-        std::array<int, 5> progress{};  // lo studio
-        std::pair<int, int> from, to;   // lo scambio (x 0..7, y 1..8)
+        std::array<int, 5> progress{};  // the study
+        std::pair<int, int> from, to;   // the swap (x 0..7, y 1..8)
         bool refused = false;
         std::vector<BoardNote> notes;
     };
@@ -78,12 +78,12 @@ private:
         float x = 0, y = 0;
         double age = 0;
     };
-    void Gains(const Frame& frame);  // lo studio: «+N» e scie verso gli obiettivi
+    void Gains(const Frame& frame);  // the study: "+N" and trails towards the targets
 
     std::vector<Floating> floating_;
     std::vector<Banner> banners_;
     int cascade_ = 0;
-    bool ended_ = false;  // la fascia «Game Over» è già partita
+    bool ended_ = false;  // the "Game Over" band has already started
     bool abandoned_ = false;
     std::deque<Frame> frames_;
     cGridManager shown_;
@@ -91,7 +91,7 @@ private:
     std::pair<int, int> swap_from_, swap_to_;
     cGemMovementManager movements_;
     std::unique_ptr<Effects> effects_;
-    std::unique_ptr<Effects> grid_effects_;  // in 16:9, quelli sul tabellone
+    std::unique_ptr<Effects> grid_effects_;  // in 16:9, those on the board
     bool wide_ = false;
     SDL_FPoint Placed(float x, float y) const;
     std::function<void(const std::string&)> sound_;

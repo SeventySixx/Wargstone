@@ -1,6 +1,6 @@
-# Adattamenti locali alla patch PCSX2-MCP (commit 8f9bf45) per PCSX2 v2.8.2.
-# Uso: copiare DebugServer.cpp/.h in pcsx2/DebugTools/, poi:
-#   py -3.11 tools/pcsx2_mcp_adapt.py <sorgente PCSX2>
+# Local adaptations to the PCSX2-MCP patch (commit 8f9bf45) for PCSX2 v2.8.2.
+# Usage: copy DebugServer.cpp/.h into pcsx2/DebugTools/, then:
+#   py -3.11 tools/pcsx2_mcp_adapt.py <PCSX2 source>
 import pathlib, sys
 
 root = pathlib.Path(sys.argv[1])
@@ -13,7 +13,7 @@ def sub(rel, old, new, count=1):
 
 d = "pcsx2/DebugTools/DebugServer.cpp"
 sub(d, '#include "DebugServer.h"\n', '#include "DebugServer.h"\n#include "Host.h"\n#include "VMManager.h"\n#include <unordered_map>\n#include <chrono>\n')
-# step e step_over attendono l'arresto: solo l'avvio va sul thread CPU.
+# step and step_over wait for the stop: only the start goes on the CPU thread.
 sub(d, """			CBreakPoints::AddBreakPoint(getBpCpu(cpuName), nextPc, true, true, true);
 			cpu->resumeCpu();
 """, """			Host::RunOnCPUThread([&] {
@@ -70,7 +70,7 @@ sub(v, "\tReloadPINE();\n\n\tif (EmuConfig.EnableDiscordPresence)", "\tReloadPIN
 sub(v, "\tPINEServer::Deinitialize();\n\n\tAchievements::Shutdown(false);", "\tDebugServer::Stop();\n\tPINEServer::Deinitialize();\n\n\tAchievements::Shutdown(false);")
 print("ok")
 
-# API di PCSX2 v2.8.2 diverse da quelle usate dalla patch originale.
+# PCSX2 v2.8.2 APIs different from those used by the original patch.
 p = root / d
 s = p.read_text(encoding="utf-8")
 s = s.replace("#define WIN32_LEAN_AND_MEAN\n", "#ifndef WIN32_LEAN_AND_MEAN\n#define WIN32_LEAN_AND_MEAN\n#endif\n#define NOMINMAX\n")

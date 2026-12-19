@@ -1,19 +1,19 @@
-// «Giocatore singolo»: scelta dell'eroe e di cosa fare (cSinglePlayerMenu, RTTI).
+// "Single player": choice of the hero and of what to do (cSinglePlayerMenu, RTTI).
 #pragma once
 
 #include "cSageMenu.hpp"
 
 namespace wargstone {
 
-// [Letta] cCityMenu e 0x001513d8: la Cittadella si apre fuori dalle città o in una città conquistata.
+// [Read] cCityMenu and 0x001513d8: the Citadel opens outside the cities or in a conquered city.
 bool CanEnterCitadel(const SaveHero& hero);
 
 class cSinglePlayerMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary& before) override;  // porting
+    void Retext(const TextLibrary& before) override;  // port
     cSinglePlayerMenu() : cSageMenu("SinglePlayerMenu") {}
 
-    // [Letta] 0x00150c60: apre la schermata; senza eroi apre anche la creazione.
+    // [Read] 0x00150c60: opens the screen; without heroes it also opens the creation.
     static void OpenOn(cMenuStack& stack);
 
     void OnOpen() override;                       // 0x00150ef0

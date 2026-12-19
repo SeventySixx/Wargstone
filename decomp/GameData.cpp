@@ -171,7 +171,7 @@ Combatant MakeMonster(const MonsterData& data, int level, bool force) {
 }
 
 int MountBonus(const MountData& mount, int mount_level) {
-    // Il gioco si ferma (trap) se addlevel è zero; qui in quel caso resta il solo bonus fisso.
+    // The game stops (trap) if addlevel is zero; here in that case only the fixed bonus remains.
     const int steps = mount.add_level ? mount_level / mount.add_level : 0;
     return mount.add_stat + steps * mount.add_per_level;
 }
@@ -190,7 +190,7 @@ int ScaleRewardByDifficulty(int amount, int difficulty) {
 
 Reward GiveVictoryReward(Combatant& hero, Combatant& monster, bool won, int difficulty, int steps, cDice& dice) {
     Reward reward;
-    // [Letta] 0x00208548: intero nell'intervallo, estremi compresi.
+    // [Read] 0x00208548: integer in the range, bounds included.
     const auto roll = [&](int low, int high) {
         if (high < low) std::swap(low, high);
         return dice.Roll(1, high - low + 1) + low - 1;
@@ -201,7 +201,7 @@ Reward GiveVictoryReward(Combatant& hero, Combatant& monster, bool won, int diff
         return ScaleRewardByDifficulty(amount, difficulty);
     };
     if (won) {
-        reward.gold = scale(roll(monster.min_gold, monster.max_gold));  // il gioco estrae prima l'oro
+        reward.gold = scale(roll(monster.min_gold, monster.max_gold));  // the game draws the gold first
         reward.xp = scale(roll(monster.min_xp, monster.max_xp));
     }
     const auto give = [&](int gold, int xp) {

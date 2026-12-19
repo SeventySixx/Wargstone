@@ -1,7 +1,7 @@
-// La forgia (righe e colonne 1..8, direzioni s d a g; H = martello):
-//   play_forge BASE MODIFICA POTENZA [--seed N] [--auto]   (per esempio UDAG UCRA UFIR)
-//   play_forge --list                                      combinazioni delle rune dell'eroe salvato
-// Con --auto sceglie ogni volta lo scambio che dà più punti.
+// The forge (rows and columns 1..8, directions s d a g; H = hammer):
+//   play_forge BASE MODIFIER POWER [--seed N] [--auto]   (for example UDAG UCRA UFIR)
+//   play_forge --list                                      combinations of the runes of the saved hero With --auto it
+//   chooses every time the swap that gives most points.
 #include <cstdio>
 #include <iostream>
 #include <sstream>
@@ -77,7 +77,8 @@ int main(int argc, char** argv) {
                     for (const bool across : {true, false}) {
                         const int to_x = x + across, to_y = y + !across;
                         if (to_x > 7 || to_y > 8 || !forge.grid().IsLegalMove(x, y, to_x, to_y)) continue;
-                        // Prova su una copia, dadi compresi: sa già come andrà (serve solo a provare le regole).
+                        // Tries on a copy, dice included: it already knows how it will go (it only serves to test the
+                        // rules).
                         ForgePuzzle trial = forge;
                         trial.Play(x, y, to_x, to_y);
                         const int score = 10 * trial.score() + (trial.Over() && !trial.Forged() ? 0 : 5);

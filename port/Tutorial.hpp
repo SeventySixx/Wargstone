@@ -1,6 +1,6 @@
-// I suggerimenti del gioco: le definizioni di `Assets/Tutorials/Tutorials.xml` e gli eventi di `Tutorials.lua`.
-// [Ipotesi] l'evento è passato a tutti i gestori (ognuno controlla il nome che riceve); il riquadro è il nostro
-// adattamento di cTutorialMenu (0x001df558), non ricostruito.
+// The game's hints: the definitions of `Assets/Tutorials/Tutorials.xml` and the events of `Tutorials.lua`. [Hypothesis]
+// the event is passed to all handlers (each checks the name it receives); the box is our adaptation of cTutorialMenu
+// (0x001df558), not reconstructed.
 #pragma once
 
 #include <filesystem>
@@ -23,16 +23,16 @@ public:
     Tutorial(const Tutorial&) = delete;
     Tutorial& operator=(const Tutorial&) = delete;
 
-    // Quante volte è apparso ogni suggerimento: si legge e si scrive qui; vuoto = solo in memoria.
+    // How many times each hint appeared: read and written here; empty = only in memory.
     void SetRecord(const std::filesystem::path& file);
-    // Il nome dell'eroe (i suggerimenti «hero» si contano per eroe) e la pagina dell'inventario.
+    // The hero's name (the "hero" hints are counted per hero) and the inventory page.
     void SetContext(const std::string& hero, int inventory_tab);
     void Event(const std::string& code, const std::string& name, const std::string& detail = "");
 
     bool visible() const { return !current_.empty(); }
-    bool modal() const;  // prende i tasti finché non si preme A
+    bool modal() const;  // takes the keys until A is pressed
     void Click();        // A
-    bool Open(const std::string& name);  // chiesto da uno script di missione; falso se non compare
+    bool Open(const std::string& name);  // requested by a quest script; false if it does not appear
     const std::string& current() const { return current_; }
     void SetCompleter(std::function<void(const std::string&)> complete) { complete_ = std::move(complete); }
     void Draw(Graphics& graphics) const;

@@ -1,7 +1,7 @@
-"""Compone la schermata di battaglia in analysis/ui/battle.html con tabellone e pannelli letti da PCSX2.
+"""Composes the battle screen in analysis/ui/battle.html with board and panels read from PCSX2.
 
-Serve a confrontare a occhio la ricostruzione con il gioco (docs/analysis/ui.md). Richiede le immagini convertite in
-analysis/png (tools/ps2_texture.py) e una battaglia in corso nell'emulatore. Va eseguito dalla radice del progetto.
+It serves to compare the reconstruction with the game by eye (docs/analysis/ui.md). Requires the converted images in
+analysis/png (tools/ps2_texture.py) and a battle in progress in the emulator. To be run from the project root.
 """
 import base64
 import functools
@@ -17,22 +17,22 @@ from effects import snapshot as effect_snapshot
 from xml_binary import load, to_text
 
 GP = 0x2FD2F0
-# Disposizione 4:3: Screens/ps2/GameMenu.xml (icon_grid, icon_gamechar1); passo delle celle da 0x001ad920.
+# 4:3 layout: Screens/ps2/GameMenu.xml (icon_grid, icon_gamechar1); cell step from 0x001ad920.
 GRID_X, GRID_Y = 312, 196
 CELL = 50
 RIGHT_PANEL_X = 724
-SCALE = 1.0  # [Ipotesi] in 16:9 il tabellone è ingrandito di 73/50: celle da 73 (GameMenu_Wide.xml, pad_grid 584)
+SCALE = 1.0  # [Hypothesis] in 16:9 the board is enlarged by 73/50: cells of 73 (GameMenu_Wide.xml, pad_grid 584)
 WIDE = False
 
 
 def use_wide():
-    """Disposizione larga: Screens/ps2/GameMenu_Wide.xml, tela 1228x768 (nelle coordinate locali del menu)."""
+    """Wide layout: Screens/ps2/GameMenu_Wide.xml, 1228x768 canvas (in the menu's local coordinates)."""
     global GRID_X, GRID_Y, CELL, RIGHT_PANEL_X, SCALE, WIDE
     GRID_X, GRID_Y, CELL, RIGHT_PANEL_X, SCALE, WIDE = 317, 86, 73, 928, 73 / 50, True
 
 
 def gp_global(server, accessor):
-    """L'indirizzo del singleton: il primo `lw rt, offset($gp)` dell'accessore."""
+    """The address of the singleton: the first `lw rt, offset($gp)` of the accessor."""
     code = server.read(accessor, 0x20)
     for i in range(0, len(code), 4):
         word = int.from_bytes(code[i:i + 4], "little")
@@ -43,12 +43,12 @@ def gp_global(server, accessor):
 
 
 def source_rect(gem):
-    """[Letta] 0x001a8960..0x001a8aa8: ritaglio in Skin_Gems_Grid, lato disegnato e rientro."""
+    """[Read] 0x001a8960..0x001a8aa8: crop in Skin_Gems_Grid, drawn side and inset."""
     if 1 <= gem <= 7:
         return (gem - 1) * 72, 0, 71, 48, 1
     if 8 <= gem <= 14:
         return (gem - 8) * 72, 72, 71, 48, 1
-    if gem == 15:  # teschio rosso, primo fotogramma
+    if gem == 15:  # red skull, first frame
         return 0, 288, 100, 68, -9
     if gem in (16, 17):
         return (gem - 16) * 72 + 72, 216, 71, 48, 1
@@ -60,7 +60,7 @@ def short(value):
 
 
 def wide_string(server, address):
-    """Stringa a 16 bit del gioco."""
+    """16-bit string of the game."""
     if not address:
         return ""
     text_ = []
@@ -74,7 +74,7 @@ def wide_string(server, address):
 
 
 def table(server, singleton):
-    """Primo campo del vettore tenuto da un singleton (`lw v0, offset($gp)` dell'accessore)."""
+    """First field of the vector held by a singleton (`lw v0, offset($gp)` of the accessor)."""
     return server.word(server.word(singleton))
 
 
@@ -88,7 +88,7 @@ def vector(server, address, stride):
 
 
 def image(name):
-    """Le immagini nelle cartelle ps2 sostituiscono le omonime ([Ipotesi])."""
+    """The images in the ps2 folders replace those with the same name ([Hypothesis])."""
     for folder in ("Assets/Skin/ps2", "Assets/Skin", "Assets/Graphics/ps2", "Assets/Graphics", "Assets/Portraits"):
         if Path(f"analysis/png/{folder}/{name}.png").exists():
             return f"../png/{folder}/{name}.png"
@@ -107,7 +107,7 @@ def sprite(html, name, sx, sy, sw, sh, dx, dy, dw, dh, mirror=False, alpha=1.0):
 
 
 def elements(node, name):
-    """Gli elementi con quel nome, a qualunque profondità, come dizionari di attributi."""
+    """The elements with that name, at any depth, as attribute dictionaries."""
     if node["name"] == name:
         yield dict(node["attributes"])
     for child in node["children"]:
@@ -117,15 +117,15 @@ def elements(node, name):
 
 @functools.cache
 def fonts():
-    """I caratteri della lingua: nome -> file, colore e spostamento verticale (Italian/ps2/Font.xml). Quelli già in
-    StartupFont.xml restano com'erano ([Verificata] in memoria: `font_button`, senza spostamento)."""
+    """The language's fonts: name -> file, colour and vertical offset (Italian/ps2/Font.xml). Those already in
+    StartupFont.xml stay as they were ([Verified] in memory: `font_button`, without offset)."""
     return {entry["tag"]: entry for source in ("ps2/Font", "StartupFont")
             for entry in elements(load(f"analysis/pak/Italian/{source}.xml")[0], "Font")}
 
 
 @functools.cache
 def glyphs(file):
-    """Descrizione e immagine di un carattere; la versione in `ps2/` sostituisce l'omonima."""
+    """Description and image of a font; the version in `ps2/` replaces the one with the same name."""
     for folder in ("Assets/Fonts/ps2", "Assets/Fonts"):
         source = Path(f"analysis/pak/{folder}/{file}.xml")
         if source.exists() and source.stat().st_size:
@@ -137,13 +137,13 @@ def glyphs(file):
 
 @functools.cache
 def png_size(path):
-    """Larghezza e altezza di un PNG (intestazione IHDR)."""
+    """Width and height of a PNG (IHDR header)."""
     return struct.unpack(">II", Path(path).read_bytes()[16:24])
 
 
 def sheet_scale(table_, picture):
-    """Dimensione logica dell'immagine di un carattere: se i glifi escono dall'immagine ([Verificato] `WC_Message`: glifi fino a
-    x 1015, immagine 512x128) è memorizzata a metà risoluzione e va mostrata ingrandita della stessa scala."""
+    """Logical size of a font's image: if the glyphs go out of the image ([Verified] `WC_Message`: glyphs up to
+    x 1015, image 512x128) it is stored at half resolution and must be shown enlarged by the same scale."""
     width, height = png_size("analysis/" + picture.removeprefix("../"))
     scale = 1
     while max(g["x"] + g["width"] for g in table_.values()) > width * scale:
@@ -152,7 +152,7 @@ def sheet_scale(table_, picture):
 
 
 def measure(value, font):
-    """[Letto] 0x0022cb10: larghezza di una riga, con il primo e l'ultimo segno contati a parte."""
+    """[Read] 0x0022cb10: width of a line, with the first and last character counted apart."""
     table_, _ = glyphs(fonts()[font]["file"].split(chr(92))[-1])
     chosen = [table_.get(32 if c == chr(0xA0) else ord(c), table_[ord("?")]) for c in str(value)]
     return sum(g["leading"] + g["trailing"] if i == 0 else
@@ -160,9 +160,9 @@ def measure(value, font):
 
 
 def text(html, value, x, y, align="left", font="font_small", alpha=1.0):
-    """[Letta] 0x0022ce78 (disegno) e 0x0022cb10 (larghezza): le lettere non vengono scalate. Il primo segno non
-    arretra di `leading`, ma avanza di `leading + trailing`; gli altri arretrano di `leading` e avanzano di
-    `trailing`; l'ultimo conta `width - leading`."""
+    """[Read] 0x0022ce78 (drawing) and 0x0022cb10 (width): the letters are not scaled. The first character does not
+    move back by `leading`, but advances by `leading + trailing`; the others move back by `leading` and advance by
+    `trailing`; the last counts `width - leading`."""
     entry = fonts()[font]
     table_, picture = glyphs(entry["file"].split(chr(92))[-1])
     sheet = sheet_scale(table_, picture)
@@ -180,7 +180,7 @@ def text(html, value, x, y, align="left", font="font_small", alpha=1.0):
 
 
 def colour_filters():
-    """Un filtro per colore: il colore del carattere moltiplica l'immagine."""
+    """One filter per colour: the font's colour multiplies the image."""
     colours = {"".join(f"{int(f[k]):02x}" for k in "rgb"): tuple(int(f[k]) / 255 for k in "rgb")
                for f in fonts().values()}
     return "<svg width='0' height='0' style='position:absolute'>" + "".join(
@@ -190,14 +190,14 @@ def colour_filters():
 
 
 def italian(tag, name="GameText"):
-    """Il testo italiano di una chiave, da un file estratto."""
+    """The Italian text of a key, from an extracted file."""
     source = to_text(load(f"analysis/pak/Italian/{name}.xml")[0])
     match = re.search(rf'<Text tag="{re.escape(tag)}">([^<]*)</Text>', source)
     return match.group(1) if match else tag
 
 
 def panel(server, html, side, record):
-    """[Letta] 0x001a2a28. `record` è il combattente (0xa8 byte), il personaggio è il suo primo campo."""
+    """[Read] 0x001a2a28. `record` is the fighter (0xa8 bytes), the character is its first field."""
     x, y = (50, RIGHT_PANEL_X)[side], 50  # icon_gamechar0/1
     if WIDE:
         return wide_panel(server, html, side, record, x, y)
@@ -207,21 +207,21 @@ def panel(server, html, side, record):
     life, mana, xp, gold = values[0x14 // 4], values[0x18 // 4:0x28 // 4], values[0x10 // 4], values[0x28 // 4]
     max_life, level, max_mana = values[0x50 // 4], values[0x54 // 4], values[0x70 // 4:0x80 // 4]
 
-    # nome, classe e livello verso il centro dello schermo
+    # name, class and level towards the centre of the screen
     tx, align = (x + 255, "left") if side == 0 else (x - 8, "right")
     text(html, wide_string(server, values[1]), tx, y - 3, align, "font_system")
-    if human:  # nome della classe: tabella delle professioni, indice a +0x1ac
+    if human:  # class name: table of the professions, index at +0x1ac
         index = short(values[0x1AC // 4] & 0xFFFF)
         entry = table(server, GP - 0x7740) + index * 0x174
         text(html, italian(wide_string(server, server.word(entry)), "StandardProfessionsText"), tx, y + 30, align)
     text(html, f"Livello: {level}", tx, y + (55 if human else 35), align)
 
-    portrait = wide_string(server, values[2]).split(chr(92))[-1]  # percorso del file, nel personaggio a +0x08
+    portrait = wide_string(server, values[2]).split(chr(92))[-1]  # file path, in the character at +0x08
     if portrait:
         sprite(html, portrait, 0, 0, 256, 256, x + 6, y + 21, 120, 120, mirror=side == 1)
 
-    # effetti di stato: quattro per riga, le righe salgono; l'icona pulsa da 17 a 31 pixel, 2 ogni 50 ms ([Ipotesi]
-    # l'unità di tempo), allargandosi intorno al centro
+    # status effects: four per row, the rows go up; the icon pulses from 17 to 31 pixels, 2 every 50 ms ([Hypothesis]
+    # the time unit), widening around the centre
     html.append("<style>@keyframes pulse{from{transform:translate(-1px,-1px) scale(1.133)}"
                 "to{transform:translate(-8px,-8px) scale(2.067)}}</style>")
     effects = table(server, GP - 0x75A0)
@@ -235,7 +235,7 @@ def panel(server, html, side, record):
     sprite(html, "Skin_Battle_Misc.png", 0, 59, life * 172 // max_life, 15, x + 5, y, life * 242 // max_life, 19)
     text(html, f"{life} di {max_life}", x + 127, y - 4, "center")
 
-    # quattro colonne di mana: capienza e contenuto, in scala sulla capienza più alta
+    # four mana columns: capacity and content, scaled on the highest capacity
     top = max(max_mana)
     for i in range(4):
         for source, amount in ((i * 21, max_mana[i]), (84 + i * 21, mana[i])):
@@ -259,8 +259,8 @@ def panel(server, html, side, record):
             sprite(html, "Skin_Dialogs_Character.png", 276 + 35 * i, 193, 34, 36, x + 11 + 60 * i, y + 279, 50, 40)
             text(html, f"{min(resistance, 100)}%", x + 36 + 60 * i, y + 284, "center")
 
-    # incantesimi
-    own = set()  # incantesimi propri: lista a +0xd0 (12 byte: codice, dati, e 0 al terzo campo)
+    # spells
+    own = set()  # own spells: list at +0xd0 (12 bytes: code, data, and 0 in the third field)
     if human:
         own = {entry[:4] for entry in vector(server, character + 0xD0, 12) if entry[8:12] == bytes(4)}
     spells = table(server, GP - 0x75E8)
@@ -271,16 +271,16 @@ def panel(server, html, side, record):
     for i, entry in enumerate(vector(server, record_address(server, side) + 0x28, 4)):
         spell = spells + struct.unpack("<I", entry)[0] * 0x30
         costs = struct.unpack("<4h", server.read(spell + 0x10, 8))
-        if human and server.read(spell, 4) not in own:  # [Letta] 0x001a0948: la metà in più
+        if human and server.read(spell, 4) not in own:  # [Read] 0x001a0948: half as much again
             costs = tuple(cost + cost // 2 for cost in costs)
         row_x, row_y = x + 12, y + 322 + 50 * i
         left = server.word(waiting + 4 * i) if waiting else 0
-        # il confronto segue l'ordine di 0x001a3bfc: +0x60, +0x64, +0x68, +0x6c
+        # the comparison follows the order of 0x001a3bfc: +0x60, +0x64, +0x68, +0x6c
         ready = turn_side == side and human and record[0x11] and record[0x14] and left <= 0 and all(
             have >= cost for have, cost in zip(pool, costs))
         sprite(html, "Skin_Dialogs_Character.png", 95, 302 if ready else 378, 178, 37, row_x, row_y, 228, 42,
                alpha=0.25 if left > 0 else 1.0)
-        if left > 0:  # barra della ricarica, che nel pannello di destra cresce da destra
+        if left > 0:  # recharge bar, which in the right panel grows from the right
             total = server.word(recharge + 4 * i)
             done = total - (left - 1)
             width, drawn = done * 178 // (total + 1), done * 228 // (total + 1)
@@ -297,48 +297,49 @@ def panel(server, html, side, record):
 
 
 def wide_panel(server, html, side, record, x, y):
-    """[Ipotesi] Pannello nella disposizione larga: il codice PS2 non lo prevede, le posizioni sono dedotte dalle
-    caselle già disegnate in `Skin_WideBackdrop_Battle` (stesse per i due lati, in coordinate relative a x, y)."""
+    """[Hypothesis] Panel in the wide layout: the PS2 code does not provide for it, the positions are deduced from
+the
+    boxes already drawn in `Skin_WideBackdrop_Battle` (the same for both sides, in coordinates relative to x, y)."""
     fields = struct.unpack("<42I", record)
     character, human = fields[0], record[0x10] != 0
     values = words(server, character, 0x1AE // 4 + 1)
     life, mana, xp, gold = values[0x14 // 4], values[0x18 // 4:0x28 // 4], values[0x10 // 4], values[0x28 // 4]
     max_life, level, max_mana = values[0x50 // 4], values[0x54 // 4], values[0x70 // 4:0x80 // 4]
 
-    # fascia del nome (50..297, y 50..75): nome a sinistra, livello a destra; la classe non ha un posto dedotto
+    # name band (50..297, y 50..75): name on the left, level on the right; the class has no deduced place
     text(html, wide_string(server, values[1]), x + 8, y - 3, "left", "font_system")
     text(html, f"Livello: {level}", x + 242, y - 3, "right")
 
     portrait = wide_string(server, values[2]).split(chr(92))[-1]
-    if portrait:  # riquadro della fiamma: 156x156 a (92, 52)
+    if portrait:  # flame box: 156x156 at (92, 52)
         sprite(html, portrait, 0, 0, 256, 256, x + 92, y + 52, 156, 156, mirror=side == 1)
 
     html.append("<style>@keyframes pulse{from{transform:translate(-1px,-1px) scale(1.133)}"
                 "to{transform:translate(-8px,-8px) scale(2.067)}}</style>")
     effects = table(server, GP - 0x75A0)
-    for i, entry in enumerate(vector(server, record_address(server, side) + 0x58, 8)[:16]):  # sopra il ritratto
+    for i, entry in enumerate(vector(server, record_address(server, side) + 0x58, 8)[:16]):  # above the portrait
         icon = server.word(effects + struct.unpack("<I", entry[:4])[0] * 0x24 + 0x14)
         html.append(f"<div style='position:absolute;left:{x + 96 + i % 4 * 26}px;top:{y + 191 - i // 4 * 26}px;"
                     f"width:15px;height:15px;background:url({image('StatusEffects.png')}) -{icon % 16 * 16}px "
                     f"-{icon // 16 * 16}px;transform-origin:0 0;"
                     f"animation:pulse 350ms steps(7) infinite alternate'></div>")
 
-    # vita: barra a (2, 27), 244x18, e testo nel riquadro `icon_enemylifepts` (x, 75, 250x23)
+    # life: bar at (2, 27), 244x18, and text in the `icon_enemylifepts` box (x, 75, 250x23)
     sprite(html, "Skin_Battle_Misc.png", 0, 59, life * 172 // max_life, 15, x + 2, y + 27, life * 244 // max_life, 18)
     text(html, f"{life} di {max_life}", x + 125, y + 21, "center")
 
-    # oro e punti: le icone sono già nel fondo (centro a x 42, y 67 e 93); i numeri vanno sotto
+    # gold and points: the icons are already in the background (centre at x 42, y 67 and 93); the numbers go below
     text(html, gold, x + 42, y + 74, "center", font="font_gold")
     text(html, xp, x + 42, y + 100, "center", font="font_xp")
 
     items = table(server, GP - 0x77F8)
-    for slot, index in enumerate(values[0x88 // 4:0x98 // 4]):  # quattro caselle da 37 a (2|45, 127|170)
+    for slot, index in enumerate(values[0x88 // 4:0x98 // 4]):  # four boxes of 37 at (2|45, 127|170)
         if index >= 0:
             icon = short(server.word(items + index * 0x28 + 0xC) & 0xFFFF)
             sprite(html, "Items.png", icon % 10 * 50, icon // 10 * 50, 50, 50,
                    x + 2 + slot % 2 * 43, y + 127 + slot // 2 * 43, 37, 37)
 
-    # barre del mana: pallini già nel fondo a x 90, y 227 + 25 * i; barra scura (capienza) e chiara (contenuto)
+    # mana bars: dots already in the background at x 90, y 227 + 25 * i; dark bar (capacity) and light bar (content)
     top = max(max_mana)
     for i in range(4):
         for source, amount in ((462, max_mana[i]), (477, mana[i])):
@@ -348,7 +349,7 @@ def wide_panel(server, html, side, record, x, y):
                        x + 110, y + 220 + 25 * i, width, 14)
         text(html, mana[i], x + 235, y + 217 + 25 * i, "center")
 
-    # resistenze: griglia 2x2 nella zona vuota a sinistra
+    # resistances: 2x2 grid in the empty area on the left
     for i, resistance in enumerate(struct.unpack("<4i", record[0x84:0x94])):
         if resistance >= 0:
             bx, by = x + 4 + i % 2 * 38, y + 218 + i // 2 * 50
@@ -358,7 +359,7 @@ def wide_panel(server, html, side, record, x, y):
 
 
 def spells(server, html, side, record, x, y, human, character, values):
-    """Elenco degli incantesimi (stesse posizioni che in 4:3: righe da 50 a partire da y + 322)."""
+    """List of the spells (same positions as in 4:3: rows of 50 starting from y + 322)."""
     own = set()
     if human:
         own = {entry[:4] for entry in vector(server, character + 0xD0, 12) if entry[8:12] == bytes(4)}
@@ -386,13 +387,13 @@ def spells(server, html, side, record, x, y, human, character, values):
                 text(html, cost, x + 41 + 55 * element, row_y + 18)
 
 
-# titolo dello scontro per tipo ([Letta] 0x00110918); le missioni e gli altri tipi usano un nome proprio, non gestito
+# title of the fight by type ([Read] 0x00110918); quests and the other types use a name of their own, not handled
 BATTLE_TITLES = {2: "[ENCOUNTER]", 4: "[MPBATTLE]", 6: "[SIEGE]", 7: "[TRAINMOUNTS]", 8: "[CAPTURERUNE]",
                  9: "[TUTORIAL]"}
 
 
 def animation(html, number, name, frames, size, drawn, x, y, millis):
-    """Un'animazione di `UserGraphic`: `frames` sono gli angoli in alto a sinistra dei fotogrammi."""
+    """An animation of `UserGraphic`: `frames` are the top left corners of the frames."""
     steps = " ".join(f"{100 * i / len(frames):.2f}%{{background-position:-{fx}px -{fy}px}}"
                      for i, (fx, fy) in enumerate(frames))
     html.append(f"<style>@keyframes a{number}{{{steps}}}</style>"
@@ -402,19 +403,20 @@ def animation(html, number, name, frames, size, drawn, x, y, millis):
 
 
 def turn_marker(server, html):
-    """Segnalino del turno ([Letta] 0x00114000). Va sopra particelle e messaggi: il gioco disegna i widget di
-    `Screens/ps2/GameMenu.xml` dall'ultimo al primo ([Ipotesi], confermata dallo screenshot di inizio battaglia)."""
+    """Turn marker ([Read] 0x00114000). It goes over particles and messages: the game draws the widgets of
+    `Screens/ps2/GameMenu.xml` from the last to the first ([Hypothesis], confirmed by the screenshot of the start of a
+    battle)."""
     side = current_side(server)
     left = (393, 506)[side]
     glow = [(216 + 65 * i, 216) for i in (0, 1, 2, 3, 2, 1)]  # anim_shieldglow
-    if not WIDE:  # [Da chiarire] dove lo mette il codice nella disposizione larga
+    if not WIDE:  # [Unclear] where the code puts it in the wide layout
         animation(html, 0, "Skin_Gems_Grid.png", glow, 64, 128, left, 72, 150)
-        shield = [(173 + 33 * i, 33 * side) for i in range(9)]  # anim_shieldgreen o anim_shieldred
+        shield = [(173 + 33 * i, 33 * side) for i in range(9)]  # anim_shieldgreen or anim_shieldred
         animation(html, 1, "Skin_Battle_Misc.png", shield, 32, 32, left + 48, 120, 90)
 
 
 def surroundings(server, html):
-    """Turni da saltare, titolo, numero del turno (o testo di avvio) e tasti L1/R1."""
+    """Turns to skip, title, turn number (or start text) and L1/R1 buttons."""
     turns = server.word(gp_global(server, 0x183E18))
     for player, x in enumerate((110, 996) if WIDE else (56, 728)):
         missed = server.word(turns + 0x10 + 4 * player)
@@ -424,8 +426,8 @@ def surroundings(server, html):
     kind = server.word(server.word(gp_global(server, 0x165AB8)))
     if kind in BATTLE_TITLES:
         text(html, italian(BATTLE_TITLES[kind]), 614 if WIDE else 512, 38 if WIDE else 618, "center", "font_button")
-    # [Letto] 0x0011128c..0x001113dc: al turno 0 `[STARTINGGAME]`; con `+0x84` del menu (scelta del bersaglio di un
-    # incantesimo, [Ipotesi]) il suggerimento per annullare; altrimenti `[TURNN]`
+    # [Read] 0x0011128c..0x001113dc: at turn 0 `[STARTINGGAME]`; with `+0x84` of the menu (choice of a spell's target,
+    # [Hypothesis]) the hint to cancel; otherwise `[TURNN]`
     turn = server.word(turns + 0x28)
     if turn == 0:
         line = italian("[STARTINGGAME]")
@@ -436,13 +438,13 @@ def surroundings(server, html):
     text(html, line,
          614 if WIDE else 512, 692 if WIDE else 654, "center")
     buttons = ((285, 166), (880, 205)) if WIDE else ((310, 166), (682, 205))
-    for x, source in buttons:  # in 16:9 le icone sono 62x28
+    for x, source in buttons:  # in 16:9 the icons are 62x28
         sprite(html, "Skin_Gamepad.png", source, 56, 37, 29, x, 710 if WIDE else 686, 62 if WIDE else 37, 28 if WIDE else 29)
 
 
 def selection(server):
-    """Stato, gemma scelta (0 o 1) e direzione ([Letta] 0x0010f8c0 e 0x0010f930). Gestito solo il caso della battaglia,
-    con il byte +0xa del blocco a 0x002f9098."""
+    """State, chosen gem (0 or 1) and direction ([Read] 0x0010f8c0 and 0x0010f930). Only the battle case is handled,
+    with byte +0xa of the block at 0x002f9098."""
     base = 0x2F9098
     if not server.read(base + 0xA, 1)[0]:
         return 0, 0, -1
@@ -451,10 +453,10 @@ def selection(server):
 
 
 def tint_filter():
-    """[Letta] 0x001add88: rosso, verde e blu che moltiplicano l'anello, mossi a ogni fotogramma (50 al secondo,
-    [Ipotesi]) e invertiti fuori da 50..240. Valori iniziali e passi sono quelli del programma (0x002f60d8)."""
+    """[Read] 0x001add88: red, green and blue multiplying the ring, moved every frame (50 per second,
+    [Hypothesis]) and reversed outside 50..240. Initial values and steps are those of the program (0x002f60d8)."""
     values, steps, frames = [145, 60, 230], [-2, 5, -5], []
-    for _ in range(380):  # il ciclo comune dei tre canali
+    for _ in range(380):  # the common cycle of the three channels
         for channel in range(3):
             values[channel] += steps[channel]
             if not 50 <= values[channel] <= 240:
@@ -467,14 +469,14 @@ def tint_filter():
 
 
 def cursor(server, html, cells):
-    """[Letta] 0x001ad920: anello sulla cella segnata (byte +4), che gira di 1,05 radianti al secondo."""
+    """[Read] 0x001ad920: ring on the marked cell (byte +4), spinning at 1.05 radians per second."""
     marked = [(c, r) for c in range(8) for r in range(9) if cells[c * 72 + r * 8 + 4]]
     if not marked:
         return
-    column, row = marked[-1]  # il gioco disegna l'ultima nell'ordine di scansione
+    column, row = marked[-1]  # the game draws the last one in scan order
     x, y = GRID_X + column * CELL + SCALE, GRID_Y + (row - 1) * CELL + SCALE
     state, chosen, direction = selection(server)
-    picking = state in (1, 6)  # gemma scelta: gira al doppio e va dal verde al blu
+    picking = state in (1, 6)  # chosen gem: spins twice as fast and goes from green to blue
     turns = server.word(gp_global(server, 0x183E18))
     active = server.read(record_address(server, server.word(turns + 4 * server.word(turns + 0x24))) + 0x11, 1)[0]
     html.append("<style>@keyframes spin{to{transform:rotate(-360deg)}}</style>" + (tint_filter() if picking else ""))
@@ -485,7 +487,7 @@ def cursor(server, html, cells):
     html.append(f"<div style='position:absolute;left:{x - 19 * SCALE}px;top:{y - 19 * SCALE}px;width:128px;height:128px;"
                 f"transform-origin:0 0;transform:scale({.6875 * SCALE})'><div style='width:128px;height:128px;"
                 f"background:url({image('Skin_Battle_Misc.png')}) -220px -74px;{look}animation:{spin}'></div></div>")
-    if chosen and 0 <= direction <= 3:  # freccia verso la gemma da scambiare: su, sinistra, giù, destra
+    if chosen and 0 <= direction <= 3:  # arrow towards the gem to swap: up, left, down, right
         dx, dy = ((20, -32), (-32, 20), (20, 72), (72, 20))[direction]
         html.append(f"<div style='position:absolute;left:{x + dx}px;top:{y + dy}px;width:32px;height:32px;"
                     f"background:url({image('Skin_Battle_Misc.png')}) -480px 0;transform:rotate({-90 * direction}deg)'>"
@@ -493,13 +495,16 @@ def cursor(server, html, cells):
 
 
 def live_effects(server, html):
-    """[Letto + Verificato in gioco] Effetti vivi (`Assets/Effects`): sistema `0x002f6148` (`0x001b1500`), istanze da 0x24 byte a
-    `+0x10..+0x14` ([Verificato] 5 voci con definizioni `SwapGemAI`, `SwapGem`, `MoveGemAI_1`): `+0` attiva, `+4` definizione (nome
-    UTF-16 a `+0`; 48 definizioni da 0x158 byte a `+0`), `+8` nascita (ms), `+0xc/+0x10` posizione, relativa alla griglia
-    (`0x001ad8a8`: x = colonna*50+25, y = riga*50-25). Lanciati da `0x001b1c78`: `SpellSelectGem0` alla scelta (0x00112970),
-    `SpellSelectGem0` e `SpellSelectGem1` allo scambio (0x001138a8), `SpellDeselectGem` all'annullamento, `MoveGemAI_0/1` per
-    la mossa del nemico (0x001aa1d8). Si mostra lo stato a `ora - nascita`. [Da chiarire] se tutti gli effetti usano la
-    griglia come origine."""
+    """[Read + Verified in game] Live effects (`Assets/Effects`): system `0x002f6148` (`0x001b1500`), instances of
+0x24 bytes at
+    `+0x10..+0x14` ([Verified] 5 entries with definitions `SwapGemAI`, `SwapGem`, `MoveGemAI_1`): `+0` active, `+4`
+    definition (UTF-16
+    name at `+0`; 48 definitions of 0x158 bytes at `+0`), `+8` birth (ms), `+0xc/+0x10` position, relative to the grid
+    (`0x001ad8a8`: x = column*50+25, y = row*50-25). Launched by `0x001b1c78`: `SpellSelectGem0` on choice (0x00112970),
+    `SpellSelectGem0` and `SpellSelectGem1` on swap (0x001138a8), `SpellDeselectGem` on cancellation, `MoveGemAI_0/1`
+    for
+    the enemy's move (0x001aa1d8). The state at `now - birth` is shown. [Unclear] whether all effects use the
+    grid as origin."""
     now = server.word(0x318E48)
     system = server.word(0x2F6148)
     for entry in vector(server, system + 0x10, 0x24):
@@ -516,22 +521,22 @@ def live_effects(server, html):
             print(f"effetto {name} a {elapsed:.2f} s in ({x}, {y})")
 
 
-BOLT_GROUPS = (2, 1, 1, 0, 0)  # [Letto] 0x002c03b8: tipo di striscia di ognuna delle 5 spezzate di una saetta
+BOLT_GROUPS = (2, 1, 1, 0, 0)  # [Read] 0x002c03b8: strip type of each of the 5 polylines of a bolt
 BOLT_STRIPS = {0: lambda v: (438 + 11 * v, 312, 10), 1: lambda v: (350 + 21 * v, 312, 20),
-               2: lambda v: (350 + 33 * v, 231, 32)}  # [Letto] 0x00115800: x, y, larghezza (altezza 80) in Skin_Buttons_Misc (`bmp_skin_buttmisc`)
+               2: lambda v: (350 + 33 * v, 231, 32)}  # [Read] 0x00115800: x, y, width (height 80) in Skin_Buttons_Misc (`bmp_skin_buttmisc`)
 
 
 def toward_zero(value, divisor):
-    """Divisione intera del C (verso zero)."""
+    """C integer division (towards zero)."""
     return int(value / divisor)
 
 
 def bolt_segment(html, kind, a, b, colour, variant):
-    """[Letto + Verificato in gioco] 0x00115800: striscia verticale `kind` (variante 0..3) lunga 1,4 volte il segmento,
-    con l'angolo di pi/2 - atan2(ay - by, ax - bx) (rotazione antioraria, come nel motore) attorno al centro, a
-    `a + 0,3 (b - a)` (angolo in alto a sinistra a + dx/2 - larghezza/2 - dx/5, verificato su A = (437, 221),
-    B = (372, 205): posizione (402, 176), lunghezza 93, angolo 1,329). Il colore ARGB dello strato moltiplica la striscia
-    e la sua opacità, con 255 = neutro ([Verificato] misurato sui pixel; filtro `bolt<colore>` di `lightning`)."""
+    """[Read + Verified in game] 0x00115800: vertical strip `kind` (variant 0..3) 1.4 times as long as the segment,
+    with the angle pi/2 - atan2(ay - by, ax - bx) (counterclockwise rotation, as in the engine) around the centre, at
+    `a + 0.3 (b - a)` (top left corner a + dx/2 - width/2 - dx/5, verified on A = (437, 221),
+    B = (372, 205): position (402, 176), length 93, angle 1.329). The ARGB colour of the layer multiplies the strip
+    and its opacity, with 255 = neutral ([Verified] measured on the pixels; `bolt<colour>` filter of `lightning`)."""
     (ax, ay), (bx, by) = a, b
     sx, sy, width = BOLT_STRIPS[kind](variant)
     length = int(1.4 * math.hypot(ax - bx, ay - by))
@@ -547,11 +552,13 @@ def bolt_segment(html, kind, a, b, colour, variant):
 
 
 def lightning(server, html):
-    """[Letto] Saette (`Lightning`, tipo 6) a `GameMenu+0x44..+0x48`, voci da 0x228 byte: +4 tipo, +8..+0x14 partenza e
-    arrivo, +0x20/+0x24 nascita e fine (500 ms), +0x28 cinque spezzate da 24 punti (x, y a 16 bit, 0x60 byte l'una),
-    +0x208 numero di punti, +0x20c cinque colori. Ogni 60 ms il gioco sposta di nuovo i punti intermedi (0x00115440) e
-    ogni frame disegna ogni segmento con una variante a caso. Gli altri tipi (0..5, `Message<Colore>`) sono emettitori
-    di particelle che seguono il percorso: non sono disegnati qui."""
+    """[Read] Lightning bolts (`Lightning`, type 6) at `GameMenu+0x44..+0x48`, entries of 0x228 bytes: +4 type,
++8..+0x14 start and
+    arrival, +0x20/+0x24 birth and end (500 ms), +0x28 five polylines of 24 points (16-bit x, y, 0x60 bytes each),
+    +0x208 number of points, +0x20c five colours. Every 60 ms the game moves the intermediate points again (0x00115440)
+    and
+    every frame draws each segment with a random variant. The other types (0..5, `Message<Colour>`) are particle
+    emitters that follow the path: they are not drawn here."""
     variant = 0
     for entry in vector(server, 0x2F9098 + 0x44, 0x228):
         if struct.unpack_from("<i", entry, 4)[0] != 6:
@@ -572,13 +579,17 @@ def lightning(server, html):
 
 
 MESSAGE_FONTS = ("font_msg_red", "font_msg_yellow", "font_msg_green", "font_msg_cyan", "font_msg_purple",
-                 "font_msg_orange", "font_msg_white")  # [Letta] 0x00116ea8: indice del colore -> carattere
+                 "font_msg_orange", "font_msg_white")  # [Read] 0x00116ea8: colour index -> font
 
 
 def minigame_messages(server, html, *_):
-    """[Letto] 0x0010f250 (`img_tmsg`): in battaglia (flag 0x002f90a2) la lista di GameMenu, altrimenti quella del gioco degli incantesimi
-    (flag 0x002f9eb2, menu 0x002f9ea8, +0x7c, `Messages_Spell`) o degli oggetti, la forgia (flag 0x002f93da, menu 0x002f93d0, +0x58, `Messages_Item`); stesse voci da 0x34 byte;
-    immagini `Messages_Item.png` (forgia, [Verificato] sul testo della fascia «5 di un tipo») e `Messages_Spell.png` ([Ipotesi] per lo studio degli incantesimi), non `Messages.png`; fasce come in battaglia (tipi 1, 2, 3, 6) e 0xb (oggetti) / 0xc (incantesimi) = (0, 300, 512, 100)."""
+    """[Read] 0x0010f250 (`img_tmsg`): in battle (flag 0x002f90a2) the list of GameMenu, otherwise that of the spell
+game
+    (flag 0x002f9eb2, menu 0x002f9ea8, +0x7c, `Messages_Spell`) or of the items, the forge (flag 0x002f93da, menu
+    0x002f93d0, +0x58, `Messages_Item`); same entries of 0x34 bytes;
+    images `Messages_Item.png` (forge, [Verified] on the text of the band "5 of a kind") and `Messages_Spell.png`
+    ([Hypothesis] for the spell study), not `Messages.png`; bands as in battle (types 1, 2, 3, 6) and 0xb (items) / 0xc
+    (spells) = (0, 300, 512, 100)."""
     if server.read(0x2F90A2, 1)[0]:
         messages(server, html)
     elif server.read(0x2F9EB2, 1)[0]:
@@ -588,16 +599,19 @@ def minigame_messages(server, html, *_):
 
 
 def messages(server, html, where=0x2F9098 + 0x54, banners=None, sheet="Messages"):
-    """[Letto] Messaggi di testo («+4», «Turno extra»...): lista di GameMenu (`0x002f9098`) a `+0x54..+0x58`, voci da 0x34
-    byte, riempite da 0x00115d10 e mosse da 0x00116be8; disegnate da 0x00116fc0 (tipo 0) con 0x002296e8(carattere, x, y,
-    testo, trasparenza). Voce: +0 tipo, +4 testo, +8 colore, +0x1c/+0x20 posizione attuale (x = CENTRO del testo, y = alto; [Verificato] su
-    «Ululato» a x = 512), +0x2c trasparenza 0..255, resa come valore/255. Durano 2,6 s: scendono di 80 punti («+N») o salgono, e dalla metà si
-    dissolvono. Tipi 1..10 (fasce e cerchi): `banner` e `resisted` (0x00116498 li crea nella stessa lista)."""
+    """[Read] Text messages ("+4", "Extra turn"...): list of GameMenu (`0x002f9098`) at `+0x54..+0x58`, entries of
+0x34
+    bytes, filled by 0x00115d10 and moved by 0x00116be8; drawn by 0x00116fc0 (type 0) with 0x002296e8(font, x, y,
+    text, transparency). Entry: +0 type, +4 text, +8 colour, +0x1c/+0x20 current position (x = CENTRE of the text, y =
+    top; [Verified] on
+    "Howl" at x = 512), +0x2c transparency 0..255, rendered as value/255. They last 2.6 s: they go down 80 points ("+N")
+    or rise, and from halfway they
+    fade. Types 1..10 (bands and circles): `banner` and `resisted` (0x00116498 creates them in the same list)."""
     banners = banners or BANNERS
     for entry in vector(server, where, 0x34):
         kind, string, colour = struct.unpack_from("<iIi", entry, 0)
         x, y, alpha = struct.unpack_from("<2i", entry, 0x1C) + struct.unpack_from("<i", entry, 0x2C)
-        opacity = alpha / 255  # [Verificato] misurato sui pixel (testi «+N», fasce e cerchi): non il doppio del GS
+        opacity = alpha / 255  # [Verified] measured on the pixels ("+N" texts, bands and circles): not twice the GS
         if kind == 0 and 0 <= colour < len(MESSAGE_FONTS):
             text(html, wide_string(server, string), x, y, "center", MESSAGE_FONTS[colour], opacity)
         elif kind in banners:
@@ -606,20 +620,20 @@ def messages(server, html, where=0x2F9098 + 0x54, banners=None, sheet="Messages"
             resisted(html, kind, x, y, alpha, opacity)
 
 
-# [Letto] 0x00116fc0: tipo -> ritaglio (x, y, larghezza, altezza) di `bmp_messages` (English\Messages.png, qui Italian\Messages.png);
-# la fascia è disegnata larga quanto il ritaglio (0x00117488) e centrata sulla posizione della voce.
+# [Read] 0x00116fc0: type -> crop (x, y, width, height) of `bmp_messages` (English\Messages.png, here
+# Italian\Messages.png); the band is drawn as wide as the crop (0x00117488) and centred on the entry's position.
 BANNERS = {1: (0, 0, 512, 100), 2: (0, 100, 512, 100), 3: (0, 200, 512, 100), 4: (0, 300, 244, 100),
            5: (244, 300, 268, 100), 6: (0, 400, 512, 100)}
 BANNER_TEXTS = {1: "Prosciuga-Mana / Mosse esaurite", 2: "4 di un tipo", 3: "5 di un tipo", 4: "Comincia tu",
-                5: "Comincia il nemico", 6: "Sforzo eroico"}  # [Verificato] guardando l'immagine italiana
-# tipi 7..10: cerchio magico di `bmp_resistspell` (Assets\Graphics\ResistMessage.png, 256x256 ciascuno) e testo
-# `[SPELLRESISTED]` con il carattere del colore: verde, rosso, giallo, ciano
+                5: "Comincia il nemico", 6: "Sforzo eroico"}  # [Verified] looking at the Italian image
+# types 7..10: magic circle of `bmp_resistspell` (Assets\Graphics\ResistMessage.png, 256x256 each) and `[SPELLRESISTED]`
+# text with the font of the colour: green, red, yellow, cyan
 RESIST_RINGS = {7: (0, 0, "font_msg_green"), 8: (256, 0, "font_msg_red"), 9: (0, 256, "font_msg_yellow"),
                 10: (256, 256, "font_msg_cyan")}
 
 
 def banner(html, kind, x, y, opacity, banners=None, sheet="Messages"):
-    """Fascia di testo (tipi 1..6): ritaglio di Messages.png, larghezza e altezza del ritaglio, centrata su (x, y)."""
+    """Text band (types 1..6): crop of Messages.png, width and height of the crop, centred on (x, y)."""
     sx, sy, width, height = (banners or BANNERS)[kind]
     html.append(f"<div style='position:absolute;left:{x - width // 2}px;top:{y - height // 2}px;width:{width}px;"
                 f"height:{height}px;opacity:{opacity:.3f};background:url(../png/Italian/{sheet}.png.png) -{sx}px -{sy}px'>"
@@ -627,9 +641,11 @@ def banner(html, kind, x, y, opacity, banners=None, sheet="Messages"):
 
 
 def resisted(html, kind, x, y, alpha, opacity):
-    """[Letto] 0x00116fc0 e 0x00117488 (tipi 7..10): il cerchio ha lato `512 - trasparenza` (cresce mentre si dissolve:
-    la dissolvenza parte subito, `+0x30` = nascita) e ruota di `trasparenza/255` radianti (antiorari); sotto il cerchio,
-    centrato, `[SPELLRESISTED]` con la stessa trasparenza. [Verificato] il tipo 8 contro uno screenshot."""
+    """[Read] 0x00116fc0 and 0x00117488 (types 7..10): the circle has side `512 - transparency` (it grows while it
+fades:
+    the fade starts at once, `+0x30` = birth) and rotates by `transparency/255` radians (counterclockwise); below the
+    circle,
+    centred, `[SPELLRESISTED]` with the same transparency. [Verified] type 8 against a screenshot."""
     sx, sy, font = RESIST_RINGS[kind]
     side = 512 - alpha
     html.append(f"<div style='position:absolute;left:{x - side / 2}px;top:{y - side / 2}px;width:{side}px;height:{side}px;"
@@ -642,7 +658,7 @@ def resisted(html, kind, x, y, alpha, opacity):
     text(html, label, x, y - height // 2, "center", font, opacity)
 
 
-PARTICLES = 0x318E50  # sistema di particelle ([Letto] 0x0020d660, 0x0020c9a0, 0x001e6dc8)
+PARTICLES = 0x318E50  # particle system ([Read] 0x0020d660, 0x0020c9a0, 0x001e6dc8)
 PARTICLE_SCRIPT = """
 const Q = __QUADS__, TEX = __TEX__;
 function draw(canvas, additive) {
@@ -683,13 +699,13 @@ draw(document.getElementById('pn'), false); draw(document.getElementById('pa'), 
 
 
 def particles(server, html):
-    """[Letto] Particelle vive: sistema `0x00318e50` (+4 elenco di nodi, nodo +8 emettitore, +0xc successivo). Emettitore:
-    +0 texture, +4 prima particella, +0x1c attivo, +0x38 dimensione e +0x3c r,g,b,a di riserva, +0x50 posizione,
-    +0x94 nome della texture, +0xa1/+0xa2 colore e dimensione presi dalla particella, +0xc4 fermo, +0xc5 fusione
-    (0 normale, altrimenti additiva), +0xc6 passi di scia. Particella (elenco concatenato a +0x54): +4 posizione,
-    +0x2c velocità, +0x40 dimensione, +0x44 r,g,b,a. Mondo: 100 punti per unità, y verso l'alto. Il colore del vertice
-    (0..1) moltiplica la texture senza raddoppio ([Verificato] sulla cattura delle saette; le particelle restano un
-    poco più vive che in gioco, [Da chiarire]). Si disegna su due tele (normale e additiva)."""
+    """[Read] Live particles: system `0x00318e50` (+4 list of nodes, node +8 emitter, +0xc next). Emitter:
+    +0 texture, +4 first particle, +0x1c active, +0x38 size and +0x3c fallback r,g,b,a, +0x50 position,
+    +0x94 texture name, +0xa1/+0xa2 colour and size taken from the particle, +0xc4 stopped, +0xc5 blending
+    (0 normal, otherwise additive), +0xc6 trail steps. Particle (linked list at +0x54): +4 position,
+    +0x2c speed, +0x40 size, +0x44 r,g,b,a. World: 100 points per unit, y upwards. The vertex colour
+    (0..1) multiplies the texture without doubling ([Verified] on the capture of the bolts; particles stay a
+    little brighter than in the game, [Unclear]). Drawn on two canvases (normal and additive)."""
     quads, textures = [], {}
     node = server.word(PARTICLES + 4)
     while node:
@@ -711,7 +727,7 @@ def particles(server, html):
             velocity = struct.unpack_from("<3f", raw, 0x2C)
             size = struct.unpack_from("<f", raw, 0x40)[0] if own_size else size0
             colour = struct.unpack_from("<4f", raw, 0x44) if own_colour else colour0
-            for step in range(max(steps, 1)):  # 0x001e6dc8: con più passi, copie in scia più piccole
+            for step in range(max(steps, 1)):  # 0x001e6dc8: with several steps, smaller trailing copies
                 back = step * 0.04 if steps > 1 else 0
                 half = (size - (step * 0.05 if steps > 1 else 0)) * 0.5
                 group.append([round((x - back * velocity[0]) * 100, 2), round(768 - (y - back * velocity[1]) * 100, 2),
@@ -736,15 +752,15 @@ def record_address(server, side):
 
 
 def current_side(server):
-    """Il turno: +0 ordine dei giocatori, +0x24 posizione (singleton di 0x00183e18)."""
+    """The turn: +0 order of the players, +0x24 position (singleton of 0x00183e18)."""
     turns = server.word(gp_global(server, 0x183E18))
     return server.word(turns + 4 * server.word(turns + 0x24))
 
 
 def pillarbox(inner):
-    """Anteprima per il 16:9 pieno (1366x768, margini di 171). Sul disco `Skin_SidePanel` è solo un abbozzo (immagine
-    di 128 punti logici: due pilastri da 48), mentre `SidePanels.xml` descrive fasce da 176: qui il pilastro di
-    sinistra viene ripetuto, scelta mia e non del gioco."""
+    """Preview for full 16:9 (1366x768, margins of 171). On the disc `Skin_SidePanel` is only a sketch (image
+    of 128 logical points: two pillars of 48), while `SidePanels.xml` describes bands of 176: here the left
+    pillar is repeated, my choice and not the game's."""
     margin, tiles = 171, []
     for side in (0, 1):
         for i in range(4):
@@ -763,10 +779,10 @@ XY_VTABLES = (0x2CA0B0, 0x2CA078, 0x2CA040)  # cGemMovementSwap, cGemMovementIll
 
 
 def gem_offsets(server):
-    """[Letto] 0x001ad920, 0x001a8148: le gemme in movimento hanno un oggetto nel gestore `*(gp-0x7258)` (vettore di
-    puntatori; `+0` colonna, `+4` riga, `+0xc` vtable) che sposta il disegno dalla cella di arrivo: la caduta solo in
-    verticale (float `+0x10`), scambio, mossa illecita e prosciugamana in x e y (`+0x10`, `+0x14`).
-    La caduta è [Verificata] a occhio (inizio battaglia); gli altri movimenti no."""
+    """[Read] 0x001ad920, 0x001a8148: the moving gems have an object in the manager `*(gp-0x7258)` (vector of
+    pointers; `+0` column, `+4` row, `+0xc` vtable) that shifts the drawing from the arrival cell: the fall only
+    vertically (float `+0x10`), swap, illegal move and mana drain in x and y (`+0x10`, `+0x14`).
+    The fall is [Verified] by eye (start of battle); the other movements are not."""
     manager = server.word(gp_global(server, 0x1A7C08))
     offsets = {}
     if not manager:
@@ -786,9 +802,9 @@ def gem_offsets(server):
 
 
 def timers(server, html):
-    """Conto alla rovescia delle partite a tempo: i widget str_ltime/icon_ltimebg (e quelli di destra) di
-    GameMenu.xml, presi dall'albero delle finestre e disegnati come gli altri menu."""
-    import menu_screen  # importa questo modulo: va caricato qui per evitare il ciclo
+    """Countdown of the timed games: the widgets str_ltime/icon_ltimebg (and the right ones) of
+    GameMenu.xml, taken from the window tree and drawn like the other menus."""
+    import menu_screen  # imports this module: it must be loaded here to avoid the cycle
 
     wanted = {"icon_ltimebg", "icon_rtimebg", "str_ltime", "str_rtime"}
 
@@ -809,9 +825,9 @@ def timers(server, html):
 
 
 def board(server, html, cells):
-    """Le gemme della griglia (e i loro numeri sul terminale)."""
+    """The gems of the grid (and their numbers on the terminal)."""
     offsets = gem_offsets(server)
-    for row in range(9):  # la riga 0 è fuori dalla griglia: si vede solo mentre le gemme entrano
+    for row in range(9):  # row 0 is outside the grid: visible only while the gems enter
         letters = []
         for column in range(8):
             gem = cells[column * 72 + row * 8]
@@ -832,17 +848,17 @@ def main():
     if "--wide" in sys.argv:
         use_wide()
     server = DebugServer()
-    grid = server.word(gp_global(server, 0x1A87D0))  # il singleton della griglia
-    cells = server.read(grid, 8 * 9 * 8)  # 8 colonne di 9 righe da 8 byte; la riga 0 è fuori schermo
+    grid = server.word(gp_global(server, 0x1A87D0))  # the grid singleton
+    cells = server.read(grid, 8 * 9 * 8)  # 8 columns of 9 rows of 8 bytes; row 0 is off screen
     html = ["<!DOCTYPE html><meta charset='utf-8'><title>Battaglia</title>",
             f"<body style='margin:0;background:#000'><div style='position:relative;width:{1228 if WIDE else 1024}px;"
             "height:768px;overflow:hidden'>", colour_filters()]
-    if WIDE:  # fondo largo al centro (1024) e due fasce laterali da 103 (Skin_SidePanel_Battle); [Ipotesi] le posizioni
+    if WIDE:  # wide background in the centre (1024) and two side bands of 103 (Skin_SidePanel_Battle); [Hypothesis] the positions
         html.append("<img src='../png/Assets/Skin/ps2/Skin_WideBackdrop_Battle.png.png' "
                     "style='position:absolute;left:102px;width:1024px'>")
         for left, source in ((0, 0), (1125, 153)):
             html.append(f"<div style='position:absolute;left:{left}px;width:103px;height:768px;"
-                        f"background:url({image('Skin_SidePanel_Battle.png')}) -{source}px 0/256px 1024px'></div>")  # 128x512 salvata, 256x1024 logica
+                        f"background:url({image('Skin_SidePanel_Battle.png')}) -{source}px 0/256px 1024px'></div>")  # 128x512 saved, 256x1024 logical
     else:
         html.append("<img src='../png/Assets/Skin/ps2/Skin_Backdrop_Battle.png.png' "
                     "style='position:absolute;width:1024px'>")
@@ -859,10 +875,10 @@ def main():
         particles(server, html)
     messages(server, html)
     turn_marker(server, html)
-    import menu_screen  # aiuto della battaglia (`img_help_gm`), disegnato sopra tutto
+    import menu_screen  # battle help (`img_help_gm`), drawn over everything
     menu_screen.game_help(server, html)
     out = Path("analysis/ui/battle_wide.html" if WIDE else "analysis/ui/battle.html")
-    if "--pillarbox" in sys.argv:  # anteprima 1366x768: [Pianificato] battaglia 4:3 al centro, bordi con i pilastri
+    if "--pillarbox" in sys.argv:  # 1366x768 preview: [Planned] 4:3 battle in the centre, edges with the pillars
         out = Path("analysis/ui/battle_1366.html")
         html = pillarbox(html)
     out.parent.mkdir(parents=True, exist_ok=True)

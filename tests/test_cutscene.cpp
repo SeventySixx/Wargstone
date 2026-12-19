@@ -1,4 +1,4 @@
-// Diapositive e testi delle scene illustrate (cCutScene).
+// Slides and texts of the illustrated scenes (cCutScene).
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -44,7 +44,7 @@ int main() {
     CHECK(draws.size() == 1 && draws[0].x == 0 && draws[0].y == 128 - 59 && draws[0].width == 1024 &&
           draws[0].height == 630 && draws[0].alpha == 1);
     CHECK(intro.Line(14500) == 1 && intro.Line(500) == -1);
-    CHECK(intro.Draws(1500).size() == 2);  // icona e immagine che compare
+    CHECK(intro.Draws(1500).size() == 2);  // icon and appearing image
     CHECK(intro.Draws(1500)[0].width == 1024 && intro.Draws(1500)[0].height == 512);
     std::printf("scene %d\n", scenes);
     return 0;

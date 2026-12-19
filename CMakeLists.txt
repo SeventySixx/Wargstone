@@ -4,12 +4,12 @@ project(Wargstone LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Senza una scelta esplicita si compila ottimizzato (con i simboli): a -O0 caricamenti e disegno sono lenti.
+# Without an explicit choice the build is optimised (with symbols): at -O0 loading and drawing are slow.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Tipo di compilazione" FORCE)
 endif()
 
-# Lua 5.0.2, la versione usata dal gioco, con numeri in precisione singola (third_party/README.md).
+# Lua 5.0.2, the version used by the game, with single precision numbers (third_party/README.md).
 set(LUA_DIR third_party/lua-5.0.2)
 file(GLOB LUA_SOURCES ${LUA_DIR}/src/*.c ${LUA_DIR}/src/lib/*.c)
 list(FILTER LUA_SOURCES EXCLUDE REGEX "ltests\\.c$")

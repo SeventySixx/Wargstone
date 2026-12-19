@@ -26,7 +26,7 @@ AiWeights InitAiWeights(const std::vector<std::vector<std::array<int, 4>>>& spel
         }
     }
     for (int& weight : weights) {
-        const int jitter = dice.Roll(-2, 2);  // tirato per ogni voce, a qualunque difficoltà
+        const int jitter = dice.Roll(-2, 2);  // rolled for every entry, at any difficulty
         if (difficulty == 0) {
             weight = std::max(weight + jitter * 2, 1);
         } else if (difficulty == 1) {
@@ -62,7 +62,7 @@ int ScoreLine(const LineMatch& line, int y, const AiWeights& weights, int diffic
         } else if (value < total * 3 / 4) {
             range = (total * 3 / 4 - value) * 10 + 10;
         }
-        score += dice.Roll(-range, range);  // si tira anche con intervallo 0
+        score += dice.Roll(-range, range);  // rolled even with range 0
     }
     return score;
 }
@@ -72,7 +72,7 @@ BestMove EvaluateBoard(cGridManager grid, const AiWeights& weights, int difficul
     struct Offset {
         int x, y;
     };
-    // Inizi delle linee da controllare attorno allo scambio: tabelle a 0x002dd7a8, 0x002dd7b8, 0x002dd7e8, 0x002dd818.
+    // Starts of the lines to check around the swap: tables at 0x002dd7a8, 0x002dd7b8, 0x002dd7e8, 0x002dd818.
     static constexpr Offset kSideRows[] = {{-2, 0}, {1, 0}};
     static constexpr Offset kSideColumns[] = {{0, -2}, {1, -2}, {0, -1}, {1, -1}, {0, 0}, {1, 0}};
     static constexpr Offset kDownRows[] = {{-2, 0}, {-1, 0}, {0, 0}, {-2, 1}, {-1, 1}, {0, 1}};

@@ -1,6 +1,6 @@
-"""Ricostruisce gerarchia, vtable e metodi virtuali dall'RTTI g++ 2.x di SLES_549.95.
+"""Reconstructs hierarchy, vtables and virtual methods from the g++ 2.x RTTI of SLES_549.95.
 
-Gli indirizzi dei supporti RTTI valgono solo per questo eseguibile (docs/BINARY_ANALYSIS.md).
+The addresses of the RTTI supports apply only to this executable (docs/BINARY_ANALYSIS.md).
 """
 import argparse
 import hashlib
@@ -12,8 +12,8 @@ from mips_calls import calls, words_of
 
 EXPECTED_SHA1 = "fd72dc5390935d0669512ff86dbab8ae4242a678"
 GP = 0x2FD2F0
-RTTI_SI = 0x23F518    # (nodo, nome, nodo_base)
-RTTI_USER = 0x23F538  # (nodo, nome)
+RTTI_SI = 0x23F518    # (node, name, base_node)
+RTTI_USER = 0x23F538  # (node, name)
 LOAD_ADDRESS, LOAD_OFFSET, FILE_SIZE = 0x100000, 0x1000, 0x1F7CC4
 TEXT_SIZE = 0x1BD200
 DATA_START, DATA_SIZE = 0x2C0180, 0x12020
@@ -38,7 +38,7 @@ class Image:
 
 
 def read_classes(image):
-    """Nodo typeinfo -> classe. La classe propria di una funzione è la sua ultima registrazione."""
+    """Typeinfo node -> class. A function's own class is its last registration."""
     text = words_of(image.data[LOAD_OFFSET:LOAD_OFFSET + TEXT_SIZE])
     classes, own = {}, {}
     for start, _, target, regs in calls(text, LOAD_ADDRESS, GP):
@@ -56,7 +56,7 @@ def read_classes(image):
 
 
 def read_vtable(image, address):
-    """Metodi di una vtable: voci di 8 byte {delta e indice, puntatore} dopo quella di typeinfo."""
+    """Methods of a vtable: 8-byte entries {delta and index, pointer} after the typeinfo one."""
     methods = []
     cursor = address + 8
     while image.is_code(image.word(cursor + 4)):
@@ -66,9 +66,9 @@ def read_vtable(image, address):
 
 
 def find_vtables(image, classes):
-    """La vtable inizia con la voce {0, funzione typeinfo}: è il valore assegnato al vptr.
+    """The vtable starts with the entry {0, typeinfo function}: it is the value assigned to the vptr.
 
-    Non sono cercate vtable secondarie (nessuna registrazione con basi multiple individuata).
+    Secondary vtables are not searched for (no registration with multiple bases identified).
     """
     owner = {f: node for node, c in classes.items() for f in c["typeinfo_functions"]}
     for record in classes.values():
@@ -94,7 +94,7 @@ def methods_of(record):
 
 
 def render(classes):
-    """Albero Markdown: per ogni classe vtable, numero di voci, ridefinite e aggiunte."""
+    """Markdown tree: for every class vtable, number of entries, overridden and added."""
     children = {}
     for node, record in classes.items():
         base = record["base"] if record["base"] in classes else None

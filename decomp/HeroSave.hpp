@@ -1,4 +1,4 @@
-// Salvataggio dell'eroe sulla memory card (file BESLES-54995): lettura e scrittura del record.
+// Hero save on the memory card (file BESLES-54995): reading and writing of the record.
 #pragma once
 
 #include <array>
@@ -12,7 +12,7 @@
 
 namespace wargstone {
 
-// Voce da 8 byte: codice di 4 caratteri e un valore, il cui significato dipende dall'elenco.
+// 8-byte entry: 4-character code and a value, whose meaning depends on the list.
 struct SaveEntry {
     std::string code;
     std::uint32_t value = 0;
@@ -21,7 +21,7 @@ struct SaveEntry {
 template <std::size_t N>
 using SaveBytes = std::array<std::uint8_t, N>;
 
-// I campi nell'ordine di scrittura ([Letta] 0x0018e540; offset di cHero nei commenti).
+// The fields in writing order ([Read] 0x0018e540; cHero offsets in the comments).
 struct SaveHero {
     std::uint32_t version = 0x10004;
     SaveBytes<8> id{};                  // +0xb8
@@ -35,72 +35,72 @@ struct SaveHero {
     std::int32_t gold = 0;                                   // +0x80
     std::int16_t battles = 0, wins = 0, unknown_1b2 = 0, skill_points = 0;  // +0x1ae..+0x1b4
     std::vector<ClassSpell> class_spells;                    // +0xd0
-    std::vector<SaveEntry> monster_record;  // +0x100: mostro; battaglie (16 bit bassi), vittorie (alti)
-    std::vector<SaveEntry> inventory;       // +0xe0: oggetto; 1 = indossato
-    std::vector<SaveEntry> quests;          // +0xf0: missioni
-    std::vector<SaveBytes<12>> places;      // +0x110: città e punti della mappa
-    std::string location;                   // +0x1b8: dove si trova
-    SaveBytes<9> last_part{};             // +0x1e0: missione, luogo, numero di QUEST_COMPLETE_PART
+    std::vector<SaveEntry> monster_record;  // +0x100: monster; battles (low 16 bits), wins (high)
+    std::vector<SaveEntry> inventory;       // +0xe0: item; 1 = worn
+    std::vector<SaveEntry> quests;          // +0xf0: quests
+    std::vector<SaveBytes<12>> places;      // +0x110: cities and map points
+    std::string location;                   // +0x1b8: where they are
+    SaveBytes<9> last_part{};             // +0x1e0: quest, place, QUEST_COMPLETE_PART number
     std::vector<SaveBytes<8>> active_quests;  // +0x1bc, +0x1c0
-    SaveBytes<28> quest_state{};              // +0x227, solo se ci sono missioni attive
+    SaveBytes<28> quest_state{};              // +0x227, only if there are active quests
     std::vector<SaveBytes<20>> ruins, more_ruins;  // +0x1f4, +0x204
     std::string last_encounter;                    // +0x1ec
     std::uint8_t unknown_1f0 = 0;
     std::vector<std::string> encounters;  // +0x214
-    std::vector<SaveEntry> captured;      // +0x120: mostri prigionieri
-    std::vector<SaveEntry> mounts;        // +0x130: mostro, livello della cavalcatura
-    std::int32_t mount = -1;              // +0x1a0: indice in mounts
+    std::vector<SaveEntry> captured;      // +0x120: monsters held prisoner
+    std::vector<SaveEntry> mounts;        // +0x130: monster, level of the mount
+    std::int32_t mount = -1;              // +0x1a0: index in mounts
     std::vector<std::string> awards;      // +0x140
     std::vector<SaveEntry> rumors;        // +0x150
-    SaveBytes<9> buildings{};             // +0x190: edifici della cittadella; [0] la Segreta, [3] la Forgia
-    std::int32_t date = 0;  // +0x19c: letto da QUEST_GET_DATE
+    SaveBytes<9> buildings{};             // +0x190: citadel buildings; [0] the Dungeon, [3] the Forge
+    std::int32_t date = 0;  // +0x19c: read by QUEST_GET_DATE
     std::vector<SaveEntry> companions;     // +0x160
-    std::vector<std::string> runes;  // +0x170: rune per la forgia
-    std::vector<SaveBytes<50>> messages;   // +0x180: avvisi già mostrati
+    std::vector<std::string> runes;  // +0x170: runes for the forge
+    std::vector<SaveBytes<50>> messages;   // +0x180: warnings already shown
     std::uint8_t unknown_1a4 = 0;
-    std::int32_t skill_purchases = 0;  // +0x248: abilità comprate al Tempio
+    std::int32_t skill_purchases = 0;  // +0x248: skills bought at the Temple
 
-    // L'eroe pronto per la battaglia (cavalcatura, oggetti indossati, compagni, incantesimi negli slot).
+    // The hero ready for battle (mount, worn items, companions, spells in the slots).
     HeroSetup Setup() const;
-    // [Letta] 0x00189f30: con la Segreta e almeno 3 vittorie si può catturare un mostro che non sia un boss o una
-    // città e che non sia già prigioniero o cavalcatura.
+    // [Read] 0x00189f30: with the Dungeon and at least 3 wins you can capture a monster that is not a boss or a city
+    // and is not already a prisoner or a mount.
     bool CanCapture(const MonsterData& monster) const;
-    // [Letta] 0x00102a68: dopo il tabellone svuotato diventa una cavalcatura (livello 1) o un prigioniero.
+    // [Read] 0x00102a68: after the board is cleared it becomes a mount (level 1) or a prisoner.
     void AddCaptured(const MonsterData& monster);
-    // Gli incantesimi che i prigionieri possono insegnare e che l'eroe non ha ancora (cSelectSpellMenu).
+    // The spells the prisoners can teach and the hero does not have yet (cSelectSpellMenu).
     std::vector<std::string> Studiable(const std::vector<MonsterData>& prisoners) const;
-    // [Letta] 0x00153398 e 0x0018a498: dopo lo studio riuscito la voce è sbloccata, con origine 2, ed entra negli slot
-    // se ce ne sono meno di 6.
+    // [Read] 0x00153398 and 0x0018a498: after a successful study the entry is unlocked, with source 2, and enters the
+    // slots if there are fewer than 6.
     void Learn(const std::string& code);
-    // [Letta] 0x0018b518: l'oggetto creato entra nell'inventario, se non c'è già. [Ipotesi] non indossato.
+    // [Read] 0x0018b518: the created item goes into the inventory, if not already there. [Hypothesis] not worn.
     void AddItem(const std::string& code);
     HeroProgress Progress() const;
-    // [Letta] 0x00189d98: sale di livello finché l'esperienza basta (+4 punti abilità e incantesimi di classe) e
-    // azzera il campo +0x1a4. Restituisce i livelli guadagnati.
+    // [Read] 0x00189d98: levels up while the experience is enough (+4 skill points and class spells) and resets field
+    // +0x1a4. Returns the levels gained.
     int LevelUp(const ProfessionData& profession);
 };
 
-// nullopt se il record è troncato o non finisce dove dovrebbe.
+// nullopt if the record is truncated or does not end where it should.
 std::optional<SaveHero> ParseHero(const std::vector<std::uint8_t>& record);
 std::vector<std::uint8_t> WriteHero(const SaveHero& hero);
 
-// CRC-32 (polinomio riflesso 0xedb88320), usato dal file di salvataggio.
+// CRC-32 (reflected polynomial 0xedb88320), used by the save file.
 std::uint32_t Crc32(const std::uint8_t* data, std::size_t size);
 
-// Il file con quegli eroi nei dieci blocchi, nell'ordine dato, e intestazione e CRC ricalcolati. Le impostazioni
-// (primo blocco) vengono da `original`; con `original` vuoto o non valido restano a zero. nullopt se gli eroi sono più
-// di dieci o un record non entra nel blocco. [Ipotesi] il nome del blocco è il nome dell'eroe.
+// The file with those heroes in the ten blocks, in the given order, with header and CRC recomputed. The settings (first
+// block) come from `original`; with `original` empty or invalid they stay zero. nullopt if there are more than ten
+// heroes or a record does not fit in the block. [Hypothesis] the block name is the hero's name.
 std::optional<std::vector<std::uint8_t>> BuildSaveFile(const std::vector<std::uint8_t>& original,
                                                        const std::vector<SaveHero>& heroes,
                                                        const std::vector<std::uint8_t>& records = {});
 
-// [Verificato] la tabella dei record del giocatore singolo sta nel primo blocco, qui: 4720 byte (cHiScoreTable).
-// Con `records` di altra lunghezza BuildSaveFile lascia quella che c'era.
+// [Verified] the table of the single player records is in the first block, here: 4720 bytes (cHiScoreTable). With
+// `records` of another length BuildSaveFile leaves the one that was there.
 constexpr std::size_t kSaveRecordsAt = 228, kSaveRecordsSize = 4720;
 
-// I record (grezzi) degli eroi presenti nel file; nullopt se intestazione o CRC non tornano.
-// [Verificato] intestazione: 0x3f3, CRC-32 e lunghezza di ciò che segue; poi 11 blocchi (byte usati, nome di 32
-// caratteri, 0x2000 byte): il primo sono le impostazioni, gli altri dieci gli eroi.
+// The (raw) records of the heroes in the file; nullopt if header or CRC do not match. [Verified] header: 0x3f3, CRC-32
+// and length of what follows; then 11 blocks (bytes used, 32-character name, 0x2000 bytes): the first is the settings,
+// the other ten the heroes.
 std::optional<std::vector<std::vector<std::uint8_t>>> ReadSaveRecords(const std::string& path);
 
 }  // namespace wargstone

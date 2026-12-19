@@ -1,5 +1,5 @@
-// La mappa del mondo e il viaggio: luoghi, strade, percorso, giorni, rendite e incontri. Nomi nostri.
-// Evidenze: docs/analysis/map.md
+// The world map and travel: places, roads, path, days, incomes and encounters. Our names. Evidence:
+// docs/analysis/map.md
 #pragma once
 
 #include <map>
@@ -18,48 +18,50 @@ enum class PlaceKind { City, Ruin, Waypoint };
 struct MapPlace {
     PlaceKind kind = PlaceKind::Waypoint;
     int x = 0, y = 0;
-    bool visible = false;  // senza una voce nel salvataggio
-    int level = 0;         // città: livello minimo dell'eroe per andarci
-    int income = 0;        // città: rendita mensile se conquistata
-    std::vector<std::string> items, spells;  // città: quelli dei suoi difensori
+    bool visible = false;  // without an entry in the save
+    int level = 0;         // city: minimum hero level to go there
+    int income = 0;        // city: monthly income if conquered
+    std::vector<std::string> items, spells;  // city: those of its defenders
 };
 
 struct WorldMap {
     std::map<std::string, MapPlace> places;
     std::vector<std::pair<std::string, std::string>> roads;
 };
-// `assets` è la cartella "analysis/pak/Assets".
+// `assets` is the folder "analysis/pak/Assets".
 WorldMap LoadWorldMap(const std::string& assets);
 
-// [Letta] 0x001703b8: vale la voce del salvataggio (byte 7), altrimenti il file; una rovina aperta o conclusa si vede.
+// [Read] 0x001703b8: the save entry (byte 7) counts, otherwise the file; an open or completed ruin is visible.
 bool PlaceVisible(const SaveHero& hero, const WorldMap& map, const std::string& code);
-// [Letta] 0x00174048: A* fra luoghi visibili, con la distanza in linea retta come costo. Torna i luoghi da attraversare,
-// destinazione compresa; vuoto se non ci si arriva.
+// [Read] 0x00174048: A* among visible places, with straight-line distance as cost. Returns the places to cross,
+// destination included; empty if it cannot be reached.
 std::vector<std::string> FindPath(const SaveHero& hero, const WorldMap& map, const std::string& from,
                                   const std::string& to);
-// [Letta] 0x001dac38: giorni di una strada, uno ogni 40 punti di lunghezza e almeno uno.
+// [Read] 0x001dac38: days of a road, one every 40 points of length and at least one.
 int RoadDays(const WorldMap& map, const std::string& a, const std::string& b);
-// [Letta] 0x0016b7e0: con una cavalcatura i giorni diventano `giorni + 1 - velocità`, almeno uno.
+// [Read] 0x0016b7e0: with a mount the days become `days + 1 - speed`, at least one.
 int TravelDays(int road_days, bool mounted, int mount_speed);
-// [Letta] 0x0018de18: avanza la data; al cambio di mese le città conquistate accumulano la rendita (+50% con l'edificio
-// 7) e ognuna può ribellarsi (0,5%, la metà con l'edificio 6). Torna la città ribellata, se c'è.
+// [Read] 0x0018de18: advances the date; when the month changes the conquered cities accumulate the income (+50% with
+// building
+// 7) and each may rebel (0.5%, half with building 6). Returns the rebelled city, if any.
 std::string AdvanceDays(SaveHero& hero, const WorldMap& map, int days, cDice& dice);
 
-// L'assedio: una battaglia (tipo 6) contro i difensori della città.
-// [Letta] 0x00172e28: una città in rivolta si può sempre riconquistare; una mai presa richiede l'edificio 4 della
-// cittadella. Le città chiuse (stato 3 e 4) non si assediano.
+// The siege: a battle (type 6) against the city's defenders.
+// [Read] 0x00172e28: a city in revolt can always be reconquered; one never taken requires building 4 of the citadel.
+// Closed cities (state 3 and 4) cannot be besieged.
 bool CanSiege(const SaveHero& hero, const WorldMap& map, const std::string& city);
-// [Letta] 0x00166268: il mostro MCIT al suo livello di base, con oggetti e incantesimi della città. [Verificata] in gioco.
+// [Read] 0x00166268: the MCIT monster at its base level, with the city's items and spells. [Verified] in game.
 std::optional<Combatant> CityDefenders(BattleSetup& setup, const WorldMap& map, const std::string& city);
-// [Letta] 0x00165bc8 e 0x0018c1c0: la voce della città registra l'esito; lo stato torna 0 e la rendita si azzera.
+// [Read] 0x00165bc8 and 0x0018c1c0: the city's entry records the outcome; the state goes back to 0 and the income is
+// reset.
 void ResolveSiege(SaveHero& hero, const std::string& city, bool won);
 
-// Un viaggio verso un luogo, una tratta alla volta. `host` fornisce eroe, script degli incontri e dadi.
+// A journey to a place, one leg at a time. `host` provides hero, encounter scripts and dice.
 class Journey {
 public:
     enum class Event {
-        Encounter,  // a metà tratta: combattere, poi Resolve
-        Reached,    // arrivo a un luogo (il chiamante avvisa le missioni: OnEnterLocation)
+        Encounter,  // halfway along the leg: fight, then Resolve
+        Reached,    // arrival at a place (the caller notifies the quests: OnEnterLocation)
         Done,
     };
     struct Step {
@@ -67,20 +69,21 @@ public:
         std::string place;      // Reached
         std::string encounter;  // Encounter
         int days = 0;           // Reached
-        int income = 0;         // Reached: oro raccolto in città
-        std::string revolt;     // Reached: città ribellata, che interrompe il viaggio
-        std::vector<std::string> accrued;  // Reached: città dove col mese nuovo è maturata una rendita
+        int income = 0;         // Reached: gold collected in the city
+        std::string revolt;     // Reached: city rebelled, which interrupts the journey
+        std::vector<std::string> accrued;  // Reached: cities where an income matured with the new month
     };
 
-    // [Letta] 0x00135690: falso se non c'è percorso o la città chiede un livello più alto.
+    // [Read] 0x00135690: false if there is no path or the city requires a higher level.
     Journey(QuestHost& host, const WorldMap& map, const std::string& destination, int mount_speed);
     bool valid() const { return !path_.empty(); }
     const std::vector<std::string>& path() const { return path_; }
 
     Step Next();
-    // Esito dell'incontro: lo script (OnComplete) fa proseguire o tornare indietro. Chi torna non spende giorni.
+    // Outcome of the encounter: the script (OnComplete) makes you go on or turn back. Whoever turns back spends no
+    // days.
     void Resolve(bool won);
-    // [Letta] 0x00163188: dopo una tratta, al più un incontro compare o sparisce.
+    // [Read] 0x00163188: after a leg, at most one encounter appears or disappears.
     void RollEncounters(const std::string& from, const std::string& to);
 
 private:

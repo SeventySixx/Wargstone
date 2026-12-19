@@ -8,7 +8,7 @@ namespace wargstone::port {
 
 namespace {
 
-constexpr int kFramesPerSecond = 25;  // [Verificato] sui filmati PAL
+constexpr int kFramesPerSecond = 25;  // [Verified] on the PAL movies
 
 }  // namespace
 
@@ -72,12 +72,12 @@ void Movies::Skip() {
 
 void Movies::Draw(SDL_Renderer* renderer, float width, float height) {
     while (active()) {
-        if (!decoder_) {  // file illeggibile: si passa al successivo
+        if (!decoder_) {  // unreadable file: move on to the next
             Advance();
             continue;
         }
         const int wanted = 1 + static_cast<int>((SDL_GetTicks() - started_) * kFramesPerSecond / 1000);
-        // Se il disegno resta indietro si saltano fotogrammi: il tempo è quello dell'orologio.
+        // If drawing falls behind, frames are skipped: the time is that of the clock.
         bool finished = false;
         while (shown_ < wanted) {
             std::shared_ptr<const YuvFrame> picture;
@@ -91,7 +91,7 @@ void Movies::Draw(SDL_Renderer* renderer, float width, float height) {
                 break;
             }
             ++shown_;
-            if (shown_ < wanted) continue;  // non serve disegnare i fotogrammi saltati
+            if (shown_ < wanted) continue;  // no need to draw the skipped frames
             if (!frame_) frame_ = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_IYUV, SDL_TEXTUREACCESS_STREAMING, picture->width, picture->height);
             if (frame_)
                 SDL_UpdateYUVTexture(frame_, nullptr, picture->y.data(), picture->width, picture->u.data(), picture->width / 2,
@@ -102,7 +102,7 @@ void Movies::Draw(SDL_Renderer* renderer, float width, float height) {
             continue;
         }
         if (!frame_) return;
-        // L'immagine PAL 512x512 riempie lo schermo 4:3.
+        // The 512x512 PAL picture fills the 4:3 screen.
         const SDL_FRect area{0, 0, width, height};
         SDL_RenderTexture(renderer, frame_, nullptr, &area);
         return;

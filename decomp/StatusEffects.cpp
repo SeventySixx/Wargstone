@@ -1,11 +1,11 @@
-// Effetti di stato, abilità temporanee e resistenze. Nomi ricostruiti; vedi docs/analysis/board.md.
+// Status effects, temporary skills and resistances. Reconstructed names; see docs/analysis/board.md.
 #include <algorithm>
 
 #include "BoardRewards.hpp"
 
 namespace wargstone {
 
-// [Letta] 0x001647f0.
+// [Read] 0x001647f0.
 void AddStatusEffect(Combatant& combatant, ActiveEffect effect, int max_stack) {
     if (max_stack > 0) {
         int copies = 0;
@@ -20,7 +20,7 @@ void AddStatusEffect(Combatant& combatant, ActiveEffect effect, int max_stack) {
             }
         }
         if (copies >= max_stack) {
-            // Al massimo delle copie si rinnova la più breve, se è più breve di quella nuova.
+            // At the maximum number of copies the shortest is renewed, if it is shorter than the new one.
             if (shortest) shortest->duration = effect.duration;
             return;
         }
@@ -28,23 +28,23 @@ void AddStatusEffect(Combatant& combatant, ActiveEffect effect, int max_stack) {
     combatant.effects.push_back(std::move(effect));
 }
 
-// [Letta] 0x00164318 e 0x001a0f50: durata zero o negativa = permanente.
+// [Read] 0x00164318 and 0x001a0f50: zero or negative duration = permanent.
 void StartTurn(Combatant& combatant, Combatant& enemy, int turn_number) {
     std::erase_if(combatant.effects,
                   [](ActiveEffect& effect) { return effect.duration > 0 && --effect.duration == 0; });
     combatant.spells_allowed = true;
-    // [Letta] 0x00164318: a inizio turno scendono di uno i tempi di attesa positivi dell'AVVERSARIO (il record
-    // con indice 0 se tocca al giocatore 1, altrimenti il record 1), non quelli di chi inizia.
+    // [Read] 0x00164318: at the start of a turn the positive cooldowns of the OPPONENT go down by one (the record with
+    // index 0 if it is player 1's turn, otherwise record 1), not those of whoever is starting.
     for (int& wait : enemy.spell_cooldown) {
         if (wait > 0) --wait;
     }
     RunHooks(HookKind::StartTurn, turn_number, 0, combatant, enemy);
 }
 
-// [Letta] 0x001a7120 caso 3 con 25 aggiunti da 0x001bd2f8; coincide con i massimi osservati.
+// [Read] 0x001a7120 case 3 with 25 added by 0x001bd2f8; it matches the observed maxima.
 int BaseMaxMana(int skill) { return 25 + (skill + 1) / 2; }
 
-// [Letta] 0x001bd2f8 (ADD_TEMP_SKILL).
+// [Read] 0x001bd2f8 (ADD_TEMP_SKILL).
 void AddTempSkill(Combatant& combatant, int index, int amount) {
     const bool mana = index >= 0 && index < 4;
     const int skill = Skill(combatant, index);
@@ -63,7 +63,7 @@ void AddTempSkill(Combatant& combatant, int index, int amount) {
     }
 }
 
-// [Letta] cCharacter::vf09, tipo 0x12: modificatori, poi resistenza temporanea e Morale / 20.
+// [Read] cCharacter::vf09, type 0x12: modifiers, then temporary resistance and Morale / 20.
 int Resistance(Combatant& combatant, int element, int base) {
     const int value = RunHooks(HookKind::QueryResistance, base, element, combatant, combatant);
     return value + combatant.resistance.at(element) + Skill(combatant, 6) / 20;

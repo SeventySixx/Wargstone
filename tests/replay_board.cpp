@@ -1,6 +1,6 @@
-// Ricalcola con il codice ricostruito gli eventi catturati da tools/pcsx2_trace_board.py.
-// Uso: replay_board FILE [giocatore:OGGETTO ...] (i file catturati restano in analysis/).
-// Gli script degli oggetti si leggono da analysis/lua_src (non versionati).
+// Recomputes with the reconstructed code the events captured by tools/pcsx2_trace_board.py.
+// Usage: replay_board FILE [player:ITEM ...] (the captured files stay in analysis/).
+// The item scripts are read from analysis/lua_src (not versioned).
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -23,11 +23,11 @@
 
 using namespace wargstone;
 
-// Carica lo script di un oggetto. Le rune (codice di 4 caratteri con 'J' iniziale) usano la tabella JXXX e
-// i dati di Runes.xml ([Letta] 0x00199948).
+// Loads an item's script. The runes (4-character code with initial 'J') use the table JXXX and the data of Runes.xml
+// ([Read] 0x00199948).
 bool LoadItemScript(ScriptHost& scripts, const std::string& code) {
-    // Effetti che oggetti e rune applicano (ISTG, poteri 9 e A): dati da Assets/StatusEffects. Vanno definiti prima di
-    // eseguire gli script.
+    // Effects that items and runes apply (ISTG, powers 9 and A): data from Assets/StatusEffects. They must be defined
+    // before running the scripts.
     static ScriptHost* defined_for = nullptr;
     if (defined_for != &scripts) {
         defined_for = &scripts;
@@ -72,9 +72,9 @@ int main(int argc, char** argv) {
     std::string line;
     std::vector<std::string> lines;
     while (std::getline(in, line)) lines.push_back(line);
-    // Righe E di pcsx2_trace_effects.py: effetti, bonus e resistenze al momento del passo precedente.
-    // Codici e tabelle Lua degli effetti, da Assets/StatusEffects/*.xml.
-    std::map<std::string, std::string> effect_objects;  // codice -> tabella Lua (e nome del file)
+    // E lines of pcsx2_trace_effects.py: effects, bonuses and resistances at the time of the previous step. Codes and
+    // Lua tables of the effects, from Assets/StatusEffects/*.xml.
+    std::map<std::string, std::string> effect_objects;  // code -> Lua table (and file name)
     if (std::filesystem::exists("analysis/pak/Assets/StatusEffects")) {
         for (const auto& entry : std::filesystem::directory_iterator("analysis/pak/Assets/StatusEffects")) {
             if (const auto data = LoadEffectData(entry.path().string())) effect_objects[data->code] = data->script_object;
@@ -83,14 +83,14 @@ int main(int argc, char** argv) {
     std::map<std::string, std::vector<Hook>> effect_hooks, item_hooks;
     std::size_t at = 0;
     cDice sync_grid(0), sync_chance(0);
-    // Passi di risoluzione: dal precedente si prevede la griglia del successivo.
+    // Resolution steps: from the previous one the grid of the next is predicted.
     cGridManager expected;
     bool have_expected = false;
-    // [Letta] 0x001acd38: con un turno extra già in attesa (+0x2e, registrato a ogni passo) un tiro riuscito non ne
-    // concede un altro.
+    // [Read] 0x001acd38: with an extra turn already pending (+0x2e, recorded at every step) a successful roll does not
+    // grant another.
     bool step_extra = false;
     int steps = 0, predicted = 0, different = 0, consecutive = 0;
-    struct TurnRecord {  // stato dei turni registrato a ogni passo
+    struct TurnRecord {  // turn state recorded at every step
         int current, extra;
         std::vector<Participant> players;
         std::vector<Combatant> combatants;
@@ -119,8 +119,8 @@ int main(int argc, char** argv) {
             ++matches;
             const auto match = grid.MatchLine(x, y, horizontal != 0);
             bool same = match && match->length == length;
-            if (same && match->multiplier != multiplier) ++bonus;  // bonus ai jolly non noto
-            // I totali del gioco sono catturati prima della moltiplicazione.
+            if (same && match->multiplier != multiplier) ++bonus;  // wildcard bonus not known
+            // The game's totals are captured before the multiplication.
             for (int k = 0; same && k < 10; ++k) same = match->totals[k] == totals[k] * match->multiplier;
             if (!same) {
                 ++bad_matches;
@@ -160,7 +160,7 @@ int main(int argc, char** argv) {
             for (std::size_t p = 0; p < players.size(); ++p) {
                 Combatant& c = players[p];
                 c.index = static_cast<int>(p);
-                c.is_character = p == 0;  // [Ipotesi] l'eroe è il giocatore 0; il campo +0x10 non è registrato
+                c.is_character = p == 0;  // [Hypothesis] the hero is player 0; field +0x10 is not recorded
                 fields >> teams[p] >> alive[p] >> c.xp >> c.life;
                 for (int& v : c.mana) fields >> v;
                 for (int& v : c.max_mana) fields >> v;
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
                     Participant participant;
                     participant.team = teams[p];
                     participant.alive = alive[p] != 0;
-                    participant.flag10 = participant.flag11 = p == 0;  // [Ipotesi] come is_character
+                    participant.flag10 = participant.flag11 = p == 0;  // [Hypothesis] like is_character
                     record.players.push_back(participant);
                 }
                 turn_log.push_back(std::move(record));
@@ -182,8 +182,8 @@ int main(int argc, char** argv) {
                 std::istringstream extra_fields(lines[next]);
                 std::string tag;
                 extra_fields >> tag;
-                if (tag == "F" || tag == "K") continue;  // K: incantesimi, tempi di attesa (vedi docs/analysis/spells.md)
-                if (tag == "I") {  // oggetti registrati: usati se non indicati sulla riga di comando
+                if (tag == "F" || tag == "K") continue;  // K: spells, cooldowns (see docs/analysis/spells.md)
+                if (tag == "I") {  // recorded items: used if not stated on the command line
                     std::size_t owner = 0;
                     extra_fields >> owner;
                     if (argc > 2 || owner >= players.size()) continue;
@@ -214,7 +214,7 @@ int main(int argc, char** argv) {
                 if (p >= players.size()) continue;
                 Combatant& c = players[p];
                 extra_fields >> c.spells_allowed >> skipped >> c.max_life;
-                for (int k = 0; k < 8; ++k) extra_fields >> skipped;  // mana e massimi, già letti
+                for (int k = 0; k < 8; ++k) extra_fields >> skipped;  // mana and maxima, already read
                 for (int& v : c.skill_bonus) extra_fields >> v;
                 for (int& v : c.resistance) extra_fields >> v;
                 for (std::string entry; extra_fields >> entry;) {
@@ -253,7 +253,7 @@ int main(int argc, char** argv) {
                 for (int x = 0; x < cGridManager::kWidth; ++x) {
                     for (int y = 0; y < cGridManager::kRows; ++y) {
                         const Gem a = expected.at(x, y), b = grid.at(x, y);
-                        // Il valore del jolly creato da una linea di 5 non è prevedibile qui.
+                        // The value of the wildcard created by a line of 5 is not predictable here.
                         if (a != b && !(IsWildcard(a) && IsWildcard(b))) ++wrong;
                     }
                 }
@@ -270,14 +270,14 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            // Il bonus ai jolly (abilità 5) appartiene a chi ha il turno.
+            // The wildcard bonus (skill 5) belongs to whoever has the turn.
             const bool known = current >= 0 && current < static_cast<int>(players.size());
             const auto matches = grid.FindMatches(known ? BonusCurve(Skill(players[current], 5)) : 0.0f);
             have_expected = !matches.empty();
-            consecutive = have_expected ? consecutive + 1 : 0;  // [Letta] 0x001ab308 azzera, 0x001ab550 conta
+            consecutive = have_expected ? consecutive + 1 : 0;  // [Read] 0x001ab308 resets, 0x001ab550 counts
             if (have_expected) {
                 std::vector<Gem> exploded;
-                grid.RemoveMatches(matches, unused, &exploded);  // +0x389 non registrato: assunto attivo
+                grid.RemoveMatches(matches, unused, &exploded);  // +0x389 not recorded: assumed on
                 predicted_players = players;
                 int enemy = -1;
                 for (std::size_t p = 0; p < players.size() && enemy < 0; ++p) {
@@ -285,11 +285,11 @@ int main(int argc, char** argv) {
                 }
                 if (enemy >= 0) {
                     Combatant &mine = predicted_players[current], &other = predicted_players[enemy];
-                    // Gli script (per esempio ICAR) modificano la griglia della risoluzione in corso, prima della caduta.
+                    // Scripts (for example ICAR) modify the grid of the resolution in progress, before the fall.
                     Battle battle{&grid, &sync_grid, &sync_chance, {&mine, &other}};
                     battle.current = current;
                     scripts.SetBattle(&battle);
-                    // Tiri del dado degli script registrati tra questo passo e il successivo.
+                    // Rolls of the script die recorded between this step and the next.
                     std::deque<std::uint32_t> recorded;
                     for (std::size_t next = at + 1; next < lines.size() && lines[next][0] != 'S'; ++next) {
                         if (lines[next][0] != 'Y') continue;
@@ -298,7 +298,7 @@ int main(int argc, char** argv) {
                         roll >> raw;
                         recorded.push_back(raw);
                     }
-                    // Tiri del dado di probabilità (+0x39c): turno extra e jolly casuali.
+                    // Rolls of the chance die (+0x39c): extra turn and random wildcards.
                     std::deque<std::uint32_t> chance_rolls;
                     for (std::size_t next = at + 1; next < lines.size() && lines[next][0] != 'S'; ++next) {
                         if (lines[next][0] != 'C') continue;
@@ -332,12 +332,12 @@ int main(int argc, char** argv) {
                         predicted_extra = predicted_extra || reward.extra_turn;
                         long_line = long_line || match.line.length >= 4;
                         if (have_chance) {
-                            for (int k = 0; k < reward.wildcards; ++k) grid.PlaceChanceWildcard(match, sync_grid);  // il valore usa il dado della griglia, non quello di probabilità
+                            for (int k = 0; k < reward.wildcards; ++k) grid.PlaceChanceWildcard(match, sync_grid);  // the value uses the grid die, not the chance die
                         }
                     }
-                    // Turno extra: evento `extra` (0x00184708) fra questo passo e il successivo. Confrontabile solo se i tiri
-                    // di probabilità sono registrati o c'è una linea da 4 o più (turno extra certo).
-                    // Le registrazioni di pcsx2_trace_board.py non hanno righe EVENTO: il confronto non è possibile.
+                    // Extra turn: `extra` event (0x00184708) between this step and the next. Comparable only if the
+                    // chance rolls are recorded or there is a line of 4 or more (certain extra turn).
+                    // The recordings of pcsx2_trace_board.py have no EVENTO lines: the comparison is not possible.
                     const bool has_events = std::any_of(lines.begin(), lines.end(), [](const std::string& l) { return l.rfind("EVENTO", 0) == 0; });
                     if (has_events && (have_chance || long_line)) {
                         bool recorded_extra = false;
@@ -345,7 +345,7 @@ int main(int argc, char** argv) {
                             recorded_extra = recorded_extra || lines[next].rfind("EVENTO extra", 0) == 0;
                         }
                         ++extra_checks;
-                        if (recorded_extra && !long_line) ++random_extras;  // turno extra dal solo tiro di probabilità
+                        if (recorded_extra && !long_line) ++random_extras;  // extra turn from the chance roll alone
                         if (recorded_extra != predicted_extra) {
                             ++extra_different;
                             std::printf("passo %d: turno extra previsto %d, registrato %d (linee %zu, da 4 o più %d)%s", steps, predicted_extra,
@@ -385,7 +385,7 @@ int main(int argc, char** argv) {
             ++gems;
         }
     }
-    // Turni: il primo giocatore e ogni cambio di giocatore devono coincidere con TurnOrder.
+    // Turns: the first player and every change of player must match TurnOrder.
     int turn_changes = 0, turn_different = 0;
     if (!turn_log.empty()) {
         TurnRecord& first = turn_log.front();
@@ -413,8 +413,8 @@ int main(int argc, char** argv) {
     std::printf("linee %d (diverse %d, moltiplicatore diverso %d); estrazioni %d (diverse %d); gemme %d\n",
                 matches, bad_matches, bonus, rolls, bad_rolls, gems);
     for (const std::string& error : scripts.errors()) std::printf("errore script: %s\n", error.c_str());
-    // Mosse illecite (EVENTO swap, 0x001a8dd8): la penalità dell'eroe si ricalcola dai tiri Y tra lo scambio e la fine
-    // dello scambio (EVENTO after_swap). Senza tiri lo scambio era lecito e la vita non cambia.
+    // Illegal moves (EVENTO swap, 0x001a8dd8): the hero's penalty is recomputed from the Y rolls between the swap and
+    // the end of the swap (EVENTO after_swap). Without rolls the swap was legal and life does not change.
     int swaps = 0, illegal_checked = 0, illegal_different = 0;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         if (lines[i].rfind("EVENTO swap", 0) != 0) continue;
@@ -436,7 +436,7 @@ int main(int argc, char** argv) {
                 recorded.push_back(raw);
             } else if (tag == "E") {
                 int player, skipped, life;
-                row >> player >> skipped >> life;  // incantesimi permessi, vita
+                row >> player >> skipped >> life;  // spells allowed, life
                 if (player != 0) continue;
                 if (!finished && before < 0) before = life;
                 if (finished && after < 0) after = life;
@@ -486,14 +486,14 @@ int main(int argc, char** argv) {
         }
     }
     if (swaps) std::printf("scambi %d; mosse illecite controllate %d (diverse %d)\n", swaps, illegal_checked, illegal_different);
-    // Incantesimi (EVENTO cast, EVENTO turn e righe K): costo pagato, tempo di attesa dopo il lancio e discesa dei
-    // tempi di attesa all'inizio dei turni. Gli XML degli incantesimi si leggono da analysis/pak/Assets/Spells.
+    // Spells (EVENTO cast, EVENTO turn and K lines): cost paid, cooldown after the cast and decrease of the cooldowns
+    // at the start of turns. The spell XMLs are read from analysis/pak/Assets/Spells.
     int choices = 0, choices_different = 0, scripts_asked = 0, monster_casts = 0;
     std::set<std::string> spell_scripts;
     int resisted_casts = 0, spell_casts = 0, spell_state_different = 0, spell_different = 0, wait_checks = 0, wait_different = 0, lock_checks = 0, lock_different = 0;
     {
         SpellTable table;
-        const auto snapshot = [&](std::size_t from) {  // righe E e K che seguono la riga `from`, fino al prossimo evento
+        const auto snapshot = [&](std::size_t from) {  // E and K lines that follow line `from`, up to the next event
             std::vector<Combatant> out(2);
             for (std::size_t j = from + 1; j < lines.size() && lines[j].rfind("EVENTO", 0) != 0 && lines[j][0] != 'S'; ++j) {
                 std::istringstream row(lines[j]);
@@ -510,7 +510,7 @@ int main(int argc, char** argv) {
                     c.spells_allowed = allowed != 0;
                     (void)skipped;
                     for (int& m : c.max_mana) row >> m;
-                    for (int k = 0; k < 11; ++k) row >> skipped;  // bonus delle abilità, resistenze
+                    for (int k = 0; k < 11; ++k) row >> skipped;  // skill bonuses, resistances
                     c.effects.clear();
                     for (std::string entry; row >> entry;) {
                         const std::string code = entry.substr(0, 4);
@@ -537,7 +537,7 @@ int main(int argc, char** argv) {
             }
             return out;
         };
-        const auto current_after = [&](std::size_t from) {  // giocatore di turno nella prima riga S successiva
+        const auto current_after = [&](std::size_t from) {  // player on turn in the first following S line
             for (std::size_t j = from + 1; j < lines.size(); ++j) {
                 if (lines[j][0] != 'S') continue;
                 std::istringstream row(lines[j]);
@@ -550,8 +550,8 @@ int main(int argc, char** argv) {
             }
             return -1;
         };
-        // Righe `L giocatore CODICE...`: incantesimi appresi (+0xd0). Senza di esse (registrazioni vecchie) si considerano
-        // appresi tutti gli slot, quindi nessuna maggiorazione del costo.
+        // `L player CODE...` lines: learned spells (+0xd0). Without them (old recordings) all slots are considered
+        // learned, so no cost surcharge.
         std::map<int, std::vector<std::string>> learned_by_player;
         for (const std::string& text : lines) {
             if (text.size() < 2 || text[0] != 'L' || text[1] != ' ') continue;
@@ -567,10 +567,10 @@ int main(int argc, char** argv) {
             std::vector<Combatant> before = snapshot(i);
             if (cast) {
                 const std::string code = lines[i].substr(12, 4);
-                std::size_t before_event = i;  // evento precedente (le righe E, I, K dello stato lo separano)
+                std::size_t before_event = i;  // previous event (the E, I, K lines of the state separate it)
                 while (before_event > 0 && lines[before_event - 1].rfind("EVENTO", 0) != 0 && lines[before_event - 1][0] != 'S') --before_event;
                 const bool monster = before_event > 0 && lines[before_event - 1].rfind("EVENTO ai_cast", 0) == 0;
-                // Stato dopo il lancio: la prima riga after_swap successiva.
+                // State after the cast: the first following after_swap line.
                 std::size_t end = i + 1;
                 while (end < lines.size() && lines[end].rfind("EVENTO after_swap", 0) != 0) ++end;
                 if (end >= lines.size() || before.size() < 2) continue;
@@ -585,11 +585,11 @@ int main(int argc, char** argv) {
                 std::vector<Combatant*> enemies{&foe};
                 cDice resist(0);
                 const Spell& cost_spell = *spell;
-                mage.is_character = !monster;  // [Ipotesi] l'eroe è il giocatore 0 (campo +0x10 non registrato)
+                mage.is_character = !monster;  // [Hypothesis] the hero is player 0 (field +0x10 not recorded)
                 const auto learned = learned_by_player.find(monster ? 1 : 0);
                 mage.learned_spells = learned != learned_by_player.end() ? learned->second : mage.spells;
                 const std::array<int, 4> cost = SpellCost(mage, cost_spell);
-                // Lo script vero dell'incantesimo, su una griglia vuota (nessuno di quelli registrati la usa).
+                // The real script of the spell, on an empty grid (none of the recorded ones uses it).
                 BattleSetup setup(scripts, table);
                 if (!setup.Load() || !setup.LoadSpell(code)) continue;
                 spell = table.Find(code);
@@ -600,7 +600,7 @@ int main(int argc, char** argv) {
                 Battle cast_battle{&cast_grid, &cast_grid_dice, &cast_chance, {&before[0], &before[1]}};
                 cast_battle.current = monster ? 1 : 0;
                 scripts.SetBattle(&cast_battle);
-                // Oggetti dalle righe I. Quelli a probabilità si lasciano fuori: il tiro del lancio non è registrato.
+                // Items from the I lines. The probability ones are left out: the cast's roll is not recorded.
                 for (std::size_t row_index = i + 1; row_index < lines.size() && lines[row_index].rfind("EVENTO", 0) != 0;
                      ++row_index) {
                     std::istringstream row(lines[row_index]);
@@ -624,7 +624,7 @@ int main(int argc, char** argv) {
                                                      [&] { return scripts.CastSpell(code, mage, foe, cost); });
                 scripts.SetBattle(nullptr);
                 if (outcome.resisted) ++resisted_casts;
-                for (int k = 0; k < 2; ++k) {  // vita ed effetti di entrambi
+                for (int k = 0; k < 2; ++k) {  // life and effects of both
                     const auto describe = [](const Combatant& c) {
                         std::string text = "vita " + std::to_string(c.life);
                         for (const ActiveEffect& e : c.effects) text += " " + e.code + ":" + std::to_string(e.duration);
@@ -650,10 +650,11 @@ int main(int argc, char** argv) {
                 std::size_t after_row = i + 1;
                 while (after_row < lines.size() && lines[after_row][0] != 'E') ++after_row;
                 if (next < 0 || next > 1 || before.size() < 2) continue;
-                // Dopo `turn` il record successivo con righe E è l'evento seguente: cercare la riga evento.
+                // After `turn` the next record with E lines is the following event: look for the event line.
                 std::size_t following = i + 1;
-                // Gli eventi duration, clear e add dentro l'inizio del turno (effetti che cambiano la propria durata o si
-                // tolgono) sono a metà del turno: il confronto va fatto sul primo evento che non è interno.
+                // The duration, clear and add events inside the start of turn (effects that change their own duration
+                // or remove themselves) are in the middle of the turn: the comparison must be made on the first event
+                // that is not internal.
                 const auto inner = [&](std::size_t row) {
                     return lines[row].rfind("EVENTO duration", 0) == 0 || lines[row].rfind("EVENTO clear", 0) == 0 ||
                            lines[row].rfind("EVENTO add", 0) == 0;
@@ -665,7 +666,7 @@ int main(int argc, char** argv) {
                 if (following >= lines.size()) continue;
                 std::vector<Combatant> after = snapshot(following);
                 if (after[0].spells.empty() && after[1].spells.empty()) continue;
-                // Il blocco (DISALLOW_SPELLS_THIS_TURN) agisce sul personaggio di turno della battaglia.
+                // The block (DISALLOW_SPELLS_THIS_TURN) acts on the character on turn of the battle.
                 cGridManager turn_grid;
                 Battle turn_battle{&turn_grid, &sync_grid, &sync_chance, {&before[0], &before[1]}};
                 turn_battle.current = next;
@@ -678,7 +679,7 @@ int main(int argc, char** argv) {
                         ++wait_different;
                         std::printf("attesa diversa riga %zu giocatore %d%s", i, p, "\n");
                     }
-                    // Blocco degli incantesimi (+0x14) e durate degli effetti dopo l'inizio del turno.
+                    // Spell block (+0x14) and effect durations after the start of the turn.
                     ++lock_checks;
                     bool same_effects = before[p].effects.size() == after[p].effects.size();
                     for (std::size_t e = 0; same_effects && e < before[p].effects.size(); ++e) {
@@ -700,7 +701,8 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        // Scelta del mostro (righe `A choose difficoltà`, `A roll0/roll1 tiro`, `A eval voto`, `Y` e `A should esito`).
+        // Choice of the monster (lines `A choose difficulty`, `A roll0/roll1 roll`, `A eval score`, `Y` and `A should
+        // outcome`).
         for (std::size_t i = 0; i < lines.size(); ++i) {
             if (lines[i].rfind("A choose ", 0) != 0) continue;
             const int difficulty = std::stoi(lines[i].substr(9));
@@ -722,7 +724,7 @@ int main(int argc, char** argv) {
                 row >> kind >> value;
                 if (kind == "eval") scripts.SetBoardEvaluation(value);
                 if (kind == "should") recorded_should = value;
-                if (kind == "roll0" || kind == "roll1") {  // è registrato il risultato: un valore grezzo che lo produce
+                if (kind == "roll0" || kind == "roll1") {  // the result is recorded: a raw value that produces it
                     std::uint32_t raw = 0;
                     while (raw < 0xFFFF && cDice::Face(raw, 100) != value) ++raw;
                     face_rolls.push_back(raw);
@@ -739,7 +741,7 @@ int main(int argc, char** argv) {
             Battle choice_battle{&choice_grid, &sync_grid, &sync_chance, {&hero, &monster}};
             choice_battle.current = 1;
             scripts.SetBattle(&choice_battle);
-            if (lines[from] == "EVENTO turn") StartTurn(monster, hero, 0);  // lo stato registrato precede l'inizio turno
+            if (lines[from] == "EVENTO turn") StartTurn(monster, hero, 0);  // the recorded state precedes the start of turn
             cDice difficulty_dice(0);
             const bool have_faces = !face_rolls.empty(), have_sync = !sync_rolls.empty();
             if (have_faces) difficulty_dice.Force(std::move(face_rolls));
@@ -784,7 +786,7 @@ int main(int argc, char** argv) {
     if (steps_with_rolls) {
         std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
     }
-    // Valutazione del tabellone (righe `A board`, `A gate/noise/hero` e `A best`): si rifà con i tiri registrati.
+    // Board evaluation (lines `A board`, `A gate/noise/hero` and `A best`): it is redone with the recorded rolls.
     int evaluations = 0, evaluations_different = 0, evaluation_rolls = 0;
     for (std::size_t i = 0; i < lines.size(); ++i) {
         if (lines[i].rfind("A board ", 0) != 0) continue;
@@ -804,7 +806,7 @@ int main(int argc, char** argv) {
                 grid.set(x, y, static_cast<Gem>(value));
             }
         }
-        // I tiri sono registrati come risultati: per ciascuno si cerca un valore grezzo che lo produce.
+        // The rolls are recorded as results: for each a raw value that produces it is looked for.
         std::deque<std::uint32_t> rolls;
         std::size_t end = i + 1;
         const auto raw_for = [](int face, int sides) {
@@ -812,7 +814,7 @@ int main(int argc, char** argv) {
             while (raw < 0xFFFF && cDice::Face(raw, sides) != face) ++raw;
             return raw;
         };
-        int range = 0;  // ampiezza del disturbo dell'eroe, per ricavare il valore grezzo
+        int range = 0;  // width of the hero's disturbance, to derive the raw value
         if (opponent.controlled && opponent.value >= 0) {
             const int v = opponent.value, t = opponent.total;
             if (v < 5) range = 50 - v * 10;
@@ -853,11 +855,11 @@ int main(int argc, char** argv) {
         std::printf("valutazioni del tabellone %d (diverse %d), tiri %d\n", evaluations, evaluations_different,
                     evaluation_rolls);
     }
-    // Mossa del mostro: nei suoi turni lo scambio eseguito è la mossa dell'ultima valutazione (0x0015eb30). La
-    // funzione è chiamata anche nel turno dell'eroe, quindi conta il giocatore di turno (prima riga S successiva).
+    // Monster's move: in its turns the executed swap is the move of the last evaluation (0x0015eb30). The function is
+    // called in the hero's turn too, so the player on turn counts (first following S line).
     int monster_moves = 0, monster_moves_different = 0;
     if (evaluations) {
-        std::array<int, 4> last{};  // x, y, x2, y2 dell'ultima valutazione
+        std::array<int, 4> last{};  // x, y, x2, y2 of the last evaluation
         bool have_last = false;
         for (std::size_t i = 0; i < lines.size(); ++i) {
             if (lines[i].rfind("A best ", 0) == 0) {

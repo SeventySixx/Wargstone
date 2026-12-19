@@ -27,7 +27,7 @@ float BonusCurve(int skill) {
 namespace {
 
 constexpr int kCap = 99999;
-// Voci di LineMatch::totals.
+// Entries of LineMatch::totals.
 constexpr int kSkulls = 4, kGold = 5, kStars = 6;
 
 void Give(int kind, int value, Combatant& active, Combatant& enemy) {
@@ -57,18 +57,18 @@ int RunHooks(HookKind kind, int value, int element, Combatant& owner, Combatant&
     static thread_local unsigned running = 0;
     const unsigned bit = 1u << static_cast<unsigned>(kind);
     if (running & bit) return value;
-    // [Letta] 0x001b65d0: OnGiveDamage non viene chiamato se sorgente e bersaglio coincidono (nessun controllo
-    // analogo in OnReceiveDamage, 0x001b7380).
+    // [Read] 0x001b65d0: OnGiveDamage is not called if source and target coincide (no similar check in OnReceiveDamage,
+    // 0x001b7380).
     if (kind == HookKind::GiveDamage && &owner == &other) return value;
     running |= bit;
-    // Copia: uno script può aggiungere o togliere effetti mentre si scorre l'elenco.
+    // Copy: a script can add or remove effects while the list is being walked.
     std::vector<Hook> hooks;
     for (const ActiveEffect& effect : owner.effects) {
         hooks.insert(hooks.end(), effect.hooks.begin(), effect.hooks.end());
     }
     for (const std::vector<Hook>& item : owner.item_hooks) hooks.insert(hooks.end(), item.begin(), item.end());
     hooks.insert(hooks.end(), owner.hooks.begin(), owner.hooks.end());
-    // Lo script globale agisce dopo gli oggetti ed è l'unico che non appartiene al personaggio.
+    // The global script acts after the items and is the only one that does not belong to the character.
     switch (kind) {
         case HookKind::StartBattle: case HookKind::Victory: case HookKind::Defeat:
         case HookKind::StartTurn: case HookKind::Match4: case HookKind::Match5:
@@ -107,14 +107,14 @@ RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatan
         result.extra_turn = true;
         RunHooks(HookKind::ExtraTurn, 0, 0, active, enemy);
     };
-    // [Letta] 0x001ac2d8: gli eventi delle linee lunghe precedono i premi.
+    // [Read] 0x001ac2d8: the events of the long lines come before the rewards.
     if (flags.long_lines && line.length >= 4) {
         RunHooks(line.length == 4 ? HookKind::Match4 : HookKind::Match5, 0, 0, active, enemy);
         extra_turn();
     }
-    // Ordine delle chiamate in 0x001ac2d8 a 0x001acd38, una per voce di totals (0-6 con premio e soglie
-    // dall'abilità; 7, 8 e 9 senza premio e con soglie 0). [Verificato] nel gioco: con un teschio rosso
-    // (voce 7) il dado di probabilità viene tirato due volte in più. Un tiro con soglia 0 non riesce mai.
+    // Order of the calls from 0x001ac2d8 to 0x001acd38, one per entry of totals (0-6 with reward and thresholds from
+    // the skill; 7, 8 and 9 without reward and with thresholds 0). [Verified] in game: with a red skull (entry 7) the
+    // chance die is rolled two more times. A roll with threshold 0 never succeeds.
     for (const int kind : {0, 1, 2, 3, kGold, kStars, kSkulls, 7, 8, 9}) {
         int value = line.totals[kind];
         if (value < 1) continue;
@@ -123,18 +123,18 @@ RewardResult ApplyLineRewards(const LineMatch& line, Combatant& active, Combatan
             if (flags.wildcard_chance && line.length < 5) chance.Roll(1, 100);
             continue;
         }
-        // Bonus percentuale: l'abilità del tipo per il mana, la 4 per i teschi.
+        // Percentage bonus: the skill of the type for mana, skill 4 for skulls.
         if (kind <= kSkulls && flags.multipliers) {
             const float factor = (BonusCurve(Skill(active, kind)) + 100.0f) / 100.0f;
             if (factor != 1.0f) value = static_cast<int>(factor * static_cast<float>(value) + 0.99f);
         }
         const int life = enemy.life;
         Give(kind, value, active, enemy);
-        // [Ipotesi] per i teschi: la vita tolta all'avversario (il gioco mostra il valore dato da +0x44).
+        // [Hypothesis] for skulls: the life taken from the opponent (the game shows the value given by +0x44).
         result.shown[static_cast<std::size_t>(kind)] = kind == kSkulls ? life - enemy.life : value;
-        // Due tiri per ogni tipo premiato: turno extra, poi jolly (solo linee sotto 5).
+        // Two rolls for every rewarded type: extra turn, then wildcard (only lines shorter than 5).
         const float base = ChanceCurve(Skill(active, kind));
-        // [Letta] 0x001ad228..0x001ad308: con l'indicatore spento il dado non viene tirato.
+        // [Read] 0x001ad228..0x001ad308: with the flag off the die is not rolled.
         if (flags.extra_turn_chance && chance.Roll(1, 100) < static_cast<int>(base * 0.25f) &&
             !result.extra_turn && !extra_turn_pending) {
             extra_turn();
@@ -185,7 +185,7 @@ std::array<int, 7> ApplyExplodedGem(Gem gem, Combatant& active, Combatant& enemy
     if (kind < 0) return shown;
     const int life = enemy.life;
     Give(kind, value, active, enemy);
-    // Come per le linee: per i teschi la vita tolta all'avversario.
+    // As for the lines: for skulls, the life taken from the opponent.
     shown[static_cast<std::size_t>(kind)] = kind == kSkulls ? life - enemy.life : value;
     return shown;
 }

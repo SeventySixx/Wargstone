@@ -1,6 +1,5 @@
-// Legge gli XML originali degli incantesimi (non versionati, in analysis/) e confronta valori noti dalla memoria
-// di PCSX2 (record da 0x30 byte della tabella degli incantesimi, vedi docs/analysis/spells.md).
-// Uso: check_spells [cartella Assets/Spells]
+// Reads the original XMLs of the spells (not versioned, in analysis/) and compares values known from PCSX2 memory
+// (0x30-byte records of the spell table, see docs/analysis/spells.md). Usage: check_spells [Assets/Spells folder]
 #include <cstdio>
 #include <string>
 
@@ -25,7 +24,7 @@ int main(int argc, char** argv) {
     for (const char* code : {"STHR", "SDIV", "SSTU", "SCHG", "SFAV", "STRM", "SHWL", "STHU", "SFBA"}) {
         CHECK(table.LoadXmlFile(dir + "/" + code + ".xml"));
     }
-    // Valori letti dalla tabella in memoria (costi a +0x10, tipo a +0x18, tempo di attesa a +0x28).
+    // Values read from the table in memory (costs at +0x10, type at +0x18, cooldown at +0x28).
     struct Known {
         const char* code;
         std::array<int, 4> cost;

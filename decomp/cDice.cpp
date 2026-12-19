@@ -5,7 +5,7 @@
 namespace wargstone {
 
 int cDice::Face(std::uint32_t value, int sides) {
-    // Moltiplicazione e divisione senza segno a 32 bit, poi limite agli estremi.
+    // Unsigned 32-bit multiplication and division, then clamping to the bounds.
     const int face = static_cast<int>(value * static_cast<std::uint32_t>(sides) / 0xFFFFu) + 1;
     return std::min(std::max(face, 1), sides);
 }

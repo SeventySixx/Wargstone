@@ -213,7 +213,7 @@ void Tutorial::Event(const std::string& code, const std::string& name, const std
         }
         lua_settop(state_, 0);
     }
-    // Un suggerimento appena apparso lo sa (MainMenu2 lo aspetta).
+    // A hint just appeared knows it (MainMenu2 waits for it).
     if (current_ != displayed_) {
         displayed_ = current_;
         if (!current_.empty()) Event("OnDisplayed", current_);
@@ -228,11 +228,11 @@ bool Tutorial::modal() const {
 void Tutorial::Click() {
     const std::string closing = current_;
     Event("OnClickToContinue", closing);
-    if (current_ == closing) current_.clear();  // nessun gestore l'ha chiuso
+    if (current_ == closing) current_.clear();  // no handler closed it
 }
 
-// [Letto] 0x001df9a8 (img_tutorial), fase 2 [Verificata] in gioco: da InteractiveTutorial.png il riquadro
-// (0,246,512x186) e la consigliera (0,0,332x245); titolo a (350,492), righe ogni 20 da (366,530), «Continua» in basso.
+// [Read] 0x001df9a8 (img_tutorial), phase 2 [Verified] in game: from InteractiveTutorial.png the box (0,246,512x186)
+// and the advisor (0,0,332x245); title at (350,492), lines every 20 from (366,530), "Continue" at the bottom.
 void Tutorial::Draw(Graphics& graphics) const {
     const Definition* definition = Find(current_);
     if (!definition) return;

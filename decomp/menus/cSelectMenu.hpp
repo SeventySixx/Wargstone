@@ -1,5 +1,5 @@
-// Le tre scelte della Cittadella: incantesimo da studiare (cSelectSpellMenu), cavalcatura da addestrare
-// (cSelectMountMenu) e rune per la forgia (cSelectRuneMenu); nomi originali, RTTI. La base comune è nostra.
+// The three choices of the Citadel: spell to study (cSelectSpellMenu), mount to train (cSelectMountMenu) and runes for
+// the forge (cSelectRuneMenu); original names, RTTI. The common base is ours.
 #pragma once
 
 #include <array>
@@ -10,23 +10,23 @@
 
 namespace wargstone {
 
-// Elenco a scorrimento: pulsanti `butt_list0..` (id da 10) sulle righe visibili, sette o (rune) otto; `0` annulla,
-// `1` conferma.
+// Scrolling list: `butt_list0..` buttons (id from 10) on the visible rows, seven or (runes) eight; `0` cancel, `1`
+// confirm.
 class cSelectMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary& before) override;  // porting
+    void Retext(const TextLibrary& before) override;  // port
     struct Row {
         std::string code, label;
-        int value = 0;  // difficoltà (incantesimi), livello (cavalcature), tipo (rune)
-        std::string detail;  // seconda colonna
+        int value = 0;  // difficulty (spells), level (mounts), type (runes)
+        std::string detail;  // second column
     };
 
     void OnOpen() override;
     void OnCommand(int id) override;
-    void OnSelect(int id, int index) override;  // 50: barra di scorrimento
+    void OnSelect(int id, int index) override;  // 50: scrollbar
 
     const std::vector<Row>& Rows() const { return rows_; }
-    int First() const { return first_; }  // prima riga mostrata
+    int First() const { return first_; }  // first row shown
     int Selected() const { return selected_; }
 
 protected:
@@ -35,7 +35,7 @@ protected:
     SaveHero& Hero() { return Game().heroes.at(static_cast<std::size_t>(hero_)); }
     virtual std::vector<Row> Fill() = 0;
     virtual void Pick(int row);
-    virtual void Preselect() { Pick(0); }  // la scelta all'apertura
+    virtual void Preselect() { Pick(0); }  // the choice on opening
     virtual bool Ready() const { return selected_ >= 0; }
     virtual void Confirm() = 0;
     void Refresh();
@@ -65,23 +65,23 @@ private:
 
 class cSelectRuneMenu : public cSelectMenu {
 public:
-    void Retext(const TextLibrary& before) override;  // porting
+    void Retext(const TextLibrary& before) override;  // port
     explicit cSelectRuneMenu(int hero) : cSelectMenu("SelectRuneMenu", hero, 7) {}
-    void OnCommand(int id) override;  // 2: «Scegli Runa» (quadrato)
+    void OnCommand(int id) override;  // 2: "Choose Rune" (square)
 
     const std::optional<RuneTable::Recipe>& Recipe() const { return recipe_; }
     bool Chosen(int row) const { return row == chosen_[0] || row == chosen_[1] || row == chosen_[2]; }
-    // Le intestazioni dei tre tipi non hanno codice.
+    // The headers of the three types have no code.
     bool Heading(int row) const { return rows_[static_cast<std::size_t>(row)].code.empty(); }
 
 private:
-    std::vector<Row> Fill() override;  // base, modifica, potenza in fila
+    std::vector<Row> Fill() override;  // base, modifier, power in a row
     void Pick(int row) override;
     void Preselect() override;
     bool Ready() const override { return recipe_.has_value(); }
     void Confirm() override;  // 0x00146830
 
-    std::array<int, 3> chosen_{-1, -1, -1};  // +0x6c: riga scelta per tipo
+    std::array<int, 3> chosen_{-1, -1, -1};  // +0x6c: chosen row per type
     std::optional<RuneTable::Recipe> recipe_;
 };
 

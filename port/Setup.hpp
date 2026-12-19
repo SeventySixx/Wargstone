@@ -1,5 +1,5 @@
-// Aggiunta del porting: la finestra del primo avvio, quando i dati del gioco non ci sono ancora. La grafica è nostra
-// (quella del gioco sta nel disco, che ancora non è stato letto): solo il logo e forme disegnate qui.
+// Port addition: the first-run window, when the game data are not there yet. The graphics are ours (the game's are on
+// the disc, which has not been read yet): only the logo and shapes drawn here.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -11,11 +11,11 @@ namespace wargstone::port {
 
 struct SetupOptions {
     std::filesystem::path destination, logo;
-    std::filesystem::path image;  // prove: installa subito questo file
-    std::string shot;             // prove: salva la schermata qui ed esce
+    std::filesystem::path image;  // tests: install this file at once
+    std::string shot;             // tests: save the screen here and exit
 };
 
-// Vero se i dati sono installati e si è premuto «Gioca»; falso se la finestra è stata chiusa.
+// True if the data are installed and "Play" was pressed; false if the window was closed.
 bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& options);
 
 }  // namespace wargstone::port

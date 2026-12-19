@@ -24,9 +24,9 @@ namespace fs = std::filesystem;
 using Bytes = std::vector<std::uint8_t>;
 
 constexpr std::size_t kSector = 2048;
-constexpr const char* kExecutable = "SLES_549.95";  // la sola versione analizzata (PAL)
+constexpr const char* kExecutable = "SLES_549.95";  // the only analysed version (PAL)
 
-// L'errore da mostrare a chi gioca: la chiave inglese di Tr().
+// The error to show to the player: the English key of Tr().
 struct Failure : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
@@ -56,7 +56,7 @@ bool Seek(std::FILE* file, std::uint64_t at, int from = SEEK_SET) {
 #endif
 }
 
-// libchdr apre il file con queste funzioni, così valgono anche i percorsi con lettere accentate.
+// libchdr opens the file with these functions, so paths with accented letters work too.
 const core_file_callbacks kFileCallbacks = {
     [](void* file) -> std::uint64_t {
         std::FILE* stream = static_cast<std::FILE*>(file);
@@ -76,7 +76,7 @@ const core_file_callbacks kFileCallbacks = {
     },
 };
 
-// I settori di dati (2048 byte) di un'immagine CHD (CD o DVD) o non compressa (.iso, o .bin a 2352 byte).
+// The data sectors (2048 bytes) of a CHD image (CD or DVD) or an uncompressed one (.iso, or .bin at 2352 bytes).
 class Disc {
 public:
     explicit Disc(const fs::path& path) {
@@ -88,7 +88,7 @@ public:
         if (chd) {
             Seek(file, 0);
             if (chd_open_core_file_callbacks(&kFileCallbacks, file, CHD_OPEN_READ, nullptr, &chd_) != CHDERR_NONE) {
-                // libchdr chiude il file anche quando l'apertura fallisce.
+                // libchdr closes the file even when opening fails.
                 throw Failure("This CHD file cannot be read");
             }
             const chd_header* header = chd_get_header(chd_);
@@ -99,7 +99,7 @@ public:
         } else {
             file_ = file;
         }
-        // Dove stanno i 2048 byte di dati: si cerca il descrittore ISO 9660 al settore 16.
+        // Where the 2048 data bytes are: the ISO 9660 descriptor is looked for at sector 16.
         const std::vector<std::uint32_t> units = chd_ ? std::vector<std::uint32_t>{unit_}
                                                       : std::vector<std::uint32_t>{2048, 2352};
         for (const std::uint32_t unit : units) {
@@ -131,7 +131,7 @@ public:
         return true;
     }
 
-    // `size` byte dal settore `lba`.
+    // `size` bytes from sector `lba`.
     Bytes Extent(std::uint32_t lba, std::size_t size) {
         if (size > 512u << 20) throw Failure("The disc image is damaged");
         Bytes data((size + kSector - 1) / kSector * kSector);
@@ -161,13 +161,13 @@ struct DiscFile {
     std::uint32_t lba = 0, size = 0;
 };
 
-// Un file della cartella principale (ISO 9660).
+// A file of the root folder (ISO 9660).
 std::optional<DiscFile> RootFile(Disc& disc, const std::string& name) {
     const Bytes descriptor = disc.Extent(16, kSector);
     const Bytes root = disc.Extent(Word(&descriptor[158]), std::min<std::uint32_t>(Word(&descriptor[166]), 1 << 20));
     for (std::size_t at = 0; at < root.size();) {
         const std::size_t length = root[at];
-        if (length == 0) {  // i record non attraversano il confine di settore
+        if (length == 0) {  // records do not cross the sector boundary
             at = (at / kSector + 1) * kSector;
             continue;
         }
@@ -185,7 +185,7 @@ struct PakFile {
     std::uint32_t sector = 0, size = 0;
 };
 
-// I nomi vengono dall'archivio: non devono poter uscire dalla cartella di destinazione.
+// The names come from the archive: they must not be able to leave the destination folder.
 std::u8string SafeName(const Bytes& names, std::uint32_t offset) {
     std::u8string name;
     for (std::size_t i = offset; i < names.size() && names[i]; ++i) {
@@ -202,7 +202,7 @@ std::u8string SafeName(const Bytes& names, std::uint32_t offset) {
     return name;
 }
 
-// DATA.PAK (docs/FORMATS.md, come `tools/pak.py`).
+// DATA.PAK (docs/FORMATS.md, like `tools/pak.py`).
 std::vector<PakFile> PakDirectory(Disc& disc, const DiscFile& pak) {
     const Bytes header = disc.Extent(pak.lba, 16);
     const std::uint32_t data_size = Word(&header[0]), table_size = Word(&header[4]), version = Word(&header[8]),
@@ -227,7 +227,7 @@ std::vector<PakFile> PakDirectory(Disc& disc, const DiscFile& pak) {
         for (std::uint32_t i = 0; i < file_count; ++i, cursor += 3) {
             files.push_back({prefix + SafeName(names, words[cursor]), words[cursor + 1], words[cursor + 2]});
         }
-        // Le intestazioni delle sottocartelle sono contigue; i contenuti seguono in profondità.
+        // The subfolder headers are contiguous; the contents follow depth first.
         std::vector<std::array<std::uint32_t, 5>> folders(folder_count);
         for (auto& folder : folders) {
             std::copy_n(words.begin() + static_cast<std::ptrdiff_t>(cursor), 5, folder.begin());
@@ -248,7 +248,7 @@ void Save(const fs::path& path, const Bytes& data) {
     if (!out.flush()) throw Failure("Cannot write: is the drive full?");
 }
 
-// Riporta in ordine di riga i pixel a 8 bit disposti come nella memoria del GS (come `tools/ps2_texture.py`).
+// Puts back in row order the 8-bit pixels laid out as in GS memory (like `tools/ps2_texture.py`).
 bool ConvertTexture(const Bytes& data, const fs::path& out) {
     if (data.size() < 10 + 1024) return false;
     const std::size_t width = data[0] | data[1] << 8, height = data[2] | data[3] << 8;
@@ -256,7 +256,7 @@ bool ConvertTexture(const Bytes& data, const fs::path& out) {
     const std::uint8_t* clut = data.data() + 10 + width * height;
     std::array<std::array<std::uint8_t, 4>, 256> palette;
     for (std::size_t i = 0; i < 256; ++i) {
-        // Tavolozza PS2 (CSM1): i bit 3 e 4 dell'indice sono scambiati; l'alfa pieno vale 0x80.
+        // PS2 palette (CSM1): bits 3 and 4 of the index are swapped; full alpha is 0x80.
         const std::size_t at = ((i & ~0x18u) | ((i & 0x08) << 1) | ((i & 0x10) >> 1)) * 4;
         palette[i] = {clut[at], clut[at + 1], clut[at + 2],
                       static_cast<std::uint8_t>(std::min(clut[at + 3] * 2, 255))};
@@ -284,16 +284,16 @@ bool ConvertTexture(const Bytes& data, const fs::path& out) {
     return true;
 }
 
-// Gli script del disco sono bytecode Lua 5.0 con `size_t` di 4 byte: il nostro Lua li esegue così come sono, con le
-// lunghezze delle stringhe allargate a `size_t` del PC.
+// The disc's scripts are Lua 5.0 bytecode with 4-byte `size_t`: our Lua runs them as they are, with the string lengths
+// widened to the PC's `size_t`.
 class Widener {
 public:
     explicit Widener(const Bytes& in) : in_(in) {}
 
     Bytes Run() {
-        // Firma, versione 5.0, little-endian, int, size_t, istruzione, campi, numero float.
+        // Signature, version 5.0, little-endian, int, size_t, instruction, fields, float number.
         static constexpr std::uint8_t kHeader[14] = {0x1b, 'L', 'u', 'a', 0x50, 1, 4, 4, 4, 6, 8, 9, 9, 4};
-        if (in_.size() < 18 || std::memcmp(in_.data(), kHeader, 14) != 0) return in_;  // non è bytecode
+        if (in_.size() < 18 || std::memcmp(in_.data(), kHeader, 14) != 0) return in_;  // not bytecode
         Copy(18);
         out_[7] = sizeof(std::size_t);
         Function(0);
@@ -322,12 +322,12 @@ private:
     }
     void Function(int depth) {
         if (depth > 100) throw Failure("The disc image is damaged");
-        String();  // sorgente
-        Copy(8);   // riga, upvalue, parametri, vararg, pila
-        Copy(4ull * Count());  // righe
-        for (std::uint32_t n = Count(); n; --n) String(), Copy(8);  // variabili locali
+        String();  // source
+        Copy(8);   // line, upvalue, parameters, vararg, stack
+        Copy(4ull * Count());  // lines
+        for (std::uint32_t n = Count(); n; --n) String(), Copy(8);  // local variables
         for (std::uint32_t n = Count(); n; --n) String();           // upvalue
-        for (std::uint32_t n = Count(); n; --n) {                   // costanti
+        for (std::uint32_t n = Count(); n; --n) {                   // constants
             Copy(1);
             const std::uint8_t kind = in_[at_ - 1];
             if (kind == 3) Copy(4);
@@ -335,7 +335,7 @@ private:
             else if (kind != 0) throw Failure("The disc image is damaged");
         }
         for (std::uint32_t n = Count(); n; --n) Function(depth + 1);
-        Copy(4ull * Count());  // istruzioni
+        Copy(4ull * Count());  // instructions
     }
 
     const Bytes& in_;
@@ -405,7 +405,7 @@ bool InstallGame(const fs::path& image, const fs::path& destination, InstallProg
     fs::remove_all(partial, error);
     try {
         Extract(image, partial, progress);
-        // La cartella può esistere già (impostazioni): si spostano dentro le tre dei dati, `pak` per ultima.
+        // The folder may already exist (settings): the three data ones are moved inside, `pak` last.
         fs::create_directories(destination);
         for (const char* part : {"lua_src", "png", "pak"}) {
             fs::remove_all(destination / part);

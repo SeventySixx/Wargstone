@@ -1,6 +1,6 @@
-"""Lettore di bytecode Lua 5.0 (little endian, int/size_t/istruzione 4 byte, lua_Number float).
+"""Lua 5.0 bytecode reader (little endian, int/size_t/instruction 4 bytes, lua_Number float).
 
-Serve a verificare in modo indipendente l'output di un decompilatore.
+It serves to check a decompiler's output independently.
 """
 import struct
 from dataclasses import dataclass, field
@@ -44,8 +44,8 @@ class Reader:
 
 def read_function(reader):
     proto = Prototype(reader.string())
-    reader.integer()  # riga di definizione
-    reader.take(4)    # upvalue, parametri, vararg, dimensione dello stack
+    reader.integer()  # definition line
+    reader.take(4)    # upvalues, parameters, vararg, stack size
     proto.lines = reader.integer()
     reader.take(4 * proto.lines)
     for _ in range(reader.integer()):
@@ -62,7 +62,7 @@ def read_function(reader):
         elif kind != 0:
             raise ValueError(f"tipo di costante sconosciuto: {kind}")
     proto.children = [read_function(reader) for _ in range(reader.integer())]
-    reader.take(4 * reader.integer())  # istruzioni
+    reader.take(4 * reader.integer())  # instructions
     return proto
 
 
@@ -70,7 +70,7 @@ def load(data):
     if not data.startswith(HEADER):
         raise ValueError("intestazione non supportata")
     reader = Reader(data)
-    reader.take(len(HEADER) + 4)  # intestazione e numero di prova
+    reader.take(len(HEADER) + 4)  # header and test number
     proto = read_function(reader)
     if reader.position != len(data):
         raise ValueError("byte residui dopo il chunk")

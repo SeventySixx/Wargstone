@@ -1,4 +1,4 @@
-// Impostazioni di partenza e guadagno dei volumi.
+// Initial settings and volume gain.
 #include <cstdio>
 
 #include "cOptionsManager.hpp"

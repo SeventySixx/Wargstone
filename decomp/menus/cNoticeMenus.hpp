@@ -1,4 +1,4 @@
-// Le schermate di sola lettura e le scelte prima di uno scontro; nomi originali, RTTI.
+// The read-only screens and the choices before a fight; original names, RTTI.
 #pragma once
 
 #include <functional>
@@ -9,19 +9,19 @@
 
 namespace wargstone {
 
-// Il nemico che sbarra la strada: di una missione, di un incontro o di un custode di rune.
+// The enemy blocking the way: of a quest, of an encounter or of a rune keeper.
 class cMonsterInfoMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
     enum class Source { Quest, Encounter, RuneKeeper };
     enum class Choice { Fight, Cancel, Capture, Avoid };
     struct Setup {
         Source source = Source::Quest;
         std::string monster;
-        std::string speech;   // chiave: la frase dell'incontro (str_message2)
+        std::string speech;   // key: the encounter's sentence (str_message2)
         bool capturable = false;
-        int level = 0;        // del nemico, per «Evita»
-        std::string name;     // chiave: il nome che la missione dà al nemico
+        int level = 0;        // of the enemy, for "Avoid"
+        std::string name;     // key: the name the quest gives the enemy
     };
     cMonsterInfoMenu(int hero, Setup setup, std::function<void(Choice)> chosen)
         : cSageMenu("MonsterInfoMenu"), hero_(hero), setup_(std::move(setup)), chosen_(std::move(chosen)) {}
@@ -38,13 +38,13 @@ private:
 struct RewardRow {
     enum class Kind { Gold, Experience, Award, Item };
     Kind kind = Kind::Gold;
-    std::string code, text;  // premio o oggetto; la riga scritta
+    std::string code, text;  // award or item; the written row
 };
 
-// La ricompensa di una missione; alla chiusura lo script continua (0x0013faf8).
+// The reward of a quest; on closing the script continues (0x0013faf8).
 class cQuestRewardMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
     cQuestRewardMenu(std::string title, std::string text, std::vector<RewardRow> rows, std::function<void()> done)
         : cSageMenu("QuestRewardMenu"), title_(std::move(title)), text_(std::move(text)),
           rows_(std::move(rows)), done_(std::move(done)) {}
@@ -58,7 +58,7 @@ private:
     std::function<void()> done_;
 };
 
-// Un suggerimento (cTutorialMenu): A lo chiude; l'altro tasto chiede di non mostrarne più.
+// A hint (cTutorialMenu): A closes it; the other button asks not to show any more.
 class cTutorialMenu : public cSageMenu {
 public:
     cTutorialMenu() : cSageMenu("TutorialMenu") {}
@@ -67,7 +67,7 @@ public:
 
 class cSplashMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { OnOpen(); }  // porting
+    void Retext(const TextLibrary&) override { OnOpen(); }  // port
     explicit cSplashMenu(std::function<void()> done) : cSageMenu("SplashMenu"), done_(std::move(done)) {}
     void OnOpen() override;           // 0x00157b08
     void OnCommand(int id) override;
@@ -78,7 +78,7 @@ private:
 
 class cCreditsMenu : public cSageMenu {
 public:
-    // `ending`: alla fine della storia, con l'avviso che si può continuare a giocare.
+    // `ending`: at the end of the story, with the notice that you can keep playing.
     explicit cCreditsMenu(bool ending = false) : cSageMenu("CreditsMenu"), ending_(ending) {}
     void OnCommand(int id) override;  // 0x0010e618
 

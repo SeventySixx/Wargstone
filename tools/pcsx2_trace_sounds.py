@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Registra i suoni richiesti dal gioco: breakpoint su 0x00212b70, nome del suono in a0.
+"""Records the sounds requested by the game: breakpoint on 0x00212b70, sound name in a0.
 
-Uso: py -3.11 -u tools/pcsx2_trace_sounds.py [--log FILE] [--minutes N]
-Si interrompe con Ctrl+C; a fine corsa toglie il breakpoint e riprende l'emulatore.
-Il gioco rallenta un istante a ogni suono. Il chiamante (ra) permette di capire quale codice ha chiesto il suono.
+Usage: py -3.11 -u tools/pcsx2_trace_sounds.py [--log FILE] [--minutes N]
+It is interrupted with Ctrl+C; at the end it removes the breakpoint and resumes the emulator.
+The game slows down for an instant at every sound. The caller (ra) lets you understand which code requested the sound.
 """
 import argparse
 import sys
@@ -36,7 +36,7 @@ def main():
             if status["paused"] and int(status["pc"], 16) == SOUND_FUNCTION:
                 regs = registers(server)
                 raw = server.read(regs["a0"], 96)
-                if len(raw) > 2 and raw[1] == 0 and raw[3:4] == b"\0":  # [Ipotesi] testo a 16 bit
+                if len(raw) > 2 and raw[1] == 0 and raw[3:4] == b"\0":  # [Hypothesis] 16-bit text
                     name = raw.decode("utf-16-le", "replace").split("\0")[0]
                 else:
                     name = raw.split(b"\0")[0].decode("latin-1")

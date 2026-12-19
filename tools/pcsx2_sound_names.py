@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Elenca le risorse con nome (suoni, animazioni...) dal gestore del gioco: indirizzo oggetto -> nome.
+"""Lists the named resources (sounds, animations...) from the game's manager: object address -> name.
 
-Uso: py -3.11 tools/pcsx2_sound_names.py [--out FILE] [--translate LOG]
-Il gestore è `*(gp-0x6424)` con gp=0x2fd2f0; albero ordinato con nome a +0x10 (testo a 16 bit) e oggetto a +0x14 dei nodi,
-figli a +8 e +0xC (letto da 0x00211d50). Con --translate sostituisce gli indirizzi `a0=0x...` di un log di
-`pcsx2_trace_play.py` con i nomi. [Verificato] 2026-12-16: 642 voci, 0x0070a410 = snd_buttdown.
+Usage: py -3.11 tools/pcsx2_sound_names.py [--out FILE] [--translate LOG]
+The manager is `*(gp-0x6424)` with gp=0x2fd2f0; ordered tree with name at +0x10 (16-bit text) and object at +0x14 of the
+nodes, children at +8 and +0xC (read from 0x00211d50). With --translate it replaces the `a0=0x...` addresses of a
+`pcsx2_trace_play.py` log with the names. [Verified] 2026-12-16: 642 entries, 0x0070a410 = snd_buttdown.
 """
 import argparse
 import re

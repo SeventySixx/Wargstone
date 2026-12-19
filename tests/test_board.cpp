@@ -38,7 +38,7 @@ cGridManager Row(std::initializer_list<Gem> gems) {
 }  // namespace
 
 int main() {
-    // L'esplosione avviene dopo i premi della linea: una gemma cambiata nel frattempo esplode com'è diventata.
+    // The explosion happens after the line's rewards: a gem changed meanwhile explodes as it has become.
     {
         cDice dice(0);
         cGridManager grid;
@@ -56,7 +56,7 @@ int main() {
         CHECK(grid.at(1, 7) == Gem::Empty && active.xp == 1 && active.mana[0] == 0);
         CHECK(gains.size() == 1 && gains[0].x == 1 && gains[0].y == 7 && gains[0].shown[6] == 1);
     }
-    // DESTROY_GEM rispetta gli indicatori impostati dagli script: con i tiri spenti il dado di probabilità non si usa.
+    // DESTROY_GEM respects the flags set by the scripts: with the rolls off the chance die is not used.
     {
         cDice dice(0), grid_dice(1), chance(2), untouched(2);
         ScriptHost scripts(dice);
@@ -80,7 +80,7 @@ int main() {
         CHECK(scripts.errors().empty() && hero.xp > 0 && shown == hero.xp);
         CHECK(chance.Next() == untouched.Next());
     }
-    // GET_ITEM e SET_ITEM (0x001bf370, 0x001c1890), usate da SDUP per copiare un oggetto del nemico.
+    // GET_ITEM and SET_ITEM (0x001bf370, 0x001c1890), used by SDUP to copy an enemy's item.
     {
         cDice dice(0);
         ScriptHost scripts(dice);
@@ -105,7 +105,7 @@ int main() {
         CHECK(monster.items[2] == "IAXE" && RunHooks(HookKind::GiveDamage, 1, 0, monster, hero) == 4);
         CHECK(scripts.errors().empty());
     }
-    // Premi di vittoria (0x00159ca0, 0x00159618, 0x001596a8).
+    // Victory rewards (0x00159ca0, 0x00159618, 0x001596a8).
     {
         CHECK(ScaleRewardByLevel(50, 12, 10) == 50 && ScaleRewardByLevel(50, 15, 10) == 35);
         CHECK(ScaleRewardByLevel(50, 21, 10) == 5 && ScaleRewardByLevel(50, 60, 10) == 5);
@@ -114,7 +114,7 @@ int main() {
         cDice dice(0);
         Combatant hero, monster;
         hero.level = monster.level = 30;
-        hero.skills[5] = 12;  // curva dei bonus: 49%
+        hero.skills[5] = 12;  // bonus curve: 49%
         monster.min_gold = monster.max_gold = 40;
         monster.min_xp = monster.max_xp = 60;
         const Reward won = GiveVictoryReward(hero, monster, true, 1, 0, dice);
@@ -123,13 +123,13 @@ int main() {
         const Reward lost = GiveVictoryReward(hero, monster, false, 1, 0, dice);
         CHECK(lost.gold == 0 && lost.bonus_xp == 0 && hero.gold == 59 && hero.xp == 89);
         CHECK(GiveVictoryReward(hero, monster, true, 1, 2, dice).gold == 44);
-        // Valori della vittoria osservata in gioco (2026-12-07).
+        // Values of the victory observed in game (2026-12-07).
         monster.min_gold = monster.max_gold = 27;
         monster.min_xp = monster.max_xp = 38;
         const Reward seen = GiveVictoryReward(hero, monster, true, 1, 0, dice);
         CHECK(seen.bonus_gold == 13 && seen.bonus_xp == 18);
     }
-    // Ciclo di battaglia senza dati di gioco: due combattenti senza incantesimi giocano finché uno muore.
+    // Battle loop without game data: two fighters without spells play until one dies.
     {
         cDice dice(0);
         ScriptHost scripts(dice);
@@ -144,11 +144,11 @@ int main() {
         BattleLoop loop(scripts, spells, hero, monster, 7);
         loop.Start();
         CHECK(!loop.Over() && loop.grid().HasLegalMove() && loop.grid().FindMatches().empty());
-        CHECK(!loop.Play(Action{-1, 1, 1, 3, 1}));  // celle non adiacenti
-        CHECK(!loop.Play(Action{0}));               // nessun incantesimo
+        CHECK(!loop.Play(Action{-1, 1, 1, 3, 1}));  // non-adjacent cells
+        CHECK(!loop.Play(Action{0}));               // no spell
         const Combatant& slow = loop.Current() == 0 ? hero : monster;
         loop.Pass();
-        CHECK(slow.life == 25);  // 0x00110060: il tempo scaduto costa 5 punti vita
+        CHECK(slow.life == 25);  // 0x00110060: the expired time costs 5 life points
         int moves = 0;
         while (!loop.Over() && moves < 500) {
             CHECK(loop.Play(loop.Suggest()));
@@ -156,7 +156,7 @@ int main() {
         }
         CHECK(loop.Over() && (hero.life == 0) != (monster.life == 0) && scripts.errors().empty());
     }
-    // Funzioni usate da compagni e incantesimi (0x001be448, 0x001c0aa8, 0x001c1350, 0x001be630).
+    // Functions used by companions and spells (0x001be448, 0x001c0aa8, 0x001c1350, 0x001be630).
     {
         cDice dice(0);
         ScriptHost scripts(dice);
@@ -190,7 +190,7 @@ int main() {
         CHECK(grid.at(0, 1) == Gem::Empty && scripts.errors().empty());
         CHECK(!scripts.CastSpell("FREE", hero, monster, {1, 0, 0, 0}) && hero.mana[0] == 3);
     }
-    // Eroe (0x00189228, 0x00166268): cavaliere di livello 30 su un lupo di livello 4, valori letti in gioco.
+    // Hero (0x00189228, 0x00166268): level 30 knight on a level 4 wolf, values read in game.
     {
         HeroState state;
         state.level = 30;
@@ -206,7 +206,7 @@ int main() {
         CHECK(hero.mana == (std::array<int, 4>{3, 3, 3, 3}));
         CHECK(hero.spell_resistance == (std::array<int, 4>{0, 0, 0, 0}));
     }
-    // Mostro dai dati (0x0019af28, 0x00186ca8, 0x001a5230): i valori sono quelli di MSCO al livello 30.
+    // Monster from data (0x0019af28, 0x00186ca8, 0x001a5230): the values are those of MSCO at level 30.
     {
         MonsterData data;
         data.base_level = 7;
@@ -215,7 +215,7 @@ int main() {
         data.life_add = 3.0f;
         data.skills = {7, 6, 1, 0, 10, 4, 0};
         data.skill_add = {0.2f, 0.2f, 0.2f, 0.2f, 0.5f, 0.2f, 0.2f};
-        Combatant monster = MakeMonster(data, 40);  // oltre level_to: si ferma a 30
+        Combatant monster = MakeMonster(data, 40);  // beyond level_to: stops at 30
         CHECK(monster.level == 30 && monster.skills == (std::array<int, 7>{11, 10, 5, 4, 21, 8, 4}));
         StartBattleStats(monster, monster.max_life);
         CHECK(monster.max_life == 135 && monster.life == 135);
@@ -224,17 +224,17 @@ int main() {
         CHECK(MakeMonster(data, 3).level == 7 && MakeMonster(data, 40, true).level == 40);
         CHECK(StartingMana(4) == 1 && StartingMana(30) == 5 && StartingMana(50) == 7);
     }
-    // File .xml binari e testi (0x001f2dd0, 0x002a8958, 0x0021b4c8): un file costruito qui, con la chiave ripetuta.
+    // Binary .xml files and texts (0x001f2dd0, 0x002a8958, 0x0021b4c8): a file built here, with a repeated key.
     {
         static const char16_t raw[] = u"TextLibrary\0Text\0tag\0[A]\0Citt\u00e0 %d%%\0secondo";
-        const std::u16string strings(raw, sizeof raw / sizeof raw[0]);  // compreso lo zero finale
+        const std::u16string strings(raw, sizeof raw / sizeof raw[0]);  // including the final zero
         const auto at = [&](const std::u16string& s) { return static_cast<std::uint32_t>(strings.find(s + u'\0') * 2); };
         std::vector<std::uint32_t> nodes;
         const auto element = [&](std::uint32_t name, std::initializer_list<std::uint32_t> kinds) {
             nodes.insert(nodes.end(), {name, static_cast<std::uint32_t>(kinds.size()), 0, 0, 0, 0});
             for (const std::uint32_t kind : kinds) nodes.insert(nodes.end(), {kind, 0});
         };
-        element(0, {2});  // documento
+        element(0, {2});  // document
         element(at(u"TextLibrary"), {2, 2});
         for (const char16_t* value : {u"Citt\u00e0 %d%%", u"secondo"}) {
             element(at(u"Text"), {1, 3});
@@ -249,7 +249,7 @@ int main() {
         file.close();
         TextLibrary texts;
         CHECK(texts.Load("test_texts.xml") && texts.size() == 1);
-        CHECK(texts.Get("[A]") == "Citt\xC3\xA0 %d%%");  // vale la prima voce
+        CHECK(texts.Get("[A]") == "Citt\xC3\xA0 %d%%");  // the first entry wins
         CHECK(texts.Get("[B]") == "[B]");
         CHECK(texts.FormatInt("[A]", 7) == "Citt\xC3\xA0 7%");
         cDice dice(0);
@@ -262,9 +262,9 @@ int main() {
         CHECK(texts.size() == 0);
         std::remove("test_texts.xml");
     }
-    // Intelligenza del mostro (0x0015c368, 0x0015e920, 0x0015e018).
+    // Monster intelligence (0x0015c368, 0x0015e920, 0x0015e018).
     {
-        // Costi di SHID (5, 0, 3, 5): +2 a terra e acqua, +1 all'aria; a difficoltà 2 il disturbo non si applica.
+        // Costs of SHID (5, 0, 3, 5): +2 to earth and water, +1 to air; at difficulty 2 the disturbance does not apply.
         cDice dice(1);
         CHECK(InitAiWeights({{{5, 0, 3, 5}}}, 2, dice) == (AiWeights{4, 2, 3, 4, 10, 1, 1, 20, 20, 20}));
         LineMatch line;
@@ -272,7 +272,7 @@ int main() {
         line.totals[0] = 4;
         const AiWeights weights{2, 2, 2, 2, 10, 1, 1, 20, 20, 20};
         CHECK(ScoreLine(line, 3, weights, 2, {}, dice) == 3 + 12 + 8 + 30);
-        // Griglia senza linee né scambi utili tranne uno: terra in (0,1), (1,1) e (2,2).
+        // Grid without lines or useful swaps except one: earth at (0,1), (1,1) and (2,2).
         cGridManager grid;
         for (int x = 0; x < 8; ++x) {
             for (int y = 0; y < cGridManager::kRows; ++y) grid.set(x, y, static_cast<Gem>((x + 2 * y) % 4 + 1));
@@ -292,26 +292,26 @@ int main() {
 
     auto match = Row({Gold, Gold, Gold, Fire}).MatchLine(0, 1, true);
     CHECK(match && match->length == 3 && match->totals[5] == 3 && match->multiplier == 1);
-    CHECK(!Row({Gold, Gold, Gold}).MatchLine(1, 1, true));  // già contata dalla cella precedente
+    CHECK(!Row({Gold, Gold, Gold}).MatchLine(1, 1, true));  // already counted from the previous cell
     CHECK(!Row({Gold, Gold, Fire}).MatchLine(0, 1, true));
 
     match = Row({Skull, RedSkull, Skull}).MatchLine(0, 1, true);
     CHECK(match && match->totals[4] == 7 && match->totals[7] == 1 && match->red_skulls.size() == 1);
 
-    // Jolly: riferimento alla prima gemma di mana, moltiplicatori in prodotto.
+    // Wildcards: reference to the first mana gem, multipliers as a product.
     match = Row({WildcardX2, WildcardX3, Air, Air}).MatchLine(0, 1, true);
     CHECK(match && match->length == 4 && match->multiplier == 6 && match->totals[2] == 12);
     CHECK(!Row({WildcardX2, Gold, Gold}).MatchLine(0, 1, true));
     CHECK(!Row({WildcardX2, WildcardX2, WildcardX2}).MatchLine(0, 1, true));
     match = Row({Fire, WildcardX2, Fire}).MatchLine(0, 1, true, 10.0f);
-    CHECK(match && match->multiplier == 3 && match->totals[1] == 6);  // 2.2 arrotondato in su
+    CHECK(match && match->multiplier == 3 && match->totals[1] == 6);  // 2.2 rounded up
 
     cGridManager column;
     for (int y = 0; y < cGridManager::kRows; ++y) column.set(7, y, Water);
     match = column.MatchLine(7, 0, false);
-    CHECK(match && match->length == 8 && match->totals[3] == 8);  // al massimo 8
+    CHECK(match && match->length == 8 && match->totals[3] == 8);  // at most 8
 
-    // Valore noto di MT19937: la 10000ª uscita con seme 5489 è 4123659995.
+    // Known value of MT19937: the 10000th output with seed 5489 is 4123659995.
     cDice dice(5489);
     for (int i = 1; i < 10000; ++i) dice.Next();
     CHECK(dice.Next() == (4123659995u & 0xFFFFu));
@@ -333,14 +333,14 @@ int main() {
         CHECK(IsWildcard(RandomWildcard(random)));
         CHECK(RandomIncomingGem(random, true) != Empty);
     }
-    // Parte 2. Tabellone senza linee: colori alternati a scacchi di due colonne.
+    // Part 2. Board without lines: colours alternating in a checkerboard of two columns.
     cGridManager board;
     for (int x = 0; x < 8; ++x) {
         for (int y = 1; y < 9; ++y) board.set(x, y, static_cast<Gem>(1 + (x + 2 * (y % 2)) % 4));
     }
     CHECK(board.FindMatches().empty() && !board.HasLegalMove());
 
-    // La coda riempie il tabellone vuoto: la posizione i finisce nella riga i+1.
+    // The queue fills the empty board: position i ends up in row i+1.
     cGridManager empty;
     auto queue = MakeInitialGems(random);
     const auto original = queue;
@@ -351,7 +351,7 @@ int main() {
     }
     CHECK(empty.FindMatches().empty());
 
-    // Scambio che crea una linea di quattro: lecito, turno extra, poi caduta.
+    // Swap that creates a line of four: legal, extra turn, then fall.
     cGridManager play = board;
     for (int x : {0, 1, 3}) play.set(x, 8, Gold);
     play.set(2, 7, Gold);
@@ -366,13 +366,13 @@ int main() {
     play.Settle(stars);
     CHECK(play.at(0, 8) == above && play.at(0, 1) == Star);
 
-    // Linea di cinque: resta un jolly nella terza cella.
+    // Line of five: a wildcard stays in the third cell.
     cGridManager five = board;
     for (int x = 0; x < 5; ++x) five.set(x, 8, Gold);
     CHECK(five.RemoveMatches(five.FindMatches(), random));
     CHECK(IsWildcard(five.at(2, 8)) && five.at(0, 8) == Empty && five.at(4, 8) == Empty);
 
-    // Teschio rosso abbinato: esplode il 3x3, e un teschio rosso colpito esplode a sua volta.
+    // Matched red skull: the 3x3 explodes, and a red skull that is hit explodes in turn.
     cGridManager blast = board;
     blast.set(0, 5, Skull);
     blast.set(1, 5, RedSkull);
@@ -383,7 +383,7 @@ int main() {
     CHECK(blast.at(3, 3) == Empty && blast.at(1, 3) == Empty);
     CHECK(blast.at(4, 4) != Empty && blast.at(0, 3) != Empty);
 
-    // Parte 3: curve, premi senza abilità e con abilità.
+    // Part 3: curves, rewards without skills and with skills.
     CHECK(ChanceCurve(4) == 12.0f && ChanceCurve(9) == 22.0f && ChanceCurve(24) == 37.0f);
     CHECK(BonusCurve(0) == 0.0f && BonusCurve(9) == 40.0f && BonusCurve(25) == 76.0f);
     Combatant hero, foe;
@@ -393,7 +393,7 @@ int main() {
     auto reward = Row({Fire, Fire, Fire}).MatchLine(0, 1, true);
     auto outcome = ApplyLineRewards(*reward, hero, foe, random);
     CHECK(hero.mana[1] == 10 && !outcome.extra_turn && outcome.wildcards == 0);
-    hero.skills[4] = 2;  // +10%: 7 teschi diventano 8
+    hero.skills[4] = 2;  // +10%: 7 skulls become 8
     reward = Row({Skull, RedSkull, Skull}).MatchLine(0, 1, true);
     ApplyLineRewards(*reward, hero, foe, random);
     CHECK(foe.life == 0);
@@ -401,7 +401,7 @@ int main() {
     ApplyExplodedGem(WildcardX2, hero, foe);
     CHECK(hero.gold == 1 && hero.xp == 0);
 
-    // Script: danno -> modificatore dell'attaccante -> del bersaglio, con effetti collaterali.
+    // Script: damage -> attacker's modifier -> target's, with side effects.
     Combatant attacker, target;
     attacker.max_mana = {10, 10, 10, 10};
     target.life = 20;
@@ -410,7 +410,7 @@ int main() {
                                   return damage + 1;
                               }});
     attacker.hooks.push_back({HookKind::ReceiveMana, [](int value, int, Combatant& owner, Combatant&) {
-                                  GiveMana(owner, 0, 1);  // lo stesso tipo non rientra nei gestori
+                                  GiveMana(owner, 0, 1);  // the same type does not re-enter the handlers
                                   return value * 2;
                               }});
     target.hooks.push_back({HookKind::ReceiveDamage, [](int damage, int, Combatant&, Combatant&) { return damage / 2; }});
@@ -419,7 +419,7 @@ int main() {
     attacker.hooks.push_back({HookKind::QuerySkill, [](int value, int, Combatant&, Combatant&) { return value + 2000; }});
     CHECK(Skill(attacker, 0) == 999);
 
-    // Lua: script di prova (non del gioco) con la stessa forma degli oggetti.
+    // Lua: test script (not the game's) with the same shape as the items.
     ScriptHost host(random);
     CHECK(host.Load("TEST", "local function OnGiveDamage(damage, sourceIdx, targetIdx)\n"
                             "  if 5 <= damage then ADD_MANA_FIRE(sourceIdx, 2) NOTIFY_OF_ACTIVATED_ITEM() end\n"
@@ -434,11 +434,11 @@ int main() {
     caster.hooks = host.Hooks("TEST");
     CHECK(caster.hooks.size() == 2);
     DealDamage(caster, victim, 7);
-    CHECK(caster.mana[1] == 2 && victim.life == 16);  // 7 / 2 + 1, troncato a 4
+    CHECK(caster.mana[1] == 2 && victim.life == 16);  // 7 / 2 + 1, truncated to 4
     CHECK(host.errors().empty());
     CHECK(RunHooks(HookKind::ReceiveGold, 5, 0, caster, victim) == 5 && host.errors().size() == 1);
 
-    // Lo script di battaglia se ne va con il suo ScriptHost: la battaglia dopo non deve richiamarlo.
+    // The battle script goes away with its ScriptHost: the next battle must not call it.
     {
         Combatant owner, other;
         owner.life = 10, owner.max_life = 50, other.index = 1;
@@ -456,7 +456,7 @@ int main() {
         CHECK(owner.life == 15);
     }
 
-    // Funzioni di battaglia chiamate dagli script.
+    // Battle functions called by the scripts.
     cGridManager arena = board;
     arena.set(0, 8, RedSkull);
     cDice grid_dice(2), chance_dice(3);
@@ -473,10 +473,10 @@ int main() {
     CHECK(api.errors().empty());
     CHECK(caster.life == 30 && caster.max_life == 35 && caster.gold == 99999 && caster.mana[0] >= 10);
     CHECK(arena.at(2, 4) == Gold && arena.at(0, 8) == Empty && arena.at(1, 7) == Empty);
-    // 16 - 3, poi il teschio rosso: 5 danni ridotti a 3 dal modificatore dell'attaccante.
+    // 16 - 3, then the red skull: 5 damage reduced to 3 by the attacker's modifier.
     CHECK(victim.life == 10 && battle.extra_turn && battle.missed_turns[1] == 2);
 
-    // Effetti di stato: copie, scadenza, OnStartTurn.
+    // Status effects: copies, expiry, OnStartTurn.
     Combatant sick, healthy;
     healthy.index = 1;
     sick.life = 50;
@@ -488,14 +488,14 @@ int main() {
     StartTurn(sick, healthy, 1);
     CHECK(sick.life == 48 && sick.effects[0].duration == 2);
     effects.AddEffect(sick, "EVEN");
-    effects.AddEffect(sick, "EVEN");  // già due copie: si rinnova la più breve
+    effects.AddEffect(sick, "EVEN");  // already two copies: the shortest is renewed
     CHECK(sick.effects.size() == 2 && sick.effects[0].duration == 3 && sick.effects[1].duration == 3);
     for (int turn = 2; turn < 5; ++turn) StartTurn(sick, healthy, turn);
-    CHECK(sick.effects.empty() && sick.life == 40);  // l'effetto scade prima di agire
+    CHECK(sick.effects.empty() && sick.life == 40);  // the effect expires before acting
     AddStatusEffect(sick, {"EHID", 0, {}}, 1);
     StartTurn(sick, healthy, 5);
-    CHECK(sick.effects.size() == 1);  // permanente
-    CHECK(effects.Load("T", "assert(HAS_STATUS_EFFECT(0, 'EHID') == false) T = {}") == false);  // fuori battaglia
+    CHECK(sick.effects.size() == 1);  // permanent
+    CHECK(effects.Load("T", "assert(HAS_STATUS_EFFECT(0, 'EHID') == false) T = {}") == false);  // outside battle
 
     Battle ward{nullptr, nullptr, nullptr, {&sick, &healthy}};
     effects.SetBattle(&ward);
@@ -505,10 +505,10 @@ int main() {
                              "ADD_TEMP_RESISTANCE(0, 1, 10) assert(GET_CHARACTER_ID(0) == 'NSIC')\n"));
     CHECK(sick.effects[0].duration == 4 && Resistance(sick, 1) == 10);
 
-    // Abilità temporanee: massimo del mana e vita seguono Terra e Morale.
+    // Temporary skills: maximum mana and life follow Earth and Morale.
     CHECK(BaseMaxMana(11) == 31 && BaseMaxMana(10) == 30 && BaseMaxMana(4) == 27);
     sick.skills = {5, 0, 0, 0, 0, 0, 4};
-    sick.max_mana = {30, 25, 25, 25};  // 28 di base più 2
+    sick.max_mana = {30, 25, 25, 25};  // 28 base plus 2
     sick.max_life = 60;
     AddTempSkill(sick, 0, 4);
     CHECK(Skill(sick, 0) == 9 && sick.max_mana[0] == 32);
@@ -518,9 +518,9 @@ int main() {
     CHECK(effects.Load("T3", "SET_WILDCARD_CHANCE_ENABLED(0) SET_EXTRATURN_CHANCE_ENABLED(0)"));
     CHECK(effects.Load("T4", "ADD_STATUS_EFFECT_AND_DURATION(1, 'EVEN', 9.7)"));
     CHECK(healthy.effects.size() == 1 && healthy.effects[0].duration == 9);
-    // IS_GAME_OVER restituisce un booleano ([Letta] 0x001c0ec8): `not IS_GAME_OVER()` vale vero a partita in corso.
+    // IS_GAME_OVER returns a boolean ([Read] 0x001c0ec8): `not IS_GAME_OVER()` is true with the game in progress.
     CHECK(effects.Load("T5", "assert(IS_GAME_OVER() == false and not IS_GAME_OVER()) T5 = {}"));
-    // Come Favored: un tiro per punto di esperienza, cura se <= 50; con i tiri 77, 78, 38 cura 1.
+    // Like Favored: one roll per experience point, heals if <= 50; with rolls 77, 78, 38 it heals 1.
     CHECK(effects.Load("FAV", R"lua(
 local function OnReceiveXP(value, idx)
   if not IS_GAME_OVER() then
@@ -540,7 +540,7 @@ Fav = {OnReceiveXP = OnReceiveXP}
     favored.effects.push_back({"EFAV", 5, effects.Hooks("Fav")});
     random.Force({49909, 50637, 24884});
     CHECK(RunHooks(HookKind::ReceiveXp, 3, 0, favored, healthy) == 3 && favored.life == 101);
-    // Quinta risoluzione consecutiva: 100 XP all'eroe, non al mostro; passano da OnReceiveXP.
+    // Fifth consecutive resolution: 100 XP to the hero, not to the monster; they go through OnReceiveXP.
     Combatant hero_bonus, monster_bonus;
     hero_bonus.is_character = true;
     ApplyConsecutiveBonus(hero_bonus, monster_bonus);
@@ -549,7 +549,7 @@ Fav = {OnReceiveXP = OnReceiveXP}
     hero_bonus.xp = 99950;
     ApplyConsecutiveBonus(hero_bonus, monster_bonus);
     CHECK(hero_bonus.xp == 99999);
-    // Dado di probabilità: un teschio rosso (voce 7) aggiunge due tiri (turno extra e jolly) con soglia 0.
+    // Chance die: a red skull (entry 7) adds two rolls (extra turn and wildcard) with threshold 0.
     {
         LineMatch skulls, with_red;
         skulls.length = with_red.length = 3;
@@ -569,7 +569,7 @@ Fav = {OnReceiveXP = OnReceiveXP}
         for (int i = 0; i < 4; ++i) reference_red.Roll(1, 100);
         CHECK(red.Next() == reference_red.Next());
     }
-    // Linee sovrapposte: la seconda svuota le sue celle e cancella il jolly casuale della prima.
+    // Overlapping lines: the second empties its cells and erases the random wildcard of the first.
     {
         cGridManager board;
         for (int x = 0; x < 8; ++x) board.set(x, 1, Gem::Skull);
@@ -578,15 +578,15 @@ Fav = {OnReceiveXP = OnReceiveXP}
         second.x = 5; second.y = 1; second.horizontal = true; second.line.length = 3;
         board.ClearMatchCells(first);
         cDice any(5);
-        CHECK(board.PlaceChanceWildcard(first, any) && IsWildcard(board.at(5, 1)));  // cella lunghezza/2
+        CHECK(board.PlaceChanceWildcard(first, any) && IsWildcard(board.at(5, 1)));  // cell length/2
         board.ClearMatchCells(second);
         CHECK(board.at(5, 1) == Gem::Empty && board.at(3, 1) == Gem::Empty);
     }
-    // Turni (0x00184098): ordine, turno extra, turni da saltare, morti e fine partita.
+    // Turns (0x00184098): order, extra turn, turns to skip, deaths and end of game.
     {
         std::array<Combatant, 3> c;
         for (int i = 0; i < 3; ++i) c[i].index = i, c[i].life = 10;
-        c[1].skills[5] = 7;  // iniziativa più alta: inizia il giocatore 1
+        c[1].skills[5] = 7;  // higher initiative: player 1 starts
         std::vector<Participant> players(3);
         for (int i = 0; i < 3; ++i) players[i].combatant = &c[i], players[i].team = i == 2 ? 1 : 0;
         TurnOrder turns;
@@ -596,21 +596,21 @@ Fav = {OnReceiveXP = OnReceiveXP}
         const auto start = [&](int who, int) { started.push_back(who); };
         turns.EndTurn(players, start);
         CHECK(turns.Current() == 2 && started == std::vector<int>{2});
-        turns.extra_turn = true;  // il turno extra non richiama l'inizio del turno
+        turns.extra_turn = true;  // the extra turn does not call the start of turn
         turns.EndTurn(players, start);
         CHECK(turns.Current() == 2 && !turns.extra_turn && started.size() == 1);
-        turns.missed[0] = 2;  // chi salta due turni viene scavalcato e perde un turno ogni volta
+        turns.missed[0] = 2;  // whoever skips two turns is passed over and loses one turn each time
         turns.EndTurn(players, start);
         CHECK(turns.Current() == 1 && turns.missed[0] == 1 && turns.round == 2);
-        c[2].life = 0;  // muore l'unico avversario del giocatore 1 e 0: restano 0 e 1, stessa squadra
+        c[2].life = 0;  // the only opponent of player 1 and 0 dies: 0 and 1 remain, same team
         turns.EndTurn(players, start);
         CHECK(turns.game_over && !players[2].alive);
     }
-    // Fine della risoluzione (0x001aa6f8), anche dopo uno scambio illecito: il turno passa all'avversario.
+    // End of the resolution (0x001aa6f8), also after an illegal swap: the turn passes to the opponent.
     {
         std::array<Combatant, 2> c;
         for (int i = 0; i < 2; ++i) c[i].index = i, c[i].life = 10;
-        c[0].skills[5] = 9;  // inizia l'eroe
+        c[0].skills[5] = 9;  // the hero starts
         std::vector<Participant> players(2);
         for (int i = 0; i < 2; ++i) players[i].combatant = &c[i], players[i].team = i;
         players[0].flag10 = players[0].flag11 = true;
@@ -623,24 +623,24 @@ Fav = {OnReceiveXP = OnReceiveXP}
         CHECK(end.turn_ended && end.state == BoardState::AiMove && turns.Current() == 1 && started == std::vector<int>{1});
         end = FinishResolution(turns, players, start, 0, true);
         CHECK(end.state == BoardState::PlayerInput && turns.Current() == 0);
-        turns.extra_turn = true;  // turno extra: resta all'eroe
+        turns.extra_turn = true;  // extra turn: stays with the hero
         end = FinishResolution(turns, players, start, 0, true);
         CHECK(end.state == BoardState::PlayerInput && turns.Current() == 0 && !turns.extra_turn);
         players[0].flag11 = false;
-        end = FinishResolution(turns, players, start, 0, true);  // passa al mostro
-        end = FinishResolution(turns, players, start, 0, true);  // e torna all'eroe
+        end = FinishResolution(turns, players, start, 0, true);  // passes to the monster
+        end = FinishResolution(turns, players, start, 0, true);  // and returns to the hero
         CHECK(end.state == BoardState::PlayerInputIdle);
-        end = FinishResolution(turns, players, start, 0, true, false);  // tutorial: l'eroe passa e il mostro non muove
+        end = FinishResolution(turns, players, start, 0, true, false);  // tutorial: the hero passes and the monster does not move
         CHECK(end.state == BoardState::Resolve && turns.Current() == 1);
         const int before = turns.Current();
-        end = FinishResolution(turns, players, start, 0, false);  // nessuna mossa: rimescola, il turno non passa
+        end = FinishResolution(turns, players, start, 0, false);  // no move: reshuffles, the turn does not pass
         CHECK(!end.turn_ended && end.state == BoardState::Refill && turns.Current() == before);
-        end = FinishResolution(turns, players, start, 2, false);  // modalità 2: controlla la fine partita
+        end = FinishResolution(turns, players, start, 2, false);  // mode 2: checks the end of the game
         CHECK(!end.turn_ended && end.state == BoardState::Resolve && !turns.game_over);
     }
-    // Incantesimi (0x0015ebb8, 0x0015ee90, 0x001135d8, 0x001658f8, 0x001a0850, 0x00164318).
+    // Spells (0x0015ebb8, 0x0015ee90, 0x001135d8, 0x001658f8, 0x001a0850, 0x00164318).
     {
-        const auto raw_for = [](int face) {  // un valore grezzo che dà la faccia voluta su 100
+        const auto raw_for = [](int face) {  // a raw value that gives the wanted face out of 100
             for (std::uint32_t raw = 0; raw < 0x10000; ++raw) {
                 if (cDice::Face(raw, 100) == face) return raw;
             }
@@ -649,14 +649,14 @@ Fav = {OnReceiveXP = OnReceiveXP}
         Spell fire{"SFBA", {0, 9, 6, 0}, SpellInput::Grid, 1};
         Spell water{"STHR", {0, 6, 0, 6}, SpellInput::Grid, 0};
         CHECK(SurchargedCost(fire.cost) == (std::array<int, 4>{0, 13, 9, 0}));
-        // SpellCost (0x001a0948, 0x00113a28): maggiorato solo per chi ha il controllo e non ha appreso l'incantesimo.
+        // SpellCost (0x001a0948, 0x00113a28): surcharged only for whoever has control and has not learned the spell.
         {
             Combatant hero, monster;
             hero.is_character = true;
             hero.learned_spells = {"STHR"};
-            CHECK(SpellCost(hero, fire) == (std::array<int, 4>{0, 13, 9, 0}));   // SFBA non appreso
-            CHECK(SpellCost(hero, water) == water.cost);                         // STHR appreso: costo del record
-            CHECK(SpellCost(monster, fire) == fire.cost);                        // senza controllo: mai maggiorato
+            CHECK(SpellCost(hero, fire) == (std::array<int, 4>{0, 13, 9, 0}));   // SFBA not learned
+            CHECK(SpellCost(hero, water) == water.cost);                         // STHR learned: record cost
+            CHECK(SpellCost(monster, fire) == fire.cost);                        // without control: never surcharged
             hero.learned_spells.push_back("SFBA");
             CHECK(SpellCost(hero, fire) == fire.cost);
         }
@@ -667,7 +667,7 @@ Fav = {OnReceiveXP = OnReceiveXP}
         mage.spell_cooldown_base = {1, 0};
         mage.spell_cooldown = {0, 0};
         CHECK(CanCastSlot(mage, fire, 0, false) && !CanCastSlot(mage, fire, 0, true));
-        mage.spells_allowed = false;  // blocco: nessun lancio, anche con i mana
+        mage.spells_allowed = false;  // block: no cast, even with the mana
         CHECK(!CanCastSlot(mage, fire, 0, false));
         mage.spells_allowed = true;
         mage.mana = {0, 8, 6, 0};
@@ -676,14 +676,14 @@ Fav = {OnReceiveXP = OnReceiveXP}
         mage.spell_cooldown[0] = 1;
         CHECK(!CanCastSlot(mage, fire, 0, false));
         mage.spell_cooldown[0] = 0;
-        // Resistenza: solo gli elementi con costo e resistenza positivi consumano un tiro.
+        // Resistance: only elements with positive cost and resistance consume a roll.
         foe.spell_resistance = {50, 50, 0, 100};
         cDice dice(1);
-        dice.Force({raw_for(70), raw_for(10)});  // fuoco 70 > 50 regge; acqua 10 <= 100 resiste
+        dice.Force({raw_for(70), raw_for(10)});  // fire 70 > 50 holds; water 10 <= 100 resists
         CHECK(ResistedElement(foe, water, dice) == 4 && dice.Forced() == 0);
         dice.Force({raw_for(40)});
-        CHECK(ResistedElement(foe, fire, dice) == 2 && dice.Forced() == 0);  // aria senza resistenza: nessun tiro
-        // Lancio: lo script paga il costo; se non lo paga, lo paga il lancio. Tempo di attesa = base + 1.
+        CHECK(ResistedElement(foe, fire, dice) == 2 && dice.Forced() == 0);  // air without resistance: no roll
+        // Cast: the script pays the cost; if it does not, the cast pays it. Cooldown = base + 1.
         std::vector<Combatant*> enemies{&foe};
         int cast_hooks = 0, enemy_hooks = 0;
         mage.hooks.push_back({HookKind::CastSpell, [&](int v, int, Combatant&, Combatant&) { ++cast_hooks; return v; }});
@@ -696,23 +696,23 @@ Fav = {OnReceiveXP = OnReceiveXP}
         CHECK(!out.resisted && mage.mana == (std::array<int, 4>{0, 0, 0, 0}) && mage.spell_cooldown[0] == 2);
         CHECK(cast_hooks == 1 && enemy_hooks == 1);
         mage.mana = {0, 9, 6, 0};
-        out = CastSlot(mage, foe, enemies, fire, 0, dice, [] { return true; });  // pagato dallo script: nessun doppio costo
+        out = CastSlot(mage, foe, enemies, fire, 0, dice, [] { return true; });  // paid by the script: no double cost
         CHECK(out.paid_by_cast && mage.mana == (std::array<int, 4>{0, 9, 6, 0}));
-        foe.spell_resistance = {0, 100, 0, 0};  // resiste: lo script non gira, il costo si paga comunque
+        foe.spell_resistance = {0, 100, 0, 0};  // resists: the script does not run, the cost is paid anyway
         bool ran = false;
         dice.Force({raw_for(1)});
         out = CastSlot(mage, foe, enemies, fire, 0, dice, [&] { ran = true; return true; });
         CHECK(out.resisted && out.element == 2 && !ran && mage.mana == (std::array<int, 4>{0, 0, 0, 0}));
-        // A inizio turno dell'avversario scende di uno il tempo di attesa di chi ha lanciato.
+        // At the start of the opponent's turn the cooldown of whoever cast goes down by one.
         mage.spell_cooldown = {2, 0};
-        StartTurn(foe, mage, 1);  // inizia foe: scende il tempo di attesa di mage, che ha lanciato
+        StartTurn(foe, mage, 1);  // foe starts: the cooldown of mage, who cast, goes down
         CHECK(foe.spell_cooldown.empty() && mage.spell_cooldown == (std::vector<int>{1, 0}));
-        StartTurn(mage, foe, 2);  // inizia mage: scendono quelli di foe, non i suoi
+        StartTurn(mage, foe, 2);  // mage starts: those of foe go down, not theirs
         CHECK(mage.spell_cooldown == (std::vector<int>{1, 0}));
         foe.spell_cooldown = {3};
         StartTurn(mage, foe, 3);
         CHECK(foe.spell_cooldown == (std::vector<int>{2}));
-        // Scelta del mostro: difficoltà 0 richiede un tiro >= 50, 1 un tiro >= 25, 2 nessun tiro.
+        // Monster's choice: difficulty 0 requires a roll >= 50, 1 a roll >= 25, 2 no roll.
         SpellTable table;
         table.Add(fire);
         table.Add(water);
@@ -720,7 +720,7 @@ Fav = {OnReceiveXP = OnReceiveXP}
         mage.spell_cooldown = {0, 0};
         const auto yes = [](const Spell&) { return true; };
         dice.Force({raw_for(49)});
-        CHECK(ChooseMonsterSpell(mage, table, 0, dice, yes) == -1);  // 49 scarta SFBA; STHR non ha i mana
+        CHECK(ChooseMonsterSpell(mage, table, 0, dice, yes) == -1);  // 49 discards SFBA; STHR does not have the mana
         dice.Force({raw_for(50)});
         CHECK(ChooseMonsterSpell(mage, table, 0, dice, yes) == 0);
         dice.Force({raw_for(24)});
@@ -733,7 +733,7 @@ Fav = {OnReceiveXP = OnReceiveXP}
         mage.spells_allowed = false;
         CHECK(ChooseMonsterSpell(mage, table, 2, dice, yes) == -1);
     }
-    // Modalità 4 (0x001ab314): contatore di mosse, mossa illecita e funzione di ritorno.
+    // Mode 4 (0x001ab314): move counter, illegal move and return function.
     {
         TutorialMoves moves;
         moves.moves_left = 2;
@@ -741,11 +741,11 @@ Fav = {OnReceiveXP = OnReceiveXP}
         std::string called;
         const auto call = [&](const std::string& name) { called = name; };
         CHECK(FinishTutorialResolution(moves, call) == BoardState::Resolve && moves.moves_left == 1 && called.empty());
-        MarkIllegalSwap(moves);  // la mossa illecita non si conta
+        MarkIllegalSwap(moves);  // the illegal move is not counted
         CHECK(FinishTutorialResolution(moves, call) == BoardState::PlayerInput && moves.moves_left == 1 && !moves.illegal_move);
         CHECK(FinishTutorialResolution(moves, call) == BoardState::End && called == "T1_Done" && moves.moves_left == 0);
     }
-    // TUTORIAL_GAME_SET_GEMS (0x001a92d8): tabella dei caratteri e righe 1..8.
+    // TUTORIAL_GAME_SET_GEMS (0x001a92d8): character table and rows 1..8.
     {
         using G = cGridManager;
         CHECK(G::GemFromTutorialChar('*') == Gem::Star && G::GemFromTutorialChar('2') == Gem::WildcardX2 &&
@@ -757,12 +757,12 @@ Fav = {OnReceiveXP = OnReceiveXP}
               G::GemFromTutorialChar('g') == Gem::Empty && G::GemFromTutorialChar(' ') == Gem::Empty);
         cGridManager grid;
         grid.SetTutorialRow(0, "R**BO*RS");
-        grid.SetTutorialRow(7, "GX2");  // più corta: il resto resta vuoto
+        grid.SetTutorialRow(7, "GX2");  // shorter: the rest stays empty
         CHECK(grid.at(0, 1) == Gem::Fire && grid.at(1, 1) == Gem::Star && grid.at(7, 1) == Gem::Skull);
         CHECK(grid.at(0, 8) == Gem::Earth && grid.at(1, 8) == Gem::RedSkull && grid.at(2, 8) == Gem::WildcardX2 &&
               grid.at(3, 8) == Gem::Empty && grid.at(7, 8) == Gem::Empty);
     }
-    // Rune: codice 'J' + base + modificatore + potere, tabella JXXX e dati calcolati (0x001beba8, 0x001bedd0).
+    // Runes: code 'J' + base + modifier + power, JXXX table and computed data (0x001beba8, 0x001bedd0).
     {
         RuneTable table;
         table.Add(RuneTable::Base{'0', 1});
@@ -777,7 +777,7 @@ Fav = {OnReceiveXP = OnReceiveXP}
         CHECK(table.BaseData("J225") == 4 && table.BaseData("J250") == 2 && table.BaseData("J270") == 6);
         CHECK(table.PowerData("J204") == 8 && table.PowerData("J224") == 10 && table.PowerData("J254") == 20 &&
               table.PowerData("J274") == 4);
-        CHECK(table.BaseData("JZZZ") == 1);  // codice sconosciuto: primo record ([Letta] 0x0017f5e0)
+        CHECK(table.BaseData("JZZZ") == 1);  // unknown code: first record ([Read] 0x0017f5e0)
 
         cDice sync(4);
         ScriptHost host(sync);
@@ -796,14 +796,14 @@ Fav = {OnReceiveXP = OnReceiveXP}
         wearer.max_life = 20;
         wearer.hooks = host.Hooks("J254");
         RunHooks(HookKind::StartBattle, 0, 0, wearer, wearer);
-        CHECK(host.errors().empty() && wearer.max_life == 40);  // base 0 e potere '4' con modificatore Caos: 20 vita
-        CHECK(Skill(wearer, 2) == 2);                           // base '2' (3) con modificatore '5' (-1) = 2
+        CHECK(host.errors().empty() && wearer.max_life == 40);  // base 0 and power '4' with Chaos modifier: 20 life
+        CHECK(Skill(wearer, 2) == 2);                           // base '2' (3) with modifier '5' (-1) = 2
         wearer.hooks = host.Hooks("J274");
         wearer.max_life = 20;
         RunHooks(HookKind::StartBattle, 0, 0, wearer, wearer);
         CHECK(wearer.max_life == 24 && host.current_item().empty());
     }
-    // Script globale di battaglia (QUEST_BATTLE_CUSTOM): gestori dopo gli oggetti e sorgente delle gemme.
+    // Global battle script (QUEST_BATTLE_CUSTOM): handlers after the items and gem source.
     {
         cDice sync(6), grid(7);
         ScriptHost host(sync);
@@ -830,27 +830,27 @@ Fav = {OnReceiveXP = OnReceiveXP}
         RunHooks(HookKind::StartTurn, 7, 0, owner, other);
         RunHooks(HookKind::StartBattle, 0, 0, owner, other);
         RunHooks(HookKind::Match4, 0, 0, owner, other);
-        RunHooks(HookKind::Match5, 0, 0, owner, other);   // nome vuoto: saltato
-        RunHooks(HookKind::GiveDamage, 4, 0, owner, other);  // tipo senza script globale
+        RunHooks(HookKind::Match5, 0, 0, owner, other);   // empty name: skipped
+        RunHooks(HookKind::GiveDamage, 4, 0, owner, other);  // type without a global script
         CHECK(host.Load("CHK", "assert(table.getn(calls) == 3 and calls[1] == 'T3:7' and calls[2] == 'S3' and calls[3] == 'M3')\n"));
         CHECK(order == std::vector<int>{1} && host.errors().empty());
-        // Gemme: l'iniziale è sostituita (5), quelle in arrivo ripiegano sul dado (negativo).
+        // Gems: the initial one is replaced (5), the incoming ones fall back on the die (negative).
         CHECK(RandomInitialGem(grid) == Gem::Skull);
         cDice reference(7);
         CHECK(RandomIncomingGem(grid, false) == RandomIncomingGem(reference, false));
-        // Tabella mancante: errore; funzione mancante: nulla.
+        // Missing table: error; missing function: nothing.
         script.table = "NONE";
         host.SetBattleScript(script);
         RunHooks(HookKind::StartBattle, 0, 0, owner, other);
         CHECK(host.errors().size() == 1);
         script.table = "";
-        host.SetBattleScript(script);  // tabella vuota: nessuno script
+        host.SetBattleScript(script);  // empty table: no script
         RunHooks(HookKind::StartBattle, 0, 0, owner, other);
         CHECK(host.errors().size() == 1);
         cDice a(9), b(9);
         CHECK(RandomInitialGem(a) == RandomInitialGem(b));
     }
-    // Indicatore +0x389 (SET_45_PATTERN_ENABLED): spento, le linee da 4 e 5 non hanno eventi né turno extra né gemma centrale.
+    // Flag +0x389 (SET_45_PATTERN_ENABLED): off, lines of 4 and 5 have no events, extra turn or central gem.
     {
         LineMatch four;
         four.length = 4;
@@ -884,8 +884,8 @@ Fav = {OnReceiveXP = OnReceiveXP}
         CHECK(host.Load("FLAG", "SET_45_PATTERN_ENABLED(0)\n") && !battle.flags.long_lines);
         CHECK(host.Load("FLAG2", "SET_45_PATTERN_ENABLED(1)\n") && battle.flags.long_lines);
     }
-    // GET_NUM_SPELLS (0x001bfe20) e IS_SPELL_CASTABLE (0x001c1020): costo, blocco +0x14 e maggiorazione; il tempo
-    // di attesa non conta.
+    // GET_NUM_SPELLS (0x001bfe20) and IS_SPELL_CASTABLE (0x001c1020): cost, block +0x14 and surcharge; the cooldown
+    // does not count.
     {
         cDice sync(2);
         ScriptHost host(sync);
@@ -895,13 +895,13 @@ Fav = {OnReceiveXP = OnReceiveXP}
         std::array<Combatant, 2> pair;
         pair[1].index = 1;
         pair[0].spells = {"SFBA", "NONE"};
-        pair[0].spell_cooldown = {3, 0};  // in attesa: IS_SPELL_CASTABLE non lo guarda
+        pair[0].spell_cooldown = {3, 0};  // waiting: IS_SPELL_CASTABLE does not look at it
         pair[0].mana = {0, 9, 6, 0};
         cGridManager arena;
         cDice gd(1), cd(2);
         Battle battle{&arena, &gd, &cd, {&pair[0], &pair[1]}};
         host.SetBattle(&battle);
-        // Lo script confronta da solo i risultati e solleva un errore se non coincidono.
+        // The script compares the results by itself and raises an error if they do not match.
         const auto run = [&](int count, bool first, bool second, bool outside) {
             const auto flag = [](bool value) { return value ? "true" : "false"; };
             return host.Load("SPL", std::string("local n = GET_NUM_SPELLS(0); local a = IS_SPELL_CASTABLE(0, 0); ") +
@@ -913,13 +913,13 @@ Fav = {OnReceiveXP = OnReceiveXP}
         pair[0].spells_allowed = false;
         CHECK(run(2, false, false, false));
         pair[0].spells_allowed = true;
-        pair[0].is_character = true;  // maggiorazione: 13 di fuoco e 9 di aria
+        pair[0].is_character = true;  // surcharge: 13 of fire and 9 of air
         CHECK(run(2, false, false, false));
         pair[0].mana = {0, 13, 9, 0};
         CHECK(run(2, true, false, false));
-        CHECK(!run(2, false, false, false));  // il controllo stesso funziona: un valore errato dà un errore
+        CHECK(!run(2, false, false, false));  // the check itself works: a wrong value gives an error
     }
-    // Mossa illecita (0x001a8dd8): 5 danni a chi muove, con i suoi modificatori; spento l'indicatore, nessun danno.
+    // Illegal move (0x001a8dd8): 5 damage to the mover, with their modifiers; with the flag off, no damage.
     {
         Combatant mover;
         mover.life = 20;
@@ -927,7 +927,7 @@ Fav = {OnReceiveXP = OnReceiveXP}
         RewardFlags off;
         off.illegal_move_damage = false;
         CHECK(ApplyIllegalMovePenalty(mover, off) == 0 && mover.life == 15);
-        // OnGiveDamage non agisce (sorgente = bersaglio); OnReceiveDamage sì: 5 - 4 = 1.
+        // OnGiveDamage does not act (source = target); OnReceiveDamage does: 5 - 4 = 1.
         mover.hooks.push_back({HookKind::GiveDamage, [](int value, int, Combatant&, Combatant&) { return value + 4; }});
         mover.hooks.push_back({HookKind::ReceiveDamage, [](int value, int, Combatant&, Combatant&) { return value - 4; }});
         CHECK(ApplyIllegalMovePenalty(mover) == 5 && mover.life == 14);

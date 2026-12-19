@@ -1,8 +1,8 @@
-"""Propagazione di costanti minima su codice MIPS: ricava gli argomenti delle chiamate `jal`."""
+"""Minimal constant propagation on MIPS code: derives the arguments of the `jal` calls."""
 import struct
 
 GP, SP = 28, 29
-# Registri non preservati da una chiamata (at, v0-v1, a0-a3, t0-t9, ra).
+# Registers not preserved by a call (at, v0-v1, a0-a3, t0-t9, ra).
 CALLER_SAVED = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 31)
 
 
@@ -11,7 +11,7 @@ def signed16(value):
 
 
 def step(word, regs):
-    """Aggiorna i registri noti; ciò che non è riconosciuto invalida la destinazione."""
+    """Updates the known registers; what is not recognised invalidates the destination."""
     op, rs, rt, rd = word >> 26, (word >> 21) & 31, (word >> 16) & 31, (word >> 11) & 31
     imm, funct = word & 0xFFFF, word & 0x3F
     value = None
@@ -32,7 +32,7 @@ def step(word, regs):
     elif op == 0:
         dest = rd
     elif 0x08 <= op <= 0x0E or 0x20 <= op <= 0x27 or op in (0x1A, 0x1B, 0x1E, 0x37):
-        dest = rt  # altre operazioni con immediato e caricamenti
+        dest = rt  # other immediate operations and loads
     else:
         return
     if not dest:
@@ -44,14 +44,14 @@ def step(word, regs):
 
 
 def calls(words, base, gp):
-    """Genera (inizio_funzione, indirizzo_chiamata, destinazione, registri_noti).
+    """Yields (function_start, call_address, destination, known_registers).
 
-    L'inizio funzione è l'ultimo `addiu sp, sp, -N` incontrato: è un'euristica.
-    La scansione è lineare e non segue i salti.
+    The function start is the last `addiu sp, sp, -N` met: it is a heuristic.
+    The scan is linear and does not follow jumps.
     """
     initial = {0: 0, GP: gp}
     regs, start = dict(initial), base
-    pending = None  # istruzione di salto in attesa del delay slot
+    pending = None  # jump instruction waiting for the delay slot
     for index, word in enumerate(words):
         address = base + 4 * index
         if word >> 16 == 0x27BD and word & 0x8000:

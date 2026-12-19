@@ -1,6 +1,6 @@
-// Una battaglia intera con il codice ricostruito: griglia, turni, premi, incantesimi, effetti e mostro.
-// Non è la ricostruzione di una funzione originale: riproduce l'ordine degli stati di cGridManager (+0x348) senza
-// animazioni. Le scelte non lette nel gioco sono segnate [Ipotesi].
+// A whole battle with the reconstructed code: grid, turns, rewards, spells, effects and monster. It is not the
+// reconstruction of an original function: it reproduces the order of the cGridManager states (+0x348) without
+// animations. The choices not read in the game are marked [Hypothesis].
 #pragma once
 
 #include <cstdint>
@@ -16,72 +16,72 @@
 
 namespace wargstone {
 
-// Mossa di chi ha il turno. Coordinate come negli script: x e y da 1 a 8, y = 1 in alto.
+// Move of whoever has the turn. Coordinates as in the scripts: x and y from 1 to 8, y = 1 at the top.
 struct Action {
-    int slot = -1;  // incantesimo da lanciare; -1 = scambio
+    int slot = -1;  // spell to cast; -1 = swap
     int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
-    // Bersaglio dell'incantesimo: GET_INPUT_DATA(0) e (1). [Letta] dagli script del mostro: griglia (x, y),
-    // riga (y), colonna (x).
+    // Target of the spell: GET_INPUT_DATA(0) and (1). [Read] from the monster scripts: grid (x, y), row (y), column
+    // (x).
     int input0 = 0, input1 = 0;
 };
 
-// I passi intermedi di una mossa, per chi la vuole mostrare: serve al nostro programma, non è del gioco.
+// The intermediate steps of a move, for whoever wants to show it: our program needs them, the game does not have them.
 enum class BattleStep {
-    Swapped,  // gemme scambiate, prima della caduta
-    Cast,     // incantesimo eseguito, prima della caduta
-    Cleared,  // linee tolte e premi dati
-    Fallen,   // gemme cadute e nuove entrate (anche il tabellone iniziale o rifatto)
-    Settled,  // mossa finita: turno passato
-    Drained,  // nessuna mossa possibile: mana azzerato e tabellone vuoto, prima di rifarlo
-    Refused   // scambio che non forma linee: le gemme tornano al loro posto
+    Swapped,  // gems swapped, before the fall
+    Cast,     // spell carried out, before the fall
+    Cleared,  // lines removed and rewards given
+    Fallen,   // gems fallen and new ones in (also the initial or redone board)
+    Settled,  // move finished: turn passed
+    Drained,  // no possible move: mana reset and board empty, before redoing it
+    Refused   // swap that forms no lines: the gems go back to their places
 };
 
-// I premi di una linea, per chi li vuole mostrare: le sue celle (x, y) e i «+N».
+// The rewards of a line, for whoever wants to show them: its cells (x, y) and the "+N".
 struct LineGain {
     std::vector<std::pair<int, int>> cells;
     std::array<int, 7> shown{};
-    bool wildcard = false;  // il tiro fortunato ha lasciato un jolly: scritta «Jolly!»
+    bool wildcard = false;  // the lucky roll left a wildcard: "Wildcard!" text
 };
 
 class BattleLoop {
 public:
-    // I combattenti devono avere indice 0 (eroe) e 1 (mostro) ed essere già preparati (BattleSetup).
-    // `difficulty` è il campo +0x44 dell'intelligenza del mostro (1 nella partita osservata).
+    // The fighters must have index 0 (hero) and 1 (monster) and be already prepared (BattleSetup). `difficulty` is
+    // field +0x44 of the monster's intelligence (1 in the observed game).
     BattleLoop(ScriptHost& scripts, const SpellTable& spells, Combatant& hero, Combatant& monster, std::uint32_t seed,
                int difficulty = 1);
     ~BattleLoop();
     BattleLoop(const BattleLoop&) = delete;
     BattleLoop& operator=(const BattleLoop&) = delete;
 
-    // Riempie il tabellone, esegue OnStartBattle e sceglie chi inizia. Porting: `first` (0 o 1) lo impone.
+    // Fills the board, runs OnStartBattle and chooses who starts. Port: `first` (0 or 1) forces it.
     void Start(int first = -1);
     bool Over() const { return turns_.game_over; }
     int Current() const { return turns_.Current(); }
     int Turn() const { return turns_.round; }
     const cGridManager& grid() const { return grid_; }
-    // Validi a battaglia finita: il premio, e quanto l'eroe ha raccolto sul tabellone durante la battaglia.
+    // Valid once the battle is over: the reward, and what the hero collected on the board during the battle.
     const Reward& reward() const { return reward_; }
     int battle_gold() const { return battle_gold_; }
     int battle_xp() const { return battle_xp_; }
     cGridManager& grid() { return grid_; }
-    // Le linee dell'ultimo passo Cleared.
+    // The lines of the last Cleared step.
     const std::vector<LineGain>& gains() const { return gains_; }
-    int resisted_element() const { return resisted_element_; }  // dell'ultimo incantesimo contrastato, 1..4
+    int resisted_element() const { return resisted_element_; }  // of the last resisted spell, 1..4
 
-    // Il giocatore di turno può lanciare lo slot adesso?
+    // Can the player on turn cast the slot now?
     bool CanCast(int slot);
-    // La scelta del gioco per chi ha il turno: un incantesimo oppure lo scambio migliore.
+    // The game's choice for whoever has the turn: a spell or else the best swap.
     Action Suggest();
-    // Porting: lo scambio da suggerire a chi ha il turno, col criterio del mostro a difficoltà massima e i pesi dei
-    // suoi incantesimi. Non tocca i dadi della partita; `score` resta -10000 se non c'è alcuna mossa.
+    // Port: the swap to suggest to whoever has the turn, with the criterion of the monster at maximum difficulty and
+    // the weights of their spells. It does not touch the game's dice; `score` stays -10000 if there is no move at all.
     BestMove Hint();
-    // Esegue la mossa e tutto ciò che segue fino al turno successivo. false se la mossa non è ammessa.
+    // Carries out the move and everything that follows up to the next turn. false if the move is not allowed.
     bool Play(const Action& action);
-    // [Letta] 0x001110a0: allo scadere del tempo il turno passa senza mosse.
+    // [Read] 0x001110a0: when the time runs out the turn passes without moves.
     void Pass();
 
-    // Per il confronto con il gioco (tests/replay_battle.cpp): riparte a metà battaglia da uno stato dato, con i
-    // combattenti già impostati; i dadi si possono sovrascrivere.
+    // For the comparison with the game (tests/replay_battle.cpp): restarts mid-battle from a given state, with the
+    // fighters already set up; the dice can be overwritten.
     void Resume(const cGridManager& grid, const TurnOrder& turns, const std::vector<Participant>& players,
                 const RewardFlags& flags);
     const TurnOrder& turns() const { return turns_; }
@@ -89,10 +89,10 @@ public:
     cDice& chance_dice() { return chance_dice_; }
     cDice& resist_dice() { return resist_dice_; }
 
-    // Chiamata a ogni passo, con il tabellone e i combattenti già aggiornati.
+    // Called at every step, with the board and the fighters already updated.
     void SetWatcher(std::function<void(BattleStep)> watcher) { watcher_ = std::move(watcher); }
 
-    // Messaggi di quello che succede.
+    // Messages about what happens.
     void SetLog(std::function<void(const std::string&)> log) { log_ = std::move(log); }
 
 private:
@@ -120,7 +120,7 @@ private:
     IncomingGems queue_{};  // +0x248
     cDice grid_dice_, chance_dice_, resist_dice_, ai_dice_, reward_dice_;
     Reward reward_;
-    int battle_gold_ = 0, battle_xp_ = 0;  // valori iniziali finché la battaglia è in corso (record +0x1c, +0x20)
+    int battle_gold_ = 0, battle_xp_ = 0;  // initial values while the battle is in progress (record +0x1c, +0x20)
     bool finished_ = false;
     int difficulty_;
     AiWeights weights_{};

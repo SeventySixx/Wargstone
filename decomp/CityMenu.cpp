@@ -95,7 +95,7 @@ std::vector<PlaceAction> PlaceActions(const SaveHero& hero, const WorldMap& map,
     const auto found = map.places.find(place);
     if (found != map.places.end() && found->second.kind == PlaceKind::City) {
         const SaveBytes<12> entry = PlaceEntry(hero, place);
-        const int status = entry[6];  // CITYSTATUS_*: 2 solo assedio, 3 chiusa, 4 chiusa con missioni
+        const int status = entry[6];  // CITYSTATUS_*: 2 siege only, 3 closed, 4 closed with quests
         revolt = entry[5] && status != 3 && status != 4;
         if (!revolt && entry[4]) actions.push_back(PlaceAction::Citadel);
         else if (CanSiege(hero, map, place)) actions.push_back(PlaceAction::Siege);

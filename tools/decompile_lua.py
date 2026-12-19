@@ -1,4 +1,4 @@
-"""Decompila gli script con unluac (esterno) e controlla l'output contro il bytecode."""
+"""Decompiles the scripts with unluac (external) and checks the output against the bytecode."""
 import argparse
 import hashlib
 import re
@@ -14,7 +14,7 @@ NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")
 
 
 def check(chunk, text):
-    """Restituisce le costanti del bytecode che non si ritrovano nel sorgente. È un controllo parziale."""
+    """Returns the bytecode constants that are not found in the source. It is a partial check."""
     literals = set(STRING.findall(text))
     words = set(re.findall(r"\w+", text))
     numbers = [float(n) for n in NUMBER.findall(STRING.sub('""', text))]
@@ -22,7 +22,7 @@ def check(chunk, text):
     for proto in chunk.walk():
         for value in proto.strings:
             plain = value in literals or value in words
-            # Stringhe con caratteri speciali compaiono con sequenze di escape: si confrontano le parole.
+            # Strings with special characters appear with escape sequences: the words are compared.
             if not plain and not all(w in words or w in text for w in re.findall(r"[A-Za-z0-9_]+", value)):
                 missing.append(repr(value))
         for value in proto.numbers:

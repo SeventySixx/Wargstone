@@ -1,4 +1,4 @@
-// Scelta della musica e registro dei suoni (cMusicManager, cSoundRegistry).
+// Choice of the music and sound registry (cMusicManager, cSoundRegistry).
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -30,7 +30,7 @@ int main() {
     MusicSituation map;
     map.map_or_city = true;
     CHECK(manager.Request(MusicState::Map, dice) == "music_map");
-    CHECK(manager.Request(MusicState::Background, dice).empty());  // priorità più bassa: aspetta la fine
+    CHECK(manager.Request(MusicState::Background, dice).empty());  // lower priority: waits for the end
     CHECK(manager.Request(MusicState::Victory, dice) == "music_victory");
     CHECK(manager.Request(MusicState::Map, dice).empty());
     CHECK(manager.TrackFinished(map, dice) == "music_map");

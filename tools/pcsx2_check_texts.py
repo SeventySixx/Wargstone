@@ -1,6 +1,6 @@
-"""Confronta il dizionario dei testi in memoria (oggetto di 0x0021b470) con i file .xml letti da xml_binary.py.
+"""Compares the text dictionary in memory (object of 0x0021b470) with the .xml files read by xml_binary.py.
 
-Uso: py -3.11 tools/pcsx2_check_texts.py [Lingua]   (PCSX2 con il gioco avviato; solo lettura)
+Usage: py -3.11 tools/pcsx2_check_texts.py [Language]   (PCSX2 with the game started; read only)
 """
 import struct
 import sys
@@ -9,11 +9,11 @@ from pathlib import Path
 import xml_binary
 from pcsx2_watch_gold import DebugServer
 
-TEXTS = 0x002F6F98  # puntatore all'oggetto: +4 testa della std::map, +8 numero di voci
+TEXTS = 0x002F6F98  # pointer to the object: +4 head of the std::map, +8 number of entries
 
 
 class CachedMemory:
-    """Letture a blocchi da 64 KB: il dizionario ha migliaia di nodi piccoli."""
+    """Reads in blocks of 64 KB: the dictionary has thousands of small nodes."""
 
     BLOCK = 0x10000
 
@@ -36,7 +36,7 @@ class CachedMemory:
 
 
 def wide(server, pointer):
-    """Stringa del gioco: caratteri UTF-16 in `pointer`, lunghezza nei due byte precedenti."""
+    """Game string: UTF-16 characters at `pointer`, length in the two preceding bytes."""
     if not pointer:
         return ""
     length = struct.unpack("<H", server.read(pointer - 2, 2))[0]
@@ -79,7 +79,7 @@ def main():
     language = sys.argv[1] if len(sys.argv) > 1 else "Italian"
     memory, count = memory_texts(CachedMemory(DebugServer()))
     files = file_texts(language)
-    # I file caricati sono quelli le cui chiavi sono tutte nel dizionario.
+    # The loaded files are those whose keys are all in the dictionary.
     loaded = {path: entries for path, entries in files.items() if entries and entries.keys() <= memory.keys()}
     union = {}
     for entries in loaded.values():

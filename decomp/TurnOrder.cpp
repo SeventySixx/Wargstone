@@ -8,7 +8,7 @@ void TurnOrder::Begin(std::vector<Participant>& players) {
     for (int i = 0; i < count; ++i) {
         Combatant& c = *players[i].combatant;
         const int skill = Skill(c, 5);
-        // Strettamente maggiore: a parità completa resta il primo (0x00183e90).
+        // Strictly greater: on a complete tie the first stays (0x00183e90).
         if (skill > best_skill || (skill == best_skill && (c.xp > best_xp || (c.xp == best_xp && c.gold > best_gold)))) {
             best_skill = skill;
             best_xp = c.xp;
@@ -68,7 +68,7 @@ bool TurnOrder::CheckGameOver(const std::vector<Participant>& players) {
 }
 
 void TurnOrder::EndTurn(std::vector<Participant>& players, const std::function<void(int, int)>& start_turn) {
-    if (round == 0) {  // primo richiamo dopo il reset (0x00184070): non passa il turno
+    if (round == 0) {  // first call after the reset (0x00184070): does not pass the turn
         round = 1;
         return;
     }
@@ -104,7 +104,7 @@ ResolutionEnd FinishResolution(TurnOrder& turns, std::vector<Participant>& playe
     }
     turns.EndTurn(players, start_turn);
     end.turn_ended = true;
-    // [Letta] 0x001aa6f8 richiama 0x001ab608 dopo il passaggio: la griglia è la stessa, quindi lo stesso esito.
+    // [Read] 0x001aa6f8 calls 0x001ab608 after the pass: the grid is the same, so the same outcome.
     const Participant& next = players[turns.Current()];
     if (next.flag10 || everyone_controlled) {  // 0x00184658
         end.state = next.flag11 ? BoardState::PlayerInput : BoardState::PlayerInputIdle;  // 0x001846b0

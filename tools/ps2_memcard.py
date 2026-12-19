@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Elenca ed estrae i file di una memory card PS2 (immagine .ps2 di PCSX2), in sola lettura.
+"""Lists and extracts the files of a PS2 memory card (PCSX2 .ps2 image), read only.
 
-Uso: py -3.11 tools/ps2_memcard.py CARD [--only NOME] [--extract CARTELLA]
-Con --only si considerano solo i file della cartella NOME (per Puzzle Quest PAL: BESLES-54995): una card contiene
-anche i salvataggi di altri giochi, che non vanno copiati.
-Formato: superblocco "Sony PS2 Memory Card Format", pagine da 512 byte (più 16 di controllo nell'immagine),
-FAT a due livelli, voci di cartella da 512 byte. [Verificato] sulle card di PCSX2 del progetto.
+Usage: py -3.11 tools/ps2_memcard.py CARD [--only NAME] [--extract FOLDER]
+With --only only the files of folder NAME are considered (for Puzzle Quest PAL: BESLES-54995): a card also contains the
+saves of other games, which must not be copied.
+Format: superblock "Sony PS2 Memory Card Format", 512-byte pages (plus 16 check bytes in the image), two-level FAT,
+512-byte directory entries. [Verified] on the project's PCSX2 cards.
 """
 import argparse
 import struct
@@ -24,7 +24,7 @@ class Card:
         clusters, self.first_data, _, self.root = struct.unpack_from("<4I", self.raw, 0x30)
         self.ifc = struct.unpack_from("<32I", self.raw, 0x50)
         pages = clusters * self.pages_per_cluster
-        self.stride = len(self.raw) // pages  # 528 con i byte di controllo, 512 senza
+        self.stride = len(self.raw) // pages  # 528 with the check bytes, 512 without
 
     def cluster(self, number):
         first = number * self.pages_per_cluster

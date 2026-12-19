@@ -27,7 +27,7 @@ void Text(Graphics& graphics, const std::string& font, const std::string& value,
     graphics.Text(font, value, static_cast<int>(x), static_cast<int>(y), flags);
 }
 
-// La barra sulla riga indicata: bmp_skin_battlemisc (0,206,200,50) a metà opacità.
+// The bar on the pointed row: bmp_skin_battlemisc (0,206,200,50) at half opacity.
 void Bar(Graphics& graphics, float x, float y) {
     graphics.Sheet("Assets/Skin/Skin_Battle_Misc.png", {0, 206, 200, 50}, {x - 12, y - 2, 400, 26}, false, 0.5f);
 }
@@ -36,14 +36,14 @@ void Icon(Graphics& graphics, int icon, float x, float y, float side) {
     graphics.Sheet("Assets/Graphics/Items.png", {icon % 10 * 50.f, icon / 10 * 50.f, 50, 50}, {x, y, side, side});
 }
 
-// L'indice (da 0) del pulsante di riga col fuoco: `butt_buy3` -> 3; -1 se il fuoco è altrove.
+// The index (from 0) of the focused row button: `butt_buy3` -> 3; -1 if the focus is elsewhere.
 int Focused(const cSageMenu& menu, const std::string& prefix) {
     const std::string& focus = menu.Focus();
     if (focus.rfind(prefix, 0) != 0 || focus.size() == prefix.size()) return -1;
     return std::atoi(focus.c_str() + prefix.size());
 }
 
-// [Letto] 0x0014f208.
+// [Read] 0x0014f208.
 void Shop(Graphics& graphics, const SDL_FRect& area, const cShopMenu& menu, const MenuGame& game,
           const ItemIcons& icons, int first) {
     const auto& rows = menu.Rows();
@@ -83,7 +83,7 @@ void Shop(Graphics& graphics, const SDL_FRect& area, const cShopMenu& menu, cons
     }
 }
 
-// [Letto] 0x0012ba10, senza il riquadro di aiuto; [Ipotesi] le colonne.
+// [Read] 0x0012ba10, without the help box; [Hypothesis] the columns.
 void HeroDetails(Graphics& graphics, const SDL_FRect& area, const cHeroDetailsMenu& menu, const ItemIcons& icons) {
     const auto& rows = menu.Rows();
     const int chosen = Focused(menu, "chk_");
@@ -97,7 +97,7 @@ void HeroDetails(Graphics& graphics, const SDL_FRect& area, const cHeroDetailsMe
             continue;
         }
         const auto icon = icons.find(row.code);
-        // [Verificato in memoria] colonne del nome e del valore per linguetta; negli oggetti l'icona a +38.
+        // [Verified in memory] name and value columns per tab; in the items the icon at +38.
         static constexpr int kName[9] = {65, 35, 35, 10, 35, 35, 35, 10, 10};
         static constexpr int kValue[9] = {380, 240, 260, 320, 290, 250, 350, 300, 280};
         const int tab = static_cast<int>(menu.Tab());
@@ -159,10 +159,10 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
         return true;
     }
     if (tag == "img_rumorlist") {
-        // [Letto] 0x00159150: righe di 26 punti, nome a +28 e prezzo a +320, grigie se l'oro non basta.
+        // [Read] 0x00159150: rows of 26 points, name at +28 and price at +320, grey if the gold is not enough.
         if (auto* tavern = dynamic_cast<cTavernMenu*>(&menu)) {
             const int chosen = Focused(menu, "butt_buy");
-            // [Ipotesi] l'oro dell'eroe si ricava dalle righe spente.
+            // [Hypothesis] the hero's gold is derived from the greyed rows.
             for (int i = 0; i < cTavernMenu::kRows && tavern->First() + i < static_cast<int>(tavern->Rows().size()); ++i) {
                 const Rumor& rumor = *tavern->Rows()[static_cast<std::size_t>(tavern->First() + i)];
                 const float top = area.y + i * 26 - 1;
@@ -178,8 +178,8 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
         return true;
     }
     if (tag == "img_getquestlist") {
-        // [Letto] 0x0011cc08: righe di 21 punti, un riquadro bianco sulla scelta, l'icona della missione e il
-        // carattere: azzurro se ripetuta, grigio se bloccata, rosso se principale.
+        // [Read] 0x0011cc08: rows of 21 points, a white box on the chosen one, the quest icon and the font: light blue
+        // if repeated, grey if locked, red if main.
         const auto* quests = dynamic_cast<const cGetQuestMenu*>(&menu);
         if (const Widget* list = menu.Layout().Find("sbar_list")) {
             for (std::size_t i = 0; i < list->items.size(); ++i) {
@@ -203,13 +203,13 @@ bool DrawList(Graphics& graphics, const std::string& tag, const SDL_FRect& area,
         return true;
     }
     if (tag == "img_spelllist" || tag == "img_mountlist" || tag == "img_runelist") {
-        // Le righe stanno dove il file mette i pulsanti `butt_list`. [Ipotesi] colori e barra.
+        // The rows are where the file puts the `butt_list` buttons. [Hypothesis] colours and bar.
         if (auto* select = dynamic_cast<cSelectMenu*>(&menu)) {
             const int chosen = Focused(menu, "butt_list");
             const auto* runes = dynamic_cast<const cSelectRuneMenu*>(select);
             const int shown = 7;
-            // [Letto] 0x00143ab0, 0x001498f8 e 0x00147ac0: righe di 26 punti da +8; la seconda colonna a 200
-            // (cavalcature) o 340 (incantesimi); per le rune intestazioni centrate e in rosso quelle scelte.
+            // [Read] 0x00143ab0, 0x001498f8 and 0x00147ac0: rows of 26 points from +8; the second column at 200
+            // (mounts) or 340 (spells); for the runes centred headers and in red the chosen ones.
             const float column = dynamic_cast<const cSelectSpellMenu*>(select) ? 340.f : 200.f;
             for (int i = 0; i < shown; ++i) {
                 const int row = select->First() + i;
@@ -249,13 +249,13 @@ void DrawScrollbar(Graphics& graphics, cSageMenu& menu) {
     else if (auto* quests = dynamic_cast<cGetQuestMenu*>(&menu)) {
         first = bar->selection, total = static_cast<int>(quests->Rows().size()), shown = 1;
     }
-    // [Verificato in gioco] frecce in cima e in fondo, cursore quadrato largo quanto la barra.
+    // [Verified in game] arrows at the top and bottom, square cursor as wide as the bar.
     const int x = menu.Layout().X() + bar->x, y = menu.Layout().Y() + bar->y, side = bar->width, tall = bar->height;
-    // La grafica è quella del <Scroll> indicato dalla schermata.
+    // The graphic is that of the <Scroll> stated by the screen.
     const auto art = [&](const char* key) { return menu.Layout().Asset(bar->graphic, key); };
     graphics.Draw(DrawImage{art("background"), x, y + side, side, tall - 2 * side});
     const bool scrolls = total > shown;
-    // Nella Bottega e nelle scelte della Cittadella la freccia che non può muovere è spenta ([Verificato in gioco]).
+    // In the Shop and in the Citadel choices the arrow that cannot move is off ([Verified in game]).
     const bool bounded = dynamic_cast<cShopMenu*>(&menu) != nullptr || dynamic_cast<cSelectMenu*>(&menu) != nullptr;
     const bool up = scrolls && !(bounded && first <= 0), down = scrolls && !(bounded && first >= total - shown);
     graphics.Draw(DrawImage{art(up ? "dec_active" : "dec_grayed"), x, y, side, side});
@@ -279,7 +279,7 @@ bool MoveInList(cSageMenu& menu, int direction) {
     } else if (auto* tavern = dynamic_cast<cTavernMenu*>(&menu)) {
         prefix = "butt_buy", count = cTavernMenu::kRows, first = [tavern] { return tavern->First(); };
     } else if (dynamic_cast<cBuyStatsMenu*>(&menu) || dynamic_cast<cLevelUpMenu*>(&menu)) {
-        // Il file non collega i pulsanti: si scorre per abilità.
+        // The file does not link the buttons: it scrolls through skill.
         prefix = "butt_skill", count = 7, first = [] { return 0; };
     } else if (dynamic_cast<cGetQuestMenu*>(&menu)) {
         const Widget* list = menu.Layout().Find("sbar_list");
@@ -294,14 +294,14 @@ bool MoveInList(cSageMenu& menu, int direction) {
     };
     int row = -1;
     if (menu.Focus().rfind(prefix, 0) == 0) row = std::atoi(menu.Focus().c_str() + prefix.size());
-    // Senza fuoco si parte dalla prima riga.
+    // Without focus it starts from the first row.
     int step = row < 0 ? 1 : direction;
     for (int tries = 0; tries < 400; ++tries) {
         row += step;
         if (row < 0 || row >= count) {
             const int before = first();
             menu.OnSelect(50, before + step);
-            if (first() == before) {  // in fondo: il fuoco resta dov'è, o va sulla riga usabile più vicina
+            if (first() == before) {  // at the bottom: the focus stays where it is, or goes to the nearest usable row
                 for (int other = row - step; other >= 0 && other < count; other -= step) {
                     if (!usable(other)) continue;
                     menu.SetFocus(prefix + std::to_string(other));
@@ -319,13 +319,13 @@ bool MoveInList(cSageMenu& menu, int direction) {
     return true;
 }
 
-// [Letto] 0x0014f208: una scheda della Bottega in bmp_skin_dlgmain, tre pezzi per testa, una fascia per riga di
-// descrizione e il piede; poi icona, titolo, nome, prezzo e descrizione.
+// [Read] 0x0014f208: a Shop card in bmp_skin_dlgmain, three pieces for the head, one band per description line and the
+// foot; then icon, title, name, price and description.
 struct Card {
     float x, y, middle, head, step, side, icon_x, icon_y;
     std::array<float, 3> source_y, source_h, source_x, source_w;
     float left, right, name_x, name_y, price_x, price_y, lines_x, lines_y, wrap;
-    std::array<const char*, 4> fonts;  // titolo, nome, prezzo, descrizione
+    std::array<const char*, 4> fonts;  // title, name, price, description
 };
 constexpr Card kShown{60,  60,  285, 140, 30,  44, 33, 68, {0, 85, 103}, {85, 18, 17}, {0, 80, 280}, {80, 200, 36},
                       114, 51,  99,  57,  97,  102, 25, 137, 400,
@@ -334,7 +334,7 @@ constexpr Card kWorn{514, 60,  207, 130, 25,  32, 35, 70, {121, 191, 206}, {70, 
                      98,  45,  82,  61,  82,  95,  28, 127, 294,
                      {"font_small", "font_system_yellow", "font_small_gray", "font_small"}};
 
-// [Letto] 0x0014a438: un nome più lungo del suo spazio allarga la scheda, e con lei la descrizione.
+// [Read] 0x0014a438: a name longer than its space widens the card, and the description with it.
 Card Widened(const Graphics& graphics, const MenuGame& game, Card card, const std::string& code, int name_room) {
     const int name = graphics.Width(card.fonts[1], game.Text("[ITEM_" + code + "_NAME]"));
     const float extra = static_cast<float>(std::max(name - name_room, 0));
@@ -373,13 +373,13 @@ void DrawCard(Graphics& graphics, const MenuGame& game, const Card& card, const 
     }
 }
 
-// L'oggetto indicato e, accanto, quello indossato nello stesso posto.
+// The pointed item and, next to it, the one worn in the same slot.
 void DrawShopCards(Graphics& graphics, const cShopMenu& shop, const MenuGame& game, const std::string& code,
                    float row_y) {
     const ShopItem* item = game.items ? FindItem(*game.items, code) : nullptr;
     if (!item) return;
-    // [Verificato in gioco] le schede finiscono sopra la riga scelta, senza uscire dall'alto; in vendita i prezzi sono
-    // quelli a cui il mercante paga.
+    // [Verified in game] the cards end above the chosen row, without going off the top; on sale the prices are those
+    // the merchant pays.
     const Card shown = Widened(graphics, game, kShown, code, 320);
     const std::size_t lines =
         graphics.Wrap(shown.fonts[3], game.Text("[ITEM_" + code + "_POWER]"), static_cast<int>(shown.wrap)).size();
@@ -391,15 +391,15 @@ void DrawShopCards(Graphics& graphics, const cShopMenu& shop, const MenuGame& ga
         const ShopItem* worn = (owned.value & 0xff) ? FindItem(*game.items, owned.code) : nullptr;
         if (!worn || worn->location != item->location) continue;
         Card beside = Widened(graphics, game, kWorn, worn->code, 233);
-        beside.x += shown.middle - kShown.middle;  // accanto a quella indicata, che può essersi allargata
+        beside.x += shown.middle - kShown.middle;  // next to the pointed one, which may have widened
         DrawCard(graphics, game, beside, game.Text("[CURRENTLOC" + std::to_string(item->location) + "]"), *worn, y,
                  worn->cost / share);
         break;
     }
 }
 
-// Il testo `key` con il numero al posto di %d, %0.0f o %0.2g. [Verificato in gioco] al massimo due decimali,
-// arrotondati per eccesso a metà (3.125 -> "3.13").
+// The `key` text with the number in place of %d, %0.0f or %0.2g. [Verified in game] at most two decimals, rounded half
+// up (3.125 -> "3.13").
 std::string Number(const MenuGame& game, const std::string& key, float value) {
     const int hundredths = static_cast<int>(value * 100.0f + 0.5f);
     std::string number = std::to_string(hundredths / 100);
@@ -426,7 +426,7 @@ std::string Number(const MenuGame& game, const std::string& key, float value) {
     return text;
 }
 
-// Gli effetti di un'abilità a un dato grado, con le curve usate in battaglia. [Verificato in gioco] su tutte e sette.
+// The effects of a skill at a given rank, with the curves used in battle. [Verified in game] on all seven.
 std::vector<std::string> SkillLines(const MenuGame& game, int skill, int rank) {
     static const char* const kTags[7] = {"EM", "FM", "AM", "WM", "BA", "CU", "MO"};
     std::vector<std::string> lines;
@@ -461,7 +461,7 @@ std::vector<std::string> SkillLines(const MenuGame& game, int skill, int rank) {
     return lines;
 }
 
-// [Letto] 0x00101320 e 0x00131318: il riquadro di aiuto dell'abilità scelta, grado attuale e successivo.
+// [Read] 0x00101320 and 0x00131318: the help box of the chosen skill, current rank and next.
 void DrawSkillInfo(Graphics& graphics, const cSageMenu& menu, const MenuGame& game, const SaveHero& hero, int skill,
                    float row_y) {
     static const char* const kNames[7] = {"[EARTHMASTERY]", "[FIREMASTERY]", "[AIRMASTERY]", "[WATERMASTERY]",
@@ -474,7 +474,7 @@ void DrawSkillInfo(Graphics& graphics, const cSageMenu& menu, const MenuGame& ga
     for (const auto* list : {&now, &next}) {
         for (const std::string& line : *list) wide = std::max(wide, graphics.Width("font_small", line));
     }
-    // [Letto] 0x00100cf0 e 0x00130d08: al limite, al posto del grado successivo «Grado max.» e il perché.
+    // [Read] 0x00100cf0 and 0x00130d08: at the limit, in place of the next rank "Max rank" and why.
     const auto profession = game.professions.find(hero.profession);
     const bool capped = profession != game.professions.end() &&
                         rank >= SkillCap(hero.level, profession->second.skill_cost[static_cast<std::size_t>(skill)]);
@@ -482,7 +482,7 @@ void DrawSkillInfo(Graphics& graphics, const cSageMenu& menu, const MenuGame& ga
     if (capped) wide = std::max(wide, graphics.Width("font_small", why));
     const int rows = static_cast<int>(now.size());
     const float width = static_cast<float>(wide + 12), height = static_cast<float>(capped ? 154 + 24 * rows : 130 + 48 * rows);
-    // [Verificato in gioco] a sinistra, sopra la riga scelta senza uscire dall'alto.
+    // [Verified in game] on the left, above the chosen row without going off the top.
     const float x = 60, y = std::max(60.0f, row_y - height - 2);
     graphics.Tinted("bmp_skin_buttmisc", {462, 0, 50, 50}, {x, y, width, height}, {255, 255, 255, kHelpAlpha}, 0);
     for (const SDL_FRect& edge : {SDL_FRect{x + 1, y + 1, width - 3, 2}, SDL_FRect{x + 1, y + height - 2, width - 3, 2},
@@ -510,7 +510,7 @@ void DrawSkillInfo(Graphics& graphics, const cSageMenu& menu, const MenuGame& ga
 }
 
 bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game) {
-    // [Ipotesi] il passaggio di livello (0x00131318) usa lo stesso riquadro del Tempio, verificato.
+    // [Hypothesis] the level up (0x00131318) uses the same box as the Temple, verified.
     const auto* temple = dynamic_cast<const cBuyStatsMenu*>(&menu);
     const auto* level = dynamic_cast<const cLevelUpMenu*>(&menu);
     if (temple || level) {
@@ -549,9 +549,9 @@ bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game) {
     const bool mount = dynamic_cast<cSelectMountMenu*>(&menu) != nullptr;
     const bool rune = dynamic_cast<cSelectRuneMenu*>(&menu) != nullptr;
     if (rune || mount || dynamic_cast<cSelectSpellMenu*>(&menu)) {
-        // [Verificato in gioco] incantesimi: descrizione e dettaglio; cavalcature: la didascalia del mostro; rune: la
-        // descrizione col numero della runa da sola. Il
-        // riquadro è largo quanto la riga più lunga e finisce sopra la riga scelta.
+        // [Verified in game] spells: description and detail; mounts: the monster's caption; runes: the description with
+        // the number of the rune by itself. The
+        // box is as wide as the longest line and ends above the chosen row.
         const std::string kind = rune ? "[RUNE_" : mount ? "[MONSTER_" : "[SPELL_";
         const std::string title = game.Text(kind + code + "_NAME]");
         const std::string text =
@@ -570,8 +570,8 @@ bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game) {
                          text, 5, 35, 20);
         return true;
     }
-    // [Verificato in gioco] un incantesimo nell'inventario: nome, costi, ricarica, descrizione e dettaglio, al centro e
-    // sopra la riga scelta.
+    // [Verified in game] a spell in the inventory: name, costs, recharge, description and detail, at the centre and
+    // above the chosen row.
     const auto* details = dynamic_cast<const cHeroDetailsMenu*>(&menu);
     if (const Spell* spell = details && game.spells ? game.spells->Find(code) : nullptr) {
         const SaveHero& hero = game.heroes.at(static_cast<std::size_t>(details->hero()));
@@ -602,10 +602,10 @@ bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game) {
                                        std::pair{"COMP", "_DESC]"}, std::pair{"RUNE", "_DESC]"}}) {
         const std::string key = "[" + std::string(kind) + "_" + code + suffix;
         const std::string text = game.Text(key);
-        // Le descrizioni delle rune hanno un numero da riempire.
+        // Rune descriptions have a number to fill in.
         if (text == key || text.find("%d") != std::string::npos) continue;
         const std::string name = "[" + std::string(kind) + "_" + code + "_NAME]";
-        // [Verificato] nelle catture: il riquadro piccolo sopra la riga scelta. [Ipotesi] misure e scostamento.
+        // [Verified] in the captures: the small box above the chosen row. [Hypothesis] size and offset.
         const Widget* row = menu.Layout().Find(menu.Focus().empty() ? "butt_list0" : menu.Focus());
         const float x = row ? static_cast<float>(row->x) - 20 : 362, bottom = row ? static_cast<float>(row->y) - 2 : 400;
         graphics.HelpBox(x, bottom, 300, game.Text(name), text, 5, 35, 20);
@@ -615,16 +615,16 @@ bool DrawInfo(Graphics& graphics, cSageMenu& menu, const MenuGame& game) {
 }
 
 void DrawDropList(Graphics& graphics, const cMenu& layout, const Widget& widget, int chosen) {
-    // [Letto] 0x00227868: sotto il pulsante una testa, una voce ogni `lineheight` (quella indicata con la sua
-    // grafica e il suo carattere) e il fondo, dai pezzi del <Drop> della schermata.
+    // [Read] 0x00227868: under the button a head, one entry every `lineheight` (the pointed one with its graphic and
+    // font) and the bottom, from the pieces of the screen's <Drop>.
     const auto number = [&widget](const char* key) { return std::atoi(widget.Attribute(key).c_str()); };
     const auto art = [&](const char* key) { return layout.Asset(widget.Attribute("drop"), key); };
     const int x = layout.X() + widget.x, width = widget.width, edge = number("topheight");
-    // [Verificato in gioco] le voci distano quanto le righe di font_button (34), più di `lineheight`.
+    // [Verified in game] the entries are spaced like the rows of font_button (34), more than `lineheight`.
     const int line = std::max(number("lineheight"), 34);
     const int count = static_cast<int>(widget.items.size()), height = 2 * edge + line * count;
     int top = layout.Y() + widget.y + widget.height;
-    if (top + height > 768) top = layout.Y() + widget.y - height;  // [Ipotesi] quando non sta sotto
+    if (top + height > 768) top = layout.Y() + widget.y - height;  // [Hypothesis] when it does not fit below
     graphics.Draw(DrawImage{art("top"), x, top, width, edge});
     top += edge;
     for (int i = 0; i < count; ++i) {

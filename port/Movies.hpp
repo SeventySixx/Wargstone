@@ -1,5 +1,5 @@
-// I filmati d'avvio: i `.pss` originali (MPEG-2 e audio PCM), decodificati da `decomp/Mpeg2` e `decomp/PssFile`.
-// Senza i file la sequenza è vuota.
+// The startup movies: the original `.pss` (MPEG-2 and PCM audio), decoded by `decomp/Mpeg2` and `decomp/PssFile`.
+// Without the files the sequence is empty.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -20,10 +20,10 @@ public:
     Movies& operator=(const Movies&) = delete;
     ~Movies();
 
-    // `data` è la cartella con `pak/`. [Letto] 0x00207220: Legal, D3P, I2, VCS, VE, in quest'ordine.
+    // `data` is the folder with `pak/`. [Read] 0x00207220: Legal, D3P, I2, VCS, VE, in this order.
     void Start(const std::filesystem::path& data);
     bool active() const { return current_ < movies_.size(); }
-    // [Letto] 0x001f3408: il primo (l'avviso legale) non si salta.
+    // [Read] 0x001f3408: the first (the legal notice) cannot be skipped.
     void Skip();
     void Draw(SDL_Renderer* renderer, float width, float height);
 
@@ -33,14 +33,14 @@ private:
         bool skippable = true;
     };
 
-    void Open();   // il filmato corrente: decodificatore, audio e orologio
-    void Close();  // decodificatore, audio e fotogramma del filmato corrente
+    void Open();   // the current movie: decoder, audio and clock
+    void Close();  // decoder, audio and frame of the current movie
     void Advance();
 
     std::vector<Movie> movies_;
     std::size_t current_ = 0;
     Uint64 started_ = 0;
-    int shown_ = 0;  // quanti fotogrammi sono stati decodificati del filmato corrente
+    int shown_ = 0;  // how many frames of the current movie have been decoded
     std::unique_ptr<Mpeg2Decoder> decoder_;
     SDL_Texture* frame_ = nullptr;
     SDL_AudioStream* audio_ = nullptr;

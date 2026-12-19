@@ -6,7 +6,7 @@ namespace wargstone {
 
 namespace {
 
-// Come nella battaglia: i teschi rossi abbinati o colpiti esplodono (senza premi: qui non servono).
+// As in battle: matched or hit red skulls explode (without rewards: they are not needed here).
 void Explode(cGridManager& grid, const std::vector<std::pair<int, int>>& red_skulls, const std::vector<Match>& matches) {
     if (red_skulls.empty()) return;
     for (const cGridManager::Caught& caught : grid.Blast(red_skulls, matches)) {
@@ -26,7 +26,7 @@ bool CapturePuzzle::Play(int x1, int y1, int x2, int y2) {
     if (!grid_.IsLegalMove(x1, y1, x2, y2)) return false;
     grid_.Swap(x1, y1, x2, y2);
     Step(BoardStep::Swapped);
-    cDice unused(0);  // senza linee lunghe non si estrae nulla
+    cDice unused(0);  // without long lines nothing is drawn
     IncomingGems nothing{};
     for (auto matches = grid_.FindMatches(); !matches.empty(); matches = grid_.FindMatches()) {
         for (const Match& match : matches) {

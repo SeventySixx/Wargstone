@@ -9,7 +9,7 @@ namespace wargstone::port {
 
 bool Scene::Load(const std::filesystem::path& data, std::string file) {
     std::replace(file.begin(), file.end(), '\\', '/');
-    // Gli script danno il percorso dentro Assets (`CutScenes\X.xml`).
+    // The scripts give the path inside Assets (`CutScenes\X.xml`).
     if (file.rfind("Assets/", 0) != 0) file = "Assets/" + file;
     const std::filesystem::path relative = file;
     const auto slides = LoadBinaryXml((data / "pak" / relative).string());
@@ -20,7 +20,7 @@ bool Scene::Load(const std::filesystem::path& data, std::string file) {
 bool Scene::VoiceDue(std::string& path) {
     if (voiced_ || scene_.Voice().empty() || time_ < scene_.VoiceDelay()) return false;
     voiced_ = true;
-    // [Ipotesi] le voci ci sono solo in inglese.
+    // [Hypothesis] the voices are only in English.
     path = "English/" + scene_.Voice();
     std::replace(path.begin(), path.end(), '\\', '/');
     return true;
@@ -30,7 +30,7 @@ void Scene::Draw(Graphics& graphics) const {
     const int time = static_cast<int>(time_);
     graphics.Fill({0, 0, 1024, 768}, {0, 0, 0, 255});
     for (const SlideDraw& draw : scene_.Draws(time)) {
-        // [Da chiarire] l'immagine 0 è l'icona finale.
+        // [Unclear] image 0 is the final icon.
         if (!draw.image || draw.image->id == 0) continue;
         const SlideRect& part = draw.image->source;
         graphics.Sheet(draw.image->file, {part.x / 2.0f, part.y / 2.0f, part.width / 2.0f, part.height / 2.0f},
@@ -45,7 +45,7 @@ void Scene::Draw(Graphics& graphics) const {
     }
     const int line = scene_.Line(time);
     if (line < 0) return;
-    // [Letta] 0x001e0430: a capo a 800 punti.
+    // [Read] 0x001e0430: wraps at 800 points.
     std::istringstream words(scene_.Lines()[static_cast<std::size_t>(line)].text);
     std::vector<std::string> rows(1);
     for (std::string word; words >> word;) {

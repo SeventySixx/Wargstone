@@ -9,7 +9,7 @@
 namespace wargstone {
 
 namespace {
-constexpr int kForge = 3;  // edificio della cittadella
+constexpr int kForge = 3;  // citadel building
 }
 
 std::vector<RuneSite> LoadRuneSites(const std::string& path) {
@@ -21,7 +21,7 @@ std::vector<RuneSite> LoadRuneSites(const std::string& path) {
     for (const char* kind : {"Base", "Modifier", "Power"}) {
         for (const XmlElement& rune : root->children) {
             if (rune.name != kind || !seen.insert(rune.Attribute("id")).second) continue;
-            if (rune.Attribute("location").empty()) continue;  // le tre rune comuni
+            if (rune.Attribute("location").empty()) continue;  // the three common runes
             sites.push_back({rune.Attribute("id"), rune.Attribute("guard"), rune.Attribute("location"),
                              std::atoi(rune.Attribute("level").c_str())});
         }

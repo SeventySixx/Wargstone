@@ -1,6 +1,6 @@
-// Rapporto sullo stato dell'analisi automatica (non modifica il programma).
-// Argomento: cartella di output. Le vtable sono candidate ricavate con un'euristica.
-//@category Wargstone
+// Report on the state of the automatic analysis (does not modify the program).
+// Argument: output folder. The vtables are candidates found with a heuristic.
+// @category Wargstone
 
 import java.io.PrintWriter;
 import java.util.*;
@@ -22,7 +22,7 @@ public class ExportAnalysisReport extends GhidraScript {
         Listing listing = currentProgram.getListing();
         FunctionManager functions = currentProgram.getFunctionManager();
 
-        // Parole a 32 bit nelle sezioni dati: valore -> indirizzi che lo contengono.
+        // 32-bit words in the data sections: value -> addresses that contain it.
         Map<Long, List<Address>> pointers = new HashMap<>();
         for (String name : new String[] { ".data", ".rodata", ".sdata" }) {
             MemoryBlock block = getMemoryBlock(name);
@@ -49,12 +49,12 @@ public class ExportAnalysisReport extends GhidraScript {
         currentProgram.getBookmarkManager().getBookmarksIterator()
             .forEachRemaining(b -> bookmarks.merge(b.getTypeString() + "/" + b.getCategory(), 1, Integer::sum));
 
-        // Nomi RTTI g++ v2: <lunghezza><nome>.
+        // g++ v2 RTTI names: <length><name>.
         Pattern rtti = Pattern.compile("([0-9]+)([A-Za-z_][A-Za-z0-9_]*)");
         int names = 0, referenced = 0, withVtable = 0;
         try (PrintWriter w = new PrintWriter(out + "/rtti.tsv", "UTF-8")) {
             w.println("name\tname_address\ttypeinfo_functions\tvtable_slot_candidates");
-            // I nomi brevi finiscono in .sdata (small data).
+            // Short names end up in .sdata (small data).
             for (String section : new String[] { ".rodata", ".sdata" }) {
                 MemoryBlock block = getMemoryBlock(section);
                 byte[] data = new byte[(int) block.getSize()];

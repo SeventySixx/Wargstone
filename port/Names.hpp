@@ -1,5 +1,6 @@
-// Il nome proposto per un eroe nuovo, dai file `.nam`. [Ipotesi] il generatore del gioco (0x001a4428) non è ricostruito:
-// qui le righe di [RULES] sono soglie su 100 ("5 [NAME]", "50 [SYL1] [SYL2]") e ogni sezione un elenco di pezzi.
+// The name proposed for a new hero, from the `.nam` files. [Hypothesis] the game's generator (0x001a4428) is not
+// reconstructed:
+// here the [RULES] lines are thresholds out of 100 ("5 [NAME]", "50 [SYL1] [SYL2]") and every section a list of pieces.
 #pragma once
 
 #include <fstream>
@@ -15,7 +16,7 @@ class NameFile {
 public:
     bool Load(const std::string& path) {
         std::ifstream in(path, std::ios::binary);
-        // UTF-16 LE con il segno iniziale. Le sezioni hanno nomi ASCII; i pezzi restano UTF-16.
+        // UTF-16 LE with the initial mark. The sections have ASCII names; the pieces stay UTF-16.
         std::u16string text;
         for (char low, high; in.get(low) && in.get(high);) {
             text += static_cast<char16_t>(static_cast<unsigned char>(low) | static_cast<unsigned char>(high) << 8);

@@ -14,8 +14,8 @@ void cOptionsMenu::OnOpen() {
     SetItems("drop_tutorial", choice, Game().tutorials);
     SetItems("drop_rumble", choice, Game().options.rumble);
     SetItems("drop_autosave", choice, Game().options.autosave);
-    // [Verificato] col pad: i pulsanti di conferma e annulla sono i tasti (`gp_`).
-    // Porting: si salva sempre, quindi la scelta dell'autosalvataggio non si mostra (docs/analysis/screens.md).
+    // [Verified] with the pad: the confirm and cancel buttons are the pad keys (`gp_`).
+    // Port: it always saves, so the autosave choice is not shown (docs/analysis/screens.md).
     Show("drop_autosave", false);
     Show("str_autosave", false);
     Show("butt_okay", false);
@@ -29,9 +29,9 @@ void cOptionsMenu::OnOpen() {
 void cOptionsMenu::OnSelect(int id, int index) {
     cOptionsManager& options = Game().options;
     switch (id) {
-        case 10: options.sfx_volume = index; break;    // applicati subito
+        case 10: options.sfx_volume = index; break;    // applied at once
         case 11: options.music_volume = index; break;
-        case 21: options.rumble = index != 0; break;   // Annulla non li ripristina
+        case 21: options.rumble = index != 0; break;   // Cancel does not restore them
         case 22: options.autosave = index != 0; break;
         default: return;
     }
@@ -41,7 +41,7 @@ void cOptionsMenu::OnSelect(int id, int index) {
 void cOptionsMenu::OnCommand(int id) {
     cMenuStack& stack = Stack();
     switch (id) {
-        case 0: {  // [Letta] 0x00178038: tornano i volumi di prima
+        case 0: {  // [Read] 0x00178038: the previous volumes come back
             cOptionsManager& options = Game().options;
             options.sfx_volume = previous_.sfx_volume;
             options.music_volume = previous_.music_volume;

@@ -1,4 +1,4 @@
-// Elenca i widget di un menu nell'ordine di disegno: genere, nome, rettangolo sullo schermo, opzioni del testo.
+// Lists a menu's widgets in drawing order: kind, name, rectangle on screen, text options.
 #include <cstdio>
 
 #include "cMenu.hpp"

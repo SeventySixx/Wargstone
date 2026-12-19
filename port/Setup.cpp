@@ -28,7 +28,7 @@ constexpr std::size_t kLines = 11;
 constexpr SDL_Color kGold{214, 176, 92, 255}, kGoldDark{120, 92, 42, 255}, kCream{236, 224, 196, 255},
     kDim{150, 138, 116, 255}, kRed{120, 28, 24, 255}, kRedLit{168, 44, 34, 255};
 
-// Testo coi font di Windows (quelli del gioco non ci sono ancora), disegnato una volta e tenuto.
+// Text with Windows fonts (the game's are not there yet), drawn once and kept.
 class Writer {
 public:
     explicit Writer(SDL_Renderer* renderer) : renderer_(renderer) {}
@@ -38,7 +38,7 @@ public:
     Writer(const Writer&) = delete;
     Writer& operator=(const Writer&) = delete;
 
-    // Centrato su `x`, o a partire da `x` con `left`.
+    // Centred on `x`, or starting from `x` with `left`.
     void Write(const std::string& text, int size, SDL_Color colour, float x, float y, bool left = false,
                float limit = 0) {
         if (text.empty()) return;
@@ -51,7 +51,7 @@ public:
         SDL_RenderTexture(renderer_, made.texture, &source, &target);
     }
 
-    // Il testo spezzato fra le parole in righe larghe al più `limit`.
+    // The text split between words into lines at most `limit` wide.
     std::vector<std::string> Wrap(const std::string& text, int size, float limit) {
         std::vector<std::string> lines;
         std::string line;
@@ -80,7 +80,7 @@ private:
     const Made& Get(const std::string& text, int size) {
         const auto key = std::make_pair(text, size);
         if (const auto found = cache_.find(key); found != cache_.end()) return found->second;
-        if (cache_.size() > 200) {  // il registro cambia di continuo
+        if (cache_.size() > 200) {  // the log changes continuously
             for (auto& [old, made] : cache_) SDL_DestroyTexture(made.texture);
             cache_.clear();
         }
@@ -112,7 +112,7 @@ private:
             SetBkMode(dc, TRANSPARENT);
             TextOutW(dc, 0, 0, wide.c_str(), length - 1);
             GdiFlush();
-            // Il bianco su nero diventa l'opacità di un testo bianco, poi tinto.
+            // White on black becomes the opacity of a white text, then tinted.
             std::vector<std::uint32_t> pixels(static_cast<std::size_t>(width) * height);
             const auto* drawn = static_cast<const std::uint32_t*>(bits);
             for (std::size_t i = 0; i < pixels.size(); ++i) pixels[i] = (drawn[i] & 0xff) << 24 | 0xffffff;
@@ -148,7 +148,7 @@ SDL_FRect Grow(const SDL_FRect& area, float by) {
     return {area.x - by, area.y - by, area.w + 2 * by, area.h + 2 * by};
 }
 
-// Riquadro con doppia cornice d'oro e borchie agli angoli, a ricordare quelli del gioco.
+// Box with a double gold frame and studs at the corners, recalling those of the game.
 void Frame(SDL_Renderer* renderer, const SDL_FRect& area, SDL_Color inside, SDL_Color edge) {
     Fill(renderer, Grow(area, 8), kGoldDark);
     Fill(renderer, Grow(area, 6), edge);
@@ -180,7 +180,7 @@ void Disc(SDL_Renderer* renderer, float cx, float cy, float radius, float alpha)
         SDL_RenderGeometry(renderer, nullptr, vertices.data(), static_cast<int>(vertices.size()), indices.data(),
                            static_cast<int>(indices.size()));
     };
-    // I riflessi iridati del CD girano con l'angolo.
+    // The iridescent reflections of the CD turn with the angle.
     ring(radius * 0.34f, radius, [alpha](float angle) {
         const float shine = 0.55f + 0.25f * std::cos(angle * 2 + 0.8f);
         return SDL_FColor{shine + 0.12f * std::sin(angle * 3), shine + 0.12f * std::sin(angle * 3 + 2.1f),
@@ -190,7 +190,7 @@ void Disc(SDL_Renderer* renderer, float cx, float cy, float radius, float alpha)
     ring(radius, radius + 2, [alpha](float) { return SDL_FColor{0.84f, 0.69f, 0.36f, alpha}; });
 }
 
-// Quello che il lavoro in sottofondo dice alla finestra.
+// What the background job says to the window.
 struct Job {
     std::thread thread;
     std::mutex lock;
@@ -200,7 +200,7 @@ struct Job {
     bool succeeded = false;
 };
 
-// La scelta del file arriva da un altro filo. Vive quanto il programma: la finestra di scelta può rispondere tardi.
+// The file choice comes from another thread. It lives as long as the program: the file dialog may answer late.
 struct Chosen {
     std::mutex lock;
     std::filesystem::path file;
@@ -223,7 +223,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
     }
     Writer writer(renderer);
     Job job;
-    // Le persone e le società nominate: chi ha creato e pubblicato il gioco, e Sony per la console.
+    // The people and companies named: who created and published the game, and Sony for the console.
     const std::vector<std::string> disclaimer = writer.Wrap(
         Tr("Wargstone is an amateur project, made to preserve the original PS2 version of the game. It is "
            "not affiliated with, endorsed or supported in any way by Infinite Interactive, D3Publisher, Sony Interactive "
@@ -256,7 +256,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
     const auto busy = [&] { return job.thread.joinable() && !job.finished; };
     const auto browse = [&] {
         if (busy() || installed) return;
-        static SDL_DialogFileFilter filters[1];  // deve durare finché la finestra di scelta è aperta
+        static SDL_DialogFileFilter filters[1];  // must last as long as the file dialog is open
         static std::string name;
         name = filter_name;
         filters[0] = {name.c_str(), "chd;iso;bin"};
@@ -293,12 +293,12 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
             if (!chosen.file.empty()) pending = std::exchange(chosen.file, {});
         }
         if (!pending.empty()) start(std::exchange(pending, {}));
-        const bool done = job.thread.joinable() && job.finished;  // prima di disegnare: il registro è completo
+        const bool done = job.thread.joinable() && job.finished;  // before drawing: the log is complete
         if (job.thread.joinable() && job.finished && job.succeeded) installed = true;
 
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-        for (int y = 0; y < static_cast<int>(kHeight); y += 4) {  // fondo notturno sfumato
+        for (int y = 0; y < static_cast<int>(kHeight); y += 4) {  // shaded night background
             const float t = static_cast<float>(y) / kHeight;
             Fill(renderer, {0, static_cast<float>(y), kWidth, 4},
                  {static_cast<Uint8>(22 + 26 * t), static_cast<Uint8>(16 + 6 * t), static_cast<Uint8>(40 - 20 * t),
@@ -312,7 +312,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
             const SDL_FRect at{(kWidth - width) / 2, 24, width, height};
             SDL_RenderTexture(renderer, logo, nullptr, &at);
         }
-        writer.Write("© 2026 SeventySixx", 15, kDim, 160, 170, true);  // sotto l'inizio della scritta del logo
+        writer.Write("© 2026 SeventySixx", 15, kDim, 160, 170, true);  // below the start of the logo's writing
         const bool started = job.thread.joinable();
         const bool failed = started && job.finished && !job.succeeded;
         const bool over = !busy() && !installed && SDL_PointInRectFloat(&mouse, &kBox);

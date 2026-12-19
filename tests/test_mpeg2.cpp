@@ -1,6 +1,6 @@
-// Decodifica MPEG-2 dei filmati d'avvio (`decomp/Mpeg2`, `decomp/PssFile`).
-// Con `analysis/movies_ref/NOME.yuv` (prodotti da `py -3.11 tools/movies.py --reference` con ffmpeg) confronta ogni
-// fotogramma: la DCT inversa è arrotondata diversamente, quindi si tollera uno scarto piccolo.
+// MPEG-2 decoding of the startup movies (`decomp/Mpeg2`, `decomp/PssFile`).
+// With `analysis/movies_ref/NAME.yuv` (produced by `py -3.11 tools/movies.py --reference` with ffmpeg) it compares
+// every frame: the inverse DCT is rounded differently, so a small difference is tolerated.
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -25,9 +25,9 @@ int main() {
     struct Expected {
         const char* name;
         int frames;
-        int audio_rate;  // 0 = muto
+        int audio_rate;  // 0 = mute
     };
-    // [Verificato] con ffprobe e tools/movies.py --list
+    // [Verified] with ffprobe and tools/movies.py --list
     const Expected movies[] = {{"Legal", 250, 0}, {"D3P_Logo", 130, 44100}, {"I2_Logo", 163, 44100}, {"VCS_Logo", 150, 0}, {"VE_logo", 249, 48000}};
     for (const Expected& movie : movies) {
         PssFile pss = LoadPss(folder / (std::string(movie.name) + ".pss"));

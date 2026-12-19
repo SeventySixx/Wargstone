@@ -13,7 +13,7 @@ namespace wargstone {
 
 namespace {
 
-// [Letta] i luoghi `C...` sono città, i `W...` punti, gli `R...` rovine.
+// [Read] the places `C...` are cities, `W...` points, `R...` ruins.
 std::string PlaceKey(const std::string& code, const char* field) {
     const char* kind = code.empty() || code[0] == 'C' ? "CITY" : code[0] == 'W' ? "WAYPOINT" : "RUIN";
     return std::string("[") + kind + "_" + code + "_" + field + "]";
@@ -23,8 +23,8 @@ std::string PlaceKey(const std::string& code, const char* field) {
 
 void cMapMenu::OnOpen() {
     pointed_ = Hero().location;
-    // Nel file della mappa il «+» (310, 54) sta sopra l'icona del cerchio e lontano dal bagliore (485, 38). Per scelta dell'utente
-    // (2026-12-16) lo si mette nel bagliore, con lo scarto del menu a giocatore singolo ([Verificato in gioco]: +15, +17).
+    // In the map file the "+" (310, 54) is above the circle icon and far from the glow (485, 38). By user's choice
+    // (2026-12-16) it is put in the glow, with the offset of the single player menu ([Verified in game]: +15, +17).
     if (const Widget* glow = Layout().Find("icon_levelup")) {
         if (Widget* plus = Layout().Find("butt_levelup")) {
             plus->x = glow->x + 15;
@@ -39,15 +39,15 @@ void cMapMenu::Refresh() {
     const SaveHero& hero = Hero();
     Point(pointed_.empty() ? hero.location : pointed_);
     const bool points = hero.skill_points > 0;
-    Show("butt_levelup", points);  // [Ipotesi] come nel menu a giocatore singolo: il «+» verde dentro il bagliore
+    Show("butt_levelup", points);  // [Hypothesis] as in the single player menu: the green "+" inside the glow
     Show("gp_levelup", points);
     Show("icon_levelup", points);
     Show("gp_levelup_bg", points);
     for (std::size_t i = 0; i < kActiveQuests; ++i) {
         const std::string button = "butt_quest" + std::to_string(i);
         Show(button, i < hero.active_quests.size());
-        // [Verificato in gioco] l'icona della riga è quella del tipo di missione (`Data icon`), non quella fissa del file;
-        // le righe vuote hanno il calice.
+        // [Verified in game] the row's icon is that of the quest type (`Data icon`), not the fixed one of the file;
+        // empty rows have the chalice.
         Widget* widget = Layout().Find(button);
         if (widget) widget->graphic = "asset_qbutt0";
         if (i >= hero.active_quests.size() || !Game().quests) continue;
@@ -117,10 +117,10 @@ void cCampaignPopupMenu::OnOpen() {
             case PlaceAction::Tavern: key = "[TAVERN]"; break;
             case PlaceAction::Shop: key = "[SHOP]"; break;
             case PlaceAction::Inventory: key = "[HEROINVENTORY]"; break;
-            case PlaceAction::QuestStep: break;  // sotto
+            case PlaceAction::QuestStep: break;  // below
             case PlaceAction::SeekRune: key = "[SEARCHFORRUNES]"; break;
         }
-        // [Letta] 0x00172e28: una voce per ogni missione in corso che qui ha qualcosa da fare.
+        // [Read] 0x00172e28: one entry for every quest in progress that has something to do here.
         if (action == PlaceAction::QuestStep) {
             for (const PlaceQuest& found : quests) entries_.push_back({action, false, Game().Text(found.label), found.quest});
         } else {

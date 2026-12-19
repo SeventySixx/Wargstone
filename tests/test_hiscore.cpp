@@ -1,4 +1,4 @@
-// Classifica dei record (cHiScoreTable).
+// High score ranking (cHiScoreTable).
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -14,7 +14,7 @@ using namespace wargstone;
     } while (0)
 
 int main() {
-    // Sconfitta: 500 meno i danni subiti. Vittoria: a pari livello e vita, 10 giri, normale.
+    // Defeat: 500 minus the damage taken. Victory: at equal level and life, 10 rounds, normal.
     CHECK(BattleScore({1, 52, 0}, {}, {}) == 448);
     CHECK(BattleScore({10, 100, 100}, {{10, 100, 100, 3}}, {true, 10}) == (1350 + 1000 + 300 + 1000) * 2 / 3);
     CHECK(BattleScore({50, 500, 1}, {{1, 10, 0, 0}}, {true, 200, 0, 0, 0}) == 1);
@@ -31,7 +31,7 @@ int main() {
     cHiScoreTable copy;
     CHECK(!copy.Load({1, 2, 3}) && copy.Load(table.Save()) && copy.Save() == table.Save());
 
-    // Tabella copiata dalla memoria del gioco, se presente.
+    // Table copied from the game's memory, if present.
     std::ifstream file("analysis/hiscore_single.bin", std::ios::binary);
     if (file) {
         const std::vector<std::uint8_t> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());

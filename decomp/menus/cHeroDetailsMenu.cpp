@@ -29,7 +29,7 @@ void cHeroDetailsMenu::Fill() {
     const int tab = static_cast<int>(tab_);
     SetText("str_title", Game().Text(std::string("[") + kTitles[tab] + "]"));
     SetText("str_help", Game().Text(std::string("[") + kTitles[tab] + "_HELP]"));
-    // Quanti incantesimi o compagni sono scelti.
+    // How many spells or companions are chosen.
     int chosen = 0;
     for (const ClassSpell& spell : hero.class_spells) chosen += tab_ == HeroTab::Spells && spell.equipped;
     for (const SaveEntry& companion : hero.companions) {
@@ -38,7 +38,7 @@ void cHeroDetailsMenu::Fill() {
     SetText("str_details", tab_ == HeroTab::Spells       ? Format("[SPECIALABILITIES_DETAILS]", chosen)
                            : tab_ == HeroTab::Companions ? Format("[COMPANIONS_DETAILS]", chosen)
                                                          : "");
-    // [Verificato in gioco] la cornice della linguetta scelta sta 6 punti a sinistra della sua icona.
+    // [Verified in game] the frame of the chosen tab is 6 points to the left of its icon.
     if (const Widget* icon = Layout().Find("icon_tab" + std::to_string(tab))) {
         const int left = icon->x - 6;
         if (Widget* mark = Layout().Find("icon_tab_hi")) mark->x = left;
@@ -47,11 +47,11 @@ void cHeroDetailsMenu::Fill() {
     const auto add = [&](const std::string& code, const std::string& key, bool checked = false) {
         rows_.push_back({false, code, Game().Text(key), checked, true});
     };
-    // [Verificato in memoria] le colonne e i testi di ogni linguetta (dati di `img_herodetails`, 0x002f9318).
+    // [Verified in memory] the columns and texts of every tab (data of `img_herodetails`, 0x002f9318).
     switch (tab_) {
         case HeroTab::Items:
-            // [Verificato in memoria] quattro gruppi per posizione nell'ordine della tabella degli oggetti (gli
-            // oggetti che la tabella non conosce non compaiono), poi le rune nell'ordine in cui sono salvate.
+            // [Verified in memory] four groups by position in the order of the item table (items the table does not
+            // know do not appear), then the runes in the order in which they are saved.
             for (int location = 0; location < 4; ++location) {
                 std::vector<const SaveEntry*> group;
                 for (const SaveEntry& item : hero.inventory) {
@@ -71,7 +71,7 @@ void cHeroDetailsMenu::Fill() {
                     rows_.back().enabled = !data || CanUse(hero, *data);
                     rows_.back().location = location;
                     rows_.back().marks = {"img_ci_locn" + std::to_string(location)};
-                    if (item->code[0] == 'J') rows_.back().marks.push_back("img_ci_rune");  // creato nella Forgia
+                    if (item->code[0] == 'J') rows_.back().marks.push_back("img_ci_rune");  // created in the Forge
                 }
             }
             if (!hero.runes.empty()) rows_.push_back({true, "", Game().Text("[ITMLOC4_HEADING]")});
@@ -104,7 +104,7 @@ void cHeroDetailsMenu::Fill() {
                 if (!Game().monsters) continue;
                 for (const MonsterData& monster : *Game().monsters) {
                     if (monster.code != pet.code) continue;
-                    // Un simbolo per incantesimo insegnato: verde se l'eroe lo conosce già.
+                    // One symbol per taught spell: green if the hero already knows it.
                     for (const std::string& code : monster.teaches) {
                         const bool known = std::any_of(hero.class_spells.begin(), hero.class_spells.end(),
                                                        [&](const ClassSpell& s) { return s.code == code; });
@@ -114,7 +114,7 @@ void cHeroDetailsMenu::Fill() {
             }
             break;
         case HeroTab::Mounts:
-            // [Letto] 0x00125f80: con l'elenco vuoto le righe spiegano come si cattura.
+            // [Read] 0x00125f80: with an empty list the rows explain how to capture.
             if (hero.mounts.empty()) {
                 for (const char* key : {"[CAPTURE_LISTHELP0m]", "[CAPTURE_LISTHELP1m]", "[CAPTURE_LISTHELP2m]"}) add("", key);
             }
@@ -128,7 +128,7 @@ void cHeroDetailsMenu::Fill() {
                 const std::string code(place.begin(), place.begin() + 4);
                 if (!place[4] || code[0] != 'C') continue;
                 add(code, Named("CITY", code), true);
-                // [Letto] 0x00128e18: ribellata «Sotto assedio!»; stato 1 la capitale.
+                // [Read] 0x00128e18: rebelled "Under siege!"; state 1 the capital.
                 if (place[5]) {
                     rows_.back().value = Game().Text("[BESIEGED]");
                 } else if (place[6] == 1 || code == "CBAR") {
@@ -168,7 +168,7 @@ void cHeroDetailsMenu::Fill() {
             }
             break;
     }
-    // [Verificato in gioco] «Altre info» solo dove c'è una descrizione da aprire.
+    // [Verified in game] "More info" only where there is a description to open.
     const bool described = tab_ != HeroTab::Pets && tab_ != HeroTab::Rumors && tab_ != HeroTab::Battles &&
                            tab_ != HeroTab::Awards;
     Show("str_hlp0", described);
@@ -176,7 +176,7 @@ void cHeroDetailsMenu::Fill() {
     Refresh();
 }
 
-// [Verificato in gioco] la scelta parte dalla prima riga utile, non dal pulsante indicato dal file.
+// [Verified in game] the choice starts from the first useful row, not from the button stated by the file.
 void cHeroDetailsMenu::FocusFirstRow() {
     for (std::size_t i = 0; i < rows_.size() && i < static_cast<std::size_t>(kRows); ++i) {
         if (rows_[i].heading || !rows_[i].enabled) continue;
@@ -187,7 +187,7 @@ void cHeroDetailsMenu::FocusFirstRow() {
 
 void cHeroDetailsMenu::Refresh() {
     first_ = std::clamp(first_, 0, std::max(0, static_cast<int>(rows_.size()) - kRows));
-    Show("sbar_list", true);  // [Verificato in gioco] resta anche con pochi elementi, spenta
+    Show("sbar_list", true);  // [Verified in game] stays even with few elements, greyed
     for (int i = 0; i < kRows; ++i) {
         const std::string name = "chk_" + std::to_string(i);
         const std::size_t row = static_cast<std::size_t>(first_ + i);
@@ -198,8 +198,8 @@ void cHeroDetailsMenu::Refresh() {
         if (Widget* box = Layout().Find(name)) {
             box->selection = rows_[row].checked ? 1 : 0;
             box->checked = rows_[row].checked;
-            // [Verificato in gioco] niente casella per prigionieri, vittorie e premi; segno grigio nel Regno, «!»
-            // per le voci importanti.
+            // [Verified in game] no box for prisoners, victories and awards; grey mark in the Kingdom, "!" for the
+            // important entries.
             const bool bare = tab_ == HeroTab::Pets || tab_ == HeroTab::Battles || tab_ == HeroTab::Awards;
             box->attributes["graphic_off"] = bare ? "img_blank" : "asset_buttoff";
             box->attributes["graphic_on"] = bare                        ? "img_blank"
@@ -212,12 +212,12 @@ void cHeroDetailsMenu::Refresh() {
 
 void cHeroDetailsMenu::Toggle(Row& row) {
     SaveHero& hero = Hero();
-    if (row.code.empty()) return;  // le righe di spiegazione
+    if (row.code.empty()) return;  // the explanation rows
     const bool wanted = !row.checked;
     switch (tab_) {
         case HeroTab::Items: {
-            if (row.location == 4) return;  // le rune si guardano soltanto
-            // [Letta] 0x0018bbb0: indossarne uno toglie quello nella stessa posizione.
+            if (row.location == 4) return;  // the runes can only be looked at
+            // [Read] 0x0018bbb0: wearing one removes the one in the same position.
             const ShopItem* chosen = Game().items ? FindItem(*Game().items, row.code) : nullptr;
             for (SaveEntry& item : hero.inventory) {
                 const ShopItem* data = Game().items ? FindItem(*Game().items, item.code) : nullptr;
@@ -256,8 +256,8 @@ void cHeroDetailsMenu::Toggle(Row& row) {
                     Stack().Open(std::make_unique<cCompanionMenu>(hero_, companion));
                 }
             }
-            return;  // la scheda del compagno decide
-        default: return;  // animali, regno, vittorie e premi si guardano soltanto
+            return;  // the companion's page decides
+        default: return;  // animals, kingdom, victories and awards can only be looked at
     }
     Stack().Ask({MenuRequest::Kind::SaveHeroes, hero_});
     Fill();

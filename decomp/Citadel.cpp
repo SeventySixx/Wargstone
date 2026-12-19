@@ -50,7 +50,7 @@ BuildResult Build(SaveHero& hero, Building building, bool female) {
     hero.buildings[static_cast<std::size_t>(Index(building))] = 1;
     hero.gold = std::max(hero.gold - Info(building).cost, 0);
     if (building == Building::Forge) {
-        // [Letta]: tre rune di partenza, se non le ha già (0x0018d598).
+        // [Read]: three starting runes, if they do not have them already (0x0018d598).
         for (const char* rune : {"UDAG", "UCRA", "UFIR"}) {
             if (std::find(hero.runes.begin(), hero.runes.end(), rune) == hero.runes.end()) hero.runes.push_back(rune);
         }

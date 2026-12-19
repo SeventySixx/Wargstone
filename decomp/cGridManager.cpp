@@ -16,7 +16,7 @@ bool Compatible(Gem a, Gem b) {
 
 namespace {
 
-// [Letta] tabella di salto a 0x002e2250.
+// [Read] jump table at 0x002e2250.
 void Accumulate(Gem gem, int x, int y, LineMatch& match, bool& has_wildcard) {
     const auto value = static_cast<int>(gem);
     if (IsWildcard(gem)) {
@@ -47,7 +47,7 @@ std::optional<LineMatch> cGridManager::MatchLine(int x, int y, bool horizontal, 
     const int available = horizontal ? kWidth - x : kRows - y;
     const Gem first = at(x, y);
 
-    // Una linea che inizia con jolly prende come riferimento la prima gemma non jolly.
+    // A line that starts with a wildcard takes the first non-wildcard gem as reference.
     Gem reference = first;
     for (int i = 1; IsWildcard(first) && IsWildcard(reference) && i < available; ++i) {
         reference = at(x + i * dx, y + i * dy);
@@ -55,7 +55,7 @@ std::optional<LineMatch> cGridManager::MatchLine(int x, int y, bool horizontal, 
     if (IsWildcard(first) && !IsMana(reference)) {
         return std::nullopt;
     }
-    // La linea è già contata se la cella precedente è compatibile.
+    // The line is already counted if the previous cell is compatible.
     if (x - dx >= 0 && y - dy >= 0 && Compatible(at(x - dx, y - dy), reference)) {
         return std::nullopt;
     }
@@ -118,7 +118,7 @@ bool cGridManager::HasLegalMove() const {
 void cGridManager::ClearMatchCells(const Match& match) {
     for (int i = 0; i < match.line.length; ++i) {
         const int x = match.x + (match.horizontal ? i : 0), y = match.y + (match.horizontal ? 0 : i);
-        // Il jolly delle linee da 5 è piazzato dopo la pulizia ([Letta] 0x001a84f0): non va toccato.
+        // The wildcard of the lines of 5 is placed after the clearing ([Read] 0x001a84f0): it must not be touched.
         if (i == 2 && match.line.length >= 5 && IsWildcard(at(x, y))) continue;
         set(x, y, Gem::Empty);
     }
@@ -187,7 +187,7 @@ bool cGridManager::RemoveMatches(const std::vector<Match>& matches, cDice& dice,
 
 void cGridManager::Explode(const std::vector<std::pair<int, int>>& red_skulls, const Marks& matched,
                            std::vector<Gem>* exploded) {
-    // Prima si svuotano tutte le celle raggiunte, poi esplodono i teschi rossi fra quelle.
+    // First all the reached cells are emptied, then the red skulls among them explode.
     std::vector<std::pair<int, int>> caught;
     for (const auto& [cx, cy] : red_skulls) {
         for (int y = cy - 1; y <= cy + 1; ++y) {
@@ -211,7 +211,7 @@ void cGridManager::Explode(const std::vector<std::pair<int, int>>& red_skulls, c
 }
 
 void cGridManager::Settle(IncomingGems& incoming) {
-    // Un giro per ogni gemma entrata: compatta verso il basso, poi riempie la riga 0.
+    // One round for each gem that entered: compacts downwards, then fills row 0.
     for (bool changed = true; changed;) {
         changed = false;
         for (int x = 0; x < kWidth; ++x) {
@@ -227,7 +227,7 @@ void cGridManager::Settle(IncomingGems& incoming) {
                     --target;
                 }
             }
-            // target >= 0 significa meno di 9 gemme; ne servono 8 (righe 1-8).
+            // target >= 0 means fewer than 9 gems; 8 are needed (rows 1-8).
             if (target >= 1 && column[0] == Gem::Empty) {
                 column[0] = incoming[x * 8 + 7];
                 for (int i = 7; i > 0; --i) {
@@ -244,7 +244,7 @@ Match cGridManager::SingleGem(int x, int y) const {
     match.line.length = 1;
     bool has_wildcard = false;
     Accumulate(at(x, y), x, y, match.line, has_wildcard);
-    match.line.multiplier = 1;  // un jolly distrutto da solo non ha effetto
+    match.line.multiplier = 1;  // a wildcard destroyed by itself has no effect
     return match;
 }
 
@@ -260,7 +260,7 @@ Gem RandomWildcard(cDice& dice) {
 
 namespace {
 
-// Soglie comuni a riempimento iniziale e gemme in arrivo, per estrazioni sotto 99.
+// Thresholds common to initial fill and incoming gems, for draws below 99.
 Gem CommonGem(int roll) {
     if (roll < 15) return Gem::Earth;
     if (roll < 29) return Gem::Fire;
@@ -304,7 +304,7 @@ std::array<Gem, 64> MakeInitialGems(cDice& dice) {
             gems[a * 8 + i] = RandomInitialGem(dice);
         }
     }
-    // Una terna provoca una nuova estrazione della sua prima gemma, poi il controllo riparte.
+    // A triple causes a new draw of its first gem, then the check restarts.
     const auto reroll_along_a = [&] {
         for (int i = 0; i < 8; ++i) {
             for (int a = 0; a < 6; ++a) {
@@ -317,8 +317,8 @@ std::array<Gem, 64> MakeInitialGems(cDice& dice) {
         }
         return false;
     };
-    // Lungo i l'originale scorre prima la posizione di partenza, poi la linea; si ferma alla prima terna
-    // trovata e il controllo riparte dalla direzione precedente.
+    // Along i the original scans first the starting position, then the line; it stops at the first triple found and the
+    // check restarts from the previous direction.
     const auto reroll_along_i = [&] {
         for (int start = 0; start < 6; ++start) {
             for (int a = 0; a < 8; ++a) {

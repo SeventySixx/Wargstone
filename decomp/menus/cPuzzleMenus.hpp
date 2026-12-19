@@ -1,4 +1,5 @@
-// Le schermate dei tre giochi senza avversario: cCaptureMenu, cSpellGameMenu e cItemGameMenu (nomi originali, RTTI).
+// The screens of the three games without opponent: cCaptureMenu, cSpellGameMenu and cItemGameMenu (original names,
+// RTTI).
 #pragma once
 
 #include <functional>
@@ -11,27 +12,27 @@
 
 namespace wargstone {
 
-// Parte comune: cursore sulla griglia, gemma scelta, scambio e abbandono.
+// Common part: cursor on the grid, chosen gem, swap and abandonment.
 class cPuzzleMenu : public cSageMenu {
 public:
-    void Retext(const TextLibrary&) override { Refresh(); }  // porting
+    void Retext(const TextLibrary&) override { Refresh(); }  // port
     struct Puzzle {
         std::function<bool(int x1, int y1, int x2, int y2)> play;  // x 0..7, y 1..8
         std::function<bool()> over, won;
     };
     void OnOpen() override;
-    void OnCommand(int id) override;  // 100: abbandona
-    void Confirm();                   // sceglie o lascia la gemma sotto il cursore
+    void OnCommand(int id) override;  // 100: abandon
+    void Confirm();                   // chooses or releases the gem under the cursor
     void Move(int dx, int dy);
-    // Chi disegna le animazioni: finché `busy` non si scambia e la prova non si chiude; `refused` mostra lo scambio
-    // che non forma linee.
+    // Whoever draws the animations: while `busy` there is no swap and the trial does not close; `refused` shows the
+    // swap that forms no lines.
     void Animate(std::function<bool()> busy, std::function<void(int x1, int y1, int x2, int y2)> refused);
-    // Ad animazioni finite: aggiorna i punti e, se la prova è conclusa, chiude la schermata.
+    // When animations are over: updates the points and, if the trial is finished, closes the screen.
     void Tick();
-    // Se c'è, a prova finita viene chiamata al posto della chiusura: poi serve `Finish`.
+    // If present, when the trial is over it is called instead of closing: then `Finish` is needed.
     void OnOver(std::function<void(bool won)> announce) { over_ = std::move(announce); }
-    void Finish(bool won);  // chiude la schermata
-    void Abandon();  // uscita dalla pausa: la prova è persa
+    void Finish(bool won);  // closes the screen
+    void Abandon();  // exit from the pause: the trial is lost
     void OnAbandon(std::function<void()> told) { abandon_ = std::move(told); }
 
     int x() const { return x_; }
@@ -54,7 +55,7 @@ private:
     bool announced_ = false;
     std::function<void(int, int, int, int)> refused_;
     std::function<void(bool)> finished_;
-    int x_ = 4, y_ = 4;  // [Verificato in gioco] nello studio il cursore parte dalla quinta colonna
+    int x_ = 4, y_ = 4;  // [Verified in game] in the study the cursor starts from the fifth column
     bool selected_ = false, done_ = false;
 };
 
@@ -75,12 +76,12 @@ public:
 private:
     void Refresh() override;
     std::string spell_;
-    int hero_;  // di cui scrivere il nome; -1 nessuno
+    int hero_;  // whose name to write; -1 none
 };
 
 class cItemGameMenu : public cPuzzleMenu {
 public:
-    void Retext(const TextLibrary& before) override;  // porting
+    void Retext(const TextLibrary& before) override;  // port
     cItemGameMenu(std::u16string item_name, ForgePuzzle& forge, std::function<void(bool)> finished,
                   std::string description = {}, int hero = -1);
 

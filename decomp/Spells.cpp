@@ -1,4 +1,4 @@
-// Incantesimi. Vedi Spells.hpp e docs/analysis/spells.md.
+// Spells. See Spells.hpp and docs/analysis/spells.md.
 #include "Spells.hpp"
 
 #include <algorithm>
@@ -12,7 +12,7 @@ namespace wargstone {
 
 namespace {
 
-// [Verificato] XML binario: stringhe UTF-16LE terminate da zero dopo 8 + il primo u32 (vedi docs/FORMATS.md).
+// [Verified] binary XML: zero-terminated UTF-16LE strings after 8 + the first u32 (see docs/FORMATS.md).
 std::vector<std::string> XmlStrings(const std::string& bytes) {
     std::vector<std::string> out;
     if (bytes.size() < 12) return out;
@@ -25,13 +25,13 @@ std::vector<std::string> XmlStrings(const std::string& bytes) {
             out.push_back(current);
             current.clear();
         } else {
-            current.push_back(hi == 0 ? static_cast<char>(lo) : '?');  // le stringhe dei dati sono ASCII
+            current.push_back(hi == 0 ? static_cast<char>(lo) : '?');  // the data strings are ASCII
         }
     }
     return out;
 }
 
-// Valore dopo il nome `name`, cercato a partire da `from`; vuoto se manca.
+// Value after the name `name`, searched from `from`; empty if missing.
 std::string ValueAfter(const std::vector<std::string>& tokens, const std::string& name, std::size_t from = 0) {
     for (std::size_t i = from; i + 1 < tokens.size(); ++i) {
         if (tokens[i] == name) return tokens[i + 1];
@@ -52,7 +52,7 @@ bool SpellTable::LoadXml(const std::string& bytes) {
     const std::size_t at = static_cast<std::size_t>(cost - tokens.begin());
     const char* const elements[4] = {"earth", "fire", "air", "water"};
     for (int k = 0; k < 4; ++k) spell.cost[k] = std::atoi(ValueAfter(tokens, elements[k], at).c_str());
-    // L'elemento Input ha l'attributo `type`: il valore è il token dopo "type", cercato dopo "Input".
+    // The Input element has the `type` attribute: the value is the token after "type", searched after "Input".
     const auto input_at = std::find(tokens.begin(), tokens.end(), "Input");
     const std::string input =
         input_at == tokens.end() ? std::string() : ValueAfter(tokens, "type", static_cast<std::size_t>(input_at - tokens.begin()));
@@ -60,7 +60,7 @@ bool SpellTable::LoadXml(const std::string& bytes) {
                   : input == "row"    ? SpellInput::Row
                   : input == "column" ? SpellInput::Column
                                       : SpellInput::None;
-    // Data/cooldown manca per la maggior parte degli incantesimi (valore 0).
+    // Data/cooldown is missing for most spells (value 0).
     const auto data = std::find(tokens.begin(), tokens.end(), "Data");
     if (data != tokens.end()) spell.cooldown = std::atoi(ValueAfter(tokens, "cooldown", data - tokens.begin()).c_str());
     const auto learn = std::find(tokens.begin(), tokens.end(), "Learn");
@@ -89,7 +89,7 @@ const Spell* SpellTable::Find(const std::string& code) const {
 
 std::array<int, 4> SurchargedCost(const std::array<int, 4>& cost) {
     std::array<int, 4> out = cost;
-    for (int& c : out) c += c / 2;  // 0x001a0948: c + ((c - (c >> 31)) >> 1), troncato verso lo zero
+    for (int& c : out) c += c / 2;  // 0x001a0948: c + ((c - (c >> 31)) >> 1), truncated towards zero
     return out;
 }
 
@@ -116,7 +116,7 @@ bool CanCastSlot(const Combatant& caster, const Spell& spell, int slot, bool sur
 
 int ResistedElement(const Combatant& opponent, const Spell& spell, cDice& dice) {
     for (int i = 0; i < 4; ++i) {
-        if (spell.cost[i] < 1 || opponent.spell_resistance[i] < 1) continue;  // senza tiro
+        if (spell.cost[i] < 1 || opponent.spell_resistance[i] < 1) continue;  // no roll
         if (dice.Roll(1, 100) <= opponent.spell_resistance[i]) return i + 1;
     }
     return 0;
@@ -138,7 +138,7 @@ CastOutcome CastSlot(Combatant& caster, Combatant& opponent, std::vector<Combata
     outcome.element = ResistedElement(opponent, spell, resist_dice);
     outcome.resisted = outcome.element != 0;
     if (!outcome.resisted) outcome.paid_by_cast = cast();
-    // [Letta] 0x00113a28: se la risoluzione non ha pagato, si sottrae il costo della copia (maggiorato per l'eroe).
+    // [Read] 0x00113a28: if the resolution did not pay, the cost of the copy is subtracted (increased for the hero).
     if (!outcome.paid_by_cast) PayCost(caster, SpellCost(caster, spell));
     if (slot >= 0 && slot < static_cast<int>(caster.spell_cooldown_base.size()) && caster.spell_cooldown_base[slot] > 0) {
         if (slot >= static_cast<int>(caster.spell_cooldown.size())) caster.spell_cooldown.resize(slot + 1, 0);

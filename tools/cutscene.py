@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Ridisegna un fotogramma di una scena animata (`Assets/CutScenes/*.xml` + testi `Italian/CutScenes/*.xml`).
+"""Redraws a frame of an animated scene (`Assets/CutScenes/*.xml` + texts `Italian/CutScenes/*.xml`).
 
-Uso: py -3.11 tools/cutscene.py Chap1_Intro TEMPO_MS [--out FILE]   (scrive analysis/ui/cutscene.html)
+Usage: py -3.11 tools/cutscene.py Chap1_Intro TIME_MS [--out FILE]   (writes analysis/ui/cutscene.html)
 
-[Letto] formato (dati, non codice): `SlideShow duration x y width height`; `Bitmap` (file); `Clear` (rettangolo nero);
-`Image` (ritaglio di una bitmap); `Display image start duration [x y width height]` con `Key parameter value time` che
-interpolano linearmente (`alpha`, `x`, `y`...). Il testo (`CutScene`) ha il carattere `font`, il centro del testo
-(`textx`, `texty`) e righe `Text time`, che restano fino alla successiva. Le bitmap hanno 1024x1024 logici, il file estratto
-è a metà ([Verificato] 512x512). Un `Display` senza x/y sta a (0, 0) dell'area; senza misure ha quelle dell'immagine ([Letto] 0x001e2ca8).
-L'icona di fine scena (`Image 0`) non è ridisegnata. Le regole complete sono in `decomp/cCutScene`.
+[Read] format (data, not code): `SlideShow duration x y width height`; `Bitmap` (file); `Clear` (black rectangle);
+`Image` (crop of a bitmap); `Display image start duration [x y width height]` with `Key parameter value time` that
+interpolate linearly (`alpha`, `x`, `y`...). The text (`CutScene`) has the `font`, the centre of the text (`textx`,
+`texty`) and `Text time` rows, which stay until the next one. The bitmaps are 1024x1024 logical, the extracted file is
+half ([Verified] 512x512). A `Display` without x/y is at (0, 0) of the area; without size it has that of the image
+([Read] 0x001e2ca8). The end-of-scene icon (`Image 0`) is not redrawn. The full rules are in `decomp/cCutScene`.
 """
 import re
 import sys
@@ -34,7 +34,7 @@ def render(name, time_ms):
     images = {i: (b, int(x), int(y), int(w), int(h)) for i, b, x, y, w, h in re.findall(
         r'<Image id="(\d+)" bitmap="(\d+)" x="(-?\d+)" y="(-?\d+)" width="(\d+)" height="(\d+)"', source)}
     left, top, width, height = area
-    html.append(battle.colour_filters())  # il colore del carattere (font_system = 220,200,180) è un filtro
+    html.append(battle.colour_filters())  # the font's colour (font_system = 220,200,180) is a filter
     html.append(f"<div style='position:absolute;left:{left}px;top:{top}px;width:{width}px;height:{height}px;overflow:hidden'>")
     for block in re.finditer(r'<Display image="(\d+)" start="(\d+)" duration="(\d+)"([^>]*?)(/>|>(.*?)</Display>)', source, re.S):
         image, start, duration, attributes, _, keys = block.groups()
@@ -55,10 +55,10 @@ def render(name, time_ms):
                     values[parameter] = points[0][1]
         bitmap, sx, sy, sw, sh = images[image]
         if image == "0":
-            continue  # [Da chiarire] icona finale
+            continue  # [Unclear] final icon
         file = bitmaps[bitmap].replace("\\", "/")
         url = f"../png/{file}.png"
-        scale = 0.5  # file a metà risoluzione
+        scale = 0.5  # half-resolution file
         html.append(f"<div style='position:absolute;left:{values.get('x', 0)}px;top:{values.get('y', 0)}px;width:{sw}px;height:{sh}px;"
                     f"opacity:{values.get('alpha', 1):.3f};background:url({url}) -{sx}px -{sy}px/1024px 1024px'></div>")
     html.append("</div>")
@@ -66,14 +66,14 @@ def render(name, time_ms):
     shown = [t for when, t in lines if int(when) <= time_ms]
     if shown:
         words, rows = shown[-1].strip().split(), [""]
-        for word in words:  # [Letto] 0x001e0430: larghezza di 800
+        for word in words:  # [Read] 0x001e0430: width of 800
             trial = (rows[-1] + " " + word).strip()
             if battle.measure(trial, "font_system") > 800:
                 rows.append(word)
             else:
                 rows[-1] = trial
         for index, row in enumerate(rows):
-            battle.text(html, row, 512, 652 + 20 * index, "center", "font_system")  # [Letto] textx/texty
+            battle.text(html, row, 512, 652 + 20 * index, "center", "font_system")  # [Read] textx/texty
     return html
 
 

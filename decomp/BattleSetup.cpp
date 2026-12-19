@@ -25,7 +25,7 @@ bool BattleSetup::Load() {
     for (const auto& entry : std::filesystem::directory_iterator(data_ + "/StatusEffects", error)) {
         if (entry.path().extension() != ".xml") continue;
         const auto data = LoadEffectData(entry.path().string());
-        // Il file Lua ha il nome della tabella.
+        // The Lua file is named after the table.
         if (!data || !LoadTable(data->script_object, "StatusEffects")) loaded = false;
         else scripts_.DefineEffect(data->code, {data->script_object, data->duration, data->max_stack});
     }
@@ -33,10 +33,10 @@ bool BattleSetup::Load() {
 }
 
 bool BattleSetup::Equip(Combatant& combatant, const std::string& code) {
-    // [Verificato] posizione -> casella, dalla tabella degli oggetti in memoria (record +0x14), 160 oggetti su 160.
+    // [Verified] position -> slot, from the item table in memory (record +0x14), 160 items out of 160.
     static constexpr const char* kLocations[4] = {"head", "body", "weapon", "misc"};
     int slot = -1;
-    if (code.size() == 4 && code[0] == 'J') {  // rune: tabella JXXX e dati di Runes.xml
+    if (code.size() == 4 && code[0] == 'J') {  // rune: JXXX table and data of Runes.xml
         if (!loaded_.count("JXXX") && !scripts_.runes().Load(data_ + "/Runes/Runes.xml")) return false;
         if (!LoadTable("JXXX", "Runes")) return false;
         for (int k = 3; k >= 0; --k) {
@@ -122,8 +122,8 @@ std::optional<Combatant> BattleSetup::Hero(const HeroSetup& hero) {
     for (const std::string& spell : hero.state.spells) {
         if (!AddSpell(combatant, spell)) return std::nullopt;
     }
-    // [Letta] 0x001636d8: l'incantesimo della cavalcatura si aggiunge in coda. [Verificato] non è tra quelli appresi
-    // (nelle registrazioni), quindi costa la metà in più.
+    // [Read] 0x001636d8: the mount's spell is appended. [Verified] it is not among the learned ones (in the
+    // recordings), so it costs half as much again.
     if (mount && !mount->mount.spell.empty() && !AddSpell(combatant, mount->mount.spell)) return std::nullopt;
     StartBattleStats(combatant, hero.state.base_life, profession->life_per_level);
     return combatant;
@@ -140,7 +140,7 @@ bool BattleSetup::Handicap(Combatant& first, const HeroSetup& first_hero, Combat
                           const ProfessionData& profession) {
         for (std::size_t k = 0; k < 7; ++k) combatant.skill_bonus[k] += extra.skills[k];
         StartBattleStats(combatant, hero.state.base_life, profession.life_per_level);
-        // [Letta] 0x001636d8: la vita in più (+0xa4) si somma dopo, a massima e attuale.
+        // [Read] 0x001636d8: the extra life (+0xa4) is added afterwards, to maximum and current.
         combatant.max_life += extra.life;
         combatant.life += extra.life;
     };

@@ -1,5 +1,5 @@
-// Esegue gli script di oggetti ed effetti con Lua 5.0.2 e li collega ai modificatori.
-// Non è la ricostruzione del codice originale: i nomi delle funzioni Lua sono quelli del gioco.
+// Runs the scripts of items and effects with Lua 5.0.2 and connects them to the modifiers.
+// It is not the reconstruction of the original code: the names of the Lua functions are the game's.
 #pragma once
 
 #include <array>
@@ -18,72 +18,72 @@ struct lua_State;
 
 namespace wargstone {
 
-// Stato di battaglia che gli script leggono e modificano oltre ai due personaggi del gestore.
+// Battle state that the scripts read and modify besides the two characters of the manager.
 struct Battle {
     cGridManager* grid = nullptr;
     cDice* grid_dice = nullptr;    // +0x38c
     cDice* chance_dice = nullptr;  // +0x39c
-    std::vector<Combatant*> combatants;  // indicizzati per Combatant::index
-    int current = 0;               // personaggio di turno
-    bool extra_turn = false;       // turno +0x2e
-    bool game_over = false;        // turno +0x2d
-    std::map<int, int> missed_turns;  // turno +0x10 + indice*4
+    std::vector<Combatant*> combatants;  // indexed by Combatant::index
+    int current = 0;               // character on turn
+    bool extra_turn = false;       // turn +0x2e
+    bool game_over = false;        // turn +0x2d
+    std::map<int, int> missed_turns;  // turn +0x10 + index*4
     RewardFlags flags;
 };
 
-// Dati di un effetto, da Assets/StatusEffects/*.xml (id, object, duration, stack).
+// Data of an effect, from Assets/StatusEffects/*.xml (id, object, duration, stack).
 struct EffectDefinition {
-    std::string object;  // tabella Lua
+    std::string object;  // Lua table
     int duration = 0;
     int max_stack = 0;
 };
 
 class ScriptHost {
 public:
-    // sync_dice è il dado di PERCENTILE_CHANCE_SYNC ([Letta] 0x001c13c8: intero 1-100).
+    // sync_dice is the die of PERCENTILE_CHANCE_SYNC ([Read] 0x001c13c8: integer 1-100).
     explicit ScriptHost(cDice& sync_dice);
     ~ScriptHost();
     ScriptHost(const ScriptHost&) = delete;
     ScriptHost& operator=(const ScriptHost&) = delete;
 
-    // Esegue il sorgente, che deve definire la tabella globale `code`.
+    // Runs the source, which must define the global table `code`.
     bool Load(const std::string& code, const std::string& source);
     bool LoadFile(const std::string& code, const std::string& path);
 
-    // Carica gli script comuni del gioco (costanti e funzioni Std_*) da assets_dir/Scripts.
+    // Loads the game's common scripts (constants and Std_* functions) from assets_dir/Scripts.
     bool LoadStandardScripts(const std::string& assets_dir);
 
-    // Il sorgente di `definition.object` va caricato con Load.
+    // The source of `definition.object` must be loaded with Load.
     void DefineEffect(const std::string& code, EffectDefinition definition);
-    // Come ADD_STATUS_EFFECT: durata e copie dalla definizione. false se il codice è ignoto.
-    // duration negativa = quella della definizione (ADD_STATUS_EFFECT_AND_DURATION la indica).
+    // Like ADD_STATUS_EFFECT: duration and copies from the definition. false if the code is unknown.
+    // negative duration = that of the definition (ADD_STATUS_EFFECT_AND_DURATION states it).
     bool AddEffect(Combatant& combatant, const std::string& code, int duration = -1);
 
-    // Gestori definiti dalla tabella `code`. L'host deve restare in vita finché sono usati.
-    // [Letta] 0x00199948: un oggetto con codice di 4 caratteri che inizia per 'J' (una runa) usa la tabella
-    // `JXXX`; il suo codice resta quello "corrente" per GET_CURRENT_RUNE_CODE/BASEDATA/POWERDATA.
+    // Handlers defined by the table `code`. The host must stay alive as long as they are used.
+    // [Read] 0x00199948: an item with a 4-character code starting with 'J' (a rune) uses the table `JXXX`; its code
+    // stays the "current" one for GET_CURRENT_RUNE_CODE/BASEDATA/POWERDATA.
     std::vector<Hook> Hooks(const std::string& code);
-    // Imposta (o con tabella vuota toglie) lo script globale: gestori dopo gli oggetti ([Letta] 0x00186348) e
-    // sorgente delle gemme ([Letta] 0x001a8408, 0x001a8570, 0x001bb468).
+    // Sets (or with an empty table removes) the global script: handlers after the items ([Read] 0x00186348) and gem
+    // source ([Read] 0x001a8408, 0x001a8570, 0x001bb468).
     void SetBattleScript(const BattleScript& script);
 
-    // Tabella da cui GET_CURRENT_RUNE_BASEDATA e GET_CURRENT_RUNE_POWERDATA calcolano i dati.
+    // Table from which GET_CURRENT_RUNE_BASEDATA and GET_CURRENT_RUNE_POWERDATA compute the data.
     RuneTable& runes() { return runes_; }
-    // Codice dell'oggetto di cui si sta eseguendo un gestore ("" fuori da un gestore).
+    // Code of the item whose handler is running ("" outside a handler).
     const std::string& current_item() const { return items_.empty() ? empty_ : items_.back(); }
 
-    // Tabella degli incantesimi per IS_SPELL_CASTABLE (senza tabella nessun incantesimo è lanciabile).
+    // Spell table for IS_SPELL_CASTABLE (without a table no spell is castable).
     void SetSpellTable(const SpellTable* table) { spell_table_ = table; }
-    // Testi di GET_TEXT; senza libreria gli script ricevono la chiave.
+    // Texts of GET_TEXT; without a library the scripts receive the key.
     void SetTexts(const TextLibrary* texts) { texts_ = texts; }
-    // PLAY_SOUND degli script: chi mostra la partita suona il tag.
-    // Effetti chiesti dagli script: sulla casella (x 1..8, y 1..8) o su un combattente (`x` = indice, `y` < 0).
-    // [Letta] ADD_EFFECT_* crea particelle (0x001bc140, 0x001bc2a8), ADD_ANIMEFFECT_* un effetto di Assets/Effects
+    // PLAY_SOUND of the scripts: whoever shows the game plays the tag.
+    // Effects requested by the scripts: on the cell (x 1..8, y 1..8) or on a fighter (`x` = index, `y` < 0). [Read]
+    // ADD_EFFECT_* creates particles (0x001bc140, 0x001bc2a8), ADD_ANIMEFFECT_* an effect of Assets/Effects
     // (0x001bc690, 0x001bc4d0): `animated`.
     void SetEffect(std::function<void(const std::string& name, int x, int y, bool animated)> effect) {
         effect_ = std::move(effect);
     }
-    // [Letta] ACTIVATE_COMPANION (0x001bbf60): il banner del compagno in battaglia.
+    // [Read] ACTIVATE_COMPANION (0x001bbf60): the companion's banner in battle.
     void SetCompanion(std::function<void(const std::string& code)> companion) { companion_ = std::move(companion); }
     void ActivateCompanion(const std::string& code) const {
         if (companion_) companion_(code);
@@ -91,14 +91,14 @@ public:
     void ShowEffect(const std::string& name, int x, int y, bool animated) const {
         if (effect_) effect_(name, x, y, animated);
     }
-    // Messaggi degli script: combattente (-1 = al centro) e colore (le costanti MESSAGE_*).
+    // Messages of the scripts: fighter (-1 = in the centre) and colour (the MESSAGE_* constants).
     void SetMessage(std::function<void(const std::string& text, int target, int colour)> message) {
         message_ = std::move(message);
     }
     void ShowMessage(const std::string& text, int target, int colour) const {
         if (message_) message_(text, target, colour);
     }
-    // Punti dello schermo chiesti dagli script per gli effetti (casella x 1..8, y 1..8; combattente) e saette.
+    // Screen points requested by the scripts for the effects (cell x 1..8, y 1..8; fighter) and lightning bolts.
     using Point = std::pair<int, int>;
     void SetScreenPoints(std::function<Point(int x, int y)> grid, std::function<Point(int index)> character) {
         grid_point_ = std::move(grid);
@@ -118,59 +118,59 @@ public:
     }
     const TextLibrary* texts() const { return texts_; }
 
-    // [Letta] 0x001be7e8: EVALUATE_BOARD restituisce il voto di 0x0015e018, non ricostruito: lo fornisce l'host.
+    // [Read] 0x001be7e8: EVALUATE_BOARD returns the score of 0x0015e018, not reconstructed: the host provides it.
     void SetBoardEvaluation(int value) { board_evaluation_ = value; }
-    // In una battaglia vera la valutazione si rifà a ogni chiamata.
+    // In a real battle the evaluation is redone at every call.
     void SetBoardEvaluator(std::function<int()> evaluator) { board_evaluator_ = std::move(evaluator); }
     int board_evaluation() const { return board_evaluator_ ? board_evaluator_() : board_evaluation_; }
-    // IsCastSpellLegal(indice di chi lancia) dello script; senza la funzione il lancio è ammesso.
+    // IsCastSpellLegal(index of the caster) of the script; without the function the cast is allowed.
     bool IsCastSpellLegal(const std::string& code, Combatant& caster, Combatant& other) {
         return CallBattleFunction(code, "IsCastSpellLegal", caster.index, 0, false, true, &caster, &other) != 0;
     }
-    // [Letta] 0x001b5b50: ShouldAICastSpell(indice di chi lancia) dello script dell'incantesimo `code`.
+    // [Read] 0x001b5b50: ShouldAICastSpell(index of the caster) of the script of spell `code`.
     int ShouldAICastSpell(const std::string& code, Combatant& caster, Combatant& other) {
         return CallBattleFunction(code, "ShouldAICastSpell", caster.index, 0, false, true, &caster, &other);
     }
     const SpellTable* spell_table() const { return spell_table_; }
 
-    // [Letta] 0x001b58c8: CastSpell(indice di chi lancia) dello script. `cost` è il costo che HANDLE_SPELL_COST
-    // (0x001c0aa8) sottrae. true se lo script ha pagato o dichiarato gratuito il lancio (NOTIFY_OF_FREE_SPELL).
+    // [Read] 0x001b58c8: CastSpell(index of the caster) of the script. `cost` is the cost that HANDLE_SPELL_COST
+    // (0x001c0aa8) subtracts. true if the script paid or declared the cast free (NOTIFY_OF_FREE_SPELL).
     bool CastSpell(const std::string& code, Combatant& caster, Combatant& other, const std::array<int, 4>& cost);
-    // Bersaglio scelto (GET_INPUT_DATA, SET_INPUT_DATA; vettore globale 0x002f9120).
+    // Chosen target (GET_INPUT_DATA, SET_INPUT_DATA; global vector 0x002f9120).
     void SetInputData(int index, int value) { input_data_[index] = value; }
     int input_data(int index) const {
         const auto found = input_data_.find(index);
         return found == input_data_.end() ? 0 : found->second;
     }
-    // Usati da HANDLE_SPELL_COST e NOTIFY_OF_FREE_SPELL.
+    // Used by HANDLE_SPELL_COST and NOTIFY_OF_FREE_SPELL.
     const std::array<int, 4>& spell_cost() const { return spell_cost_; }
     void MarkSpellPaid() { spell_paid_ = true; }
 
-    // Senza battaglia le funzioni di tabellone e turno producono un errore.
+    // Without a battle the board and turn functions produce an error.
     void SetBattle(Battle* battle) { battle_ = battle; }
     Battle* battle() const { return battle_; }
 
-    // [Letta] 0x001c3100: TUTORIAL_ACTIVE restituisce il byte +0x10 del cTutorialManager (0x001ddab8), messo a 1
-    // dal costruttore (0x001dd8a8). [Da chiarire] chi lo cambia.
+    // [Read] 0x001c3100: TUTORIAL_ACTIVE returns byte +0x10 of cTutorialManager (0x001ddab8), set to 1 by the
+    // constructor (0x001dd8a8). [Unclear] who changes it.
     void SetTutorialActive(bool active) { tutorial_active_ = active; }
-    // Il menu che IS_MENU_OPEN dichiara aperto (vuoto: nessuno).
+    // The menu that IS_MENU_OPEN declares open (empty: none).
     void SetOpenMenu(std::string name) { open_menu_ = std::move(name); }
     const std::string& open_menu() const { return open_menu_; }
     bool tutorial_active() const { return tutorial_active_; }
-    // Chiamate alle funzioni di interfaccia del tutorial (TUTORIAL_OPEN, GLOW_WIDGET, OPPTUTE_*): nell'originale
-    // aprono finestre e suggerimenti; qui non disegnano nulla e si registrano come "NOME arg,arg,...".
+    // Calls to the tutorial interface functions (TUTORIAL_OPEN, GLOW_WIDGET, OPPTUTE_*): in the original they open
+    // windows and hints; here they draw nothing and are recorded as "NAME arg,arg,...".
     const std::vector<std::string>& tutorial_calls() const { return tutorial_calls_; }
     void RecordTutorialCall(std::string call) { tutorial_calls_.push_back(std::move(call)); }
     void ClearTutorialCalls() { tutorial_calls_.clear(); }
     void ClearErrors() { errors_.clear(); }
 
-    // Errori di caricamento o di esecuzione, per esempio funzioni del gioco non ancora fornite.
+    // Loading or execution errors, for example game functions not provided yet.
     const std::vector<std::string>& errors() const { return errors_; }
 
-    // Chi vuole mostrare l'attivazione di un oggetto: lato 0 o 1 e posto 0..3 (testa, corpo, arma, vario).
+    // For whoever wants to show the activation of an item: side 0 or 1 and slot 0..3 (head, body, weapon, misc).
     void SetItemActivated(std::function<void(int, int)> shown) { item_shown_ = std::move(shown); }
     void ItemActivated();
-    // Le gemme premiate fuori dalle linee (DESTROY_GEM e i teschi rossi che fa esplodere): cella e «+N» per voce.
+    // The gems rewarded outside the lines (DESTROY_GEM and the red skulls it makes explode): cell and "+N" per entry.
     void SetGemRewarded(std::function<void(int x, int y, const std::array<int, 7>& shown)> rewarded) {
         gem_rewarded_ = std::move(rewarded);
     }
@@ -178,13 +178,14 @@ public:
         if (gem_rewarded_) gem_rewarded_(x, y, shown);
     }
 
-    // Usati dalle funzioni esposte a Lua.
+    // Used by the functions exposed to Lua.
     Combatant* Find(int index) const;
     cDice& sync_dice() { return sync_dice_; }
 
 private:
-    // [Letta] 0x001bb058 e simili: chiama table.function; senza tabella segnala un errore, senza funzione non fa nulla.
-    // Con result restituisce il numero della funzione ([Letta] 0x001bb468: non numerico = errore e 0, assente = -1).
+    // [Read] 0x001bb058 and similar: calls table.function; without the table it reports an error, without the function
+    // it does nothing. With result it returns the function's number ([Read] 0x001bb468: non-numeric = error and 0,
+    // absent = -1).
     int CallBattleFunction(const std::string& table, const std::string& function, int first, int second,
                            bool has_second, bool want_result, Combatant* owner, Combatant* other);
     int Call(const std::string& code, HookKind kind, int value, int element, Combatant& owner, Combatant& other);
@@ -194,12 +195,12 @@ private:
     Battle* battle_ = nullptr;
     std::map<std::string, EffectDefinition> effects_;
     RuneTable runes_;
-    std::vector<std::string> items_;  // pila degli oggetti in esecuzione ([Letta] +0x3c..+0x40 del gestore oggetti)
+    std::vector<std::string> items_;  // stack of the items being run ([Read] +0x3c..+0x40 of the item manager)
     std::string empty_;
-    std::vector<const Combatant*> owners_;  // chi porta ciascuno di `items_`
+    std::vector<const Combatant*> owners_;  // who carries each of `items_`
     std::function<void(int, int)> item_shown_;
-    std::map<int, Combatant*> combatants_;  // personaggi visibili allo script in esecuzione
-    bool battle_script_ = false;            // gli hook globali di battaglia puntano a questo oggetto
+    std::map<int, Combatant*> combatants_;  // characters visible to the running script
+    bool battle_script_ = false;            // the global battle hooks point to this object
     std::vector<std::string> errors_;
     const SpellTable* spell_table_ = nullptr;
     const TextLibrary* texts_ = nullptr;

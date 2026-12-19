@@ -6,7 +6,7 @@
 
 namespace wargstone {
 
-// [Ipotesi] i quattro oggetti controllati dal gioco sono la battaglia e i tre rompicapo sul tabellone.
+// [Hypothesis] the four objects checked by the game are the battle and the three puzzles on the board.
 bool cPauseMenu::InBattle() {
     for (const char* name : {"GameMenu", "CaptureMenu", "SpellGameMenu", "ItemGameMenu"}) {
         if (Stack().Find(name)) return true;
@@ -16,8 +16,8 @@ bool cPauseMenu::InBattle() {
 
 void cPauseMenu::OnOpen() {
     SetText("butt_quit", Game().Text(InBattle() ? "[EXITBATTLE]" : "[EXITGAME]"));
-    // Porting, su richiesta dell'utente: il menu si apre sempre su «Riprendi gioco» (`gp_entry` del file). Nel gioco
-    // [Verificato] sulla mappa, in battaglia e nelle prove di forgia e studio parte dall'uscita.
+    // Port, at the user's request: the menu always opens on "Resume game" (`gp_entry` of the file). In the game
+    // [Verified] on the map, in battle and in the forge and study trials it starts on the exit.
     SetFocus("butt_resume");
 }
 
@@ -42,7 +42,7 @@ void cPauseMenu::OnCommand(int id) {
                 if (auto* found = dynamic_cast<cPuzzleMenu*>(menus.Find(name))) solo = found;
             }
             Close();
-            // [Verificato in gioco] uscire da una prova riporta da dove si era partiti, non al menu principale.
+            // [Verified in game] leaving a trial takes you back where you started from, not to the main menu.
             if (solo) {
                 solo->Abandon();
             } else if (fighting) {

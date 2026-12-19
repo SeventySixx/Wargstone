@@ -1,7 +1,7 @@
-// Gioca una battaglia a testo con il solo codice ricostruito (dati da analysis/, non versionati).
-// Uso: play_battle [--auto] [--quiet] [--seed N] [--monster MSCO] [--level 30]
-// Va eseguito dalla radice del progetto. Senza --auto l'eroe è comandato da tastiera; --auto fa scegliere al gioco
-// anche per l'eroe.
+// Plays a battle in text mode with the reconstructed code only (data from analysis/, not versioned). Usage: play_battle
+// [--auto] [--quiet] [--seed N] [--monster MSCO] [--level 30]
+// To be run from the project root. Without --auto the hero is commanded from the keyboard; --auto lets the game choose
+// for the hero too.
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
@@ -66,7 +66,7 @@ void Show(BattleLoop& loop, const Combatant& hero, const Combatant& monster, con
                              : spell->input == SpellInput::Row    ? " (riga)"
                              : spell->input == SpellInput::Column ? " (colonna)"
                                                                   : "";
-        // Senza testi Get restituisce la chiave: in quel caso resta il solo codice.
+        // Without texts Get returns the key: in that case only the code remains.
         const std::string key = "[SPELL_" + spell->code + "_NAME]", found = texts.Get(key);
         const std::string name = found == key ? spell->code : spell->code + " " + found;
         std::printf("  m %zu  %s%s: %s%s%s\n", s + 1, name.c_str(), target,
@@ -75,7 +75,7 @@ void Show(BattleLoop& loop, const Combatant& hero, const Combatant& monster, con
     }
 }
 
-// "riga colonna d" (d = s, d, a, g per sinistra, destra, alto, giù) oppure "m N [riga] [colonna]".
+// "row column d" (d = s, d, a, g for left, right, up, down) or "m N [row] [column]".
 bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spells, Action& action) {
     std::istringstream in(line);
     std::string first;
@@ -88,7 +88,7 @@ bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spe
         if (!spell) return false;
         if (spell->input == SpellInput::None) return true;
         if (spell->input != SpellInput::Grid) return static_cast<bool>(in >> action.input0);
-        // Gli script ricevono (colonna, riga).
+        // The scripts receive (column, row).
         return static_cast<bool>(in >> action.input1 >> action.input0);
     }
     std::string direction;
@@ -99,7 +99,7 @@ bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spe
     return action.x2 != action.x1 || action.y2 != action.y1;
 }
 
-// I suggerimenti delle lezioni, raccolti dalle funzioni TUTORIAL_* dello script.
+// The hints of the lessons, collected from the TUTORIAL_* functions of the script.
 void ShowAdvice(ScriptHost& scripts) {
     for (const std::string& call : scripts.tutorial_calls()) {
         int x1 = 0, y1 = 0, x2 = 0, y2 = 0, used = 0;
@@ -133,12 +133,12 @@ int main(int argc, char** argv) {
         else if (option == "--monster" && a + 1 < argc) monster_code = argv[++a];
         else if (option == "--level" && a + 1 < argc) level = std::stoi(argv[++a]);
         else if (option == "--save" && a + 1 < argc) save_path = argv[++a];
-        else if (option == "--keeper" && a + 1 < argc) keeper_location = argv[++a];  // Custode delle rune del luogo
-        else if (option == "--siege" && a + 1 < argc) siege_city = argv[++a];  // assedio della città
-        else if (option == "--quest" && a + 1 < argc) quest_code = argv[++a];  // battaglia di una missione
+        else if (option == "--keeper" && a + 1 < argc) keeper_location = argv[++a];  // Keeper of the runes of the place
+        else if (option == "--siege" && a + 1 < argc) siege_city = argv[++a];  // siege of the city
+        else if (option == "--quest" && a + 1 < argc) quest_code = argv[++a];  // battle of a quest
         else if (option == "--battle" && a + 1 < argc) quest_battle = std::stoi(argv[++a]);
-        else if (option == "--scale") scale = true;  // il mostro sale al livello dell'eroe
-        else if (option == "--train") train = true;  // addestramento della cavalcatura (senza il limite di tempo)
+        else if (option == "--scale") scale = true;  // the monster rises to the hero's level
+        else if (option == "--train") train = true;  // training of the mount (without the time limit)
         else {
             std::printf("opzione sconosciuta: %s\n", option.c_str());
             return 2;
@@ -158,20 +158,20 @@ int main(int argc, char** argv) {
         if (entry.path().extension() == ".xml") texts.Load(entry.path().string());
     }
     scripts.SetTexts(&texts);
-    // Eroe di prova: cavaliere di livello 30 su un lupo di livello 4.
+    // Test hero: level 30 knight on a level 4 wolf.
     HeroSetup knight;
     knight.state.level = 30;
     knight.state.skills = {11, 10, 10, 9, 19, 12, 18};
     knight.state.base_life = 50;
     knight.state.mount_level = 4;
-    knight.state.spells = {"STHR", "SDIV", "SSTU", "STRM", "SFAV", "SCHG"};  // SHWL arriva dal lupo
+    knight.state.spells = {"STHR", "SDIV", "SSTU", "STRM", "SFAV", "SCHG"};  // SHWL comes from the wolf
     knight.state.learned_spells = knight.state.spells;
     knight.profession = "PKNI";
     knight.mount = "MWLF";
     knight.items = {"IMSH", "ILEA", "IEBW", "IIMH"};
     knight.companions = {"NDKH", "NSER", "NKHA"};
     std::optional<SaveHero> loaded;
-    if (!save_path.empty()) {  // il primo eroe del salvataggio al posto di quello di prova
+    if (!save_path.empty()) {  // the first hero of the save in place of the test one
         const auto records = ReadSaveRecords(save_path);
         const auto saved = records && !records->empty() ? ParseHero(records->front()) : std::nullopt;
         if (!saved) {
@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
                         texts.Get(battle.name_tag.empty() ? "[MONSTER_" + battle.monster + "_NAME]" : battle.name_tag).c_str(),
                         battle.monster.c_str(), monster->level, monster->life);
         }
-        // Le lezioni iniziali: lo script della missione stesso indica le funzioni da richiamare.
+        // The initial lessons: the quest's script itself states the functions to call.
         if (quest_code == "Q0T1" || quest_code == "Q0T2") {
             const std::string source = "analysis/lua_src/Assets/Quests/" + quest_code + ".lua";
             SaveHero student = loaded.value_or(SaveHero{});
@@ -299,7 +299,7 @@ int main(int argc, char** argv) {
         const Reward& reward = loop.reward();
         std::printf("raccolti in battaglia: %d oro, %d esperienza; premio: %d oro e %d esperienza, bonus astuzia %d e %d\n",
                     loop.battle_gold(), loop.battle_xp(), reward.gold, reward.xp, reward.bonus_gold, reward.bonus_xp);
-        if (loaded) {  // il salvataggio non viene riscritto
+        if (loaded) {  // the save is not rewritten
             const auto profession = LoadProfessionData("analysis/pak/Assets/Professions/" + loaded->profession + ".xml");
             loaded->xp = std::min(loaded->xp + hero->xp - start_xp, 99999);
             if (profession && loaded->LevelUp(*profession)) {

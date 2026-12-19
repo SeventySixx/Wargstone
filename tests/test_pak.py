@@ -18,10 +18,10 @@ class PakTest(unittest.TestCase):
     def test_depth_first_tree(self):
         names = b"\\0A\0B\0f\0g\0"
         a, b, f, g = 2, 4, 6, 8
-        words = [0, 0, 0, 2, 0,  # radice: due cartelle
-                 a, 1, 0, 0, 0, b, 1, 0, 0, 0,  # intestazioni di A e B
-                 f, 10, 3,  # file di A
-                 g, 11, 4]  # file di B
+        words = [0, 0, 0, 2, 0,  # root: two folders
+                 a, 1, 0, 0, 0, b, 1, 0, 0, 0,  # headers of A and B
+                 f, 10, 3,  # files of A
+                 g, 11, 4]  # files of B
         files = parse_directory(archive(words, names))
         self.assertEqual([(x.path, x.sector, x.size) for x in files], [("A/f", 10, 3), ("B/g", 11, 4)])
 

@@ -14,7 +14,7 @@ void cSageMenu::Enable(const std::string& widget, bool enabled) {
     if (Widget* found = layout_.Find(widget)) found->enabled = enabled;
 }
 
-// Aggiunta del porting: dopo un cambio di lingua. I testi scritti dal programma restano fino alla riapertura.
+// Port addition: after a language change. Texts written by the program stay until reopening.
 void cMenuStack::Retranslate(const TextLibrary& before) {
     for (const auto& menu : menus_) {
         for (Widget& widget : menu->layout_.Widgets()) {
@@ -63,7 +63,7 @@ std::string Utf8(const std::u16string& text) {
 }
 
 void cSageMenu::HideTwinButtons() {
-    // [Verificato in gioco] (conferma di uscita) su PS2 un bottone a schermo che ripete un comando del pad non si vede.
+    // [Verified in game] (exit confirmation) on PS2 an on-screen button that repeats a pad command is not visible.
     for (const Widget& pad : layout_.Widgets()) {
         if (pad.kind != WidgetKind::GamepadButton || !pad.visible) continue;
         for (const Widget& button : layout_.Widgets()) {
@@ -84,8 +84,8 @@ cSageMenu* cMenuStack::Open(std::unique_ptr<cSageMenu> menu) {
     if (menu->HasLayout() && !loader_(menu->name_, menu->layout_)) return nullptr;
     menu->stack_ = this;
     menu->focus_ = menu->layout_.Entry();
-    // Il testo dei file è una chiave della libreria.
-    // Uno per uno: più caselle possono avere lo stesso nome (le intestazioni dei record).
+    // The text of the files is a library key.
+    // One by one: several boxes can have the same name (the record headers).
     for (Widget& widget : menu->layout_.Widgets()) {
         if (widget.text.empty()) continue;
         widget.key = widget.text;
@@ -94,7 +94,7 @@ cSageMenu* cMenuStack::Open(std::unique_ptr<cSageMenu> menu) {
     cSageMenu* opened = menu.get();
     menus_.push_back(std::move(menu));
     ++depth_;
-    const std::string name = opened->name_;  // OnOpen può chiudere la schermata stessa
+    const std::string name = opened->name_;  // OnOpen may close the screen itself
     opened->OnOpen();
     --depth_;
     opened->HideTwinButtons();
@@ -133,7 +133,7 @@ bool cMenuStack::Press(const std::string& widget) {
     const Widget* found = menu->layout_.Find(widget);
     if (!found || !found->visible || !found->enabled) return false;
     const int id = found->id;
-    // [Letto] i file dei menu: <Sound name="asset_buttsound" pressed="snd_buttdown" released="snd_buttup"/>.
+    // [Read] the menu files: <Sound name="asset_buttsound" pressed="snd_buttdown" released="snd_buttup"/>.
     if (!found->Attribute("sound").empty()) {
         Sound("snd_buttdown");
         Sound("snd_buttup");

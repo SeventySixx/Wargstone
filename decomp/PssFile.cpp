@@ -10,7 +10,7 @@ namespace wargstone {
 
 namespace {
 
-constexpr std::size_t kAudioPrefix = 4;  // [Verificato] `ff a0 00 00` all'inizio di ogni pacchetto 0xBD
+constexpr std::size_t kAudioPrefix = 4;  // [Verified] `ff a0 00 00` at the start of every 0xBD packet
 
 std::uint32_t Le32(const std::uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (static_cast<std::uint32_t>(p[3]) << 24); }
 
@@ -26,11 +26,11 @@ PssFile ParsePss(const std::vector<std::uint8_t>& data) {
             continue;
         }
         const std::uint8_t stream = data[at + 3];
-        if (stream == 0xBA) {  // intestazione di pacco
+        if (stream == 0xBA) {  // pack header
             at += 14 + (data[at + 13] & 7);
             continue;
         }
-        if (stream == 0xB9) break;  // fine del programma
+        if (stream == 0xB9) break;  // end of the program
         const std::size_t length = (data[at + 4] << 8) | data[at + 5];
         const std::size_t end = std::min(at + 6 + length, data.size());
         if ((stream >= 0xE0 && stream <= 0xEF) || stream == 0xBD) {
@@ -47,7 +47,7 @@ PssFile ParsePss(const std::vector<std::uint8_t>& data) {
     }
     if (audio.empty()) return file;
 
-    // `SShd`: lunghezza, codifica, frequenza, canali, interleave; `SSbd`: lunghezza e dati.
+    // `SShd`: length, encoding, frequency, channels, interleave; `SSbd`: length and data.
     if (audio.size() < 32 || std::memcmp(audio.data(), "SShd", 4) != 0) throw std::runtime_error("PSS: audio non riconosciuto");
     const std::uint32_t header_size = Le32(&audio[4]), codec = Le32(&audio[8]);
     file.audio.rate = static_cast<int>(Le32(&audio[12]));
@@ -59,7 +59,7 @@ PssFile ParsePss(const std::vector<std::uint8_t>& data) {
     const std::size_t size = std::min<std::size_t>(Le32(&audio[body + 4]), audio.size() - body - 8);
     const std::uint8_t* pcm = &audio[body + 8];
     const std::size_t channels = static_cast<std::size_t>(file.audio.channels), group = channels * interleave;
-    // Canali alternati a blocchi di `interleave` byte: si riordinano campione per campione.
+    // Channels alternate in blocks of `interleave` bytes: they are rearranged sample by sample.
     for (std::size_t base = 0; base + group <= size; base += group)
         for (std::size_t sample = 0; sample < interleave; sample += 2)
             for (std::size_t channel = 0; channel < channels; ++channel) {

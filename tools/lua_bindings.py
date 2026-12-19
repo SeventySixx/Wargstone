@@ -1,7 +1,7 @@
-"""Estrae le funzioni C registrate come globali Lua in SLES_549.95.
+"""Extracts the C functions registered as Lua globals in SLES_549.95.
 
-Schema cercato (Lua 5.0): pushstring(L, nome); pushcclosure(L, funzione, 0); settable(L, GLOBALS).
-I nomi dei tre supporti sono ricostruiti per confronto con l'API di Lua 5.0.
+Pattern looked for (Lua 5.0): pushstring(L, name); pushcclosure(L, function, 0); settable(L, GLOBALS). The names of the
+three supports are reconstructed by comparison with the Lua 5.0 API.
 """
 import argparse
 import hashlib
@@ -15,7 +15,7 @@ GLOBALS_INDEX = (-10001) & 0xFFFFFFFF
 
 
 def find_bindings(sequence):
-    """Da chiamate (inizio, indirizzo, destinazione, registri) ricava (nome_addr, funzione, upvalue, registrante)."""
+    """From calls (start, address, destination, registers) derives (name_addr, function, upvalue, registrar)."""
     window = []
     for call in sequence:
         window = (window + [call])[-3:]

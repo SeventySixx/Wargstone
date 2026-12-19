@@ -1,5 +1,5 @@
-// La conquista delle rune: una battaglia contro il Custode della runa. Nomi nostri.
-// Evidenze: docs/analysis/runes.md
+// The conquest of the runes: a battle against the Keeper of the rune. Our names.
+// Evidence: docs/analysis/runes.md
 #pragma once
 
 #include <optional>
@@ -13,22 +13,22 @@ namespace wargstone {
 
 struct RuneSite {
     std::string rune;
-    std::string guard;     // codice del mostro custode
-    std::string location;  // luogo della mappa
+    std::string guard;     // code of the keeper monster
+    std::string location;  // place on the map
     int level = 0;
 };
-// Le rune custodite di Assets/Runes/Runes.xml: basi, poi modifiche, poi potenze, come le tiene il gioco.
+// The guarded runes of Assets/Runes/Runes.xml: bases, then modifiers, then powers, as the game keeps them.
 std::vector<RuneSite> LoadRuneSites(const std::string& path);
 
-// [Letta] 0x00172e28: la voce «Cerca le Rune» compare se il luogo custodisce una runa, l'eroe ha la Forgia
-// (edificio 3 della cittadella) e non ha ancora quella runa. Il livello dell'eroe non conta.
+// [Read] 0x00172e28: the "Search for Runes" entry appears if the place guards a rune, the hero has the Forge (building
+// 3 of the citadel) and does not have that rune yet. The hero's level does not count.
 const RuneSite* RuneToSeek(const SaveHero& hero, const std::vector<RuneSite>& sites, const std::string& location);
 
-// [Letta] 0x00166268, battaglia di tipo 8: il mostro custode al livello della runa (anche oltre il suo massimo), con
-// il Tomo (IRKT) e la Chiave del Custode (IRKK) al posto dei suoi oggetti in quelle posizioni.
+// [Read] 0x00166268, battle of type 8: the keeper monster at the level of the rune (even beyond its maximum), with the
+// Tome (IRKT) and the Keeper's Key (IRKK) instead of its items in those positions.
 std::optional<Combatant> RuneKeeper(BattleSetup& setup, const RuneSite& site);
 
-// [Letta] 0x00165bc8: a battaglia vinta la runa entra fra quelle dell'eroe, se non c'è già. Torna vero se è nuova.
+// [Read] 0x00165bc8: when the battle is won the rune joins the hero's, if not already there. Returns true if it is new.
 bool WinRune(SaveHero& hero, const std::string& rune);
 
 }  // namespace wargstone

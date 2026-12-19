@@ -1,5 +1,5 @@
-// La campagna: la mappa con il cursore, il menu del luogo, il viaggio con gli incontri, le missioni e gli assedi.
-// Le regole sono di `decomp/` (WorldMap, QuestWorld, QuestHost, Quests); qui il collegamento e il disegno.
+// The campaign: the map with the cursor, the place menu, travel with encounters, quests and sieges. The rules belong to
+// `decomp/` (WorldMap, QuestWorld, QuestHost, Quests); here the connection and the drawing.
 #pragma once
 
 #include <deque>
@@ -33,91 +33,91 @@ public:
     struct Program {
         cMenuStack& stack;
         MenuGame& game;
-        std::filesystem::path data;  // la cartella con pak/ e lua_src/
+        std::filesystem::path data;  // the folder with pak/ and lua_src/
         const WorldMap& map;
-        TextLibrary& texts;  // vi si aggiungono quelli di missioni e dialoghi
+        TextLibrary& texts;  // those of quests and dialogues are added to it
         std::function<void()> save;
-        // Avvia una battaglia; a schermata di fine chiusa chiama `done` con l'esito.
+        // Starts a battle; when the end screen is closed it calls `done` with the outcome.
         std::function<void(int hero, const std::string& monster, Battle::Opponent opponent, const std::string& name,
                            std::function<void(bool)> done, const std::string& title)>
             fight;
-        // La prova di cattura; alla fine si torna alla mappa e arriva `done`.
+        // The capture trial; at the end it goes back to the map and `done` arrives.
         std::function<void(int hero, const std::string& monster, std::function<void(bool)> done)> capture;
-        std::function<void(const std::string& file)> voice;  // voce di una scena
+        std::function<void(const std::string& file)> voice;  // voice of a scene
         std::function<void(const std::string& tag)> sound;
-        // Le funzioni di battaglia della missione (le lezioni) per il prossimo `fight`.
+        // The quest's battle functions (the lessons) for the next `fight`.
         std::function<void(const BattleScript& script, const std::string& file)> lesson;
-        std::function<bool(const std::string& name)> tutorial;  // apre il suggerimento; falso se non compare
-        std::function<bool()> tutorial_visible;                 // la missione aspetta che si chiuda
+        std::function<bool(const std::string& name)> tutorial;  // opens the hint; false if it does not appear
+        std::function<bool()> tutorial_visible;                 // the quest waits for it to close
     };
 
     explicit Campaign(Program program);
 
     bool active() const { return hero_ >= 0; }
-    void Start(int hero);  // «Missione»: apre la mappa
-    // Scena illustrata in corso: la mappa e la missione aspettano.
+    void Start(int hero);  // "Quest": opens the map
+    // Illustrated scene in progress: map and quest wait.
     bool playing_scene() const { return slides_ != nullptr; }
     void PlayScene(const std::string& file);  // `Assets\CutScenes\X.xml`
-    // Per le prove senza finestra: sposta l'eroe in un luogo della mappa.
+    // For the tests without a window: moves the hero to a place on the map.
     void Teleport(const std::string& place);
-    // L'incontro su strada con un dato nemico; senza viaggio in corso serve per le prove.
+    // The road encounter with a given enemy; without a journey in progress it serves for the tests.
     void Meet(const std::string& monster, bool scale);
-    // Per le prove senza finestra: fa comparire o sparire il mostro `code` sulla sua strada.
-    void SetExperience(int value);  // prove: un passo dal livello successivo
+    // For the tests without a window: makes monster `code` appear or disappear on its road.
+    void SetExperience(int value);  // tests: one step from the next level
     void ToggleEncounter(const std::string& code);
-    void Stop();           // uscita verso i menu
-    void Resume();         // dopo una battaglia, di nuovo sulla mappa
-    void CompleteQuest(const std::string& code);  // QUEST_COMPLETE dei suggerimenti
+    void Stop();           // exit towards the menus
+    void Resume();         // after a battle, back on the map
+    void CompleteQuest(const std::string& code);  // QUEST_COMPLETE of the hints
 
-    // Le richieste delle schermate che riguardano la campagna; falso se non è sua.
+    // The requests of the screens that concern the campaign; false if not its own.
     bool Handle(const MenuRequest& request);
-    // Tasti sulla mappa, sul menu del luogo e nei dialoghi; falso se vanno alle schermate.
+    // Keys on the map, on the place menu and in dialogues; false if they go to the screens.
     bool Key(const std::string& key);
-    // La spinta di croce e leva sulla mappa, finché tenuta (6 = la croce a fondo).
+    // The push of d-pad and stick on the map, while held (6 = the d-pad fully).
     void Steer(float x, float y) { steer_x_ = x, steer_y_ = y; }
     void Update(double seconds);
-    // Disegno sotto le schermate (mappa) e sopra (menu del luogo, dialogo).
+    // Drawing below the screens (map) and above (place menu, dialogue).
     void DrawMap(Graphics& graphics);
     void SetWide(bool wide) { view_.SetWide(wide); }
-    void SetGlowPath(bool glow) { view_.SetGlowPath(glow); }  // porting: «Percorso migliorato»
-    // Porting: il dialogo a tutta la larghezza del 16:9; con `remaster` i fondi ingranditi, se ci sono.
+    void SetGlowPath(bool glow) { view_.SetGlowPath(glow); }  // port: "Improved path"
+    // Port: the dialogue across the whole 16:9 width; with `remaster` the enlarged backgrounds, if present.
     void SetWideDialogs(bool wide, const Remaster* remaster) { wide_dialogs_ = wide, remaster_ = remaster; }
-    // Se il riquadro in alto (`right`: quello delle missioni) deve lasciar vedere la mappa sotto.
+    // Whether the top box (`right`: the quest one) must let the map below show through.
     bool MapUnder(const SDL_FRect& area, bool right) const {
-        return !(right && quest_focus_ >= 0) && view_.Under(area);  // mentre si scelgono le missioni resta pieno
+        return !(right && quest_focus_ >= 0) && view_.Under(area);  // while choosing the quests it stays solid
     }
     void DrawOverlay(Graphics& graphics);
-    // `img_questpic`: la data e le missioni in corso.
+    // `img_questpic`: the date and the quests in progress.
     void DrawQuests(Graphics& graphics, const SDL_FRect& area);
-    void DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup);  // il menu del luogo
+    void DrawPopup(Graphics& graphics, const cCampaignPopupMenu& popup);  // the place menu
 
     QuestStatus Status(int hero, const std::string& quest);
     std::vector<PlaceQuest> QuestActions(int hero, const std::string& place);
 
 private:
     SaveHero& Hero() { return program_.game.heroes.at(static_cast<std::size_t>(hero_)); }
-    std::unique_ptr<QuestHost> Host(const std::string& code, int hero);  // caricato e con il suo stato
+    std::unique_ptr<QuestHost> Host(const std::string& code, int hero);  // loaded and with its state
     QuestContext Context(int hero) const;
-    std::unique_ptr<QuestHost> Spare(const std::string& code, int hero);  // caricato, senza stato
+    std::unique_ptr<QuestHost> Spare(const std::string& code, int hero);  // loaded, without state
     void StoreState(QuestHost& host, const std::string& code);
     void DropState(const std::string& code);
-    void Rebuild(const std::string& code, QuestHost* host, bool keep);  // riscrive il flusso dello stato
+    void Rebuild(const std::string& code, QuestHost* host, bool keep);  // rewrites the state stream
     std::vector<std::string> ActiveQuests(const SaveHero& hero) const;
     void Run(const std::string& code, const std::function<void(QuestHost&)>& event);
     void Siege(const std::string& city);
     void SeekRune(const std::string& place);
-    void Meet();  // il nemico che sbarra la strada
-    void Pump();                      // la prossima richiesta dello script o il prossimo tratto di viaggio
+    void Meet();  // the enemy blocking the way
+    void Pump();                      // the next request of the script or the next leg of the journey
     void Serve(const QuestRequest& request);
     void Converse(const QuestRequest& request);
     void Travel(const std::string& destination);
     void Walk();
     void Head();
     void Point(const std::string& place);
-    void Mark();  // ricalcola segnali e mete di missione
-    void UpdateProgress();  // la percentuale salvata di ogni missione in corso
+    void Mark();  // recomputes quest signals and goals
+    void UpdateProgress();  // the saved percentage of every quest in progress
     std::string PlaceName(const std::string& code) const;
-    std::string DateText(int date) const;  // «Di del sole, 1° di Stella ardente, 3900»
+    std::string DateText(int date) const;  // "Sunday, 1st of Burning Star, 3900"
 
     Program program_;
     cMenuStack& stack_;
@@ -130,42 +130,42 @@ private:
     bool marked_ = false;
     std::vector<Rumor> rumors_;
     float steer_x_ = 0, steer_y_ = 0;
-    float angle_ = 3.14159265f;  // dell'eroe in cammino
+    float angle_ = 3.14159265f;  // of the walking hero
     std::map<std::string, QuestData> quests_;
     EncounterTable encounters_;
     ItemTable items_;
 
-    // La missione che sta parlando; `order_` sono le missioni in corso nell'ordine dei valori salvati.
+    // The quest that is speaking; `order_` are the quests in progress in the order of the saved values.
     std::unique_ptr<QuestHost> quest_;
     std::string quest_code_, location_;
-    std::string fresh_;  // la missione appena accettata: ancora senza valori nel flusso dello stato
+    std::string fresh_;  // the quest just accepted: still without values in the state stream
     std::vector<std::string> order_;
 
-    // Il viaggio in corso: il segnalino va da (x0, y0) a (x1, y1).
+    // The journey in progress: the marker goes from (x0, y0) to (x1, y1).
     std::unique_ptr<QuestHost> road_;
     std::unique_ptr<Journey> journey_;
     float x0_ = 0, y0_ = 0, x1_ = 0, y1_ = 0;
     double walk_ = 1;  // 0..1
     double leg_seconds_ = 0.5;
-    bool meeting_ = false;  // arrivati a metà tratta c'è un incontro
-    std::string revolt_;    // città ribellata da annunciare col messaggio
+    bool meeting_ = false;  // on reaching mid-leg there is an encounter
+    std::string revolt_;    // rebelled city to announce with the message
     double revolt_wait_ = 0;
-    // Lo stemma che precede uno scontro: scorre per 2,4 secondi, poi `intro_then_` apre la scheda del nemico.
+    // The crest that precedes a fight: it scrolls for 2.4 seconds, then `intro_then_` opens the enemy's sheet.
     std::function<void()> intro_then_;
     double intro_time_ = 0;
     void Intro(std::function<void()> then);
     void DrawIntro(Graphics& graphics);
-    std::deque<std::string> entered_;  // missioni da avvisare dell'arrivo
+    std::deque<std::string> entered_;  // quests to notify of the arrival
 
-    // Menu del luogo e dialogo.
+    // Place menu and dialogue.
     int popup_choice_ = 0;
-    // Modalità missioni della mappa (R1): riga scelta, o -1; `arrows_` sono le direzioni da indicare.
+    // Quest mode of the map (R1): chosen row, or -1; `arrows_` are the directions to indicate.
     int quest_focus_ = -1;
     std::vector<float> arrows_;
     void ShowArrows(int focus);
     std::unique_ptr<Scene> slides_;
-    std::unique_ptr<cConversation> scene_;  // copia per sfondo e ritratti
-    std::string scene_place_;               // il luogo scritto in alto
+    std::unique_ptr<cConversation> scene_;  // copy for background and portraits
+    std::string scene_place_;               // the place written at the top
 };
 
 }  // namespace wargstone::port

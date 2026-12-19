@@ -1,5 +1,5 @@
-// Scelta della musica (classe originale cMusicManager, RTTI) e registro dei suoni (`Assets/ps2/Assets.xml`).
-// I nomi di metodi e campi sono nostri. La riproduzione resta a chi usa il modulo.
+// Choice of the music (original class cMusicManager, RTTI) and sound registry (`Assets/ps2/Assets.xml`). Method and
+// field names are ours. Playback is left to whoever uses the module.
 #pragma once
 
 #include <optional>
@@ -11,7 +11,7 @@
 
 namespace wargstone {
 
-// [Letta] 0x0013a748: gli stati sono anche priorità, il numero più basso vince.
+// [Read] 0x0013a748: the states are also priorities, the lowest number wins.
 enum class MusicState {
     ConversationTheme = 0, Victory, Defeat, AboutToWin, AboutToLose, Boss, Intro, Map, Background, None = 999
 };
@@ -19,7 +19,7 @@ enum class MusicState {
 struct SoundEntry {
     std::string tag, file, type;
     int priority = 0;
-    float fade = 0;  // secondi
+    float fade = 0;  // seconds
 };
 
 struct MusicTheme {
@@ -27,11 +27,11 @@ struct MusicTheme {
 };
 
 struct MusicBattle {
-    bool boss = false;  // avversario guidato dal gioco con il segno di capo (+0x24a)
-    float own_life = 1, enemy_life = 1;  // frazioni del massimo
+    bool boss = false;  // opponent driven by the game with the boss sign (+0x24a)
+    float own_life = 1, enemy_life = 1;  // fractions of the maximum
 };
 
-// Che cosa è aperto, per la scelta della musica.
+// What is open, for the choice of the music.
 struct MusicSituation {
     bool conversation = false, map_or_city = false, main_menu = false;
     std::optional<MusicBattle> battle;
@@ -49,19 +49,19 @@ private:
 
 class cMusicManager {
 public:
-    // [Letta] 0x0013ac28: `<Themes default>` con righe `<Theme owner music>`.
+    // [Read] 0x0013ac28: `<Themes default>` with `<Theme owner music>` rows.
     bool LoadThemes(const XmlElement& document);
-    // [Letta] 0x0013a8a0: tema del primo interlocutore il cui file di ritratto contiene un `owner` (senza
-    // distinguere le maiuscole), altrimenti quello predefinito. Percorso del file.
+    // [Read] 0x0013a8a0: theme of the first speaker whose portrait file contains an `owner` (case insensitive),
+    // otherwise the default one. File path.
     std::string ThemeFile(const std::vector<std::string>& portraits) const;
-    // [Letta] 0x0013a430 / 0x0013a518: lo stato che la situazione richiede.
+    // [Read] 0x0013a430 / 0x0013a518: the state the situation requires.
     static MusicState Choose(const MusicSituation& situation);
-    // [Letta] 0x0013a2c0: parte solo se la priorità non è inferiore a quella in corso. Restituisce il tag del suono
-    // da avviare (`music_theme` per il tema di conversazione), o vuoto.
+    // [Read] 0x0013a2c0: starts only if the priority is not lower than the current one. Returns the tag of the sound to
+    // start (`music_theme` for the conversation theme), or empty.
     std::string Request(MusicState state, cDice& dice);
-    // [Letta] 0x0013a240: a brano finito si ricalcola da capo.
+    // [Read] 0x0013a240: when a track ends it is recomputed from scratch.
     std::string TrackFinished(const MusicSituation& situation, cDice& dice);
-    // [Letta] 0x0013a348 / 0x0013a3a8.
+    // [Read] 0x0013a348 / 0x0013a3a8.
     void Disable();
     std::string Enable(const MusicSituation& situation, cDice& dice);
 

@@ -1,5 +1,5 @@
-// Le scene illustrate (`cCutScene` di `decomp/`): immagini che scorrono, rettangoli neri e testo.
-// Disegno come `tools/cutscene.py`: le immagini hanno 1024x1024 punti logici e sul disco sono a metà.
+// The illustrated scenes (`cCutScene` of `decomp/`): scrolling images, black rectangles and text. Drawing as in
+// `tools/cutscene.py`: the images have 1024x1024 logical points and on disc are half.
 #pragma once
 
 #include <filesystem>
@@ -12,11 +12,11 @@ namespace wargstone::port {
 
 class Scene {
 public:
-    // `file` è il percorso chiesto dallo script (`Assets\CutScenes\X.xml`).
+    // `file` is the path asked by the script (`Assets\CutScenes\X.xml`).
     bool Load(const std::filesystem::path& data, std::string file);
     void Update(double seconds) { time_ += seconds * 1000; }
     bool Finished() const { return scene_.Finished(static_cast<int>(time_)); }
-    // Il file della voce, relativo a `pak/`, e se è il momento di avviarla (vero una volta sola).
+    // The voice file, relative to `pak/`, and whether it is time to start it (true only once).
     bool VoiceDue(std::string& path);
     void Draw(Graphics& graphics) const;
 

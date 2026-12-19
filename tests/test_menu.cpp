@@ -1,4 +1,4 @@
-// Caricamento, disposizione dei testi, disegno e spostamento col pad (cMenu).
+// Loading, layout of the texts, drawing and movement with the pad (cMenu).
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -37,7 +37,7 @@ int main() {
     }
     cMenu menu;
     CHECK(menu.Load(*LoadBinaryXml((folder / "SinglePlayerMenu.xml").string())));
-    // Come nella memoria del gioco (finestre lette il 2026-12-12).
+    // As in the game's memory (windows read on 2026-12-12).
     CHECK(menu.Entry() == "butt_quest" && menu.Widgets().front().name == "icon_dark" &&
           menu.Widgets().back().name == "icon_help");
     const Widget* title = menu.Find("str_title");
@@ -62,7 +62,7 @@ int main() {
         if (!any.Load(*document)) continue;
         for (const Widget& widget : any.Widgets()) {
             CHECK(!widget.name.empty());
-            // Ogni vicino nominato esiste.
+            // Every named neighbour exists.
             for (const char* direction : {"gp_up", "gp_down", "gp_left", "gp_right"}) {
                 const std::string name = widget.Attribute(direction);
                 if (!name.empty() && name != "null" && !any.Find(name)) {
