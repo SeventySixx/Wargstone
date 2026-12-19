@@ -586,7 +586,18 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
         const bool board = shift > 0 && (minigame || dynamic_cast<const cGameMenu*>(menu));
         const bool on_map = shift > 0 && menu->Name() == "MapMenu";
         graphics.SetTransform(1, board || on_map ? 0 : shift);
+        // Port, the user's design for 16:9: on the monster screen the map stays behind, and in place of the monster
+        // twice the hero comes from the left and the monster from the right, over the parchment and under its words.
+        const bool encounter = shift > 0 && dynamic_cast<const cMonsterInfoMenu*>(menu);
         for (DrawCommand command : menu->Layout().Draw()) {
+            if (encounter && !command.is_text) {
+                const std::string& tag = command.image.tag;
+                // The background, the two monsters of the original and the framed portrait, now redundant.
+                if (tag == "img_backdrop_fading" || tag == "img_mimpics" || tag == "img_charportrait" ||
+                    tag == "img_characterbg" || tag.starts_with("img_frm_")) {
+                    continue;
+                }
+            }
             if (on_map) {
                 // The box under which the cursor or the hero are lets the map show through.
                 const int cx = command.is_text ? command.text.x : command.image.x;
@@ -618,6 +629,11 @@ void Render(cMenuStack& stack, const std::vector<std::string>& open, port::Graph
                 graphics.Draw(command.text);
             } else {
                 graphics.Draw(command.image);
+                if (encounter && command.image.tag == "img_bigscroll") {
+                    // The whole 16:9 page, in the coordinates of the centred screen.
+                    const int side = static_cast<int>(shift);
+                    graphics.Draw(DrawImage{"img_encounter", -side, 0, kWidth + 2 * side, kHeight});
+                }
             }
         }
         graphics.SetFade();
@@ -920,6 +936,22 @@ int main(int argc, char** argv) {
                     const float offset = 350 * static_cast<float>(std::max(0.0, 1 - monster_shown));
                     graphics.Sheet(portrait, {0, 0, 256, 256}, {-offset, kHeight - 350, 350, 350});
                     graphics.Sheet(portrait, {0, 0, 256, 256}, {kWidth - 350 + offset, kHeight - 350, 350, 350}, true);
+                    return true;
+                }
+                if (tag == "img_encounter") {
+                    const auto* info = dynamic_cast<const cMonsterInfoMenu*>(drawing);
+                    const SaveHero* hero = port::CurrentHero(data->game);
+                    if (!info) return true;
+                    // They slide in for one second, as the two of the original.
+                    constexpr float kFigure = 493;  // the size the user chose
+                    const float offset = kFigure * static_cast<float>(std::max(0.0, 1 - monster_shown));
+                    const float top = target.y + target.h - kFigure;
+                    if (hero) {
+                        graphics.Sheet(std::string(hero->portrait.begin(), hero->portrait.end()), {0, 0, 256, 256},
+                                       {target.x - offset, top, kFigure, kFigure});
+                    }
+                    graphics.Sheet(port::MonsterPortrait(data_folder / "pak/Assets", info->monster()), {0, 0, 256, 256},
+                                   {target.x + target.w - kFigure + offset, top, kFigure, kFigure}, true);
                     return true;
                 }
                 if (tag == "img_citybuildeffect") {
@@ -1965,6 +1997,7 @@ int main(int argc, char** argv) {
             double release = 0;  // the button release sounds a moment after the press
             // Opacity of the two map boxes in 16:9 (left, right).
             std::array<float, 2> box_fade{1, 1};
+            float hud_fade = 1;  // both boxes, away during the encounter
             // The mouse, in page points; on the map, whether it is on a box or a button.
             float pointer_x = -1, pointer_y = -1;
             bool map_over_ui = false;
@@ -1975,7 +2008,10 @@ int main(int argc, char** argv) {
                     else audio.Play(tag);
                 }
                 if (release > 0 && (release -= seconds) <= 0) audio.Play("snd_buttup");
-                monster_shown = stack.Top() && stack.Top()->Name() == "MonsterInfoMenu" ? monster_shown + seconds : 0;
+                monster_shown = stack.Find("MonsterInfoMenu") ? monster_shown + seconds : 0;
+                // Port: in 16:9 the boxes at the top of the map, with their keys, fade away during the encounter.
+                const float hud_step = static_cast<float>(seconds) / 0.4f;
+                hud_fade += std::clamp((wide && stack.Find("MonsterInfoMenu") ? 0.0f : 1.0f) - hud_fade, -hud_step, hud_step);
                 if (!session.battle) bubble.reset();
                 if (auto* city = dynamic_cast<cCityMenu*>(stack.Find("CityMenu"))) {
                     if (built && (built->second += static_cast<float>(seconds)) >= BuildEffect::kSeconds) built.reset();
@@ -2135,7 +2171,8 @@ int main(int argc, char** argv) {
                 // bands.
                 const bool backdrop = std::any_of(open.begin(), open.end(), [&](const std::string& name) {
                     cSageMenu* menu = stack.Find(name);
-                    if (!menu) return false;
+                    // Over the map the monster sheet lets it show (see Render).
+                    if (!menu || (map_wide && name == "MonsterInfoMenu")) return false;
                     const auto& widgets = menu->Layout().Widgets();
                     return std::any_of(widgets.begin(), widgets.end(), [](const Widget& widget) {
                         return widget.graphic == "img_backdrop_fading";
@@ -2225,11 +2262,12 @@ int main(int argc, char** argv) {
                     }
                 }
                 // The shop box is above it, also under the confirmation question.
+                const std::array<float, 2> boxes{box_fade[0] * hud_fade, box_fade[1] * hud_fade};
                 Render(stack, open, graphics, drawing, data_folder / "pak/Assets", data->game.heroes, drop.widget,
                        [&](cSageMenu& menu) {
                            if (info && dynamic_cast<cShopMenu*>(&menu)) port::DrawInfo(graphics, menu, data->game);
                        }, shift / 2,
-                       &box_fade);
+                       &boxes);
                 // The minigame bands pass over portraits and rules.
                 graphics.SetTransform();
                 if (glowing) edge_glow.Draw(renderer, page, scale, shift / 2, kWidth, kHeight);
