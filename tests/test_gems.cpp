@@ -8,7 +8,7 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 int main() {
@@ -63,6 +63,6 @@ int main() {
         CHECK(++frames < 1000);
     }
     CHECK(drained == 1);
-    std::printf("movimenti delle gemme: tutto bene\n");
+    std::printf("gem movements: all good\n");
     return 0;
 }

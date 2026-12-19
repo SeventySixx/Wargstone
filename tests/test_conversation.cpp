@@ -9,13 +9,13 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 int main() {
     const std::filesystem::path folder = "analysis/pak/Assets/Conversations";
     if (!std::filesystem::exists(folder)) {
-        std::printf("dati non estratti: controllo saltato\n");
+        std::printf("data not extracted: check skipped\n");
         return 0;
     }
     cConversation talk;
@@ -46,13 +46,13 @@ int main() {
                 if (action->kind == ConversationActionKind::End) break;
             }
             if (!last || last->kind != ConversationActionKind::End) {
-                std::printf("senza fine: %s\n", entry.path().filename().string().c_str());
+                std::printf("without end: %s\n", entry.path().filename().string().c_str());
             }
         }
         lines += heard[0];
         uneven += heard[0] != heard[1] || heard[0] != heard[2] || heard[0] != heard[3];
     }
-    std::printf("dialoghi %d, battute %d, chiamate agli script %d, con battute diverse per eroe %d\n", files, lines,
+    std::printf("dialogues %d, lines %d, script calls %d, with different lines per hero %d\n", files, lines,
                 calls, uneven);
     CHECK(files > 200);
     return 0;

@@ -417,7 +417,7 @@ bool InstallGame(const fs::path& image, const fs::path& destination, InstallProg
     } catch (const Failure& failure) {
         progress.log(Tr(failure.what()));
     } catch (const std::exception& problem) {
-        SDL_Log("installazione: %s", problem.what());
+        SDL_Log("installation: %s", problem.what());
         progress.log(Tr("Cannot write: is the drive full?"));
     }
     fs::remove_all(partial, error);

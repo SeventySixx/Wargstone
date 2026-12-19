@@ -86,11 +86,11 @@ def main():
         union.update(entries)
     different = [key for key, value in union.items() if memory[key] != value]
     missing = memory.keys() - union.keys()
-    print(f"voci in memoria {len(memory)} (contatore {count}); file caricati {len(loaded)}: "
+    print(f"entries in memory {len(memory)} (counter {count}); files loaded {len(loaded)}: "
           f"{', '.join(sorted(path.name for path in loaded))}")
-    print(f"voci confrontate {len(union)}, valori diversi {len(different)}, voci senza file {len(missing)}")
+    print(f"entries compared {len(union)}, different values {len(different)}, entries without file {len(missing)}")
     for key in different[:5]:
-        print("diverso:", key, repr(memory[key][:60]), repr(union[key][:60]))
+        print("different:", key, repr(memory[key][:60]), repr(union[key][:60]))
 
 
 if __name__ == "__main__":

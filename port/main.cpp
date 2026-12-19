@@ -113,7 +113,7 @@ struct Data {
         if (writing.valid()) writing.get();
         writing = std::async(std::launch::async, [this, heroes = game.heroes, table = records[0].Save()] {
             std::string error;
-            if (!store->Write(heroes, table, error)) SDL_Log("salvataggio non scritto: %s", error.c_str());
+            if (!store->Write(heroes, table, error)) SDL_Log("save not written: %s", error.c_str());
         });
         save_icon = 3;
     }
@@ -219,7 +219,7 @@ struct Data {
     void LoadHeroes(const std::filesystem::path& card) {
         if (store) {
             port::PcSave::Content content = store->Load();
-            for (const std::string& problem : content.problems) SDL_Log("salvataggio: %s", problem.c_str());
+            for (const std::string& problem : content.problems) SDL_Log("save: %s", problem.c_str());
             game.heroes = std::move(content.heroes);
             records[0].Load(content.records);
         }
@@ -232,7 +232,7 @@ struct Data {
     bool ImportCard(const std::filesystem::path& card) {
         const auto found = ReadSaveRecords(card.string());
         if (!found) {
-            SDL_Log("nessun salvataggio in %s", card.string().c_str());
+            SDL_Log("no save in %s", card.string().c_str());
             return false;
         }
         std::ifstream in(card, std::ios::binary);
@@ -244,7 +244,7 @@ struct Data {
         for (const auto& record : *found) {
             auto hero = ParseHero(record);
             if (!hero) {
-                SDL_Log("un eroe della memory card non è leggibile: non importato");
+                SDL_Log("a hero on the memory card is unreadable: not imported");
                 continue;
             }
             const bool present = std::any_of(game.heroes.begin(), game.heroes.end(),
@@ -626,7 +626,7 @@ void Track(cMenuStack& stack, std::vector<std::string>& open) {
     for (const std::string& name : stack.Names()) {
         if (std::find(open.begin(), open.end(), name) != open.end()) continue;
         open.push_back(name);
-        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "schermata %s", name.c_str());
+        SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "screen %s", name.c_str());
     }
 }
 
@@ -720,7 +720,7 @@ int main(int argc, char** argv) {
                     saves_folder = std::filesystem::path(reinterpret_cast<const char8_t*>(pref)) / "saves";
                     SDL_free(pref);
                 } else {
-                    SDL_Log("cartella dei salvataggi: %s", SDL_GetError());
+                    SDL_Log("save folder: %s", SDL_GetError());
                 }
             }
             if (!saves_folder.empty()) data->store.emplace(saves_folder);
@@ -807,7 +807,7 @@ int main(int argc, char** argv) {
                 if (!data->game.last_hero.empty()) out << "hero " << Utf8(data->game.last_hero) << "\n";
             };
             const auto apply_fullscreen = [&] {
-                if (!SDL_SetWindowFullscreen(window, fullscreen)) SDL_Log("schermo intero: %s", SDL_GetError());
+                if (!SDL_SetWindowFullscreen(window, fullscreen)) SDL_Log("full screen: %s", SDL_GetError());
                 else if (fullscreen) SDL_HideCursor();
                 else SDL_ShowCursor();
             };
@@ -988,7 +988,7 @@ int main(int argc, char** argv) {
             // With --shot no audio.
             port::Audio audio;
             // For the tests: SDL_AUDIO_DRIVER=dummy and SDL_LOGGING=app=debug show what would be played.
-            if ((shot.empty() || SDL_getenv("SDL_AUDIO_DRIVER")) && !audio.Open(data_folder)) SDL_Log("audio non disponibile: %s", SDL_GetError());
+            if ((shot.empty() || SDL_getenv("SDL_AUDIO_DRIVER")) && !audio.Open(data_folder)) SDL_Log("audio not available: %s", SDL_GetError());
             // Music according to the situation, with the volumes of the settings.
             bool credits = false;  // the credits were already open
             const auto hear = [&](double seconds) {
@@ -1043,7 +1043,7 @@ int main(int argc, char** argv) {
                 session.battle = port::Battle::Create(data_folder, data->game, hero, monster, opponent, name, seed++,
                                                       handicap, lesson ? &*lesson : nullptr, first);
                 if (!session.battle) {
-                    SDL_Log("battaglia non preparata: %s", monster.c_str());
+                    SDL_Log("battle not prepared: %s", monster.c_str());
                     open_single();
                     return;
                 }
@@ -1092,7 +1092,7 @@ int main(int argc, char** argv) {
             std::function<void()> retry, pending_retry;
             const auto begin_puzzle = [&](std::unique_ptr<port::Puzzle> made, std::function<void(bool)> done) {
                 if (!made) {
-                    SDL_Log("prova non preparata");
+                    SDL_Log("trial not prepared");
                     return;
                 }
                 close_all();
@@ -1415,7 +1415,7 @@ int main(int argc, char** argv) {
                         close_all();
                         open_single();
                     } else {
-                        SDL_Log("richiesta non ancora eseguita: %d %s", static_cast<int>(request.kind),
+                        SDL_Log("request not yet carried out: %d %s", static_cast<int>(request.kind),
                                 request.screen.c_str());
                     }
                 }
@@ -2380,7 +2380,7 @@ int main(int argc, char** argv) {
                 SDL_SetRenderScale(renderer, 1, 1);  // the reading is in page points
                 SDL_Surface* pixels = SDL_RenderReadPixels(renderer, &used);
                 if (!pixels || !SDL_SavePNG(pixels, shot.c_str())) {
-                    SDL_Log("immagine non salvata: %s", SDL_GetError());
+                    SDL_Log("image not saved: %s", SDL_GetError());
                     result = 1;
                 }
                 SDL_DestroySurface(pixels);

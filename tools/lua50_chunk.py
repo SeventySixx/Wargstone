@@ -30,7 +30,7 @@ class Reader:
     def take(self, count):
         chunk = self.data[self.position:self.position + count]
         if len(chunk) != count:
-            raise ValueError("bytecode troncato")
+            raise ValueError("truncated bytecode")
         self.position += count
         return chunk
 
@@ -60,7 +60,7 @@ def read_function(reader):
         elif kind == 4:
             proto.strings.append(reader.string())
         elif kind != 0:
-            raise ValueError(f"tipo di costante sconosciuto: {kind}")
+            raise ValueError(f"unknown constant type: {kind}")
     proto.children = [read_function(reader) for _ in range(reader.integer())]
     reader.take(4 * reader.integer())  # instructions
     return proto
@@ -68,10 +68,10 @@ def read_function(reader):
 
 def load(data):
     if not data.startswith(HEADER):
-        raise ValueError("intestazione non supportata")
+        raise ValueError("unsupported header")
     reader = Reader(data)
     reader.take(len(HEADER) + 4)  # header and test number
     proto = read_function(reader)
     if reader.position != len(data):
-        raise ValueError("byte residui dopo il chunk")
+        raise ValueError("leftover bytes after the chunk")
     return proto

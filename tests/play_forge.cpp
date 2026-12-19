@@ -25,7 +25,7 @@ void Show(const ForgePuzzle& forge) {
         }
         std::printf("\n");
     }
-    std::printf("  punti %d/%d\n", forge.score(), forge.target());
+    std::printf("  points %d/%d\n", forge.score(), forge.target());
 }
 
 }  // namespace
@@ -33,7 +33,7 @@ void Show(const ForgePuzzle& forge) {
 int main(int argc, char** argv) {
     RuneTable runes;
     if (!runes.Load("analysis/pak/Assets/Runes/Runes.xml")) {
-        std::printf("rune non trovate: eseguire dalla radice del progetto\n");
+        std::printf("runes not found: run from the project root\n");
         return 2;
     }
     std::vector<std::string> ids;
@@ -50,7 +50,7 @@ int main(int argc, char** argv) {
                     for (const std::string& power : hero->runes) {
                         const auto craft = runes.Craft(base, modifier, power);
                         if (!craft) continue;
-                        std::printf("%s %s %s  difficoltà %d (testo %d), punti %d\n", base.c_str(), modifier.c_str(),
+                        std::printf("%s %s %s  difficulty %d (text %d), points %d\n", base.c_str(), modifier.c_str(),
                                     power.c_str(), craft->difficulty, ForgeDifficultyLabel(craft->difficulty),
                                     ForgeTarget(craft->difficulty));
                     }
@@ -65,7 +65,7 @@ int main(int argc, char** argv) {
     if (ids.empty()) ids = {"UDAG", "UCRA", "UFIR"};
     const auto craft = ids.size() == 3 ? runes.Craft(ids[0], ids[1], ids[2]) : std::nullopt;
     if (!craft) {
-        std::printf("servono una runa di base, una di modifica e una di potenza\n");
+        std::printf("a base rune, a modifier rune and a power rune are needed\n");
         return 2;
     }
     ForgePuzzle forge(ForgeTarget(craft->difficulty), seed);
@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
             continue;
         }
         Show(forge);
-        std::printf("mossa (riga colonna s|d|a|g, q esce): ");
+        std::printf("move (row column l|r|u|d, q quits): ");
         std::fflush(stdout);
         std::string line;
         if (!std::getline(std::cin, line) || line == "q") return 0;
@@ -99,11 +99,11 @@ int main(int argc, char** argv) {
         char direction = 0;
         in >> row >> column >> direction;
         const int x = column - 1;
-        if (!forge.Play(x, row, x + (direction == 'd') - (direction == 's'), row + (direction == 'a') - (direction == 'g'))) {
-            std::printf("mossa non ammessa\n");
+        if (!forge.Play(x, row, x + (direction == 'r') - (direction == 'l'), row + (direction == 'u') - (direction == 'd'))) {
+            std::printf("move not allowed\n");
         }
     }
     Show(forge);
-    std::printf("%s %s\n", forge.Forged() ? "oggetto creato:" : "forgiatura fallita:", craft->item.c_str());
+    std::printf("%s %s\n", forge.Forged() ? "item created:" : "forging failed:", craft->item.c_str());
     return 0;
 }

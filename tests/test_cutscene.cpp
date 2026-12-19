@@ -9,7 +9,7 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 int main() {
@@ -20,7 +20,7 @@ int main() {
 
     const std::filesystem::path pak = "analysis/pak";
     if (!std::filesystem::exists(pak)) {
-        std::printf("dati non estratti: controllo dei file saltato\n");
+        std::printf("data not extracted: file check skipped\n");
         return 0;
     }
     int scenes = 0;

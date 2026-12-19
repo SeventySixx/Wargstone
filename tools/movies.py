@@ -52,7 +52,7 @@ def audio(data):
     tag, size, codec, rate, channels, interleave = struct.unpack_from("<4s5I", stream, 0)
     body = 8 + size
     if tag != b"SShd" or codec != 1 or stream[body:body + 4] != b"SSbd":
-        raise ValueError("audio in un formato non previsto")
+        raise ValueError("audio in an unexpected format")
     length = struct.unpack_from("<I", stream, body + 4)[0]
     pcm = stream[body + 8:body + 8 + length]
     return rate, channels, weave(pcm, channels, interleave)
@@ -113,7 +113,7 @@ def main():
         sound = audio(data)
         name = path.relative_to(PAK)
         if listing:
-            text = f"{sound[0]} Hz, {sound[1]} canali, {len(sound[2]) / (2 * sound[1] * sound[0]):.2f} s" if sound else "muto"
+            text = f"{sound[0]} Hz, {sound[1]} channels, {len(sound[2]) / (2 * sound[1] * sound[0]):.2f} s" if sound else "mute"
             print(name.as_posix(), " ".join(probe(path)), "| audio:", text)
             continue
         if "--frames" in sys.argv:

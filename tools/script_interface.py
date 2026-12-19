@@ -30,7 +30,7 @@ def split_call(text, start):
             count += 1
         if depth >= 1 and position > start and not char.isspace():
             empty = False
-    raise ValueError("parentesi non chiusa")
+    raise ValueError("unclosed parenthesis")
 
 
 def find_calls(text, names):
@@ -118,17 +118,17 @@ def main():
         lines.append(f"| `{name}` | {params} | {folders} | {present} |")
     Path(args.markdown).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    print("funzioni", len(checks), "chiamate", sum(sum(c.values()) for c in calls.values()),
-          "chiamate dagli script", sum(bool(calls[n]) for n in checks))
-    print("controlli", sum(len(v) for v in checks.values()),
-          "tipi ambigui", [n for n, v in checks.items() if any(len(t) > 1 for t in v.values())])
-    print("buchi nelle posizioni", [n for n, v in checks.items() if v and sorted(v) != list(range(1, max(v) + 1))])
-    print("discordanze", len(mismatches))
+    print("functions", len(checks), "calls", sum(sum(c.values()) for c in calls.values()),
+          "called by scripts", sum(bool(calls[n]) for n in checks))
+    print("checks", sum(len(v) for v in checks.values()),
+          "ambiguous types", [n for n, v in checks.items() if any(len(t) > 1 for t in v.values())])
+    print("gaps in positions", [n for n, v in checks.items() if v and sorted(v) != list(range(1, max(v) + 1))])
+    print("mismatches", len(mismatches))
     for name in mismatches:
         print("   ", name, "C++:", signature(checks[name]), "| script:", counts(calls[name]))
-    print("eventi", len(events), "assenti nell'eseguibile",
+    print("events", len(events), "missing from the executable",
           [n for n in sorted(events) if b"\0" + n.encode() + b"\0" not in elf])
-    print("eventi nell'eseguibile non definiti", sorted(
+    print("undefined events in the executable", sorted(
         {m.decode() for m in re.findall(rb"(?<=\0)On[A-Z][A-Za-z]+(?=\0)", elf)} - set(events)))
 
 

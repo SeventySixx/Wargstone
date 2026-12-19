@@ -12,7 +12,7 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 namespace {
@@ -78,7 +78,7 @@ int main() {
 
     const std::filesystem::path folder = "analysis/pak/Assets/Effects";
     if (!std::filesystem::exists(folder)) {
-        std::printf("dati non estratti: controllo dei file saltato\n");
+        std::printf("data not extracted: file check skipped\n");
         return 0;
     }
     cSpecialEffectManager game;
@@ -98,6 +98,6 @@ int main() {
     for (int now = 0; now <= 20000; now += 16) game.Update(now, 0, 0, all);
     for (int i = 0; i < started; ++i) CHECK(!game.Active(i));
     CHECK(all.created == all.stopped);
-    std::printf("effetti %d, rettangoli %zu, emettitori %d\n", started, all.quads.size(), all.created);
+    std::printf("effects %d, rectangles %zu, emitters %d\n", started, all.quads.size(), all.created);
     return 0;
 }

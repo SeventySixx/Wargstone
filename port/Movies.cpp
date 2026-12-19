@@ -27,7 +27,7 @@ void Movies::Start(const std::filesystem::path& data) {
 }
 
 void Movies::Open() {
-    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "filmato %s", movies_[current_].file.filename().string().c_str());
+    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "movie %s", movies_[current_].file.filename().string().c_str());
     started_ = SDL_GetTicks();
     shown_ = 0;
     PssFile pss;
@@ -35,7 +35,7 @@ void Movies::Open() {
         pss = LoadPss(movies_[current_].file);
         decoder_ = std::make_unique<Mpeg2Decoder>(std::move(pss.video));
     } catch (const std::exception& error) {
-        SDL_Log("filmato %s: %s", movies_[current_].file.filename().string().c_str(), error.what());
+        SDL_Log("movie %s: %s", movies_[current_].file.filename().string().c_str(), error.what());
         decoder_.reset();
         return;
     }
@@ -84,7 +84,7 @@ void Movies::Draw(SDL_Renderer* renderer, float width, float height) {
             try {
                 picture = decoder_->Next();
             } catch (const std::exception& error) {
-                SDL_Log("filmato: %s", error.what());
+                SDL_Log("movie: %s", error.what());
             }
             if (!picture) {
                 finished = true;

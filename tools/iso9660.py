@@ -37,14 +37,14 @@ def read_extent(stream, lba, size):
     stream.seek(lba * SECTOR)
     data = stream.read(size)
     if len(data) != size:
-        raise ValueError(f"immagine troncata a LBA {lba}")
+        raise ValueError(f"image truncated at LBA {lba}")
     return data
 
 
 def walk(stream):
     descriptor = read_extent(stream, 16, SECTOR)
     if descriptor[:6] != b"\x01CD001":
-        raise ValueError("Primary Volume Descriptor non trovato")
+        raise ValueError("Primary Volume Descriptor not found")
     root_lba = struct.unpack_from("<I", descriptor, 158)[0]
     root_size = struct.unpack_from("<I", descriptor, 166)[0]
     pending = [("", root_lba, root_size)]
@@ -60,7 +60,7 @@ def walk(stream):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image")
-    parser.add_argument("--extract", nargs="+", default=[], help="percorsi interni da estrarre")
+    parser.add_argument("--extract", nargs="+", default=[], help="internal paths to extract")
     parser.add_argument("--out", default="analysis/disc")
     args = parser.parse_args()
     with open(args.image, "rb") as stream:

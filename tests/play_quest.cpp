@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
     const auto quest = LoadQuestData("analysis/pak/Assets/Quests/" + code + ".xml");
     const auto document = LoadBinaryXml("analysis/pak/Assets/Quests/" + code + ".xml");
     if (!hero || !quest || !document) {
-        std::printf("salvataggio o missione non trovati: eseguire dalla radice del progetto\n");
+        std::printf("save or quest not found: run from the project root\n");
         return 2;
     }
     TextLibrary texts;
@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
     } else if (QuestAvailable(*quest, *hero, quest->location) && AcceptQuest(*hero, code)) {
         host.Begin();
     } else {
-        std::printf("missione non in corso e non disponibile\n");
+        std::printf("quest not in progress and not available\n");
         return 2;
     }
     cDice setup_dice(1);
@@ -105,7 +105,7 @@ int main(int argc, char** argv) {
     SpellTable spells;
     BattleSetup setup(battle_scripts, spells);
     if (!setup.Load()) {
-        std::printf("dati di battaglia non letti\n");
+        std::printf("battle data not read\n");
         return 2;
     }
     const auto place = [&](const std::string& at) {
@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
                 }
             }
             if (action.empty()) {
-                std::printf("nessuna azione nei luoghi conosciuti\n");
+                std::printf("no action in the known places\n");
                 break;
             }
             std::printf("> %s: %s\n", place(location).c_str(), action.c_str());
@@ -154,8 +154,8 @@ int main(int argc, char** argv) {
                     opponent = QuestOpponent(setup, battle, hero->level, request.scale);
                     monster = battle.name_tag.empty() ? "[MONSTER_" + battle.monster + "_NAME]" : battle.name_tag;
                 }
-                std::printf("  battaglia contro %s di livello %d, vita %d: %s\n", texts.Get(monster).c_str(),
-                            opponent ? opponent->level : 0, opponent ? opponent->life : 0, won ? "vinta" : "persa");
+                std::printf("  battle against %s of level %d, life %d: %s\n", texts.Get(monster).c_str(),
+                            opponent ? opponent->level : 0, opponent ? opponent->life : 0, won ? "won" : "lost");
                 host.CompleteAction(location, won);
                 break;
             }
@@ -164,31 +164,31 @@ int main(int argc, char** argv) {
                 if (!request.callback.empty()) host.Callback(request.callback);
                 break;
             case QuestRequestKind::RewardMenu:
-                std::printf("  ricompensa [%s] %s (+%d esperienza, +%d oro)\n", request.title.c_str(), request.text.c_str(),
+                std::printf("  reward [%s] %s (+%d experience, +%d gold)\n", request.title.c_str(), request.text.c_str(),
                             host.reward_xp(), host.reward_gold());
                 if (!request.callback.empty()) host.Callback(request.callback);
                 break;
             case QuestRequestKind::Move:
-                std::printf("  spostamento a %s\n", place(request.location).c_str());
+                std::printf("  travelling to %s\n", place(request.location).c_str());
                 break;
             case QuestRequestKind::Cutscene:
-                std::printf("  filmato %s\n", request.file.c_str());
+                std::printf("  movie %s\n", request.file.c_str());
                 break;
             case QuestRequestKind::Tutorial: break;  // with TUTORIAL_ACTIVE off they do not arrive
             case QuestRequestKind::Credits:
-                std::printf("  titoli di coda\n");
+                std::printf("  end credits\n");
                 break;
             case QuestRequestKind::CompanionMessage:
-                std::printf("  nuovo compagno: %s\n", texts.Get("[COMP_" + request.companion + "_NAME]").c_str());
+                std::printf("  new companion: %s\n", texts.Get("[COMP_" + request.companion + "_NAME]").c_str());
                 break;
         }
     }
-    if (!host.error().empty()) std::printf("errore dello script: %s\n", host.error().c_str());
+    if (!host.error().empty()) std::printf("script error: %s\n", host.error().c_str());
     if (host.levels_gained()) {
-        std::printf("saliti %d livelli: ora %d, %d punti abilità da spendere\n", host.levels_gained(), hero->level,
+        std::printf("gained %d levels: now %d, %d skill points to spend\n", host.levels_gained(), hero->level,
                     hero->skill_points);
     }
-    std::printf("%s; esperienza %d, riuscite %d, compagni %zu\n", host.completed() ? "missione conclusa" : "missione non conclusa",
+    std::printf("%s; experience %d, successes %d, companions %zu\n", host.completed() ? "quest completed" : "quest not completed",
                 hero->xp, QuestDone(*hero, code), hero->companions.size());
     return 0;
 }

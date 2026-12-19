@@ -28,7 +28,7 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 namespace {
@@ -688,7 +688,7 @@ void DialogueAndDuel(const std::string& folder) {
 int main() {
     const std::string folder = "analysis/pak/Assets/Screens/ps2";
     if (!std::filesystem::exists(folder)) {
-        std::printf("dati non estratti: controllo saltato\n");
+        std::printf("data not extracted: check skipped\n");
         return 0;
     }
     MainAndSinglePlayer(folder);
@@ -705,6 +705,6 @@ int main() {
     PanelFocus(folder);
     Puzzles(folder);
     DialogueAndDuel(folder);
-    std::printf("schermate: tutto bene\n");
+    std::printf("screens: all good\n");
     return 0;
 }

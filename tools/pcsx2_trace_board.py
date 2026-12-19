@@ -82,7 +82,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minutes", type=float, default=30)
     parser.add_argument("--log", required=True)
-    parser.add_argument("--steps", action="store_true", help="registra solo lo stato a ogni risoluzione")
+    parser.add_argument("--steps", action="store_true", help="record only the state at every resolution")
     args = parser.parse_args()
 
     server = DebugServer()

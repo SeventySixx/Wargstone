@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
     const std::string language = argc > 1 ? argv[1] : "Italian";
     const fs::path folder = fs::path("analysis/pak") / language;
     if (!fs::exists(folder)) {
-        std::printf("cartella mancante: %s\n", folder.string().c_str());
+        std::printf("missing folder: %s\n", folder.string().c_str());
         return 2;
     }
     TextLibrary texts;
@@ -40,11 +40,11 @@ int main(int argc, char** argv) {
     for (const std::string& key : keys) {
         if (texts.Get(key) != key) continue;
         ++missing;
-        std::printf("chiave senza testo: %s\n", key.c_str());
+        std::printf("key without text: %s\n", key.c_str());
     }
-    std::printf("%s: %d file di testo (%d non di testo), %zu chiavi; chiavi negli script %zu, senza testo %d\n",
+    std::printf("%s: %d text files (%d not text), %zu keys; keys in scripts %zu, without text %d\n",
                 language.c_str(), files, skipped, texts.size(), keys.size(), missing);
-    std::printf("esempi: %s | %s\n", texts.Get("[SPELL_SHID_NAME]").c_str(),
+    std::printf("examples: %s | %s\n", texts.Get("[SPELL_SHID_NAME]").c_str(),
                 texts.FormatInt("[SPELL_EFFECT_DAMAGE2]", 7).c_str());
     return 0;
 }

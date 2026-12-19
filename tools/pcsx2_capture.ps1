@@ -15,7 +15,7 @@ public static class Win {
 $p = Get-Process pcsx2-qt -ErrorAction Stop | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 $r = New-Object Win+RECT
 [Win]::GetClientRect($p.MainWindowHandle, [ref]$r) | Out-Null
-if ($r.R -le 0) { throw "finestra ridotta a icona" }
+if ($r.R -le 0) { throw "window is minimised" }
 $bmp = New-Object System.Drawing.Bitmap ($r.R), ($r.B)
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $dc = $g.GetHdc()

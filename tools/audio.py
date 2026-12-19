@@ -49,7 +49,7 @@ def read(path):
         return MUSIC_RATE, data
     rate, ratio, count = struct.unpack_from("<IfI", data, 0)
     if abs(ratio - 16 / 28) > 1e-6 or 12 + count * 16 != len(data):
-        raise ValueError(f"{path}: intestazione inattesa")
+        raise ValueError(f"{path}: unexpected header")
     return rate, data[12:]
 
 
@@ -68,7 +68,7 @@ def convert():
             output.setsampwidth(2)
             output.setframerate(rate)
             output.writeframes(struct.pack(f"<{len(samples)}h", *samples))
-    print("convertiti", len(files()), "file in", OUT.resolve())
+    print("converted", len(files()), "files in", OUT.resolve())
 
 
 def check():
@@ -89,9 +89,9 @@ def check():
         theirs = [sample for block in kept for sample in theirs[block * 28:block * 28 + 28]]
         difference = max((abs(a - b) for a, b in zip(ours, theirs)), default=0)
         worst = max(worst, difference)
-        print(f"{path.name}: {len(ours)} campioni, ffmpeg {len(theirs)}, scarto massimo {difference}")
+        print(f"{path.name}: {len(ours)} samples, ffmpeg {len(theirs)}, maximum difference {difference}")
     temporary.unlink()
-    print("scarto massimo complessivo", worst)
+    print("overall maximum difference", worst)
 
 
 def walk(node):
@@ -124,7 +124,7 @@ def catalogue():
         lines.append(f"| `{attributes['tag']}` | `{name}` | {attributes['type']} | {attributes['priority']} | {rate} | "
                      f"{seconds} | {', '.join(users)} |")
     Path("docs/SOUNDS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print("scritto docs/SOUNDS.md:", len(lines) - 7, "voci")
+    print("written docs/SOUNDS.md:", len(lines) - 7, "entries")
 
 
 if __name__ == "__main__":

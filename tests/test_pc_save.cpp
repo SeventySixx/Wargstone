@@ -15,7 +15,7 @@ int failures = 0;
 #define CHECK(condition)                                               \
     do {                                                               \
         if (!(condition)) {                                            \
-            std::printf("fallito a riga %d: %s\n", __LINE__, #condition); \
+            std::printf("failed at line %d: %s\n", __LINE__, #condition); \
             ++failures;                                                \
         }                                                              \
     } while (0)
@@ -85,6 +85,6 @@ int main() {
 
     fs::remove_all(folder);
     if (failures) return 1;
-    std::printf("salvataggio PC: tutto a posto\n");
+    std::printf("PC save: all good\n");
     return 0;
 }

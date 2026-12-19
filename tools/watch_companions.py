@@ -17,7 +17,7 @@ def main():
     end = time.time() + limit
     while time.time() < end:
         if server.word(COUNT):
-            print("banner attivo, compagni:", server.word(COUNT))
+            print("banner active, companions:", server.word(COUNT))
             for index in range(4):
                 server.call("pause")
                 play.dump(server, f"cmp{index}")
@@ -26,7 +26,7 @@ def main():
                 time.sleep(1.2)
             return
         time.sleep(0.03)
-    print("nessun banner")
+    print("no banner")
 
 
 if __name__ == "__main__":

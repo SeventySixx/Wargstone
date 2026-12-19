@@ -90,7 +90,7 @@ bool Replace(const fs::path& path, std::uint32_t kind, std::uint32_t order, cons
     if (exists && Bytes(path) == bytes) return true;  // unchanged: the copy stays that of the previous version
     const fs::path temporary = With(path, ".tmp");
     if (!WriteThrough(temporary, bytes)) {
-        error = "scrittura non riuscita: " + path.filename().string();
+        error = "write failed: " + path.filename().string();
         return false;
     }
     if (exists) {
@@ -98,12 +98,12 @@ bool Replace(const fs::path& path, std::uint32_t kind, std::uint32_t order, cons
         if (Read(path, kind)) fs::copy_file(path, With(path, ".bak"), fs::copy_options::overwrite_existing, code);
         else fs::rename(path, With(path, ".bad"), code);
         if (code) {
-            error = "copia di sicurezza non riuscita: " + code.message();
+            error = "backup copy failed: " + code.message();
             return false;
         }
     }
     fs::rename(temporary, path, code);
-    if (code) error = "file non sostituito: " + code.message();
+    if (code) error = "file not replaced: " + code.message();
     return !code;
 }
 
@@ -138,14 +138,14 @@ PcSave::Content PcSave::Load() {
         };
         std::optional<Unpacked> file = Read(path, kHero);
         if (file && file->newer) {
-            content.problems.push_back(name + ": scritto da una versione successiva");
+            content.problems.push_back(name + ": written by a later version");
             continue;
         }
         std::optional<SaveHero> hero = parse(file);
         if (!hero) {
             file = Read(With(path, ".bak"), kHero);
             hero = parse(file);
-            content.problems.push_back(name + (hero ? ": rovinato, usata la copia" : ": rovinato e senza copia"));
+            content.problems.push_back(name + (hero ? ": damaged, backup used" : ": damaged and without backup"));
         }
         if (hero) found.push_back({file->order, std::move(*hero), path});
     }
@@ -159,7 +159,7 @@ PcSave::Content PcSave::Load() {
     std::optional<Unpacked> table = Read(records, kRecords);
     if (!table && HasData()) {
         table = Read(With(records, ".bak"), kRecords);
-        content.problems.push_back(std::string(kRecordsFile) + (table ? ": rovinato, usata la copia" : ": rovinato"));
+        content.problems.push_back(std::string(kRecordsFile) + (table ? ": damaged, backup used" : ": rovinato"));
     }
     if (table && !table->newer) content.records = std::move(table->payload);
     return content;
@@ -180,7 +180,7 @@ bool PcSave::Write(const std::vector<SaveHero>& heroes, const std::vector<std::u
     std::error_code code;
     fs::create_directories(folder_, code);
     if (code) {
-        error = "cartella non creata: " + code.message();
+        error = "folder not created: " + code.message();
         return false;
     }
     bool ok = true;
@@ -198,7 +198,7 @@ bool PcSave::Write(const std::vector<SaveHero>& heroes, const std::vector<std::u
     for (const File& gone : before) {
         fs::rename(gone.path, With(gone.path, ".deleted"), code);
         if (code) {
-            error = "eroe non cancellato: " + code.message();
+            error = "hero not deleted: " + code.message();
             ok = false;
             files_.push_back(gone);
         } else {

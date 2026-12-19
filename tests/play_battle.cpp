@@ -37,7 +37,7 @@ char Symbol(Gem gem) {
 }
 
 std::string CostText(const std::array<int, 4>& cost) {
-    const char* names[4] = {"terra", "fuoco", "aria", "acqua"};
+    const char* names[4] = {"earth", "fire", "air", "water"};
     std::string text;
     for (int k = 0; k < 4; ++k) {
         if (cost[k]) text += (text.empty() ? "" : ", ") + std::to_string(cost[k]) + " " + names[k];
@@ -47,14 +47,14 @@ std::string CostText(const std::array<int, 4>& cost) {
 
 void Show(BattleLoop& loop, const Combatant& hero, const Combatant& monster, const SpellTable& spells,
           const TextLibrary& texts) {
-    std::printf("\nriga / colonna\n     1 2 3 4 5 6 7 8\n");
+    std::printf("\nrow / column\n     1 2 3 4 5 6 7 8\n");
     for (int y = 1; y < cGridManager::kRows; ++y) {
         std::printf("  %d  ", y);
         for (int x = 0; x < cGridManager::kWidth; ++x) std::printf("%c ", Symbol(loop.grid().at(x, y)));
         std::printf("\n");
     }
     for (const Combatant* c : {&hero, &monster}) {
-        std::printf("%-6s vita %3d/%d  terra %2d  fuoco %2d  aria %2d  acqua %2d", c == &hero ? "Eroe" : "Mostro",
+        std::printf("%-7s life %3d/%d  earth %2d  fire %2d  air %2d  water %2d", c == &hero ? "Hero" : "Monster",
                     c->life, c->max_life, c->mana[0], c->mana[1], c->mana[2], c->mana[3]);
         for (const ActiveEffect& effect : c->effects) std::printf("  %s:%d", effect.code.c_str(), effect.duration);
         std::printf("\n");
@@ -62,20 +62,20 @@ void Show(BattleLoop& loop, const Combatant& hero, const Combatant& monster, con
     for (std::size_t s = 0; s < hero.spells.size(); ++s) {
         const Spell* spell = spells.Find(hero.spells[s]);
         if (!spell) continue;
-        const char* target = spell->input == SpellInput::Grid     ? " (riga colonna)"
-                             : spell->input == SpellInput::Row    ? " (riga)"
-                             : spell->input == SpellInput::Column ? " (colonna)"
+        const char* target = spell->input == SpellInput::Grid     ? " (row column)"
+                             : spell->input == SpellInput::Row    ? " (row)"
+                             : spell->input == SpellInput::Column ? " (column)"
                                                                   : "";
         // Without texts Get returns the key: in that case only the code remains.
         const std::string key = "[SPELL_" + spell->code + "_NAME]", found = texts.Get(key);
         const std::string name = found == key ? spell->code : spell->code + " " + found;
         std::printf("  m %zu  %s%s: %s%s%s\n", s + 1, name.c_str(), target,
-                    CostText(SpellCost(hero, *spell)).c_str(), loop.CanCast(static_cast<int>(s)) ? "  [pronta]" : "",
-                    hero.spell_cooldown[s] > 0 ? "  [in attesa]" : "");
+                    CostText(SpellCost(hero, *spell)).c_str(), loop.CanCast(static_cast<int>(s)) ? "  [ready]" : "",
+                    hero.spell_cooldown[s] > 0 ? "  [cooling down]" : "");
     }
 }
 
-// "row column d" (d = s, d, a, g for left, right, up, down) or "m N [row] [column]".
+// "row column d" (d = l, r, u, d for left, right, up, down) or "m N [row] [column]".
 bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spells, Action& action) {
     std::istringstream in(line);
     std::string first;
@@ -94,8 +94,8 @@ bool Parse(const std::string& line, const Combatant& hero, const SpellTable& spe
     std::string direction;
     std::istringstream number(first);
     if (!(number >> action.y1) || !(in >> action.x1 >> direction)) return false;
-    action.x2 = action.x1 + (direction == "d" ? 1 : direction == "s" ? -1 : 0);
-    action.y2 = action.y1 + (direction == "g" ? 1 : direction == "a" ? -1 : 0);
+    action.x2 = action.x1 + (direction == "r" ? 1 : direction == "l" ? -1 : 0);
+    action.y2 = action.y1 + (direction == "d" ? 1 : direction == "u" ? -1 : 0);
     return action.x2 != action.x1 || action.y2 != action.y1;
 }
 
@@ -105,9 +105,9 @@ void ShowAdvice(ScriptHost& scripts) {
         int x1 = 0, y1 = 0, x2 = 0, y2 = 0, used = 0;
         if (std::sscanf(call.c_str(), "TUTORIAL_OPPTUTE_SWAP %d,%d,%d,%d,%n", &x1, &y1, &x2, &y2, &used) == 4) {
             const std::string text = call.substr(used, call.rfind(',', call.rfind(',') - 1) - used);
-            std::printf("lezione: scambia (%d,%d) con (%d,%d). %s\n", y1, x1, y2, x2, text.c_str());
+            std::printf("lesson: swap (%d,%d) with (%d,%d). %s\n", y1, x1, y2, x2, text.c_str());
         } else {
-            std::printf("lezione: %s\n", call.c_str());
+            std::printf("lesson: %s\n", call.c_str());
         }
     }
     scripts.ClearTutorialCalls();
@@ -140,7 +140,7 @@ int main(int argc, char** argv) {
         else if (option == "--scale") scale = true;  // the monster rises to the hero's level
         else if (option == "--train") train = true;  // training of the mount (without the time limit)
         else {
-            std::printf("opzione sconosciuta: %s\n", option.c_str());
+            std::printf("unknown option: %s\n", option.c_str());
             return 2;
         }
     }
@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
     SpellTable spells;
     BattleSetup setup(scripts, spells);
     if (!setup.Load()) {
-        std::printf("dati di gioco non trovati (analysis/pak, analysis/lua_src): eseguire dalla radice del progetto\n");
+        std::printf("game data not found (analysis/pak, analysis/lua_src): run from the project root\n");
         return 2;
     }
     TextLibrary texts;
@@ -175,7 +175,7 @@ int main(int argc, char** argv) {
         const auto records = ReadSaveRecords(save_path);
         const auto saved = records && !records->empty() ? ParseHero(records->front()) : std::nullopt;
         if (!saved) {
-            std::printf("salvataggio non letto: %s\n", save_path.c_str());
+            std::printf("save not read: %s\n", save_path.c_str());
             return 2;
         }
         knight = saved->Setup();
@@ -186,12 +186,12 @@ int main(int argc, char** argv) {
     if (train) {
         const auto mount = LoadMonsterData("analysis/pak/Assets/Monsters/" + knight.mount + ".xml");
         if (!mount) {
-            std::printf("nessuna cavalcatura da addestrare\n");
+            std::printf("no mount to train\n");
             return 2;
         }
         monster_code = knight.mount;
         level = TrainingOpponentLevel(mount->base_level, knight.state.mount_level);
-        std::printf("addestramento: %s di livello %d, %d secondi a turno\n", monster_code.c_str(), level,
+        std::printf("training: %s of level %d, %d seconds per turn\n", monster_code.c_str(), level,
                     TrainingTurnSeconds(knight.state.mount_level));
     }
     std::optional<Combatant> monster;
@@ -200,14 +200,14 @@ int main(int argc, char** argv) {
     if (!quest_code.empty()) {
         const auto quest = LoadQuestData("analysis/pak/Assets/Quests/" + quest_code + ".xml");
         if (!quest || quest_battle < 0 || quest_battle >= static_cast<int>(quest->battles.size()) || !hero) {
-            std::printf("nessuna battaglia %d nella missione %s\n", quest_battle, quest_code.c_str());
+            std::printf("no battle %d in quest %s\n", quest_battle, quest_code.c_str());
             return 2;
         }
         const QuestBattle& battle = quest->battles[quest_battle];
         monster = QuestOpponent(setup, battle, hero->level, scale);
         monster_code = battle.monster;
         if (monster) {
-            std::printf("Missione %s: %s (%s) di livello %d, vita %d\n", quest_code.c_str(),
+            std::printf("Quest %s: %s (%s) of level %d, life %d\n", quest_code.c_str(),
                         texts.Get(battle.name_tag.empty() ? "[MONSTER_" + battle.monster + "_NAME]" : battle.name_tag).c_str(),
                         battle.monster.c_str(), monster->level, monster->life);
         }
@@ -232,12 +232,12 @@ int main(int argc, char** argv) {
             monster = RuneKeeper(setup, site);
             prize = site.rune;
             monster_code = site.guard;
-            std::printf("Custode della runa %s: %s di livello %d\n", site.rune.c_str(), site.guard.c_str(), site.level);
+            std::printf("Keeper of rune %s: %s of level %d\n", site.rune.c_str(), site.guard.c_str(), site.level);
         }
         if (prize.empty()) {
-            std::printf("nessuna runa in %s. Rune custodite:\n", keeper_location.c_str());
+            std::printf("no rune in %s. Guarded runes:\n", keeper_location.c_str());
             for (const RuneSite& site : sites) {
-                std::printf("  %s  %s  %s livello %d\n", site.location.c_str(), site.rune.c_str(), site.guard.c_str(),
+                std::printf("  %s  %s  %s level %d\n", site.location.c_str(), site.rune.c_str(), site.guard.c_str(),
                             site.level);
             }
             return 2;
@@ -246,15 +246,15 @@ int main(int argc, char** argv) {
         monster = CityDefenders(setup, LoadWorldMap("analysis/pak/Assets"), siege_city);
         monster_code = "MCIT";
         if (!monster) {
-            std::printf("nessuna città %s\n", siege_city.c_str());
+            std::printf("no city %s\n", siege_city.c_str());
             return 2;
         }
-        std::printf("Assedio di %s: livello %d, vita %d\n", siege_city.c_str(), monster->level, monster->life);
+        std::printf("Siege of %s: level %d, life %d\n", siege_city.c_str(), monster->level, monster->life);
     } else {
         monster = setup.Monster(monster_code, level, train);
     }
     if (!hero || !monster) {
-        std::printf("combattente non preparato\n");
+        std::printf("fighter not prepared\n");
         return 2;
     }
 
@@ -269,43 +269,43 @@ int main(int argc, char** argv) {
         } else {
             if (lesson) ShowAdvice(scripts);
             Show(loop, *hero, *monster, spells, texts);
-            std::printf("mossa (riga colonna s|d|a|g, m N [riga] [colonna], ? suggerimento, q esce): ");
+            std::printf("move (row column l|r|u|d, m N [row] [column], ? hint, q quits): ");
             std::fflush(stdout);
             std::string line;
             if (!std::getline(std::cin, line) || line == "q") break;
             if (line == "?") {
                 const Action hint = loop.Suggest();
-                if (hint.slot >= 0) std::printf("suggerito: m %d\n", hint.slot + 1);
-                else std::printf("suggerito: (%d,%d) con (%d,%d)\n", hint.y1, hint.x1, hint.y2, hint.x2);
+                if (hint.slot >= 0) std::printf("suggested: m %d\n", hint.slot + 1);
+                else std::printf("suggested: (%d,%d) with (%d,%d)\n", hint.y1, hint.x1, hint.y2, hint.x2);
                 continue;
             }
             if (!Parse(line, *hero, spells, action)) {
-                std::printf("comando non capito\n");
+                std::printf("command not understood\n");
                 continue;
             }
         }
         if (!loop.Play(action)) {
-            std::printf("mossa non ammessa\n");
+            std::printf("move not allowed\n");
             if (automatic || loop.Current() == 1) break;
             continue;
         }
         ++moves;
     }
-    if (!prize.empty() && loop.Over() && hero->life > 0) std::printf("runa ottenuta: %s\n", prize.c_str());
-    for (const std::string& error : scripts.errors()) std::printf("errore di script: %s\n", error.c_str());
-    const char* result = !loop.Over() ? "interrotta" : hero->life > 0 ? "vince l'eroe" : "vince il mostro";
-    std::printf("%s dopo %d mosse (vita eroe %d, mostro %d)\n", result, moves, hero->life, monster->life);
+    if (!prize.empty() && loop.Over() && hero->life > 0) std::printf("rune obtained: %s\n", prize.c_str());
+    for (const std::string& error : scripts.errors()) std::printf("script error: %s\n", error.c_str());
+    const char* result = !loop.Over() ? "interrupted" : hero->life > 0 ? "the hero wins" : "the monster wins";
+    std::printf("%s after %d moves (life: hero %d, monster %d)\n", result, moves, hero->life, monster->life);
     if (loop.Over()) {
         const Reward& reward = loop.reward();
-        std::printf("raccolti in battaglia: %d oro, %d esperienza; premio: %d oro e %d esperienza, bonus astuzia %d e %d\n",
+        std::printf("collected in battle: %d gold, %d experience; prize: %d gold and %d experience, cunning bonus %d and %d\n",
                     loop.battle_gold(), loop.battle_xp(), reward.gold, reward.xp, reward.bonus_gold, reward.bonus_xp);
         if (loaded) {  // the save is not rewritten
             const auto profession = LoadProfessionData("analysis/pak/Assets/Professions/" + loaded->profession + ".xml");
             loaded->xp = std::min(loaded->xp + hero->xp - start_xp, 99999);
             if (profession && loaded->LevelUp(*profession)) {
-                std::printf("passaggio di livello: ora %d, %d punti abilità da spendere\n", loaded->level, loaded->skill_points);
+                std::printf("level up: now %d, %d skill points to spend\n", loaded->level, loaded->skill_points);
             } else if (profession) {
-                std::printf("esperienza %d, al prossimo livello ne servono %d\n", loaded->xp,
+                std::printf("experience %d, %d needed for the next level\n", loaded->xp,
                             XpForLevel(*profession, loaded->level + 1));
             }
         }

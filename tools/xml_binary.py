@@ -19,13 +19,13 @@ def load(path):
     strings_at, size = struct.unpack_from("<2I", raw, 0)
     data = raw[8:8 + size]
     if len(data) != size or strings_at > size:
-        raise ValueError("lunghezze incoerenti")
+        raise ValueError("inconsistent lengths")
 
     def string(offset):
         end = strings_at + offset
         while data[end:end + 2] != b"\0\0":
             if end + 2 > size:
-                raise ValueError("stringa fuori dai dati")
+                raise ValueError("string outside the data")
             end += 2
         return data[strings_at + offset:end].decode("utf-16-le")
 
@@ -47,7 +47,7 @@ def load(path):
                 node["children"].append(string(struct.unpack_from("<I", data, cursor)[0]))
                 cursor += 4
             elif kind != 0:
-                raise ValueError(f"tipo di figlio sconosciuto {kind}")
+                raise ValueError(f"unknown child type {kind}")
         return node, cursor
 
     document, used = element(0)
@@ -84,8 +84,8 @@ def main():
             exact += used == strings_at
             if tail:
                 extra.append(tail)
-        print(f"letti {good}, vuoti {empty}, errori {len(bad)}; nodi che finiscono dove iniziano le stringhe {exact}; "
-              f"file con byte oltre i dati {len(extra)}")
+        print(f"read {good}, empty {empty}, errors {len(bad)}; nodes ending where the strings start {exact}; "
+              f"files with bytes beyond the data {len(extra)}")
         print("\n".join(bad[:10]))
         return
     result = load(sys.argv[1])

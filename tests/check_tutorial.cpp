@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
     int failures = 0;
     const auto check = [&](bool condition, const char* what) {
         if (!condition) {
-            std::printf("fallito: %s\n", what);
+            std::printf("failed: %s\n", what);
             ++failures;
         }
     };
@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
     ScriptHost host(sync);
     if (!host.LoadStandardScripts(assets) || !host.LoadFile("Q0T1", assets + "/Quests/Q0T1.lua") ||
         !host.LoadFile("Q0T2", assets + "/Quests/Q0T2.lua")) {
-        std::printf("dati non disponibili\n");
+        std::printf("data not available\n");
         return 2;
     }
     cGridManager arena;
@@ -41,8 +41,8 @@ int main(int argc, char** argv) {
         min = std::min(min, static_cast<int>(gem));
         max = std::max(max, static_cast<int>(gem));
     }
-    check(min == 1 && max == 7, "T1_Gem restituisce gemme da 1 a 7");
-    check(RandomInitialGem(grid_dice) >= Gem::Fire || true, "gemma iniziale");
+    check(min == 1 && max == 7, "T1_Gem returns gems from 1 to 7");
+    check(RandomInitialGem(grid_dice) >= Gem::Fire || true, "initial gem");
 
     // First turn: T1_StartTurn turns the flags off and uses tutorial functions not reconstructed yet.
     RunHooks(HookKind::StartTurn, 1, 0, hero, monster);
@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
     for (const std::string& error : missing) std::printf("script: %s\n", error.c_str());
     check(!battle.flags.multipliers && !battle.flags.extra_turn_chance && !battle.flags.wildcard_chance &&
               !battle.flags.long_lines && !battle.flags.illegal_move_damage,
-          "T1_StartTurn spegne i cinque indicatori al primo turno");
+          "T1_StartTurn turns off the five flags on the first turn");
     // TUTORIAL_GAME_SET_GEMS (0x001c3948) filled rows 1..8 with the texts of the script.
     {
         const char* rows[8] = {"R**BO*RS", "*BYOBYYR", "GRGSSOS*", "YGBROBR*", "OOYR*BSO", "*YBGRRGB", "O*YGGBRY", "GRSR*YBB"};
@@ -59,25 +59,25 @@ int main(int argc, char** argv) {
         for (int y = 0; y < 8; ++y) {
             for (int x = 0; x < cGridManager::kWidth; ++x) same = same && arena.at(x, y + 1) == cGridManager::GemFromTutorialChar(rows[y][x]);
         }
-        check(same, "SET_GEMS di Q0T1 scrive la griglia");
+        check(same, "SET_GEMS of Q0T1 writes the grid");
         check(arena.at(0, 1) == Gem::Fire && arena.at(1, 1) == Gem::Star && arena.at(3, 1) == Gem::Water &&
                   arena.at(4, 1) == Gem::Gold && arena.at(7, 1) == Gem::Skull && arena.at(0, 3) == Gem::Earth,
               "R**BO*RS e GRGSSOS*");
     }
     // First turn with the tutorial grid: the script first suggests a skull swap, then opens the text Quest_T1 (no menu
     // open, so no highlighting).
-    check(host.tutorial_calls().size() == 2, "due chiamate di interfaccia al primo turno");
+    check(host.tutorial_calls().size() == 2, "two interface calls on the first turn");
     if (host.tutorial_calls().size() == 2) {
         int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
         check(std::sscanf(host.tutorial_calls()[0].c_str(), "TUTORIAL_OPPTUTE_SWAP %d,%d,%d,%d", &x1, &y1, &x2, &y2) == 4,
-              "il primo suggerimento è uno scambio");
+              "the first hint is a swap");
         // The script coordinates start from 1.
         cGridManager copy = arena;
         copy.Swap(x1 - 1, y1, x2 - 1, y2);
         bool skulls = false;
         for (const Match& match : copy.FindMatches()) skulls = skulls || match.line.totals[4] > 0;
-        check(skulls, "lo scambio suggerito forma una linea di teschi");
-        check(host.tutorial_calls()[1] == "TUTORIAL_OPEN Quest_T1", "poi si apre Quest_T1");
+        check(skulls, "the suggested swap forms a line of skulls");
+        check(host.tutorial_calls()[1] == "TUTORIAL_OPEN Quest_T1", "then Quest_T1 opens");
     }
     for (const std::string& call : host.tutorial_calls()) std::printf("tutorial: %s\n", call.c_str());
     // Q0T2: QUEST_BATTLE_CUSTOM(myCode, 0, 0, myCode, "T2_StartTurn", "T2_StartBattle", "", "", "", "T2_Match4", "T2_Match5")
@@ -100,19 +100,19 @@ int main(int argc, char** argv) {
         const int totals_index[] = {4, 4, 4, 0, 1, 2, 3};  // skulls, earth, fire, air, water
         const auto& calls = host.tutorial_calls();
         check(calls.size() == 9 && calls[1] == "TUTORIAL_OPEN Quest_T2" && calls.back() == "TUTORIAL_OPEN Quest_T2a",
-              "Q0T2: nove chiamate, da Quest_T2 a Quest_T2a");
+              "Q0T2: nine calls, from Quest_T2 to Quest_T2a");
         if (calls.size() == 9) {
             for (int i = 0; i < 7; ++i) {
                 const std::string& call = calls[i < 1 ? 0 : i + 1];
                 int x1 = 0, y1 = 0, x2 = 0, y2 = 0;
                 const bool parsed = std::sscanf(call.c_str(), "TUTORIAL_OPPTUTE_SWAP %d,%d,%d,%d", &x1, &y1, &x2, &y2) == 4;
-                check(parsed && call.find(keys[i]) != std::string::npos, "Q0T2: messaggio e scambio del suggerimento");
+                check(parsed && call.find(keys[i]) != std::string::npos, "Q0T2: message and swap of the hint");
                 if (!parsed || x1 < 1 || x2 < 1) continue;
                 cGridManager copy = arena2;
                 copy.Swap(x1 - 1, y1, x2 - 1, y2);
                 bool formed = false;
                 for (const Match& match : copy.FindMatches()) formed = formed || match.line.totals[totals_index[i]] > 0;
-                check(formed, "Q0T2: lo scambio suggerito forma la linea del tipo annunciato");
+                check(formed, "Q0T2: the suggested swap forms the line of the announced type");
             }
         }
         // With a castable spell the hints on the spell precede those on the colours.
@@ -130,10 +130,10 @@ int main(int argc, char** argv) {
         bool in_order = calls.size() >= expected.size();
         for (std::size_t i = 0; in_order && i < expected.size(); ++i) in_order = calls[i].find(expected[i]) != std::string::npos;
         check(in_order && calls.size() > 3 && calls[3].rfind("TUTORIAL_OPPTUTE_SPELL 0,", 0) == 0,
-              "Q0T2: con un incantesimo lanciabile, tre suggerimenti sull'incantesimo prima del verde");
-        check(host.errors().empty(), "T2_StartBattle e T2_StartTurn senza errori");
+              "Q0T2: with a castable spell, three hints on the spell before the green one");
+        check(host.errors().empty(), "T2_StartBattle and T2_StartTurn without errors");
     }
     host.SetBattleScript({});
-    std::printf("controlli falliti %d\n", failures);
+    std::printf("checks failed %d\n", failures);
     return failures ? 1 : 0;
 }

@@ -40,7 +40,7 @@ public class ApplyClassSymbols extends GhidraScript {
             }
             // Functions reached only from the vtables may not be disassembled yet.
             if (getInstructionAt(at) == null && (!disassemble(at) || getInstructionAt(at) == null)) {
-                println("non disassemblabile: " + at);
+                println("cannot be disassembled: " + at);
                 failed++;
                 continue;
             }
@@ -48,7 +48,7 @@ public class ApplyClassSymbols extends GhidraScript {
             if (function == null) {
                 function = createFunction(at, null);
                 if (function == null) {
-                    println("funzione non creata: " + at);
+                    println("function not created: " + at);
                     failed++;
                     continue;
                 }
@@ -67,7 +67,7 @@ public class ApplyClassSymbols extends GhidraScript {
             }
             currentProgram.getListing().setComment(at, CommentType.PLATE, f[4]);
         }
-        println("RISULTATO labels=" + labels + " renamed=" + renamed + " created=" + created
+        println("RESULT labels=" + labels + " renamed=" + renamed + " created=" + created
             + " kept=" + kept + " shared=" + comments + " failed=" + failed);
     }
 }

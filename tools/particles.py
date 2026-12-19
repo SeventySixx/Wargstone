@@ -66,11 +66,11 @@ def definition(name):
 SCRIPT = r"""
 const DEFS = __DEFS__, TEX = __TEX__, W = 200, COLS = 8;
 const rnd = (a, b) => a + (b - a) * Math.random();
-// 0x0020aab0: direzione casuale sulla sfera (z uniforme, x e y sul cerchio)
+// 0x0020aab0: random direction on the sphere (z uniform, x and y on the circle)
 function sphere() { const z = rnd(-1, 1), a = rnd(-Math.PI, Math.PI), r = Math.sqrt(1 - z * z); return [Math.cos(a) * r, Math.sin(a) * r, z]; }
-// 0x0020ab88: dentro la sfera (raggio uniforme)
+// 0x0020ab88: inside the sphere (uniform radius)
 function ball() { const v = sphere(), k = rnd(0, 1); return v.map(c => c * k); }
-// 0x0020ac18: direzione nei piani scelti (componenti con carattere diverso da '0'), normalizzata
+// 0x0020ac18: direction in the chosen planes (components with a character other than '0'), normalised
 function planar(mask) {
   const v = [0, 0, 0]; let any = false;
   for (let i = 0; i < 3; i++) if (mask[i] !== '0') { do v[i] = rnd(-1, 1); while (v[i] === 0); any = true; }
@@ -79,7 +79,7 @@ function planar(mask) {
 }
 function planarBall(mask) { const v = planar(mask), k = rnd(0, 1); return v.map(c => c * k); }
 const lerp = (a, b, f) => a + (b - a) * f;
-// controllore lineare 0x00209b50: prima di `from` il valore iniziale, dopo `to` quello finale
+// linear controller 0x00209b50: before `from` the initial value, after `to` the final one
 const ramp = (t, from, to) => t < from ? 0 : t >= to ? 1 : (to === from ? 1 : (t - from) / (to - from));
 
 function Emitter(def) {
@@ -88,7 +88,7 @@ function Emitter(def) {
 }
 Emitter.prototype.step = function (dt) {
   const d = this.d; this.t += dt;
-  if (d.move) {  // 0x0020b6a0: la posizione e la varianza dell'emettitore vanno da un valore all'altro fra start e end
+  if (d.move) {  // 0x0020b6a0: the emitter's position and variance go from one value to the other between start and end
     const f = ramp(this.t, d.move.start, d.move.end);
     this.pos = d.position.map((c, i) => c + d.move.vector[i] * f); this.var = lerp(d.positionVar, d.move.var, f);
   }
@@ -97,15 +97,15 @@ Emitter.prototype.step = function (dt) {
     const p = ps[i], age = this.t - p.birth;
     if (d.life <= age) { ps.splice(i, 1); continue; }
     for (let k = 0; k < 3; k++) p.v[k] += d.gravity[k] * dt;
-    if (d.airResistance) {  // senza vento la velocità decade di 1/s; con il vento tende a (0.5, 0, 0)
+    if (d.airResistance) {  // without wind the speed decays by 1/s; with wind it tends to (0.5, 0, 0)
       if (!d.wind) for (let k = 0; k < 3; k++) p.v[k] -= p.v[k] * dt;
       else { const w = [0.5, 0, 0]; for (let k = 0; k < 3; k++) p.v[k] += (w[k] - p.v[k]) * dt; }
     }
     for (let k = 0; k < 3; k++) p.p[k] += p.v[k] * dt;
-    const f = ramp(age, d.target.start, d.life);  // Animation: da `start` alla fine della vita
+    const f = ramp(age, d.target.start, d.life);  // Animation: from `start` to the end of the life
     p.size = lerp(d.size, d.target.size, f); p.c = d.color.map((c, k) => lerp(c, d.target.color[k], f));
   }
-  if (d.interval < this.t - this.last) {  // rilascio: `release` particelle ogni `interval`, al massimo `max` vive
+  if (d.interval < this.t - this.last) {  // release: `release` particles every `interval`, at most `max` alive
     if (d.total && d.total <= this.emitted) return;
     this.last = this.t;
     for (let n = 0; n < d.release; n++) {
@@ -151,7 +151,7 @@ function ready() {
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     for (const c of cells) {
       const d = c.d;
-      if (d.lifetime && c.e.t >= d.lifetime) {  // lifetime 0: scadenza 0 = mai (0x0020d010), emettitore continuo
+      if (d.lifetime && c.e.t >= d.lifetime) {  // lifetime 0: expiry 0 = never (0x0020d010), continuous emitter
         c.wait += dt; if (c.wait > 0.7) { c.e = new Emitter(d); c.wait = 0; } continue; }
       c.e.step(dt);
       gl.scissor(c.x, canvas.height - c.y - W, W, W);
@@ -160,7 +160,7 @@ function ready() {
       gl.bindTexture(gl.TEXTURE_2D, textures[d.texture]);
       const data = [];
       for (const p of c.e.ps) {
-        for (let s = 0; s < d.steps; s++) {  // 0x001e6dc8: con `steps` > 1 una scia di copie, ognuna 0.04 s indietro e più piccola di 0.05
+        for (let s = 0; s < d.steps; s++) {  // 0x001e6dc8: with `steps` > 1 a trail of copies, each 0.04 s behind and smaller by 0.05
           const k = d.steps > 1 ? s * 0.04 : 0, half = (p.size - (d.steps > 1 ? s * 0.05 : 0)) * 0.5;
           const x = (p.p[0] - k * p.v[0]) * 100 + W / 2 + c.x, y = c.y + W / 2 - (p.p[1] - k * p.v[1]) * 100, h = half * 100;
           const col = p.c;
@@ -209,7 +209,7 @@ def main():
     out = Path("analysis/ui/particles.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page(names), encoding="utf-8")
-    print("scritto", out.resolve(), f"({len(names)} emettitori)")
+    print("written", out.resolve(), f"({len(names)} emitters)")
 
 
 if __name__ == "__main__":

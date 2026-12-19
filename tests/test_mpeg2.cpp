@@ -13,13 +13,13 @@ using namespace wargstone;
 
 #define CHECK(condition) \
     do { \
-        if (!(condition)) { std::printf("riga %d: %s\n", __LINE__, #condition); std::exit(1); } \
+        if (!(condition)) { std::printf("line %d: %s\n", __LINE__, #condition); std::exit(1); } \
     } while (0)
 
 int main() {
     const std::filesystem::path folder = "analysis/pak/Assets/Movies/ps2/PAL";
     if (!std::filesystem::exists(folder)) {
-        std::printf("dati non estratti: filmati saltati\n");
+        std::printf("data not extracted: movies skipped\n");
         return 0;
     }
     struct Expected {
@@ -62,7 +62,7 @@ int main() {
         }
         CHECK(count == movie.frames);
         if (compare) CHECK(worst_mean < 0.1 && worst_max <= 12);
-        std::printf("%s: %d fotogrammi%s\n", movie.name, count, compare ? " (confrontati con ffmpeg)" : "");
+        std::printf("%s: %d frames%s\n", movie.name, count, compare ? " (compared with ffmpeg)" : "");
     }
     return 0;
 }

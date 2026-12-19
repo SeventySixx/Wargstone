@@ -28,7 +28,7 @@ code = [0x27BDFFB0,  # addiu sp,sp,-0x50
 blob = b"".join(struct.pack("<I", w) for w in code)
 
 s = DebugServer()
-assert s.read(TRAMP, len(blob)) in (bytes(len(blob)), blob), "area del trampolino occupata"
+assert s.read(TRAMP, len(blob)) in (bytes(len(blob)), blob), "trampoline area in use"
 assert s.word(PATCH) == ORIGINAL
 s.call("write_memory", address=TRAMP, data=blob.hex())
 s.call("set_breakpoint", address=TRAMP)
@@ -40,8 +40,8 @@ while time.time() < end:
         break
     time.sleep(0.02)
 else:
-    raise SystemExit("trampolino non eseguito")
+    raise SystemExit("trampoline not executed")
 s.call("write_memory", address=PATCH, data=struct.pack("<I", ORIGINAL).hex())
 s.call("remove_breakpoint", address=TRAMP)
 s.call("resume")
-print("chiamata fatta")
+print("call done")

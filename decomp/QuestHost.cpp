@@ -541,7 +541,7 @@ int QuestHost::CallEncounter(const std::string& code, const char* function, std:
     if (!lua_istable(state_, -1)) {
         lua_settop(state_, top);
         if (!RunFile(context_.script_dir + "/Encounters/" + code + ".lua", code)) {
-            if (error_.empty()) error_ = "incontro senza script: " + code;
+            if (error_.empty()) error_ = "encounter without script: " + code;
             return 0;
         }
         lua_getglobal(state_, code.c_str());

@@ -125,7 +125,7 @@ std::unique_ptr<QuestHost> Campaign::Spare(const std::string& code, int hero) {
     SaveHero& saved = program_.game.heroes.at(static_cast<std::size_t>(hero));
     auto host = std::make_unique<QuestHost>(saved, Context(hero));
     if (!host->Load(code, (program_.data / "lua_src/Assets/Quests" / (code + ".lua")).generic_string())) {
-        SDL_Log("missione %s: %s", code.c_str(), host->error().c_str());
+        SDL_Log("quest %s: %s", code.c_str(), host->error().c_str());
         return nullptr;
     }
     return host;
@@ -178,7 +178,7 @@ void Campaign::Rebuild(const std::string& code, QuestHost* host, bool keep) {
         const std::vector<int> saved = current->State();
         values.insert(values.end(), saved.begin(), saved.end());
     }
-    if (!WriteQuestState(Hero(), values)) SDL_Log("stato delle missioni non salvato (%s)", code.c_str());
+    if (!WriteQuestState(Hero(), values)) SDL_Log("quest state not saved (%s)", code.c_str());
 }
 
 // The value of a quest still in progress goes back to its place; that of a completed one is removed.
@@ -406,7 +406,7 @@ void Campaign::Walk() {
         if (!step.revolt.empty()) program_.sound("snd_rebellion");
         if (step.income > 0) program_.sound("snd_buy");
     }
-    if (before && !step.revolt.empty()) SDL_Log("ribellione a %s", step.revolt.c_str());
+    if (before && !step.revolt.empty()) SDL_Log("rebellion in %s", step.revolt.c_str());
     if (!step.revolt.empty()) {
         // The message arrives two seconds after the particle.
         revolt_ = step.revolt;
@@ -480,7 +480,7 @@ void Campaign::Siege(const std::string& city) {
 void Campaign::PlayScene(const std::string& file) {
     auto slides = std::make_unique<Scene>();
     if (slides->Load(program_.data, file)) slides_ = std::move(slides);
-    else SDL_Log("scena non letta: %s", file.c_str());
+    else SDL_Log("scene not read: %s", file.c_str());
 }
 
 void Campaign::Teleport(const std::string& place) {
@@ -521,7 +521,7 @@ void Campaign::Converse(const QuestRequest& request) {
     const auto document = LoadBinaryXml(file.string());
     auto conversation = std::make_unique<cConversation>();
     if (!document || !conversation->Load(*document)) {
-        SDL_Log("dialogo non letto: %s", request.file.c_str());
+        SDL_Log("dialogue not read: %s", request.file.c_str());
         return;
     }
     program_.texts.Load(
@@ -666,7 +666,7 @@ void Campaign::Pump() {
             return;
         }
         if (quest_->ResumePart()) return;
-        if (!quest_->error().empty()) SDL_Log("missione %s: %s", quest_code_.c_str(), quest_->error().c_str());
+        if (!quest_->error().empty()) SDL_Log("quest %s: %s", quest_code_.c_str(), quest_->error().c_str());
         // [Read] 0x00193908: the voice of the completed quest.
         if (quest_->completed() && program_.sound) program_.sound("snd_voice_questcomplete");
         StoreState(*quest_, quest_code_);

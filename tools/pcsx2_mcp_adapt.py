@@ -29,7 +29,7 @@ sub(d, """			CBreakPoints::AddBreakPoint(getBpCpu(cpuName), bpAddr, true, true, 
 			}, true);
 """)
 sub(d, """				std::string response = handleCommand(line);
-""", """				// Solo oggetti JSON: chiude, per esempio, le richieste HTTP di un browser.
+""", """				// JSON objects only: closes, for example, the HTTP requests of a browser.
 				if (line[0] != '{')
 				{
 					CLOSE_SOCKET(clientSock);
@@ -39,7 +39,7 @@ sub(d, """				std::string response = handleCommand(line);
 				std::string response = dispatchCommand(line);
 """)
 sub(d, """	static void clientHandler(socket_t clientSock)
-""", """	// Esegue i comandi sul thread CPU, come fa il debugger di PCSX2.
+""", """	// Runs the commands on the CPU thread, as the PCSX2 debugger does.
 	static std::string dispatchCommand(const std::string& line)
 	{
 		const std::string cmd = getStr(parseJsonObject(line), "cmd");

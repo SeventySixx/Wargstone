@@ -13,14 +13,14 @@ import struct
 from pcsx2_watch_gold import DebugServer
 
 CURSOR_X, CURSOR_Y, GRID = 0x002F919C, 0x002F91A0, 0x002F60B8
-NAMES = {1: "terra", 2: "fuoco", 3: "aria", 4: "acqua", 5: "teschio", 6: "stella", 7: "oro", 15: "rosso"}
+NAMES = {1: "earth", 2: "fire", 3: "air", 4: "water", 5: "skull", 6: "star", 7: "gold", 15: "red"}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cell", nargs=2, type=int, metavar=("COLONNA", "RIGA"),
-                        help="invece del cursore, la cella indicata (colonna e riga da 1 a 8)")
-    parser.add_argument("--set", dest="gem", help="nome o numero della gemma da scrivere sotto il cursore")
+    parser.add_argument("--cell", nargs=2, type=int, metavar=("COLUMN", "ROW"),
+                        help="the given cell instead of the cursor (column and row from 1 to 8)")
+    parser.add_argument("--set", dest="gem", help="name or number of the gem to write under the cursor")
     args = parser.parse_args()
     server = DebugServer()
     if args.cell:
@@ -30,12 +30,12 @@ def main():
     grid = server.word(GRID)
     address = grid + x * 0x48 + y * 8
     old = struct.unpack("<i", server.read(address, 4))[0]
-    print(f"{'cella' if args.cell else 'cursore'}: colonna {x + 1}, riga {y}; gemma {NAMES.get(old, old)} ({old}) a {address:#x}")
+    print(f"{'cell' if args.cell else 'cursor'}: column {x + 1}, row {y}; gem {NAMES.get(old, old)} ({old}) at {address:#x}")
     if args.gem:
         by_name = {name: number for number, name in NAMES.items()}
         value = by_name[args.gem] if args.gem in by_name else int(args.gem)
         server.call("write_memory", address=address, data=struct.pack("<i", value).hex())
-        print(f"scritto {NAMES.get(value, value)} ({value})")
+        print(f"written {NAMES.get(value, value)} ({value})")
 
 
 if __name__ == "__main__":

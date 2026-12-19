@@ -11,6 +11,6 @@ static_assert(VolumeGain(4) == 0.8f);
 int main() {
     const cOptionsManager options;
     if (options.music_volume != 4 || options.sfx_volume != 4 || !options.tutorials) return 1;
-    std::printf("impostazioni: tutto bene\n");
+    std::printf("settings: all good\n");
     return 0;
 }

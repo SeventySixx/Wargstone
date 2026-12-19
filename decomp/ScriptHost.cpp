@@ -13,7 +13,7 @@ extern "C" {
 namespace wargstone {
 namespace {
 
-static_assert(sizeof(lua_Number) == sizeof(float), "il gioco usa numeri a precisione singola");
+static_assert(sizeof(lua_Number) == sizeof(float), "the game uses single precision numbers");
 
 constexpr HookKind kKinds[] = {HookKind::QuerySkill,  HookKind::ReceiveDamage,   HookKind::GiveDamage,
                                HookKind::ReceiveMana, HookKind::ReceiveXp,       HookKind::ReceiveGold,
@@ -63,7 +63,7 @@ void Push(lua_State* L, int value) { lua_pushnumber(L, static_cast<lua_Number>(v
 
 Combatant& Argument(lua_State* L, int position = 1) {
     Combatant* combatant = Host(L).Find(Number(L, position));
-    if (!combatant) luaL_error(L, "personaggio non disponibile");
+    if (!combatant) luaL_error(L, "character not available");
     return *combatant;
 }
 
@@ -71,14 +71,14 @@ int Element(lua_State* L) { return static_cast<int>(lua_tonumber(L, lua_upvaluei
 
 Battle& CurrentBattle(lua_State* L) {
     Battle* battle = Host(L).battle();
-    if (!battle) luaL_error(L, "nessuna battaglia");
+    if (!battle) luaL_error(L, "no battle");
     return *battle;
 }
 
 // Script coordinates: x 1-8, y as it is. Unlike the original, the limits are checked.
 std::pair<int, int> Cell(lua_State* L) {
     const int x = Number(L, 1) - 1, y = Number(L, 2);
-    if (x < 0 || x >= cGridManager::kWidth || y < 0 || y >= cGridManager::kRows) luaL_error(L, "cella fuori limite");
+    if (x < 0 || x >= cGridManager::kWidth || y < 0 || y >= cGridManager::kRows) luaL_error(L, "cell out of range");
     return {x, y};
 }
 
@@ -111,7 +111,7 @@ int GetMaxLife(lua_State* L) { Push(L, Argument(L).max_life); return 1; }
 int GetLevel(lua_State* L) { Push(L, Argument(L).level); return 1; }
 int GetSkill(lua_State* L) {
     const int index = Number(L, 2);
-    if (index < 0 || index > 6) luaL_error(L, "abilità inesistente");
+    if (index < 0 || index > 6) luaL_error(L, "no such skill");
     Push(L, Skill(Argument(L), index));
     return 1;
 }
@@ -188,7 +188,7 @@ int GetGem(lua_State* L) {
     if (!HasNumbers(L, 2)) return 0;
     const auto [x, y] = Cell(L);
     Battle& battle = CurrentBattle(L);
-    if (!battle.grid) luaL_error(L, "nessun tabellone");
+    if (!battle.grid) luaL_error(L, "no board");
     Push(L, static_cast<int>(battle.grid->at(x, y)));
     return 1;
 }
@@ -196,7 +196,7 @@ int GetGem(lua_State* L) {
 int SetGem(lua_State* L) {
     const auto [x, y] = Cell(L);
     Battle& battle = CurrentBattle(L);
-    if (!battle.grid) luaL_error(L, "nessun tabellone");
+    if (!battle.grid) luaL_error(L, "no board");
     battle.grid->set(x, y, static_cast<Gem>(Number(L, 3)));
     return 0;
 }
@@ -205,7 +205,7 @@ int SetGem(lua_State* L) {
 // string the original writes a message in the log and changes nothing.
 int TutorialSetGems(lua_State* L) {
     Battle& battle = CurrentBattle(L);
-    if (!battle.grid) luaL_error(L, "nessun tabellone");
+    if (!battle.grid) luaL_error(L, "no board");
     std::array<std::string, 8> rows;
     for (int i = 0; i < 8; ++i) {
         if (!lua_isstring(L, i + 1)) return 0;
@@ -226,7 +226,7 @@ int DestroyGem(lua_State* L) {
         else if (!enemy) enemy = combatant;
     }
     if (!battle.grid || !battle.grid_dice || !battle.chance_dice || !active || !enemy) {
-        luaL_error(L, "battaglia incompleta");
+        luaL_error(L, "incomplete battle");
     }
     const Match match = battle.grid->SingleGem(x, y);
     battle.grid->ClearLine(match, *battle.grid_dice, battle.flags.long_lines);
@@ -245,14 +245,14 @@ int DestroyGem(lua_State* L) {
 
 // Status effects ([Read] 0x001bd5f0, 0x001c0c70, 0x001c0410, 0x001c23e0).
 int ApplyEffect(lua_State* L) {
-    if (!Host(L).AddEffect(Argument(L), luaL_checkstring(L, 2))) luaL_error(L, "effetto non definito");
+    if (!Host(L).AddEffect(Argument(L), luaL_checkstring(L, 2))) luaL_error(L, "undefined effect");
     return 0;
 }
 
 // [Read] 0x001bd828.
 int ApplyEffectFor(lua_State* L) {
     if (!Host(L).AddEffect(Argument(L), luaL_checkstring(L, 2), Number(L, 3))) {
-        luaL_error(L, "effetto non definito");
+        luaL_error(L, "undefined effect");
     }
     return 0;
 }
@@ -278,14 +278,14 @@ int GetEffectIndex(lua_State* L) {
 int SetEffectDuration(lua_State* L) {
     Combatant& combatant = Argument(L);
     const int index = Number(L, 2);
-    if (index < 0 || index >= static_cast<int>(combatant.effects.size())) luaL_error(L, "effetto inesistente");
+    if (index < 0 || index >= static_cast<int>(combatant.effects.size())) luaL_error(L, "no such effect");
     combatant.effects[index].duration = Number(L, 3);
     return 0;
 }
 
 int TempSkill(lua_State* L) {
     const int index = Number(L, 2);
-    if (index < 0 || index > 6) luaL_error(L, "abilità inesistente");
+    if (index < 0 || index > 6) luaL_error(L, "no such skill");
     AddTempSkill(Argument(L), index, Number(L, 3));
     return 0;
 }
@@ -293,7 +293,7 @@ int TempSkill(lua_State* L) {
 // [Read] 0x001bd1d8.
 int TempResistance(lua_State* L) {
     const int element = Number(L, 2);
-    if (element < 0 || element > 3) luaL_error(L, "resistenza inesistente");
+    if (element < 0 || element > 3) luaL_error(L, "no such resistance");
     Argument(L).resistance[element] += Number(L, 3);
     return 0;
 }
@@ -343,7 +343,7 @@ int SetRewardFlag(lua_State* L) {
 // [Read] 0x001becc0: (RUNE_BASE|RUNE_MODIFIER|RUNE_POWER) -> character of the current item's code (byte 1, 2 or 3 of
 // the word). Without a number it reports an error and returns nothing.
 int RuneCode(lua_State* L) {
-    if (!lua_isnumber(L, 1)) luaL_error(L, "GET_CURRENT_RUNE_CODE richiede un numero");
+    if (!lua_isnumber(L, 1)) luaL_error(L, "GET_CURRENT_RUNE_CODE needs a number");
     const std::string& item = Host(L).current_item();
     const int position = Number(L, 1) + 1;
     const char character = position >= 0 && position < static_cast<int>(item.size()) ? item[position] : '\0';
@@ -544,7 +544,7 @@ int SetMaxMana(lua_State* L) {  // [Read] 0x001c21d0: the current mana is also c
 int DeleteGem(lua_State* L) {
     const auto [x, y] = Cell(L);
     Battle& battle = CurrentBattle(L);
-    if (!battle.grid) luaL_error(L, "nessun tabellone");
+    if (!battle.grid) luaL_error(L, "no board");
     battle.grid->set(x, y, static_cast<Gem>(0));
     return 0;
 }
@@ -574,7 +574,7 @@ int LuaSetInputData(lua_State* L) {
 int GetItem(lua_State* L) {
     const Combatant& target = Argument(L);
     const int slot = Number(L, 2);
-    if (slot < 0 || slot >= static_cast<int>(target.items.size())) luaL_error(L, "casella fuori limite");
+    if (slot < 0 || slot >= static_cast<int>(target.items.size())) luaL_error(L, "slot out of range");
     lua_pushstring(L, target.items[slot].c_str());
     return 1;
 }
@@ -584,7 +584,7 @@ int SetItem(lua_State* L) {
     Combatant& target = Argument(L);
     const int slot = Number(L, 2);
     const std::string code = luaL_checkstring(L, 3);
-    if (slot < 0 || slot >= static_cast<int>(target.items.size())) luaL_error(L, "casella fuori limite");
+    if (slot < 0 || slot >= static_cast<int>(target.items.size())) luaL_error(L, "slot out of range");
     target.items[slot] = code;
     target.item_hooks[slot] = code.empty() ? std::vector<Hook>{} : Host(L).Hooks(code);
     return 0;
@@ -687,7 +687,7 @@ bool ScriptHost::Load(const std::string& code, const std::string& source) {
 bool ScriptHost::LoadFile(const std::string& code, const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        errors_.push_back("file non leggibile: " + path);
+        errors_.push_back("unreadable file: " + path);
         return false;
     }
     return Load(code, std::string(std::istreambuf_iterator<char>(in), {}));
@@ -725,7 +725,7 @@ int ScriptHost::CallBattleFunction(const std::string& table, const std::string& 
     lua_pushstring(state_, table.c_str());
     lua_gettable(state_, LUA_GLOBALSINDEX);
     if (!lua_istable(state_, -1)) {
-        errors_.push_back("tabella non definita: " + table);
+        errors_.push_back("undefined table: " + table);
     } else {
         lua_pushstring(state_, function.c_str());
         lua_gettable(state_, -2);
@@ -738,7 +738,7 @@ int ScriptHost::CallBattleFunction(const std::string& table, const std::string& 
                 if (lua_isnumber(state_, -1)) {
                     result = static_cast<int>(lua_tonumber(state_, -1));
                 } else {
-                    errors_.push_back("risultato non numerico: " + table + "." + function);
+                    errors_.push_back("non-numeric result: " + table + "." + function);
                     result = 0;
                 }
             }

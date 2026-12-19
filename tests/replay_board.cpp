@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
         const std::string item = argv[a];
         const std::string code = item.size() > 2 ? item.substr(2) : "";
         if (code.empty() || !LoadItemScript(scripts, code)) {
-            std::printf("oggetto non caricato: %s\n", item.c_str());
+            std::printf("item not loaded: %s\n", item.c_str());
             return 2;
         }
         for (const Hook& hook : scripts.Hooks(code)) equipped.push_back({static_cast<std::size_t>(item[0] - '0'), hook});
@@ -124,7 +124,7 @@ int main(int argc, char** argv) {
             for (int k = 0; same && k < 10; ++k) same = match->totals[k] == totals[k] * match->multiplier;
             if (!same) {
                 ++bad_matches;
-                std::printf("linea diversa: x=%d y=%d orizzontale=%d lunghezza=%d\n", x, y, horizontal, length);
+                std::printf("different line: x=%d y=%d horizontal=%d length=%d\n", x, y, horizontal, length);
             }
         } else if (kind == 'R') {
             unsigned raw;
@@ -134,7 +134,7 @@ int main(int argc, char** argv) {
             if (cDice::Face(raw, 99) != result && cDice::Face(raw, 101) != result &&
                 cDice::Face(raw, 102) != result) {
                 ++bad_rolls;
-                std::printf("estrazione diversa: valore=%u risultato=%d\n", raw, result);
+                std::printf("different draw: value=%u result=%d\n", raw, result);
             }
         } else if (kind == 'S') {
             cGridManager grid;
@@ -197,10 +197,10 @@ int main(int argc, char** argv) {
                             if (LoadItemScript(scripts, code)) {
                                 item_hooks[code] = scripts.Hooks(code);
                             } else {
-                                std::printf("oggetto senza script: %s\n", code.c_str());
+                                std::printf("item without script: %s\n", code.c_str());
                                 item_hooks[code] = {};
                             }
-                            std::printf("giocatore %zu: oggetto %s\n", owner, code.c_str());
+                            std::printf("player %zu: item %s\n", owner, code.c_str());
                         }
                         auto& hooks = players[owner].hooks;
                         hooks.insert(hooks.end(), item_hooks[code].begin(), item_hooks[code].end());
@@ -239,7 +239,7 @@ int main(int argc, char** argv) {
                     const Combatant &a = predicted_players[p], &b = players[p];
                     if (a.xp != b.xp || a.life != b.life || a.mana != b.mana || a.gold != b.gold) {
                         same = false;
-                        std::printf("passo %d giocatore %zu: previsto/gioco xp %d/%d vita %d/%d oro %d/%d "
+                        std::printf("step %d player %zu: expected/game xp %d/%d life %d/%d gold %d/%d "
                                     "mana %d,%d,%d,%d/%d,%d,%d,%d\n",
                                     steps, p, a.xp, b.xp, a.life, b.life, a.gold, b.gold, a.mana[0], a.mana[1],
                                     a.mana[2], a.mana[3], b.mana[0], b.mana[1], b.mana[2], b.mana[3]);
@@ -259,7 +259,7 @@ int main(int argc, char** argv) {
                 }
                 if (wrong) {
                     ++different;
-                    std::printf("passo %d: %d celle diverse dal previsto\n", steps, wrong);
+                    std::printf("step %d: %d cells different from expected\n", steps, wrong);
                     if (std::getenv("SHOW_DIFF")) {
                         for (int y = 1; y < cGridManager::kRows; ++y) {
                             for (int x = 0; x < cGridManager::kWidth; ++x) std::printf("%2d ", static_cast<int>(expected.at(x, y)));
@@ -312,10 +312,10 @@ int main(int argc, char** argv) {
                     if (have_chance) unused.Force(std::move(chance_rolls));
                     const int chance_starved_before = unused.Starved();
                     if (std::getenv("SHOW_ROLLS")) {
-                        std::printf("passo %d: tiri di probabilità %zu, linee %zu, gemme esplose", steps, chance_rolls_count, matches.size());
+                        std::printf("step %d: chance rolls %zu, lines %zu, gems exploded", steps, chance_rolls_count, matches.size());
                         for (const Gem g : exploded) std::printf(" %d", static_cast<int>(g));
                         for (const Match& m : matches) {
-                            std::printf(" [x=%d y=%d %s len %d totali", m.x, m.y, m.horizontal ? "orizz" : "vert", m.line.length);
+                            std::printf(" [x=%d y=%d %s len %d totals", m.x, m.y, m.horizontal ? "horiz" : "vert", m.line.length);
                             for (int total : m.line.totals) std::printf(" %d", total);
                             std::printf("]");
                         }
@@ -348,7 +348,7 @@ int main(int argc, char** argv) {
                         if (recorded_extra && !long_line) ++random_extras;  // extra turn from the chance roll alone
                         if (recorded_extra != predicted_extra) {
                             ++extra_different;
-                            std::printf("passo %d: turno extra previsto %d, registrato %d (linee %zu, da 4 o più %d)%s", steps, predicted_extra,
+                            std::printf("step %d: extra turn expected %d, recorded %d (lines %zu, of 4 or more %d)%s", steps, predicted_extra,
                                         recorded_extra, matches.size(), long_line, "\n");
                         }
                     }
@@ -359,11 +359,11 @@ int main(int argc, char** argv) {
                         if (unused.Starved() != chance_starved_before || unused.Forced() != 0) {
                             ++chance_mismatch;
                             for (const Match& m : matches) {
-                                std::printf("   linea x=%d y=%d %s lunghezza %d totali", m.x, m.y, m.horizontal ? "orizz" : "vert", m.line.length);
+                                std::printf("   line x=%d y=%d %s length %d totals", m.x, m.y, m.horizontal ? "horiz" : "vert", m.line.length);
                                 for (int total : m.line.totals) std::printf(" %d", total);
                                 std::printf("\n");
                             }
-                            std::printf("passo %d: tiri di probabilità registrati e consumati diversi (avanzati %zu, mancanti %d)\n", steps,
+                            std::printf("step %d: recorded and consumed chance rolls differ (left over %zu, missing %d)\n", steps,
                                         unused.Forced(), unused.Starved() - chance_starved_before);
                         }
                     }
@@ -372,7 +372,7 @@ int main(int argc, char** argv) {
                         ++steps_with_rolls;
                         if (script_dice.Starved() != starved_before) {
                             ++starved_steps;
-                            std::printf("passo %d: tiri registrati insufficienti\n", steps);
+                            std::printf("step %d: not enough recorded rolls\n", steps);
                         }
                     }
                 } else {
@@ -392,7 +392,7 @@ int main(int argc, char** argv) {
         for (std::size_t p = 0; p < first.players.size(); ++p) first.players[p].combatant = &first.combatants[p];
         TurnOrder start;
         start.Begin(first.players);
-        std::printf("primo giocatore previsto %d, registrato %d\n", start.Current(), first.current);
+        std::printf("first player expected %d, recorded %d\n", start.Current(), first.current);
         for (std::size_t k = 0; k + 1 < turn_log.size(); ++k) {
             TurnRecord &a = turn_log[k], &b = turn_log[k + 1];
             if (a.current == b.current) continue;
@@ -405,14 +405,14 @@ int main(int argc, char** argv) {
             order.EndTurn(a.players, [](int, int) {});
             if (order.Current() != b.current || a.extra) {
                 ++turn_different;
-                std::printf("passo %zu: turno previsto %d, registrato %d (extra %d)\n", k + 2, order.Current(), b.current, a.extra);
+                std::printf("step %zu: turn expected %d, recorded %d (extra %d)\n", k + 2, order.Current(), b.current, a.extra);
             }
         }
-        std::printf("cambi di turno %d (diversi %d)\n", turn_changes, turn_different);
+        std::printf("turn changes %d (different %d)\n", turn_changes, turn_different);
     }
-    std::printf("linee %d (diverse %d, moltiplicatore diverso %d); estrazioni %d (diverse %d); gemme %d\n",
+    std::printf("lines %d (different %d, different multiplier %d); draws %d (different %d); gems %d\n",
                 matches, bad_matches, bonus, rolls, bad_rolls, gems);
-    for (const std::string& error : scripts.errors()) std::printf("errore script: %s\n", error.c_str());
+    for (const std::string& error : scripts.errors()) std::printf("script error: %s\n", error.c_str());
     // Illegal moves (EVENTO swap, 0x001a8dd8): the hero's penalty is recomputed from the Y rolls between the swap and
     // the end of the swap (EVENTO after_swap). Without rolls the swap was legal and life does not change.
     int swaps = 0, illegal_checked = 0, illegal_different = 0;
@@ -471,7 +471,7 @@ int main(int argc, char** argv) {
         if (recorded.empty()) {
             if (before != after) {
                 ++illegal_different;
-                std::printf("mossa %zu: senza tiri ma la vita cambia %d -> %d\n", i, before, after);
+                std::printf("move %zu: no rolls but life changes %d -> %d\n", i, before, after);
             }
             continue;
         }
@@ -481,11 +481,11 @@ int main(int argc, char** argv) {
         scripts.SetBattle(nullptr);
         if (hero.life != after || script_dice.Forced() != 0) {
             ++illegal_different;
-            std::printf("mossa illecita %zu: vita prevista %d, registrata %d (tiri avanzati %zu)\n", i, hero.life, after,
+            std::printf("illegal move %zu: life expected %d, recorded %d (rolls left over %zu)\n", i, hero.life, after,
                         script_dice.Forced());
         }
     }
-    if (swaps) std::printf("scambi %d; mosse illecite controllate %d (diverse %d)\n", swaps, illegal_checked, illegal_different);
+    if (swaps) std::printf("swaps %d; illegal moves checked %d (different %d)\n", swaps, illegal_checked, illegal_different);
     // Spells (EVENTO cast, EVENTO turn and K lines): cost paid, cooldown after the cast and decrease of the cooldowns
     // at the start of turns. The spell XMLs are read from analysis/pak/Assets/Spells.
     int choices = 0, choices_different = 0, scripts_asked = 0, monster_casts = 0;
@@ -626,21 +626,21 @@ int main(int argc, char** argv) {
                 if (outcome.resisted) ++resisted_casts;
                 for (int k = 0; k < 2; ++k) {  // life and effects of both
                     const auto describe = [](const Combatant& c) {
-                        std::string text = "vita " + std::to_string(c.life);
+                        std::string text = "life " + std::to_string(c.life);
                         for (const ActiveEffect& e : c.effects) text += " " + e.code + ":" + std::to_string(e.duration);
                         return text;
                     };
                     const std::string expected = describe(before[k]), recorded_state = describe(after[k]);
                     if (expected != recorded_state) {
                         ++spell_state_different;
-                        std::printf("lancio %s riga %zu, giocatore %d: previsto %s, registrato %s\n", code.c_str(), i,
+                        std::printf("cast %s line %zu, player %d: expected %s, recorded %s\n", code.c_str(), i,
                                     k, expected.c_str(), recorded_state.c_str());
                     }
                 }
                 const Combatant& real = after[monster ? 1 : 0];
                 if (mage.mana != real.mana || mage.spell_cooldown != real.spell_cooldown) {
                     ++spell_different;
-                    std::printf("lancio %s riga %zu: mana previsti %d,%d,%d,%d registrati %d,%d,%d,%d; attesa prevista %d registrata %d%s",
+                    std::printf("cast %s line %zu: mana expected %d,%d,%d,%d recorded %d,%d,%d,%d; cooldown expected %d recorded %d%s",
                                 code.c_str(), i, mage.mana[0], mage.mana[1], mage.mana[2], mage.mana[3], real.mana[0],
                                 real.mana[1], real.mana[2], real.mana[3], mage.spell_cooldown[slot],
                                 real.spell_cooldown[slot], "\n");
@@ -677,7 +677,7 @@ int main(int argc, char** argv) {
                     ++wait_checks;
                     if (before[p].spell_cooldown != after[p].spell_cooldown) {
                         ++wait_different;
-                        std::printf("attesa diversa riga %zu giocatore %d%s", i, p, "\n");
+                        std::printf("different cooldown line %zu player %d%s", i, p, "\n");
                     }
                     // Spell block (+0x14) and effect durations after the start of the turn.
                     ++lock_checks;
@@ -693,7 +693,7 @@ int main(int argc, char** argv) {
                             for (const ActiveEffect& e : c.effects) text += e.code + ":" + std::to_string(e.duration) + " ";
                             return text;
                         };
-                        std::printf("blocco o durate diversi riga %zu giocatore %d: previsto %d, registrato %d; effetti previsti [%s] registrati [%s] mana previsti %d,%d,%d,%d registrati %d,%d,%d,%d\n", i, p,
+                        std::printf("different block or durations line %zu player %d: expected %d, recorded %d; effects expected [%s] recorded [%s] mana expected %d,%d,%d,%d recorded %d,%d,%d,%d\n", i, p,
                                     before[p].spells_allowed, after[p].spells_allowed, list(before[p]).c_str(), list(after[p]).c_str(),
                                     before[p].mana[0], before[p].mana[1], before[p].mana[2], before[p].mana[3],
                                     after[p].mana[0], after[p].mana[1], after[p].mana[2], after[p].mana[3]);
@@ -762,29 +762,29 @@ int main(int argc, char** argv) {
             ++choices;
             if (predicted_should != recorded_should || (slot >= 0) != cast || difficulty_dice.Forced() != 0) {
                 ++choices_different;
-                std::printf("scelta del mostro riga %zu: should previsto %d registrato %d; lancio previsto %d registrato %d\n",
+                std::printf("monster choice line %zu: should expected %d recorded %d; cast expected %d recorded %d\n",
                             i + 1, predicted_should, recorded_should, slot >= 0, cast);
             }
             if (recorded_should >= 0) ++scripts_asked;
             if (cast) ++monster_casts;
         }
         if (choices) {
-            std::printf("scelte del mostro %d (diverse %d): script interpellato %d volte, lanci %d\n", choices,
+            std::printf("monster choices %d (different %d): script asked %d times, casts %d\n", choices,
                         choices_different, scripts_asked, monster_casts);
         }
     }
     if (spell_casts || wait_checks) {
-        if (resisted_casts) std::printf("lanci resistiti previsti %d\n", resisted_casts);
-        std::printf("lanci %d (diversi %d); attese dopo i turni %d (diverse %d)%s", spell_casts, spell_different, wait_checks,
+        if (resisted_casts) std::printf("resisted casts expected %d\n", resisted_casts);
+        std::printf("casts %d (different %d); cooldowns after turns %d (different %d)%s", spell_casts, spell_different, wait_checks,
                     wait_different, "\n");
-        std::printf("blocco incantesimi e durate degli effetti dopo l'inizio del turno %d (diversi %d)\n", lock_checks, lock_different);
+        std::printf("spell block and effect durations after the start of turn %d (different %d)\n", lock_checks, lock_different);
     }
-    if (extra_checks) std::printf("turni extra controllati %d (diversi %d, casuali con sole linee da 3: %d)\n", extra_checks, extra_different, random_extras);
-    std::printf("passi %d; griglie previste %d (diverse %d); premi controllati %d (diversi %d)\n", steps,
+    if (extra_checks) std::printf("extra turns checked %d (different %d, random with lines of 3 only: %d)\n", extra_checks, extra_different, random_extras);
+    std::printf("steps %d; grids predicted %d (different %d); rewards checked %d (different %d)\n", steps,
                 predicted, different, reward_checks, reward_different);
-    if (chance_steps) std::printf("passi con tiri di probabilità %d (consumo diverso in %d)\n", chance_steps, chance_mismatch);
+    if (chance_steps) std::printf("steps with chance rolls %d (different consumption in %d)\n", chance_steps, chance_mismatch);
     if (steps_with_rolls) {
-        std::printf("passi con tiri registrati %d (tiri insufficienti in %d)\n", steps_with_rolls, starved_steps);
+        std::printf("steps with recorded rolls %d (not enough rolls in %d)\n", steps_with_rolls, starved_steps);
     }
     // Board evaluation (lines `A board`, `A gate/noise/hero` and `A best`): it is redone with the recorded rolls.
     int evaluations = 0, evaluations_different = 0, evaluation_rolls = 0;
@@ -846,13 +846,13 @@ int main(int argc, char** argv) {
         const bool same_move = !found || (best.x == x && best.y == y && best.horizontal == (horizontal != 0));
         if (best.found != (found != 0) || best.score != score || !same_move || dice.Forced() != 0 || dice.Starved() != 0) {
             ++evaluations_different;
-            std::printf("valutazione riga %zu: prevista %d (%d,%d,%d) registrata %d (%d,%d,%d); tiri avanzati %zu mancanti %d\n",
+            std::printf("evaluation line %zu: expected %d (%d,%d,%d) recorded %d (%d,%d,%d); rolls left over %zu missing %d\n",
                         i + 1, best.score, best.x, best.y, best.horizontal, score, x, y, horizontal, dice.Forced(),
                         dice.Starved());
         }
     }
     if (evaluations) {
-        std::printf("valutazioni del tabellone %d (diverse %d), tiri %d\n", evaluations, evaluations_different,
+        std::printf("board evaluations %d (different %d), rolls %d\n", evaluations, evaluations_different,
                     evaluation_rolls);
     }
     // Monster's move: in its turns the executed swap is the move of the last evaluation (0x0015eb30). The function is
@@ -886,10 +886,10 @@ int main(int argc, char** argv) {
             ++monster_moves;
             if (swap != last) {
                 ++monster_moves_different;
-                std::printf("mossa del mostro riga %zu diversa dalla valutazione\n", i + 1);
+                std::printf("monster move line %zu differs from the evaluation\n", i + 1);
             }
         }
-        std::printf("mosse del mostro %d (diverse %d)\n", monster_moves, monster_moves_different);
+        std::printf("monster moves %d (different %d)\n", monster_moves, monster_moves_different);
     }
     return bad_matches || bad_rolls || different || reward_different || turn_different || illegal_different || spell_different || wait_different || lock_different || extra_different || choices_different || evaluations_different || monster_moves_different ||
                    spell_state_different
