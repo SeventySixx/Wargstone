@@ -225,7 +225,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
     Job job;
     // Le persone e le società nominate: chi ha creato e pubblicato il gioco, e Sony per la console.
     const std::vector<std::string> disclaimer = writer.Wrap(
-        Tr("Wargstone is an amateur project by SeventySixx, made to preserve the original PS2 version of the game. It is "
+        Tr("Wargstone is an amateur project, made to preserve the original PS2 version of the game. It is "
            "not affiliated with, endorsed or supported in any way by Infinite Interactive, D3Publisher, Sony Interactive "
            "Entertainment or any other rights holder; names, trademarks and game content belong to their owners. No game "
            "data is included: to use it you need a dump of your own original disc."),
@@ -309,9 +309,10 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
             float w = 0, h = 0;
             SDL_GetTextureSize(logo, &w, &h);
             const float height = 144, width = height * w / h;
-            const SDL_FRect at{(kWidth - width) / 2, 30, width, height};
+            const SDL_FRect at{(kWidth - width) / 2, 24, width, height};
             SDL_RenderTexture(renderer, logo, nullptr, &at);
         }
+        writer.Write("© 2026 SeventySixx", 15, kDim, 512, 170);
         const bool started = job.thread.joinable();
         const bool failed = started && job.finished && !job.succeeded;
         const bool over = !busy() && !installed && SDL_PointInRectFloat(&mouse, &kBox);
