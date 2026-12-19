@@ -33,6 +33,9 @@ public:
 
     // Aggiunta del porting: in 16:9 si vede più mappa ai due lati, con lo stesso centro.
     void SetWide(bool wide);
+    // Aggiunta del porting («Percorso migliorato»): il percorso indicato è una scia di globi e scintille che scorre
+    // dall'eroe alla meta, al posto della riga spessa.
+    void SetGlowPath(bool glow) { glow_path_ = glow; }
     float Width() const { return 1024 + extra_; }
     // Vero se il cursore o l'eroe cadono sotto il riquadro `area` dello schermo (in 16:9 si fa trasparente).
     bool Under(const SDL_FRect& area) const;
@@ -62,10 +65,11 @@ public:
     struct Walker {
         float x = 0, y = 0, angle = 3.14159265f;  // rivolto a sud da fermo
     };
-    // `route`: il percorso da mettere in evidenza, coi luoghi in ordine; `travelling` lo dipinge di rosso.
+    // `route`: il percorso da mettere in evidenza, coi luoghi in ordine; `travelling`: l'eroe è in viaggio; `ahead`:
+    // non ha ancora raggiunto il primo luogo del percorso.
     void Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map, const MapMarks& marks,
               const Walker& walker, const std::vector<std::string>& route, bool travelling,
-              const std::string& hovered, const std::function<std::string(const std::string&)>& name);
+              bool ahead, const std::string& hovered, const std::function<std::string(const std::string&)>& name);
     void DrawCursor(Graphics& graphics) const;
     // Le frecce della missione scelta, attorno al luogo (x, y) dell'eroe.
     void DrawArrows(Graphics& graphics, float x, float y, const std::vector<float>& angles) const;
@@ -82,6 +86,7 @@ private:
     void Figure(Graphics& graphics, const std::string& id, SpriteAnimationType type, float x, float y, float angle);
     std::string MonsterSprite(const std::string& monster);
     void ClampCamera();
+    void DrawGlowPath(Graphics& graphics, const std::vector<SDL_FPoint>& points) const;
     void Announce(const SaveHero& hero, const WorldMap& map, int now);
 
     std::filesystem::path assets_;
@@ -105,6 +110,7 @@ private:
     std::set<std::string> announced_monsters_, announced_ruins_;
     std::vector<std::string> sounds_;
     double time_ = 0;
+    bool glow_path_ = false;
     float extra_ = 0;  // quanto la vista è più larga di 1024
     float camera_x_ = 0, camera_y_ = 0;  // punto della mappa nell'angolo dello schermo
     float cursor_x_ = 0, cursor_y_ = 0;  // punto della mappa

@@ -889,6 +889,7 @@ void Campaign::DrawMap(Graphics& graphics) {
     }
     MapView::Walker walker;
     std::vector<std::string> route;
+    bool ahead = false;  // l'eroe sta ancora andando verso il primo luogo del percorso
     if (journey_) {
         walker.x = x0_ + (x1_ - x0_) * static_cast<float>(walk_);
         walker.y = y0_ + (y1_ - y0_) * static_cast<float>(walk_);
@@ -897,6 +898,10 @@ void Campaign::DrawMap(Graphics& graphics) {
         const auto here = std::find(path.begin(), path.end(), hero.location);
         if (here == path.end()) route.push_back(hero.location);
         route.insert(route.end(), here == path.end() ? path.begin() : here, path.end());
+        // Il luogo dell'eroe è già quello d'arrivo appena parte la tratta (Journey::Next), tranne quando ci si ferma a
+        // metà per un incontro.
+        const MapPlace& first = program_.map.places.at(route.front());
+        ahead = x1_ == static_cast<float>(first.x) && y1_ == static_cast<float>(first.y);
     } else {
         const MapPlace& here = program_.map.places.at(hero.location);
         walker.x = static_cast<float>(here.x);
@@ -911,7 +916,7 @@ void Campaign::DrawMap(Graphics& graphics) {
             }
         }
     }
-    view_.Draw(graphics, hero, program_.map, marks_, walker, route, journey_ != nullptr, pointed_,
+    view_.Draw(graphics, hero, program_.map, marks_, walker, route, journey_ != nullptr, ahead, pointed_,
                [this](const std::string& code) { return PlaceName(code); });
     if (quest_focus_ >= 0) view_.DrawArrows(graphics, walker.x, walker.y, arrows_);
 }

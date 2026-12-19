@@ -325,9 +325,55 @@ void MapView::Figure(Graphics& graphics, const std::string& id, SpriteAnimationT
                     static_cast<float>(quad.width), static_cast<float>(quad.height)});
 }
 
+// I globi avanzano a distanze uguali lungo tutta la spezzata; ognuno lascia qualche scintilla. Non c'è stato da
+// tenere: tutto viene dal tempo.
+void MapView::DrawGlowPath(Graphics& graphics, const std::vector<SDL_FPoint>& points) const {
+    constexpr float kSpacing = 19, kSpeed = 60;  // punti, punti al secondo
+    std::vector<float> ends{0};
+    for (std::size_t i = 1; i < points.size(); ++i) {
+        ends.push_back(ends.back() + std::hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
+    }
+    const float length = ends.back(), time = static_cast<float>(time_);
+    if (length <= 0) return;
+    // Il punto a `s` dalla partenza.
+    const auto at = [&](float s) {
+        std::size_t i = 1;
+        while (i + 1 < ends.size() && ends[i] < s) ++i;
+        const float part = ends[i] > ends[i - 1] ? (s - ends[i - 1]) / (ends[i] - ends[i - 1]) : 0;
+        return SDL_FPoint{points[i - 1].x + (points[i].x - points[i - 1].x) * part,
+                          points[i - 1].y + (points[i].y - points[i - 1].y) * part};
+    };
+    const auto glow = [&](const char* texture, SDL_FPoint p, float side, const std::array<float, 4>& colour) {
+        graphics.Glow(texture, {p.x - side / 2, p.y - side / 2, side, side}, colour, true);
+    };
+    // I posti si contano dalla meta, che sta ferma: contati dall'eroe, in viaggio sommerebbero il suo passo al loro.
+    for (float left = kSpacing - std::fmod(time * kSpeed, kSpacing); left < length; left += kSpacing) {
+        const float s = length - left;
+        // Nasce e si spegne agli estremi.
+        const float fade = std::clamp(std::min(s, length - s) / 24, 0.0f, 1.0f);
+        const SDL_FPoint head = at(s);
+        // L'ombra sotto stacca il globo anche dalle zone chiare della mappa.
+        graphics.SoftDot(head.x, head.y, 4.5f, {20, 0, 40, static_cast<Uint8>(190 * fade)});
+        glow("Assets/Particles/Sparkle.png", head, 12, {0.72f, 0.82f, 1.0f, fade});
+        glow("Assets/Particles/Sparkle.png", head, 7.5f, {1.0f, 1.0f, 1.0f, fade});
+        // Le scintille della coda: più piccole e deboli, sparse di lato.
+        for (int i = 1; i <= 3; ++i) {
+            const float back = s - 3.5f * static_cast<float>(i);
+            if (back <= 0) break;
+            SDL_FPoint p = at(back);
+            const float phase = time * 9 + static_cast<float>(i) * 2.1f + std::floor((left + time * kSpeed) / kSpacing + 0.5f);
+            p.x += std::sin(phase) * 1.6f, p.y += std::cos(phase * 1.3f) * 1.6f;
+            const float weak = fade * (1 - 0.25f * static_cast<float>(i)) * (0.7f + 0.3f * std::sin(phase * 1.7f));
+            const float size = 1 - 0.22f * static_cast<float>(i - 1);
+            graphics.SoftDot(p.x, p.y, 2.9f * size, {255, 255, 255, static_cast<Uint8>(255 * std::clamp(weak * 1.3f, 0.0f, 1.0f))});
+            glow("Assets/Particles/Flare.png", p, 11 * size, {0.85f, 0.9f, 1.0f, weak});
+        }
+    }
+}
+
 void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map, const MapMarks& marks,
                    const Walker& walker, const std::vector<std::string>& route, bool travelling,
-                   const std::string& hovered, const std::function<std::string(const std::string&)>& name) {
+                   bool ahead, const std::string& hovered, const std::function<std::string(const std::string&)>& name) {
     const float cx = std::floor(camera_x_), cy = std::floor(camera_y_);
     const int ms = static_cast<int>(time_ * 1000);
     hero_x_ = walker.x, hero_y_ = walker.y;
@@ -347,9 +393,26 @@ void MapView::Draw(Graphics& graphics, const SaveHero& hero, const WorldMap& map
     for (const auto& [from, to] : map.roads) {
         if (PlaceVisible(hero, map, from) && PlaceVisible(hero, map, to)) road(from, to, {0, 0, 0, 255}, 1.6f);
     }
-    for (std::size_t i = 0; i + 1 < route.size(); ++i) {
-        // Su richiesta dell'utente il percorso resta nero anche in viaggio (nell'emulatore non c'è evidenziazione).
-        road(route[i], route[i + 1], {0, 0, 0, 255}, 2.6f);
+    std::vector<SDL_FPoint> points;
+    if (glow_path_) {
+        for (const std::string& code : route) {
+            const MapPlace& place = map.places.at(code);
+            points.push_back({place.x - cx, place.y - cy});
+        }
+        // La scia parte da dove è l'eroe, senza saltare il luogo verso cui cammina. Nell'ultima tratta il percorso ha
+        // un luogo solo: con l'eroe davanti fa comunque una riga.
+        if (travelling && !points.empty()) {
+            if (!ahead) points.erase(points.begin());
+            points.insert(points.begin(), {walker.x - cx, walker.y - cy});
+        }
+    }
+    if (points.size() > 1) {
+        DrawGlowPath(graphics, points);
+    } else {
+        for (std::size_t i = 0; i + 1 < route.size(); ++i) {
+            // Su richiesta dell'utente il percorso resta nero anche in viaggio (nell'emulatore non c'è evidenziazione).
+            road(route[i], route[i + 1], {0, 0, 0, 255}, 2.6f);
+        }
     }
 
     const auto piece = [&](float sx, float sy, float w, float h, float x, float y) {

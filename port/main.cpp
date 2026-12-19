@@ -742,6 +742,7 @@ int main(int argc, char** argv) {
             // Scheda «Migliorie»: dialoghi in 16:9 spenti, con i fondi del disco o con quelli ingranditi.
             int dialogs = 0;
             int dialogs_before = 0;  // la scelta a cui tornare se la rimasterizzazione non va a buon fine
+            bool trail = shot.empty();  // «Migliorie»: percorso come scia di luci; acceso, tranne nelle prove
             // Suggerimento di mossa: spento, o dopo tanti secondi senza tasti nel proprio turno.
             static constexpr double kHintAfter[] = {0, 5, 10};
             int hint = 0;
@@ -774,6 +775,7 @@ int main(int argc, char** argv) {
                     if (key == "wide") wide = value != 0;
                     if (key == "enhanced") enhanced = value != 0;
                     if (key == "dialogs") dialogs = std::clamp(value, 0, 2);
+                    if (key == "trail") trail = value != 0;
                     if (key == "speed") speed = std::clamp(value, 0, 2);
                     if (key == "hint") hint = std::clamp(value, 0, 2);
                     if (key == "instanttext") data->game.instant_text = value != 0;
@@ -793,7 +795,7 @@ int main(int argc, char** argv) {
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
-                    << wide << "\ndialogs " << dialogs << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
+                    << wide << "\ndialogs " << dialogs << "\ntrail " << trail << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
                     << data->game.instant_text << "\n";
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
@@ -1656,7 +1658,8 @@ int main(int argc, char** argv) {
                            } else {
                                save_settings();
                            }
-                       }}}},
+                       }},
+                      yes_no("Improved path", trail)}},
                 });
                 overlay.SetPopup(
                     [&]() -> std::optional<port::OverlayPopup> {
@@ -2056,6 +2059,7 @@ int main(int argc, char** argv) {
                 SDL_RenderClear(renderer);
                 // [Ipotesi] sotto le schermate il fondo comune (cStartupBackdropMenu, senza file).
                 campaign.SetWide(wide);
+                campaign.SetGlowPath(trail);
                 const bool map_wide = wide && !session.battle && campaign.active() && !campaign.playing_scene() &&
                                       MapInSight(stack, open);
                 const bool minigame = !session.battle && std::any_of(open.begin(), open.end(), [&](const std::string& name) {

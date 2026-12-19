@@ -72,6 +72,8 @@ public:
                  int first, int step, const std::array<int, 4>* costs = nullptr, const std::string& warning = {});
     void Fill(const SDL_FRect& area, SDL_Color colour);
     void Line(float x1, float y1, float x2, float y2, SDL_Color colour, float width = 3);
+    // Un disco sfumato: `colour` al centro, trasparente al bordo.
+    void SoftDot(float x, float y, float radius, SDL_Color colour);
     // Riga singola con il punto di allineamento in (x, y); `flags` sono quelli di TextFlag.
     void Text(const std::string& font, const std::string& text, int x, int y, int flags = kTextLeft, float alpha = 1,
               float size = 1);  // `size` ingrandisce le lettere attorno a (x, y)
