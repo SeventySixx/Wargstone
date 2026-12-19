@@ -41,7 +41,7 @@ public:
         for (std::size_t i = 0; i < kBindings.size(); ++i) keys_[i] = kBindings[i].standard;
     }
     static bool Reserved(SDL_Keycode key) {
-        return key == SDLK_F1 || key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT || key == SDLK_RIGHT ||
+        return key == SDLK_F1 || key == SDLK_F12 || key == SDLK_UP || key == SDLK_DOWN || key == SDLK_LEFT || key == SDLK_RIGHT ||
                key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_BACKSPACE || key == SDLK_ESCAPE;
     }
     SDL_Keycode Key(std::size_t index) const { return keys_[index]; }
