@@ -2,6 +2,8 @@
   <img src="images/logo.png" alt="Wargstone" width="600">
 </p>
 
+
+
 Wargstone is a reverse-engineering project based on the PS2 version of *Puzzle Quest: Challenge of the Warlords* (PAL, `SLES-54995`). The aim is to run the game natively on PC while keeping the characteristics of the PS2 release.
 
 The port is written in C++20 and uses SDL3. The decompilation is functional: it reproduces the behaviour of the game, not its original binary.
@@ -87,7 +89,7 @@ Existing PS2 saves can also be imported.
 
 No additional software is needed. The disc image is only read and is never modified.
 
-There is no prebuilt release yet. The package can be built from source (see [Building](#building)).
+The package is on the [Releases](https://github.com/SeventySixx/Wargstone/releases) page. It can also be built from source (see [Building](#building)).
 
 ### User files
 
@@ -104,6 +106,8 @@ All user data is kept in:
 | `remaster/` | Upscaled images generated on your PC. |
 
 The same folder holds `wargstone.log` (the previous run is in `wargstone.old.log`): attach it when reporting a problem.
+
+Started from RecompLauncher, all of this is kept in the game's own `recompdata` folder (`RECOMPLAUNCHER_DATA`) instead.
 
 
 ## Controls
@@ -213,6 +217,7 @@ The port looks for the `analysis/` folder in the current directory and above the
 | --- | --- |
 | `--data FOLDER` | Data folder containing `pak/`, `png/` and `lua_src/` |
 | `--save FILE` | PS2 save to import |
+| `--prepare --game=IMAGE` | Install the data and make the pictures without a window, printing `progress` lines |
 | `--saves FOLDER` | Custom save folder (the other user data folders are placed alongside it) |
 
 The application has no console window. Redirect its output to read diagnostic messages.
@@ -290,3 +295,8 @@ The MIT licence applies only to the original contributions of this project. It g
 Third-party components retain their own licences. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 Wargstone is an unofficial project and is not affiliated with Infinite Interactive, Vicious Cycle Software, D3Publisher, Sony Interactive Entertainment or any other rights holder.
+
+
+<p align="center">
+  <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+</p>

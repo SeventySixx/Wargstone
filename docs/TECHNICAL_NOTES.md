@@ -115,6 +115,9 @@ run), `Remaster`.
 - User data on Windows: `%APPDATA%\Wargstone\Wargstone\` (`data/`, `saves/`, `remaster/`).
 - Log (`port/Log`): every `SDL_Log` message, crashes and uncaught exceptions go to `wargstone.log` in that folder
   (previous run: `wargstone.old.log`), with the home folder written as `~`. With `--shot` only if `--log DIR` is given.
+- RecompLauncher (`recomplauncher.json`, shipped in the zip): with `RECOMPLAUNCHER_DATA` set everything goes there
+  (`port/UserFolder`); `--prepare --game=IMAGE` is its setup step (`port/Prepare`), which leaves `data/prepared.txt`.
+  Raise `kLayout` when what the installation writes changes.
 - Version number: `project(... VERSION x.y.z)` in `CMakeLists.txt`, shown in the F1 menu.
 
 ### First run
