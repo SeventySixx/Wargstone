@@ -2,12 +2,13 @@
 
     py -3.11 tools/package.py [--build build] [--strip PATH]
 
-Writes build/dist/Wargstone-<commit>.zip. Only what is listed below goes in. Real-ESRGAN comes from its official
+Writes build/dist/Wargstone-<version>-<commit>.zip and its .sha256; the version is that of CMakeLists.txt. Only what is listed below goes in. Real-ESRGAN comes from its official
 release, downloaded once into build/cache and checked against the SHA-256 of the archive that was tried.
 """
 import argparse
 import hashlib
 import io
+import re
 import shutil
 import subprocess
 import sys
@@ -60,6 +61,9 @@ This package contains NO game data. Run wargstone.exe: the first time it asks fo
 After preparing the data it also makes remastered dialogue backdrops and story paintings, on your computer, with
 Real-ESRGAN (in upscaler/). This needs a graphics card with Vulkan.
 
+Options: F1, or both sticks pressed on a controller. To report a problem, attach
+%APPDATA%\\Wargstone\\Wargstone\\wargstone.log (the run before is in wargstone.old.log).
+
 Licences: LICENSE (this project), THIRD_PARTY_LICENSES.md and third_party/ (everything else).
 """
 
@@ -95,7 +99,8 @@ def main() -> int:
     version = subprocess.check_output([*git, "rev-parse", "--short", "HEAD"], text=True).strip()
     if subprocess.check_output([*git, "status", "--porcelain"], text=True).strip():
         version += "-dirty"
-    name = f"Wargstone-{version}"
+    number = re.search(r"project\(Wargstone VERSION ([0-9.]+)", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"))[1]
+    name = f"Wargstone-{number}-{version}"
     out = args.build / "dist" / f"{name}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -112,6 +117,9 @@ def main() -> int:
                 for inside in UPSCALER_FILES:
                     package.writestr(f"{name}/upscaler/{inside}", tool.read(inside))
 
+    digest = hashlib.sha256(out.read_bytes()).hexdigest()
+    out.with_suffix(".zip.sha256").write_text(f"{digest}  {out.name}\n", encoding="ascii", newline="\n")
+    print(f"SHA-256 {digest}")
     print(f"{out} ({out.stat().st_size / 1e6:.0f} MB, {len(files) + 1 + len(UPSCALER_FILES)} files)")
     return 0
 
