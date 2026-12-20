@@ -806,6 +806,8 @@ int main(int argc, char** argv) {
             bool trail = shot.empty();  // "Mods": path as a trail of lights; on, except in tests
             // "Mods": a button in the main menu that quits the game; on, except in tests.
             bool quit_button = shot.empty();
+            // Level of the voices, apart from the effects; without a choice, that of the effects.
+            int voices = -1;
             // Move hint: off, or after so many seconds without buttons in your own turn.
             static constexpr double kHintAfter[] = {0, 5, 10, 20, 30};
             int hint = 0;
@@ -830,6 +832,7 @@ int main(int argc, char** argv) {
                     if (!(in >> value)) break;
                     if (key == "music") options.music_volume = std::clamp(value, 0, 5);
                     if (key == "sfx") options.sfx_volume = std::clamp(value, 0, 5);
+                    if (key == "voices") voices = std::clamp(value, 0, 5);
                     if (key == "tutorials") data->game.tutorials = value != 0;
                     if (key == "rumble") options.rumble = value != 0;
                     if (key == "difficulty") data->game.difficulty = std::clamp(value, 0, 2);
@@ -852,13 +855,14 @@ int main(int argc, char** argv) {
                     }
                 }
             }
+            if (voices < 0) voices = data->game.options.sfx_volume;
             const auto save_settings = [&] {
                 if (!shot.empty()) return;
                 std::error_code error;
                 std::filesystem::create_directories(settings.parent_path(), error);
                 std::ofstream out(settings);
                 const cOptionsManager& options = data->game.options;
-                out << "music " << options.music_volume << "\nsfx " << options.sfx_volume << "\ntutorials "
+                out << "music " << options.music_volume << "\nsfx " << options.sfx_volume << "\nvoices " << voices << "\ntutorials "
                     << data->game.tutorials << "\nrumble " << options.rumble << "\n"
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
@@ -1074,7 +1078,7 @@ int main(int argc, char** argv) {
             // Music according to the situation, with the volumes of the settings.
             bool credits = false;  // the credits were already open
             const auto hear = [&](double seconds) {
-                audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume,
+                audio.SetVolumes(data->game.options.music_volume, data->game.options.sfx_volume, voices,
                                  campaign_shown && campaign_shown->playing_scene());
                 MusicSituation music;
                 // [Verified] the initial theme starts already with the title screen.
@@ -1729,7 +1733,7 @@ int main(int argc, char** argv) {
                            enhanced = !enhanced;
                            save_settings();
                        }}}},
-                    {"Sound", {volume("Music", options.music_volume), volume("Effects", options.sfx_volume)}},
+                    {"Sound", {volume("Music", options.music_volume), volume("Effects", options.sfx_volume), volume("Voices", voices)}},
                     {"Controls", std::move(controls)},
                     {"Mods",
                      {{"16:9 mode",

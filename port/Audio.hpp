@@ -37,9 +37,9 @@ public:
     void SetConversation(const std::vector<std::string>& portraits);
     // Music requested by a screen (victory, defeat).
     void RequestMusic(MusicState state);
-    // Levels 0..5 of the settings.
+    // Levels 0..5 of the settings. `voices` (port) rules the scenes and the `snd_voice_` sounds.
     // `narrating`: [Read] 0x001e0930: a third of the music under the voice of a story scene.
-    void SetVolumes(int music, int effects, bool narrating = false);
+    void SetVolumes(int music, int effects, int voices, bool narrating = false);
 
 private:
     struct Sound {
@@ -71,7 +71,7 @@ private:
     std::string decoding_tag_;
     std::string theme_;  // the file of the conversation theme
     bool playing_ = false;
-    float fade_ = 0, music_gain_ = 0.8f, effects_gain_ = 0.8f;
+    float fade_ = 0, music_gain_ = 0.8f, effects_gain_ = 0.8f, voice_gain_ = 0.8f;
 };
 
 }  // namespace wargstone::port
