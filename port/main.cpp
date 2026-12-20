@@ -40,6 +40,8 @@
 #include "KeyCap.hpp"
 #include "Log.hpp"
 #include "Pointer.hpp"
+#include "Prepare.hpp"
+#include "UserFolder.hpp"
 #include "Credits.hpp"
 #include "EdgeGlow.hpp"
 #include "Language.hpp"
@@ -668,8 +670,18 @@ int main(int argc, char** argv) try {
     std::filesystem::path data_folder, save_file, saves_folder, install_image;
     std::string keys, shot, icons;
     std::filesystem::path log_folder;
-    for (int i = 1; i + 1 < argc; i += 2) {
+    bool prepare = false;  // RecompLauncher's setup step: no window
+    for (int i = 1; i < argc; ++i) {
         const std::string option = argv[i];
+        if (option == "--prepare") {
+            prepare = true;
+            continue;
+        }
+        if (option.starts_with("--game=")) {  // one argument, so that the launcher can leave it out
+            install_image = std::filesystem::path(reinterpret_cast<const char8_t*>(argv[i] + 7));
+            continue;
+        }
+        if (i + 1 >= argc) break;
         if (option == "--data") data_folder = argv[i + 1];
         if (option == "--save") save_file = argv[i + 1];
         if (option == "--saves") saves_folder = argv[i + 1];
@@ -678,20 +690,30 @@ int main(int argc, char** argv) try {
         if (option == "--shot") shot = argv[i + 1];
         if (option == "--icons") icons = argv[i + 1];  // tests: `keys` shows the keyboard symbols in a --shot
         if (option == "--log") log_folder = argv[i + 1];  // tests: the log also with --shot
+        ++i;
     }
     // Next to the saves: %APPDATA%/Wargstone/Wargstone on Windows.
-    if (log_folder.empty() && shot.empty()) {
-        if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
-            log_folder = std::filesystem::path(reinterpret_cast<const char8_t*>(pref));
-            SDL_free(pref);
-        }
-    }
+    if (log_folder.empty() && shot.empty()) log_folder = port::UserFolder();
     static const port::LogFile log(log_folder);  // static: still open in the handlers at the end of main
     const int sdl = SDL_GetVersion();
     SDL_Log("Wargstone %s, %s, SDL %d.%d.%d", WARGSTONE_VERSION, SDL_GetPlatform(), SDL_VERSIONNUM_MAJOR(sdl),
             SDL_VERSIONNUM_MINOR(sdl), SDL_VERSIONNUM_MICRO(sdl));
     const bool data_given = !data_folder.empty();
-    if (!data_given) data_folder = FindData();
+    // Under the launcher the data are in its folder, never in an `analysis/` found by chance.
+    if (!data_given && !port::FromLauncher()) data_folder = FindData();
+    if (prepare) {
+        port::Language() = port::SystemLanguage();
+        const std::filesystem::path user = port::UserFolder();
+        if (user.empty()) return 1;
+        if (!data_given) data_folder = user / "data";
+        const char* base_path = SDL_GetBasePath();
+        const std::filesystem::path base(reinterpret_cast<const char8_t*>(base_path ? base_path : ""));
+        port::Remaster remaster;
+        remaster.Setup({base / "upscaler", data_folder / "upscaler", user / "upscaler"},
+                       data_folder / "png/Assets/Conversations", data_folder / "png/Assets/CutScenes",
+                       user / "remaster/Conversations");
+        return port::Prepare({install_image, data_folder, &remaster});
+    }
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("SDL: %s", SDL_GetError());
         return 1;
@@ -722,10 +744,7 @@ int main(int argc, char** argv) try {
         // The folder the heroes are saved in, also known to the first-run window.
         std::filesystem::path own = saves_folder;
         if (own.empty() && shot.empty()) {
-            if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
-                own = std::filesystem::path(reinterpret_cast<const char8_t*>(pref)) / "saves";
-                SDL_free(pref);
-            }
+            if (const std::filesystem::path user = port::UserFolder(); !user.empty()) own = user / "saves";
         }
         const bool own_data = data_folder.empty() || (data_given && !std::filesystem::exists(data_folder / "pak", missing));
         if (own_data && !data_given) {
@@ -750,7 +769,9 @@ int main(int argc, char** argv) try {
         for (std::string line; std::getline(failed_log, line);) ++failures;
         failed_log.close();
         const bool enlarge = remaster.Available() && (shot.empty() || !install_image.empty()) &&
-                             failures < 3 && (installing || !remaster.Ready());
+                             // The launcher's setup step has already tried: no second window when it is done.
+                             !(port::FromLauncher() && port::Prepared(data_folder)) && failures < 3 &&
+                             (installing || !remaster.Ready());
         if (installing || enlarge) {
             port::SetupOptions setup{data_folder, base / "logo.png", install_image, shot};
             setup.remaster = enlarge ? &remaster : nullptr;
@@ -788,9 +809,8 @@ int main(int argc, char** argv) try {
         } else {
             // With --shot reading and writing happen only in the --saves folder.
             if (saves_folder.empty() && shot.empty()) {
-                if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
-                    saves_folder = std::filesystem::path(reinterpret_cast<const char8_t*>(pref)) / "saves";
-                    SDL_free(pref);
+                if (const std::filesystem::path user = port::UserFolder(); !user.empty()) {
+                    saves_folder = user / "saves";
                 } else {
                     SDL_Log("save folder: %s", SDL_GetError());
                 }

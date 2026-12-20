@@ -13,6 +13,7 @@ struct InstallProgress {
     std::function<void(std::string)> log;  // one line at a time, in the chosen language
     std::atomic<float> fraction{0};        // from 0 to 1
     std::atomic<bool> cancel{false};
+    bool bad_image = false;  // after a failure: the file given is at fault, not the computer
 };
 
 // True if the data are in `folder` (put there by InstallGame, which makes them appear only when the work is finished).

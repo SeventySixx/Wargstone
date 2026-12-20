@@ -415,6 +415,8 @@ bool InstallGame(const fs::path& image, const fs::path& destination, InstallProg
         progress.fraction = 1;
         return true;
     } catch (const Failure& failure) {
+        const std::string what = failure.what();
+        progress.bad_image = !what.starts_with("Cannot write") && what != "Installation cancelled";
         progress.log(Tr(failure.what()));
     } catch (const std::exception& problem) {
         SDL_Log("installation: %s", problem.what());
