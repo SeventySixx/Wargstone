@@ -122,6 +122,7 @@ inline std::string Tr(const std::string& key) {
         {"Aspect ratio", {"Format", "Bildformat", "Formato", "Formato"}},
         {"Music", {"Musique", "Musik", "Musica", "Música"}},
         {"Effects", {"Effets", "Effekte", "Effetti", "Efectos"}},
+        {"Voices", {"Voix", "Stimmen", "Voci", "Voces"}},
         {"Muted", {"Muet", "Stumm", "Muto", "Silencio"}},
         {"Difficulty", {"Difficulté", "Schwierigkeit", "Difficoltà", "Dificultad"}},
         {"Animation speed", {"Vitesse des animations", "Animationstempo", "Velocità animazioni", "Velocidad de animación"}},

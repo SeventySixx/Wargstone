@@ -129,7 +129,8 @@ const Audio::Sound* Audio::Track(const std::string& tag) {
 }
 
 void Audio::Play(const std::string& tag) {
-    if (!device_ || effects_gain_ <= 0) return;
+    const float gain = tag.starts_with("snd_voice_") ? voice_gain_ : effects_gain_;
+    if (!device_ || gain <= 0) return;
     Sound* sound = Load(tag);
     const Uint64 now = SDL_GetTicks();
     if (sound->samples.empty() || (sound->last && now - sound->last < 5)) return;
@@ -137,7 +138,7 @@ void Audio::Play(const std::string& tag) {
         if (!voice || !Idle(voice)) continue;
         const SDL_AudioSpec spec{SDL_AUDIO_S16, 1, sound->rate};
         SDL_SetAudioStreamFormat(voice, &spec, nullptr);
-        SDL_SetAudioStreamGain(voice, effects_gain_);
+        SDL_SetAudioStreamGain(voice, gain);
         SDL_PutAudioStreamData(voice, sound->samples.data(), static_cast<int>(sound->samples.size() * 2));
         SDL_FlushAudioStream(voice);
         sound->last = now;
@@ -150,12 +151,12 @@ void Audio::PlayFile(const std::string& path) {
     if (!narration_) return;
     if (SDL_GetAudioStreamQueued(narration_) > 0) SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "voice stopped");
     SDL_ClearAudioStream(narration_);
-    if (path.empty() || effects_gain_ <= 0) return;
+    if (path.empty() || voice_gain_ <= 0) return;
     const Sound* sound = Load(path);
     if (sound->samples.empty()) return;
     const SDL_AudioSpec spec{SDL_AUDIO_S16, 1, sound->rate};
     SDL_SetAudioStreamFormat(narration_, &spec, nullptr);
-    SDL_SetAudioStreamGain(narration_, effects_gain_);
+    SDL_SetAudioStreamGain(narration_, voice_gain_);
     SDL_PutAudioStreamData(narration_, sound->samples.data(), static_cast<int>(sound->samples.size() * 2));
     SDL_FlushAudioStream(narration_);
     SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "voice %s", path.c_str());
@@ -223,9 +224,11 @@ void Audio::Update(const MusicSituation& situation, double seconds) {
     }
 }
 
-void Audio::SetVolumes(int music, int effects, bool narrating) {
+void Audio::SetVolumes(int music, int effects, int voices, bool narrating) {
     music_gain_ = VolumeGain(music) / (narrating ? 3 : 1);
     effects_gain_ = VolumeGain(effects);
+    voice_gain_ = VolumeGain(voices);
+    if (narration_) SDL_SetAudioStreamGain(narration_, voice_gain_);
     if (music_) SDL_SetAudioStreamGain(music_, music_gain_ * (next_.empty() ? 1 : fade_));
 }
 
