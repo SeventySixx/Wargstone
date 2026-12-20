@@ -1,4 +1,4 @@
-// The city shop (cShopMenu) and the entry of an item into the inventory. Our names. Evidence: docs/analysis/shop.md
+// The city shop (cShopMenu) and the entry of an item into the inventory. Our names. Evidence: docs/TECHNICAL_NOTES.md
 #pragma once
 
 #include <string>

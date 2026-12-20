@@ -62,7 +62,7 @@ public:
 private:
     std::vector<OverlayTab> tabs_;
     std::filesystem::path logo_;
-    std::string title_ = "Options", hint_ = "F1 close      L1/R1 change tab";
+    std::string title_ = "Options", hint_ = "F1 / L3+R3 close      L1/R1 change tab";
     bool open_ = false;
     int tab_ = 0, row_ = 0;
     int top_ = 0;  // first row shown

@@ -1,4 +1,4 @@
-// PC save (port/PcSave, D-014): writing, rereading, backup copies and deletion.
+// PC save (port/PcSave): writing, rereading, backup copies and deletion.
 #include <cstdio>
 #include <filesystem>
 #include <fstream>

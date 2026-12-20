@@ -285,7 +285,7 @@ void Battle::Record(BattleStep step) {
     frames_.push_back(std::move(frame));
 }
 
-// The sounds of a step ([Read] the events, docs/analysis/audio.md; here derived from the differences).
+// The sounds of a step ([Read] the events, docs/TECHNICAL_NOTES.md; here derived from the differences).
 void Battle::SoundsFor(const Frame& frame) {
     for (const std::string& tag : frame.sounds) Sound(tag);
     // [Read] 0x001acd38 + [Verified in PCSX2, 2026-12-16, 0x001ad1b0]: one sound for every reward of every line (earth,

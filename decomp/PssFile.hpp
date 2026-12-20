@@ -1,5 +1,5 @@
 // `.pss` movies (PS2 MPEG-2 program stream): MPEG-2 video and, if present, PCM audio in the private packets 0xBD.
-// Evidence: docs/analysis/movies.md, docs/FORMATS.md
+// Evidence: docs/TECHNICAL_NOTES.md
 #pragma once
 
 #include <cstdint>

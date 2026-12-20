@@ -1,4 +1,4 @@
-// The global battle script set by QUEST_BATTLE_CUSTOM. Evidence: docs/analysis/board.md
+// The global battle script set by QUEST_BATTLE_CUSTOM. Evidence: docs/TECHNICAL_NOTES.md
 #pragma once
 
 #include <string>

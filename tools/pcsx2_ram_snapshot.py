@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Saves the EE RAM (0x00100000-0x02000000) into a file, for differential scans (e.g. cursor). Usage:
-pcsx2_ram_snapshot.py FILE   (requires PCSX2 with DebugServer, docs/TOOLS.md)"""
+pcsx2_ram_snapshot.py FILE   (requires PCSX2 with DebugServer, docs/TECHNICAL_NOTES.md)"""
 import sys
 
 from pcsx2_watch_gold import DebugServer

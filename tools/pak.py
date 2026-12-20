@@ -1,4 +1,4 @@
-"""Reads DATA.PAK (listing and extraction). Reconstructed format: see docs/FORMATS.md.
+"""Reads DATA.PAK (listing and extraction). Reconstructed format: see docs/TECHNICAL_NOTES.md.
 
 The archive may be a file of its own or an interval of the disc image (--offset).
 """

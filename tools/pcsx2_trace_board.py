@@ -7,7 +7,7 @@ Writes text lines read by tests/replay_board.cpp:
   G gem
   S grid[72] queue[64] turn extra n, then for every fighter: team alive xp life
     mana[4] maximum[4] gold skills[7]   (only with --steps: entry of the resolution step) Requires PCSX2 with
-    DebugServer (docs/TOOLS.md). SLES-54995 only.
+    DebugServer (docs/TECHNICAL_NOTES.md). SLES-54995 only.
 """
 import argparse
 import struct

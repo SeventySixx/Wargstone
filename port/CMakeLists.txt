@@ -1,7 +1,7 @@
 # Native program. Only here is SDL3 used: without it, the rest of the project builds and tests all the same.
 find_package(SDL3 CONFIG QUIET)
 if(NOT SDL3_FOUND)
-    message(STATUS "SDL3 not found: the native program is not built (docs/TOOLS.md)")
+    message(STATUS "SDL3 not found: the native program is not built (docs/TECHNICAL_NOTES.md)")
     return()
 endif()
 
