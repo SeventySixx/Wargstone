@@ -46,7 +46,7 @@ int Prepare(const PrepareOptions& options) {
     std::error_code error;
     if (installing && !(HasGameData(options.data) && !std::filesystem::exists(Marker(options.data), error))) {
         if (options.image.empty()) {
-            std::printf("Choose the image of your disc (PAL, SLES-54995).\n");
+            std::printf("%s\n", Tr("Choose the image of your disc (PAL, SLES-54995).").c_str());
             return 1;
         }
         InstallProgress progress;
@@ -86,10 +86,10 @@ int Prepare(const PrepareOptions& options) {
     std::ofstream out(Marker(options.data), std::ios::trunc);
     out << kLayout << '\n';
     if (!out.flush()) {
-        std::printf("Cannot write in the data folder.\n");
+        std::printf("%s\n", Tr("Cannot write: is the drive full?").c_str());
         return 1;
     }
-    Report(1, "Ready");
+    Report(1, Tr("Installation complete"));
     return 0;
 }
 
