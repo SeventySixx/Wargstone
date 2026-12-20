@@ -70,7 +70,8 @@ logical height, `01 01`), 8-bit indices in GS swizzled order (PSMT8), 256 RGBA c
 header and runs at 44100 Hz. `tools/audio.py`.
 
 **Movies** (`.pss`): MPEG-2 program stream, 16-bit PCM audio in `0xBD` packets. Only the `PAL/` ones are used. Decoded
-by `decomp/Mpeg2` and `decomp/PssFile`.
+by `decomp/Mpeg2` and `decomp/PssFile`. The code tables are generated from Annex B of ITU-T H.262 by
+`tools/mpeg2/tables_from_h262.py`.
 
 **PS2 save** (`BESLES-54995`, 90872 bytes; `decomp/HeroSave`): `0x3f3`, CRC-32 of the payload, payload length, then
 11 blocks of 8260 bytes (used bytes, 32 UTF-16 characters of name, `0x2000` of data). Block 0 is `Settings`
