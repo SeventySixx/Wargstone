@@ -113,6 +113,9 @@ run), `Remaster`.
   1366-point wide page (`WideLayout.hpp`).
 - Settings are in `save/port/settings.txt` under the data folder.
 - User data on Windows: `%APPDATA%\Wargstone\Wargstone\` (`data/`, `saves/`, `remaster/`).
+- Log (`port/Log`): every `SDL_Log` message, crashes and uncaught exceptions go to `wargstone.log` in that folder
+  (previous run: `wargstone.old.log`), with the home folder written as `~`. With `--shot` only if `--log DIR` is given.
+- Version number: `project(... VERSION x.y.z)` in `CMakeLists.txt`, shown in the F1 menu.
 
 ### First run
 

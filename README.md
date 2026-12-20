@@ -103,6 +103,8 @@ All user data is kept in:
 | `saves/` | Hero saves and records, stored in separate files. |
 | `remaster/` | Upscaled images generated on your PC. |
 
+The same folder holds `wargstone.log` (the previous run is in `wargstone.old.log`): attach it when reporting a problem.
+
 ## Controls
 
 | Keyboard | PS2 controller | Action |

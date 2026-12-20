@@ -38,6 +38,7 @@
 #include "Puzzle.hpp"
 #include "KeyBindings.hpp"
 #include "KeyCap.hpp"
+#include "Log.hpp"
 #include "Pointer.hpp"
 #include "Credits.hpp"
 #include "EdgeGlow.hpp"
@@ -663,9 +664,10 @@ void Track(cMenuStack& stack, std::vector<std::string>& open) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
     std::filesystem::path data_folder, save_file, saves_folder, install_image;
     std::string keys, shot, icons;
+    std::filesystem::path log_folder;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i];
         if (option == "--data") data_folder = argv[i + 1];
@@ -675,7 +677,19 @@ int main(int argc, char** argv) {
         if (option == "--keys") keys = argv[i + 1];
         if (option == "--shot") shot = argv[i + 1];
         if (option == "--icons") icons = argv[i + 1];  // tests: `keys` shows the keyboard symbols in a --shot
+        if (option == "--log") log_folder = argv[i + 1];  // tests: the log also with --shot
     }
+    // Next to the saves: %APPDATA%/Wargstone/Wargstone on Windows.
+    if (log_folder.empty() && shot.empty()) {
+        if (char* pref = SDL_GetPrefPath("Wargstone", "Wargstone")) {
+            log_folder = std::filesystem::path(reinterpret_cast<const char8_t*>(pref));
+            SDL_free(pref);
+        }
+    }
+    static const port::LogFile log(log_folder);  // static: still open in the handlers at the end of main
+    const int sdl = SDL_GetVersion();
+    SDL_Log("Wargstone %s, %s, SDL %d.%d.%d", WARGSTONE_VERSION, SDL_GetPlatform(), SDL_VERSIONNUM_MAJOR(sdl),
+            SDL_VERSIONNUM_MINOR(sdl), SDL_VERSIONNUM_MICRO(sdl));
     const bool data_given = !data_folder.empty();
     if (!data_given) data_folder = FindData();
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
@@ -689,6 +703,7 @@ int main(int argc, char** argv) {
         SDL_Log("SDL: %s", SDL_GetError());
         return 1;
     }
+    SDL_Log("renderer: %s", SDL_GetRendererName(renderer));
     SDL_SetRenderVSync(renderer, 1);
     SDL_SetRenderLogicalPresentation(renderer, kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_Texture* page =
@@ -760,9 +775,12 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        const std::u8string data_name = data_folder.u8string();
+        SDL_Log("data: %s", reinterpret_cast<const char*>(data_name.c_str()));
         port::Graphics graphics(renderer, data_folder);
         auto data = std::make_unique<Data>();
         if (!page || !graphics.Load() || !data->Load(data_folder / "pak")) {
+            SDL_Log("game data not found or not readable");
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wargstone",
                                      port::Tr("Game data not found: use --data with the folder holding pak/ and png/.").c_str(),
                                      nullptr);
@@ -1573,6 +1591,7 @@ int main(int argc, char** argv) {
             };
             after_screens = [&] { sync_tutorial(); };
             port::SettingsOverlay overlay;
+            overlay.SetVersion("v" WARGSTONE_VERSION);
             // The logo is next to the executable (copied by the build).
             if (const char* base = SDL_GetBasePath()) {
                 overlay.SetLogo(std::filesystem::path(reinterpret_cast<const char8_t*>(base)) / "logo.png");
@@ -3288,4 +3307,10 @@ int main(int argc, char** argv) {
     SDL_DestroyWindow(window);
     SDL_Quit();
     return result;
+}
+// An error nobody handled: it ends up in the log, and the player is told where to look.
+catch (const std::exception& problem) {
+    SDL_Log("uncaught exception: %s", problem.what());
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Wargstone", problem.what(), nullptr);
+    return 1;
 }
