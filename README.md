@@ -1,210 +1,273 @@
-<h1 align="center">
+<p align="center">
   <img src="images/WARGSTONE%20logo%20dark.png" alt="Wargstone" width="600">
-</h1>
+</p>
 
-Reverse engineering and decompilation of *Puzzle Quest: Challenge of the Warlords* (PS2, PAL version `SLES_549.95`),
-with a native PC program (SDL3) that reproduces its behaviour. The decompilation is functional: the code reproduces the
-behaviour, not the binary.
+Wargstone is a reverse-engineering project based on the PS2 version of *Puzzle Quest: Challenge of the Warlords* (PAL, `SLES-54995`). The aim is to run the game natively on PC while keeping the characteristics of the PS2 release.
 
-The repository **does not contain the game** or any of its files: to use the program you need your own copy of the disc.
-This is an unofficial project, not affiliated with the authors or the publisher of the game.
+The port is written in C++20 and uses SDL3. The decompilation is functional: it reproduces the behaviour of the game, not its original binary.
+
+**You need your own copy of the game.** No game data or assets are included in this repository or in the distribution package.
+
+[Status](#status) · [Features](#features) · [Playing](#playing) · [Controls](#controls) · [Building](#building) · [Licence](#licence)
 
 ## Status
-The program in `port/` is playable: campaign (map, travel, quests, dialogues, sieges, runes), battles, the Citadel and
-its minigames, shops, new hero, two-player duel, the story scenes and the end credits, intro movies, music and sound,
-saving. Menus, map, battle and the main
-screens have been compared on screen with the original running in PCSX2.
 
-Additions over the original:
+The port is fully playable. The campaign, world map, quests, dialogues, sieges, runes, battles, Citadel, minigames, shops, hero creation and local multiplayer are implemented, along with the story scenes, credits, intro movies, music, sound and saving.
 
-**Display**
-- **16:9** (default). Map, battles and minigames use the whole width; the monster encounter shows hero against monster
-  over the map; victory and defeat keep the battle behind them; the title, main menu, single player, local multiplayer,
-  records, Citadel and end credits screens fade into the sides with a soft halo. The intro movies stay in 4:3;
-- **enhanced rendering** (default): the game is drawn at the window or screen resolution instead of 1024x768, so pictures
-  larger than their place, such as portraits, keep their detail; "original" is one click away;
-- resizable window and full screen (Alt+Enter).
+A full test of a long campaign and a test of the distribution package on a clean PC are still pending.
 
-**Extras** (the bolder changes, in their own tab of the F1 menu; off by default unless noted)
-- **16:9 dialogues** (on by default, remastered): the backdrop takes the whole width and the portraits grow with it, using either the original art or
-  a **remastered** version enlarged on your computer (see "Remastered pictures"). The illustrated story scenes follow
-  the same choice: their paintings take the whole width, with the text below;
-- **improved path** on the map (on by default): instead of the thick line, small white lights with a trail of sparks
-  flow along the roads from your hero to the place under the cursor, also while travelling.
+## Features
 
-**Game** (all can be changed at any time, also in the middle of a campaign)
-- **difficulty**, which the original sets only from the single player menu;
-- **animation speed** on the board (1x, 1.5x, 2x); the turn timer stays in real time;
-- **move hint** after 5 or 10 seconds without input (off by default);
-- **dialogue text** letter by letter, as in the original, or all at once;
-- tutorial on or off.
+Besides the original game features, Wargstone includes a few additions and changes for PC. Most can be configured in the F1 menu.
 
-**Two-player duel**
-- one pad per player, and a distinct red cursor for the second one;
-- both players may use the same hero, and who starts is drawn at random;
-- its own turn time limit, with longer choices (20, 25, 30 seconds);
-- when it ends, back to the choice of heroes.
+### Graphics
 
-**Languages and controls**
-- **five languages** (English, French, German, Italian, Spanish), switchable at any time;
-- **options menu** (F1) and remappable keyboard keys;
-- the pause menu opens on "Resume game".
+- Even the PS2 version of the game deserved a proper 16:9 mode. Wargstone introduces a fully reworked widescreen layout for the world map, battles, minigames, encounter screens, and victory and defeat screens. Only intro movies retain the 4:3 aspect ratio.
+- The PS2 original 16:9 mode that simply stretches the 4:3 picture is still available.
+- Enhanced rendering at the window or screen resolution, rather than the original 1024 × 768.
+- Resizable window and fullscreen mode (`Alt+Enter`).
 
-**Saving**
-- **PC save files**, one per hero, with a backup copy; an existing PS2 save can be imported;
-- the game always saves by itself (the original autosave switch is not shown), without stopping the animations.
+Rebuilt 16:9 layouts and enhanced rendering are enabled by default. Original rendering is still available.
 
-Still missing, among other things: a test of the package on a clean PC and a full test of a long campaign.
+### Optional changes
+
+These settings are in the Mods tab of the F1 menu:
+
+| Setting | Description | Default |
+| --- | --- | --- |
+| 16:9 dialogues | Full-width dialogue backdrops, larger portraits and full-width story paintings with text below. Original or remastered artwork can be selected. | Remastered |
+| Improved path | Small animated lights with a trail of sparks replace the thick line on the map, both when previewing a route and while travelling. | On |
+| Quit game button | Adds a quit button to the main menu, with confirmation. | On |
+
+See [Remastered artwork](#remastered-artwork) for details on upscaling.
+
+### Gameplay
+
+- Difficulty can be changed during a campaign, without returning to the main menu.
+- Board animations can run at 1×, 1.5× or 2× speed. The turn timer is unaffected.
+- Optional move hints after 5, 10, 20 or 30 seconds of inactivity. The two cells to swap are highlighted. Off by default.
+- Dialogue text can appear letter by letter, as in the original, or all at once.
+- The tutorial can be enabled or disabled at any time.
+
+### Local multiplayer
+
+- One controller per player, with a red cursor for the second player.
+- Both players can select the same hero.
+- The starting player is chosen at random.
+- A separate turn timer, with additional options of 20, 25 and 30 seconds.
+- Return to the hero selection screen after a duel.
+
+### Language, sound and controls
+
+- All five languages from the PAL release: English, French, German, Italian and Spanish. The language can be changed at any time.
+- An options menu (F1) and configurable keyboard controls.
+- Separate volume controls for music, effects and voices, including story narration and battle calls.
+- The pause menu opens on Resume game by default.
+
+### Saving
+
+The port uses its own save files, one per hero, with backup copies. Saving is automatic and does not interrupt animations. The original autosave switch is no longer shown.
+
+Existing PS2 saves can also be imported.
 
 ## Playing
-Windows 11 (the only system tested). You need the image of your own disc, `.chd` or `.iso`, PAL version
-`SLES-54995`; other versions are refused.
 
-1. Unzip the package into any folder and start `wargstone.exe`.
-2. The first time, drop the disc image on the window, or click the box to choose it. The log shows what is being done.
-3. The window then makes the remastered pictures (see below); this needs a graphics card with Vulkan, and without one
-   the game starts with the original art. If the process is interrupted, it resumes at the next start.
-4. Press "Play". From then on the game starts directly.
+### Requirements
 
-No other program is needed, and the image is only read. No ready-made package is published yet: it is built from the
-sources (see "Building").
+- Windows 11 (the only operating system tested so far).
+- An ISO or CHD image of your own PAL disc, `SLES-54995` (`SLES_549.95`). Other releases are not supported.
+- A Vulkan-compatible graphics card if you want to use remastered artwork.
 
-### Where things are kept
-Everything is in `%APPDATA%\Wargstone\Wargstone\`:
+### First run
+
+1. Extract the package and run `wargstone.exe`.
+2. Drag your disc image onto the window or click the box to select it. The log shows the progress of data preparation.
+3. The application then prepares the remastered images. If the process is interrupted, it resumes on the next launch. If Vulkan is unavailable, the original artwork is used.
+4. Click Play. From then on, the game starts directly.
+
+No additional software is needed. The disc image is only read and is never modified.
+
+There is no prebuilt release yet. The package can be built from source (see [Building](#building)).
+
+### User files
+
+All user data is kept in:
+
+```text
+%APPDATA%\Wargstone\Wargstone\
+```
 
 | Folder | Contents |
-|---|---|
-| `data/` | game data prepared from your disc; delete it to run the installation again |
-| `saves/` | your heroes and records, one file each |
-| `remaster/` | the remastered backdrops and story paintings made on your computer |
-
-## Building requirements
-- C++20 compiler (llvm-mingw, clang), CMake 3.20 or later, Ninja;
-- SDL3 3.4.22 (`mingw` package);
-- for the package and the analysis tools: Python 3.11; for the analysis only, also `chdman`, Java and
-  [unluac](https://sourceforge.net/projects/unluac/).
-
-## Building
-```sh
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=<SDL3 folder>
-cmake --build build
-ctest --test-dir build
-py -3.11 tools/package.py   # optional: the zip to distribute, in build/dist/
-```
-Without SDL3, only the `decomp/` library and the tests are built. The package holds the program, Real-ESRGAN and the
-licences: no game data.
-
-## Preparing the data by hand (for development)
-Players do not need this: it is how the data are extracted for analysis. From the repository root, in Git Bash. Everything goes into `analysis/`, which Git ignores.
-
-```sh
-# 1. Disc image (with an .iso, skip this step and use that file in place of wargstone.bin)
-mkdir -p analysis/image
-chdman extractcd -i original/<game>.chd -o analysis/image/wargstone.cue -ob analysis/image/wargstone.bin
-
-# 2. Contents of DATA.PAK, which in this version starts at sector 600000
-py -3.11 tools/pak.py analysis/image/wargstone.bin --offset $((600000*2048)) --extract analysis/pak
-
-# 3. Images to PNG
-py -3.11 tools/ps2_texture.py analysis/pak analysis/png
-
-# 4. Lua scripts
-py -3.11 tools/decompile_lua.py analysis/pak analysis/lua_src --java <java.exe> --jar <unluac.jar>
-```
-
-Extraction does not overwrite existing files. The intro movies are read directly from the files extracted in step 2.
-
-### Saves (optional)
-To carry on with your own heroes, extract the save from a PCSX2 memory card (the card is only read):
-
-```sh
-py -3.11 tools/ps2_memcard.py <card.ps2> --only BESLES-54995 --extract analysis/save/user
-```
-
-The program saves to its own files in the user folder (on Windows `%APPDATA%\Wargstone\Wargstone\saves`): one file per
-hero and one for the records. On first run it imports the save extracted above. The memory card is never written.
-
-## Running from the build folder
-```sh
-build/port/wargstone
-```
-The program first looks for `analysis/` in the current folder and above the executable; without it, it uses the installed
-data or opens the first-run window. Options: `--data FOLDER` (the folder holding `pak/`, `png/` and `lua_src/`),
-`--save FILE` (PS2 save to import), `--saves FOLDER` (where to keep the saves; the other folders go next to it). The
-program has no console window: redirect its output to read the diagnostic messages.
+| --- | --- |
+| `data/` | Data extracted from your disc. Delete this folder to run the setup again. |
+| `saves/` | Hero saves and records, stored in separate files. |
+| `remaster/` | Upscaled images generated on your PC. |
 
 ## Controls
-| Keyboard | PS2 pad | Main use |
-|---|---|---|
-| W A S D, arrows | D-pad | menus, cursor |
-| Space, Enter | cross | confirm, choose |
-| Esc, Backspace | triangle | cancel, close |
-| F | square | the screen's second command |
-| R | circle | "More info" |
-| Q, E | L1, R1 | tabs, inventory and quests, spells |
+
+| Keyboard | PS2 controller | Action |
+| --- | --- | --- |
+| W/A/S/D, arrow keys | D-pad | Navigation and cursor movement |
+| Space, Enter | Cross | Confirm / select |
+| Esc, Backspace | Triangle | Cancel / close |
+| F | Square | Secondary command |
+| R | Circle | More info |
+| Q, E | L1, R1 | Tabs, inventory, quests and spells |
 | 1, 3 | L2, R2 | |
-| P | Start | pause, menu |
+| P | Start | Pause / menu |
 | Tab | Select | |
-| F1 | | program options |
-| F12 | | debug menu |
-| Ctrl+B | | switch between original and remastered backdrops (16:9 only) |
-| Alt+Enter | | full screen |
+| F1 | | Options menu |
+| F12 | | Debug menu |
+| Ctrl+B | | Switch between original and remastered backdrops (rebuilt 16:9 only) |
+| Alt+Enter | | Toggle fullscreen |
 
-What each pad button does is shown on screen: with the pad's symbols after a pad was used, with keyboard keys (the ones
-assigned) after the keyboard was used. Keyboard keys can be changed in the "Controls" tab of the F1 menu; arrows,
-Enter, Esc and Backspace are fixed.
-The mouse works in the menus: point to highlight, left click to choose (also on the key symbols), right click to go
-back, wheel or scrollbar to scroll the lists. In battle and minigames click a gem and then its neighbour, or drag it;
-click a spell, then its target. On the map click a place to travel there, or your own to open
-its menu; the view scrolls when the pointer reaches the edges. In the F1 menu click tabs, rows and the « » arrows,
-and use the wheel on long tabs.
-Esc goes back or closes what is open; with nothing to close, on the map, in battle and in the trials it opens the pause.
+The on-screen button hints change depending on whether you last used a keyboard or a controller. Keyboard bindings can be changed under F1 → Controls. The arrow keys, Enter, Esc and Backspace are fixed.
 
-The F1 menu has five tabs:
+### Mouse
+
+- Menus: hover to highlight, left-click to select (including button hints), right-click to go back. Use the mouse wheel or scrollbar to scroll lists.
+- Battles and minigames: click a gem and its neighbour, or drag it to swap. Click a spell and then its target.
+- Map: click a destination to travel there, or your current location to open its menu. Move the pointer to the edges to scroll the map.
+- Options: click tabs, rows or the « » arrows, and scroll longer tabs with the mouse wheel.
+
+Esc goes back or closes the current screen. If nothing is open, it opens the pause menu on the map, in battles and during trials.
+
+## Options
+
+The F1 menu is available during the game. Changes are saved between sessions.
 
 | Tab | Settings |
-|---|---|
-| Game | language, intro movies, difficulty, animation speed, move hint, dialogue text, tutorial, quit |
-| Video | full screen, vertical sync, aspect ratio, rendering (original or enhanced) |
-| Sound | music and effects volume |
-| Controls | vibration, keyboard keys |
-| Mods | 16:9 dialogues (off, with the original art, or remastered), improved path |
+| --- | --- |
+| Game | Language, intro movies, difficulty, animation speed, move hints, dialogue text, tutorial and quit |
+| Video | Fullscreen, vertical sync, aspect ratio and rendering (original or enhanced) |
+| Sound | Music, effects and voice volume |
+| Controls | Vibration and keyboard bindings |
+| Mods | 16:9 mode (rebuilt or PS2 original), 16:9 dialogues (off, original or remastered), improved path and Quit game button |
 
-Settings are kept between sessions.
+## Remastered artwork
 
-## Remastered pictures
-The dialogue backdrops on the disc are 512x256 and the paintings of the story scenes 512x315. They are enlarged on your
-computer with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) and shown by the "Remastered" choice (F1, "Mods",
-"16:9 dialogues"), which has an effect in 16:9 only.
+The dialogue backdrops on the PS2 disc are 512 × 256 and the story paintings are 512 × 315. The port uses [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) to upscale them on your PC.
 
-The package includes Real-ESRGAN (program and `realesrgan-x4plus` model, in `upscaler/`), taken unchanged from its
-[official release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0): nothing is downloaded by the game.
-The pictures are made right after the data are prepared from your disc (or at the next start, if the data were already
-there), whatever the choice, and kept in `remaster/`; the choice in F1 only switches between the two versions, and
-"Remastered" is the default. On screen the enlarged picture is laid over the original one at 40%, for a soft result.
+The package contains the executable and the `realesrgan-x4plus` model from the [official v0.2.5.0 release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0), unchanged. Nothing is downloaded by Wargstone.
 
-- If the process is interrupted (window closed, computer switched off), it resumes at the next start with the missing
-  pictures; a missing picture is shown with the original art.
-- It needs a graphics card with Vulkan. After three failed starts the game stops trying and uses the original art.
+Images are generated after the data has been extracted from the disc, or on the next launch if the data is already present. They are stored in `remaster/`, regardless of the artwork setting. The upscaled image is blended over the original at 40% opacity to keep the result soft.
 
-For a build of your own, copy `realesrgan-ncnn-vulkan.exe`, `vcomp140.dll` and the `models/` folder from that archive
-into an `upscaler/` folder next to `wargstone.exe`.
+You can switch between the original and remastered artwork under F1 → Mods → 16:9 dialogues. Remastered is selected by default and is only used in rebuilt 16:9 mode.
 
-The enlarged pictures are still the game's art: do not distribute them. Licences of the tool and of the model:
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+If the process is interrupted, it resumes with the missing images on the next launch. Original images are used wherever a remastered image is missing. Upscaling requires Vulkan; after three failed starts, Wargstone stops trying and uses the original artwork.
 
-## Layout
-| Folder | Contents |
-|---|---|
-| `decomp/` | reconstructed game logic, with no platform dependencies |
-| `port/` | native program |
-| `tools/` | data extraction, analysis, comparison with PCSX2 |
-| `tests/` | checks |
-| `third_party/` | Lua 5.0.2 and libchdr sources; licence texts of the other components |
-| `original/`, `analysis/` | game image and extracted files, not versioned |
+For a custom build, copy these files from the official Real-ESRGAN archive into an `upscaler/` folder next to `wargstone.exe`:
+
+```text
+upscaler/
+├── realesrgan-ncnn-vulkan.exe
+├── vcomp140.dll
+└── models/
+```
+
+The upscaled images are still the game's artwork and must not be distributed. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the licences of the tool and model.
+
+## Building
+
+### Requirements
+
+- C++20 compiler (llvm-mingw / Clang)
+- CMake 3.20 or later
+- Ninja
+- SDL3 3.4.22 (MinGW package)
+- Python 3.11 for packaging and analysis tools
+- `chdman`, Java and [unluac](https://sourceforge.net/projects/unluac/) for analysis only
+
+### Build and test
+
+From the repository root:
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="<SDL3 folder>"
+cmake --build build
+ctest --test-dir build
+```
+
+If SDL3 is not installed, only the `decomp/` library and tests are built.
+
+### Package
+
+```bash
+py -3.11 tools/package.py
+```
+
+The ZIP is created in `build/dist/`. It includes the application, Real-ESRGAN and the licence files, but no game data.
+
+### Running from the build folder
+
+```bash
+build/port/wargstone
+```
+
+The port looks for the `analysis/` folder in the current directory and above the executable. If it cannot find it, it uses the installed data or opens the first-run window.
+
+| Option | Description |
+| --- | --- |
+| `--data FOLDER` | Data folder containing `pak/`, `png/` and `lua_src/` |
+| `--save FILE` | PS2 save to import |
+| `--saves FOLDER` | Custom save folder (the other user data folders are placed alongside it) |
+
+The application has no console window. Redirect its output to read diagnostic messages.
+
+## Development
+
+### Preparing game data manually
+
+This is only needed for development and analysis. Run the following commands from the repository root in Git Bash. All extracted files go into `analysis/`, which is ignored by Git.
+
+```bash
+# 1. Extract the CHD
+# For an ISO, skip this step and use the ISO instead of wargstone.bin.
+mkdir -p analysis/image
+chdman extractcd -i "original/<game>.chd" -o analysis/image/wargstone.cue -ob analysis/image/wargstone.bin
+
+# 2. Extract DATA.PAK (sector 600000 in the supported PAL release)
+py -3.11 tools/pak.py analysis/image/wargstone.bin --offset $((600000*2048)) --extract analysis/pak
+
+# 3. Convert textures to PNG
+py -3.11 tools/ps2_texture.py analysis/pak analysis/png
+
+# 4. Decompile Lua scripts
+py -3.11 tools/decompile_lua.py analysis/pak analysis/lua_src --java "<java.exe>" --jar "<unluac.jar>"
+```
+
+Existing files are not overwritten. The intro movies are read directly from the files extracted in step 2.
+
+### Importing PS2 saves
+
+To import an existing PAL save from a PCSX2 memory card:
+
+```bash
+py -3.11 tools/ps2_memcard.py "<card.ps2>" --only BESLES-54995 --extract analysis/save/user
+```
+
+The save is imported on the first run. The port then uses its own save files in `%APPDATA%\Wargstone\Wargstone\saves`, with one file per hero and one for the records.
+
+The memory card is never modified.
+
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| `decomp/` | Reconstructed game logic, without platform dependencies |
+| `port/` | Native SDL3 application |
+| `tools/` | Extraction, analysis, packaging and comparison with PCSX2 |
+| `tests/` | Automated tests |
+| `third_party/` | Lua 5.0.2, libchdr and third-party licence texts |
+| `original/` | Original disc image (not versioned) |
+| `analysis/` | Extracted game files (not versioned) |
 
 ## Licence
-[MIT](LICENSE), Copyright (c) 2026 SeventySixx. It covers only the original contribution of this project: it grants no
-rights over the game, its names, assets, text, data or code, which remain with their respective owners, even where the
-project reconstructs their behaviour or quotes them. Third-party components keep their own licences: see
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+[MIT](LICENSE) · Copyright © 2026 SeventySixx
+
+The MIT licence applies only to the original contributions of this project. It grants no rights over the original game, its name, artwork, text, data or code. These remain with their respective owners, including where their behaviour is reconstructed or their material is quoted.
+
+Third-party components retain their own licences. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+Wargstone is an unofficial project and is not affiliated with Infinite Interactive, Vicious Cycle Software, D3Publisher, Sony Interactive Entertainment or any other rights holder.

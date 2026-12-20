@@ -228,7 +228,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
     // The people and companies named: who created and published the game, and Sony for the console.
     const std::vector<std::string> disclaimer = writer.Wrap(
         Tr("Wargstone is an amateur project, made to preserve the original PS2 version of the game. It is "
-           "not affiliated with, endorsed or supported in any way by Infinite Interactive, D3Publisher, Sony Interactive "
+           "not affiliated with, endorsed or supported in any way by Infinite Interactive, D3Publisher, Vicious Cycle Software, Sony Interactive "
            "Entertainment or any other rights holder; names, trademarks and game content belong to their owners. No game "
            "data is included: to use it you need a dump of your own original disc."),
         15, 920);
