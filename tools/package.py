@@ -1,8 +1,8 @@
-"""Creates the zip to distribute: program, Real-ESRGAN and licences. No game data.
+"""Creates the zip to distribute: program, recomplauncher.json, Real-ESRGAN and licences. No game data.
 
     py -3.11 tools/package.py [--build build] [--strip PATH]
 
-Writes build/dist/Wargstone-<version>-<commit>.zip and its .sha256; the version is that of CMakeLists.txt. Only what is listed below goes in. Real-ESRGAN comes from its official
+Writes build/dist/Wargstone-<version>-<commit>-Windows-x64.zip and its .sha256; the version is that of CMakeLists.txt. Only what is listed below goes in. Real-ESRGAN comes from its official
 release, downloaded once into build/cache and checked against the SHA-256 of the archive that was tried.
 """
 import argparse
@@ -89,6 +89,7 @@ def main() -> int:
 
     port = args.build / "port"
     files = {name: port / name for name in ("wargstone.exe", "SDL3.dll", "logo.png")}
+    files["recomplauncher.json"] = ROOT / "recomplauncher.json"  # RecompLauncher reads it from the release
     files.update({name: ROOT / name for name in LICENCES})
     missing = [str(path) for path in [*files.values(), Path(args.strip)] if not path.is_file()]
     if missing:
@@ -100,7 +101,7 @@ def main() -> int:
     if subprocess.check_output([*git, "status", "--porcelain"], text=True).strip():
         version += "-dirty"
     number = re.search(r"project\(Wargstone VERSION ([0-9.]+)", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"))[1]
-    name = f"Wargstone-{number}-{version}"
+    name = f"Wargstone-{number}-{version}-Windows-x64"
     out = args.build / "dist" / f"{name}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -118,7 +119,7 @@ def main() -> int:
                     package.writestr(f"{name}/upscaler/{inside}", tool.read(inside))
 
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
-    out.with_suffix(".zip.sha256").write_text(f"{digest}  {out.name}\n", encoding="ascii", newline="\n")
+    out.with_name(out.name + ".sha256").write_text(f"{digest}  {out.name}\n", encoding="ascii", newline="\n")
     print(f"SHA-256 {digest}")
     print(f"{out} ({out.stat().st_size / 1e6:.0f} MB, {len(files) + 1 + len(UPSCALER_FILES)} files)")
     return 0
