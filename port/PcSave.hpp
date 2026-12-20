@@ -1,4 +1,4 @@
-// PC save (D-014): one file per hero and one for the records table, in a user folder. Port addition: the game uses the
+// PC save: one file per hero and one for the records table, in a user folder. Port addition: the game uses the
 // memory card. The hero record is the game's (`WriteHero`), unchanged.
 #pragma once
 

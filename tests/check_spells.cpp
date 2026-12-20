@@ -1,5 +1,5 @@
 // Reads the original XMLs of the spells (not versioned, in analysis/) and compares values known from PCSX2 memory
-// (0x30-byte records of the spell table, see docs/analysis/spells.md). Usage: check_spells [Assets/Spells folder]
+// (0x30-byte records of the spell table, see docs/TECHNICAL_NOTES.md). Usage: check_spells [Assets/Spells folder]
 #include <cstdio>
 #include <string>
 

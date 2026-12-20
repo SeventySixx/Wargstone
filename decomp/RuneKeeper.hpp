@@ -1,5 +1,5 @@
 // The conquest of the runes: a battle against the Keeper of the rune. Our names.
-// Evidence: docs/analysis/runes.md
+// Evidence: docs/TECHNICAL_NOTES.md
 #pragma once
 
 #include <optional>

@@ -1,4 +1,4 @@
-"""Converts the game images (.png/.jpg names, own format) into real PNGs. Format: docs/FORMATS.md.
+"""Converts the game images (.png/.jpg names, own format) into real PNGs. Format: docs/TECHNICAL_NOTES.md.
 
 Usage: ps2_texture.py SOURCE_FOLDER DESTINATION_FOLDER
 """

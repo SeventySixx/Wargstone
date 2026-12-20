@@ -1,7 +1,7 @@
-// Native program, stage 1 (docs/PORTING_PLAN.md): 1024x768 window, menu stack, pad and keyboard.
+// Native program, stage 1 (docs/TECHNICAL_NOTES.md): 1024x768 window, menu stack, pad and keyboard.
 //
 // Usage: wargstone [--data FOLDER] [--save FILE] [--saves FOLDER] [--keys KEYS|-] [--shot FILE.png] The program saves
-// in its own files in the user's folder (PcSave, D-014), or in that of --saves. FILE of --save: the `BESLES-54995` file
+// in its own files in the user's folder (PcSave), or in that of --saves. FILE of --save: the `BESLES-54995` file
 // extracted from the memory card (tools/ps2_memcard.py), from which to import the first time; it is only read.
 // KEYS: comma-separated list of up, down, left, right, a, b, x, y, start, back, left_bumper... With --shot the window
 // stays hidden: the keys are executed, the image is saved and the program exits; `--icons keys` puts the keyboard
@@ -801,7 +801,7 @@ int main(int argc, char** argv) {
             bool enhanced = true;
             float scale = 1;  // page points per game point
             // "Mods" tab: 16:9 dialogues off, with the disc backgrounds or with the enlarged ones.
-            int dialogs = 2;  // remastered (D-024); without the pictures the original art shows
+            int dialogs = 2;  // remastered; without the pictures the original art shows
             int dialogs_before = 0;  // the choice to go back to if the remastering fails
             bool trail = shot.empty();  // "Mods": path as a trail of lights; on, except in tests
             // "Mods": a button in the main menu that quits the game; on, except in tests.
@@ -3173,6 +3173,17 @@ int main(int argc, char** argv) {
                         if (std::ranges::none_of(pads, [](const SDL_Gamepad* pad) { return pad != nullptr; })) {
                             device.set_keyboard(true);
                         }
+                    }
+                    // Port: the two sticks pressed together open and close the options, like F1.
+                    if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+                        (event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK ||
+                         event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK)) {
+                        SDL_Gamepad* pad = SDL_GetGamepadFromID(event.gbutton.which);
+                        const auto other = event.gbutton.button == SDL_GAMEPAD_BUTTON_LEFT_STICK
+                                               ? SDL_GAMEPAD_BUTTON_RIGHT_STICK
+                                               : SDL_GAMEPAD_BUTTON_LEFT_STICK;
+                        if (pad && SDL_GetGamepadButton(pad, other)) handle("f1");
+                        continue;
                     }
                     if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
                         const auto found = std::ranges::find(pads, SDL_GetGamepadFromID(event.gbutton.which));

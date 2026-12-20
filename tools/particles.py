@@ -1,4 +1,4 @@
-"""Player of the particles of `Assets/Particles` (decoding in docs/analysis/ui.md, section Particles).
+"""Player of the particles of `Assets/Particles` (decoding in docs/TECHNICAL_NOTES.md, section Particles).
 
 Usage: py -3.11 tools/particles.py            writes analysis/ui/particles.html (all emitters, looping)
      py -3.11 tools/particles.py NAME...    only the stated ones

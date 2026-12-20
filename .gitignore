@@ -25,3 +25,8 @@ __pycache__/
 .claude/settings.local.json
 # Compressed images
 *.chd
+
+# Working documents, kept locally: only the technical notes are published
+/docs/*
+!/docs/TECHNICAL_NOTES.md
+/CLAUDE.md

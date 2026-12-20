@@ -1,6 +1,6 @@
 """Reconstructs hierarchy, vtables and virtual methods from the g++ 2.x RTTI of SLES_549.95.
 
-The addresses of the RTTI supports apply only to this executable (docs/BINARY_ANALYSIS.md).
+The addresses of the RTTI supports apply only to this executable (docs/TECHNICAL_NOTES.md).
 """
 import argparse
 import hashlib

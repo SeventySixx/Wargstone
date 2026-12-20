@@ -60,7 +60,7 @@ See [Remastered artwork](#remastered-artwork) for details on upscaling.
 ### Language, sound and controls
 
 - All five languages from the PAL release: English, French, German, Italian and Spanish. The language can be changed at any time.
-- An options menu (F1) and configurable keyboard controls.
+- An options menu (F1, or both sticks pressed on a controller) and configurable keyboard controls.
 - Separate volume controls for music, effects and voices, including story narration and battle calls.
 - The pause menu opens on Resume game by default.
 
@@ -116,7 +116,7 @@ All user data is kept in:
 | 1, 3 | L2, R2 | |
 | P | Start | Pause / menu |
 | Tab | Select | |
-| F1 | | Options menu |
+| F1 | L3 + R3 | Options menu |
 | F12 | | Debug menu |
 | Ctrl+B | | Switch between original and remastered backdrops (rebuilt 16:9 only) |
 | Alt+Enter | | Toggle fullscreen |

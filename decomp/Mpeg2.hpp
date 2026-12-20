@@ -1,5 +1,5 @@
 // MPEG-2 video decoder (ISO/IEC 13818-2, Main profile, 4:2:0, frame pictures) for the `.pss` movies. Replaces
-// libmpeg/IPU of the PS2 (`docs/analysis/movies.md`). Written from the standard, not from the game's code; the code
+// libmpeg/IPU of the PS2 (`docs/TECHNICAL_NOTES.md`). Written from the standard, not from the game's code; the code
 // tables are in `Mpeg2Tables.inc`. Does not handle: field pictures, dual prime, scalability, 4:2:2/4:4:4.
 #pragma once
 

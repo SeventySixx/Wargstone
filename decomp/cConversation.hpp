@@ -1,5 +1,5 @@
 // Story dialogues: cConversation and its actions (cConversationActionTalk, Wait, End, ScriptCall; original names,
-// RTTI). Methods and fields are ours. The window that shows them is cConversationMenu (docs/analysis/conversations.md).
+// RTTI). Methods and fields are ours. The window that shows them is cConversationMenu (docs/TECHNICAL_NOTES.md).
 #pragma once
 
 #include <array>

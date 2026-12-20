@@ -67,7 +67,7 @@ def main():
     parser.add_argument("--checks", default="analysis/lua_strings.tsv")
     parser.add_argument("--scripts", default="analysis/lua_src")
     parser.add_argument("--elf", default="analysis/disc/SLES_549.95")
-    parser.add_argument("--markdown", default="docs/SCRIPT_INTERFACE.md")
+    parser.add_argument("--markdown", default="analysis/SCRIPT_INTERFACE.md")
     args = parser.parse_args()
     checks = read_checks(args.checks)
     calls, used = defaultdict(Counter), Counter()

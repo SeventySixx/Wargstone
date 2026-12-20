@@ -1,5 +1,5 @@
 // Rewards of the matched gems. Reconstructed names (the original functions have none).
-// Evidence: docs/analysis/board.md
+// Evidence: docs/TECHNICAL_NOTES.md
 #pragma once
 
 #include <array>

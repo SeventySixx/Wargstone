@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
                 std::istringstream extra_fields(lines[next]);
                 std::string tag;
                 extra_fields >> tag;
-                if (tag == "F" || tag == "K") continue;  // K: spells, cooldowns (see docs/analysis/spells.md)
+                if (tag == "F" || tag == "K") continue;  // K: spells, cooldowns (see docs/TECHNICAL_NOTES.md)
                 if (tag == "I") {  // recorded items: used if not stated on the command line
                     std::size_t owner = 0;
                     extra_fields >> owner;

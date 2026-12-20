@@ -1,6 +1,6 @@
 # Codice decompilato (decompilazione funzionale)
 
-## Convenzioni (D-007)
+## Convenzioni
 - C++ moderno; un file per classe; i nomi delle classi sono quelli originali (RTTI).
 - Identificatori e commenti in inglese.
 - Ogni funzione ricostruita riporta l'indirizzo di origine e uno stato:
@@ -13,7 +13,7 @@
 - È codice riscritto: non si copiano nel repository listati del decompilatore, script o dati del gioco.
 
 ## Verifica in PCSX2
-Quali funzioni provare: criterio D-009 in `docs/DECISIONS.md` (verifica a campione).
+Quali funzioni provare: verifica a campione (`docs/TECHNICAL_NOTES.md`, sezione 1).
 Si osservano i valori in memoria prima e dopo un'azione e si confrontano con il codice ricostruito.
-Procedura in `docs/TOOLS.md` (PCSX2 con DebugServer): watchpoint in scrittura, istruzione, valori e
+Procedura in `docs/TECHNICAL_NOTES.md` (PCSX2 con DebugServer): watchpoint in scrittura, istruzione, valori e
 chiamanti. Il valore mostrato a schermo lo annota chi gioca; senza, risulta verificata solo la scrittura.

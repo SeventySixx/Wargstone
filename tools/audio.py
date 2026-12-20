@@ -4,7 +4,7 @@
 music (types 0 and 1) has no header and is streamed at 44100 Hz. Registry: `Assets/ps2/Assets.xml`.
 
 Usage: py -3.11 tools/audio.py                 converts everything into analysis/audio/ (16-bit PCM WAV)
-     py -3.11 tools/audio.py --catalogue     rewrites docs/SOUNDS.md
+     py -3.11 tools/audio.py --catalogue     rewrites analysis/SOUNDS.md
      py -3.11 tools/audio.py --check         compares the decoding with ffmpeg's
 """
 import struct
@@ -123,8 +123,8 @@ def catalogue():
         users = sorted(p.stem for p, text in scripts.items() if f'"{attributes["tag"]}"' in text)
         lines.append(f"| `{attributes['tag']}` | `{name}` | {attributes['type']} | {attributes['priority']} | {rate} | "
                      f"{seconds} | {', '.join(users)} |")
-    Path("docs/SOUNDS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print("written docs/SOUNDS.md:", len(lines) - 7, "entries")
+    Path("analysis/SOUNDS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("written analysis/SOUNDS.md:", len(lines) - 7, "entries")
 
 
 if __name__ == "__main__":

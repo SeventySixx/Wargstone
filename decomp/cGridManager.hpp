@@ -1,6 +1,6 @@
 // cGridManager (original class name, RTTI) - grid, compatibility, lines and random gems. Reconstructed method and field
 // names; the gem names come from the scripts (GEM_*).
-// Evidence: docs/analysis/board.md
+// Evidence: docs/TECHNICAL_NOTES.md
 #pragma once
 
 #include <array>
