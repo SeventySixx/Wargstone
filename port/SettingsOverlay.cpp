@@ -142,11 +142,6 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
                       y + (selected ? 9 : 13),
                       kTextCenter);
     }
-    // In line with the row counter, on the right.
-    if (!version_.empty()) {
-        graphics.Text("font_system", version_, static_cast<int>(kValueRight), static_cast<int>(kTop) + 172, kTextRight,
-                      0.7f);
-    }
     const std::vector<OverlayRow>& rows = tabs_[tab_].rows;
     const int count = static_cast<int>(rows.size());
     const int top = std::clamp(top_, 0, std::max(0, count - kVisible));
@@ -175,6 +170,11 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
                   done_ ? prompt : Tr(hint_),
                   512,
                   static_cast<int>(kTop + kLines * kTile) - 92, kTextCenter);
+    // In the bottom right corner of the box, small.
+    if (!version_.empty()) {
+        graphics.Text("font_system", version_, static_cast<int>(kLeft + kColumns * kTile) - 66,
+                      static_cast<int>(kTop + kLines * kTile) - 80, kTextRight, 0.7f, 0.75f);
+    }
     const std::optional<OverlayPopup> popup = popup_ ? popup_() : std::nullopt;
     if (!popup) return;
     const float px = kPopupLeft, py = kPopupTop;
