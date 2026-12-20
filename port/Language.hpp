@@ -71,6 +71,7 @@ inline std::string Tr(const std::string& key) {
         {"Scripts prepared", {"Scripts préparés", "Skripte vorbereitet", "Script preparati", "Scripts preparados"}},
         {"The file cannot be opened", {"Impossible d'ouvrir le fichier", "Die Datei lässt sich nicht öffnen", "Impossibile aprire il file", "No se puede abrir el archivo"}},
         {"This CHD file cannot be read", {"Fichier CHD illisible", "CHD-Datei nicht lesbar", "Impossibile leggere questo file CHD", "No se puede leer este CHD"}},
+        {"Choose the image of your disc (PAL, SLES-54995).", {"Choisissez l'image de votre disque (PAL, SLES-54995).", "Wähle das Abbild deiner Disc (PAL, SLES-54995).", "Scegli l'immagine del tuo disco (PAL, SLES-54995).", "Elige la imagen de tu disco (PAL, SLES-54995)."}},
         {"This is not a disc image", {"Ce n'est pas une image disque", "Kein Disc-Abbild", "Non è un'immagine disco", "No es una imagen de disco"}},
         {"The disc image is damaged", {"Image disque endommagée", "Disc-Abbild beschädigt", "L'immagine del disco è rovinata", "La imagen está dañada"}},
         {"This is not the European version (SLES-54995)", {"Ce n'est pas la version européenne (SLES-54995)", "Nicht die europäische Version (SLES-54995)", "Non è la versione europea (SLES-54995)", "No es la versión europea (SLES-54995)"}},
