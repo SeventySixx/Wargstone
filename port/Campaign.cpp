@@ -102,8 +102,13 @@ void Campaign::Stop() {
     journey_.reset();
     road_.reset();
     scene_.reset();
-    slides_.reset();
+    DropScene();
     entered_.clear();
+}
+
+void Campaign::DropScene() {
+    if (slides_ && program_.voice) program_.voice({});
+    slides_.reset();
 }
 
 QuestContext Campaign::Context(int hero) const {
@@ -752,7 +757,7 @@ bool Campaign::Key(const std::string& key) {
     if (!active() || !top) return false;
     if (intro_then_) return true;  // the crest is not skipped [Hypothesis]
     if (slides_) {
-        if (key == "a" || key == "b" || key == "start") slides_.reset();
+        if (key == "a" || key == "b" || key == "start") DropScene();
         return true;
     }
     if (dynamic_cast<cConversationMenu*>(top)) {

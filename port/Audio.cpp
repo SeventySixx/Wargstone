@@ -58,6 +58,7 @@ bool Idle(SDL_AudioStream* stream) {
 Audio::~Audio() {
     for (SDL_AudioStream* voice : voices_) SDL_DestroyAudioStream(voice);
     SDL_DestroyAudioStream(music_);
+    SDL_DestroyAudioStream(narration_);
     if (device_) SDL_CloseAudioDevice(device_);
 }
 
@@ -72,6 +73,7 @@ bool Audio::Open(const std::filesystem::path& data) {
     if (!device_) return false;
     for (SDL_AudioStream*& voice : voices_) voice = NewStream(device_, 22050);
     music_ = NewStream(device_, kMusicRate);
+    narration_ = NewStream(device_, 22050);
     return true;
 }
 
@@ -144,7 +146,20 @@ void Audio::Play(const std::string& tag) {
     }
 }
 
-void Audio::PlayFile(const std::string& path) { Play(path); }
+void Audio::PlayFile(const std::string& path) {
+    if (!narration_) return;
+    if (SDL_GetAudioStreamQueued(narration_) > 0) SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "voice stopped");
+    SDL_ClearAudioStream(narration_);
+    if (path.empty() || effects_gain_ <= 0) return;
+    const Sound* sound = Load(path);
+    if (sound->samples.empty()) return;
+    const SDL_AudioSpec spec{SDL_AUDIO_S16, 1, sound->rate};
+    SDL_SetAudioStreamFormat(narration_, &spec, nullptr);
+    SDL_SetAudioStreamGain(narration_, effects_gain_);
+    SDL_PutAudioStreamData(narration_, sound->samples.data(), static_cast<int>(sound->samples.size() * 2));
+    SDL_FlushAudioStream(narration_);
+    SDL_LogDebug(SDL_LOG_CATEGORY_APPLICATION, "voice %s", path.c_str());
+}
 
 void Audio::Start(const std::string& tag) {
     if (tag.empty()) return;

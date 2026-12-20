@@ -25,7 +25,7 @@ inline std::vector<std::uint8_t> KeyCapPixels() {
     struct Colour {
         float r, g, b;
     };
-    constexpr Colour kFace{80, 81, 83}, kTop{73, 74, 77}, kLeft{62, 63, 64}, kRight{50, 50, 51}, kBottom{43, 43, 44};
+    constexpr Colour kFace{80, 81, 83}, kTop{109, 110, 114}, kLeft{92, 94, 95}, kRight{50, 50, 51}, kBottom{43, 43, 44};
     const auto inside = [](float x, float y, float margin, float radius) {
         const float low = margin + radius, high = kKeySide - margin - radius;
         const float dx = std::max({low - x, x - high, 0.0f}), dy = std::max({low - y, y - high, 0.0f});
