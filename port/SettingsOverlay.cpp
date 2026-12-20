@@ -142,6 +142,11 @@ void SettingsOverlay::Draw(Graphics& graphics) const {
                       y + (selected ? 9 : 13),
                       kTextCenter);
     }
+    // In line with the row counter, on the right.
+    if (!version_.empty()) {
+        graphics.Text("font_system", version_, static_cast<int>(kValueRight), static_cast<int>(kTop) + 172, kTextRight,
+                      0.7f);
+    }
     const std::vector<OverlayRow>& rows = tabs_[tab_].rows;
     const int count = static_cast<int>(rows.size());
     const int top = std::clamp(top_, 0, std::max(0, count - kVisible));

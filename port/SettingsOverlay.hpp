@@ -35,6 +35,7 @@ class SettingsOverlay {
 public:
     void SetTabs(std::vector<OverlayTab> tabs) { tabs_ = std::move(tabs); }
     void SetLogo(std::filesystem::path file) { logo_ = std::move(file); }
+    void SetVersion(std::string version) { version_ = std::move(version); }  // shown in a corner of the box
     // `popup` says whether there is a window to show; as long as there is, `dismiss` receives its "cancel" or "close".
     void SetPopup(std::function<std::optional<OverlayPopup>()> popup, std::function<void()> dismiss) {
         popup_ = std::move(popup), dismiss_ = std::move(dismiss);
@@ -62,6 +63,7 @@ public:
 private:
     std::vector<OverlayTab> tabs_;
     std::filesystem::path logo_;
+    std::string version_;
     std::string title_ = "Options", hint_ = "F1 / L3+R3 close      L1/R1 change tab";
     bool open_ = false;
     int tab_ = 0, row_ = 0;
