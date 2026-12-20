@@ -105,6 +105,7 @@ All user data is kept in:
 
 The same folder holds `wargstone.log` (the previous run is in `wargstone.old.log`): attach it when reporting a problem.
 
+
 ## Controls
 
 | Keyboard | PS2 controller | Action |
@@ -148,7 +149,7 @@ The F1 menu is available during the game. Changes are saved between sessions.
 
 ## Remastered artwork
 
-The dialogue backdrops on the PS2 disc are 512 × 256 and the story paintings are 512 × 315. The port uses [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) to upscale them on your PC.
+The dialogue backgrounds on the PS2 disc are 512 × 256 and the story paintings are 512 × 315. The port uses [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) to upscale them on your PC.
 
 The package contains the executable and the `realesrgan-x4plus` model from the [official v0.2.5.0 release](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0), unchanged. Nothing is downloaded by Wargstone.
 
