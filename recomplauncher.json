@@ -1,0 +1,37 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Wargstone",
+  "repo": "SeventySixx/Wargstone",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.chd or .iso) of the European PlayStation 2 release, serial SLES-54995.",
+      "formats": [{ "type": "file", "extensions": ["chd", "iso"] }],
+      "check": { "ids": ["SLES-54995"] },
+      "dumps": [{ "name": "Europe", "size": 1425866752, "crc32": "fab5d63c" }]
+    }
+  ],
+  "start": {
+    "program": ["wargstone.exe"]
+  },
+  "prepare": {
+    "program": ["wargstone.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Game data and remastered artwork from your disc",
+    "done": ["{data}/data/prepared.txt"],
+    "keeps_copy": true
+  },
+  "saves": ["{data}/saves", "{data}/data/save/port/settings.txt"],
+  "folders": {
+    "saves": [{ "path": "{data}/saves" }],
+    "logs": [{ "path": "{data}" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "open": "saves" }
+  ],
+  "system": {
+    "minimum": { "os": "Windows 11 (the only operating system tested so far)" },
+    "notes": "A Vulkan-compatible graphics card if you want to use remastered artwork."
+  }
+}
