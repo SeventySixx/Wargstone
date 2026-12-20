@@ -28,7 +28,8 @@ public:
     bool Open(const std::filesystem::path& data);
     // Effect or voice; the same sound does not restart within 5 ms ([Read] 0x001f0710).
     void Play(const std::string& tag);
-    // A voice from a file relative to `pak/`, with the format of the effects.
+    // A voice from a file relative to `pak/`, with the format of the effects. It has a stream of its own: it takes
+    // the place of the one playing, and an empty path only stops it (a skipped scene).
     void PlayFile(const std::string& path);
     // To be called every frame: starts the music the situation requires and handles fade and end of track.
     void Update(const MusicSituation& situation, double seconds);
@@ -63,6 +64,7 @@ private:
     SDL_AudioDeviceID device_ = 0;
     std::array<SDL_AudioStream*, 24> voices_{};  // [Read] 24 voices for the effects
     SDL_AudioStream* music_ = nullptr;
+    SDL_AudioStream* narration_ = nullptr;
     std::map<std::string, Sound> sounds_;
     std::string next_;   // track waiting for the end of the fade
     std::future<Sound> decoding_;

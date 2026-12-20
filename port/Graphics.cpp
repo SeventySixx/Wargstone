@@ -747,7 +747,9 @@ bool Graphics::CrossSignAsKey(const DrawText& command) {
     DrawText whole = command;
     whole.text = Unescape(whole.text);
     const float height = static_cast<float>(LineHeight(command.font)) + 8;
-    for (const TextLine& line : LayoutText(whole, *this)) {
+    for (TextLine line : LayoutText(whole, *this)) {
+        // The title's band is centred lower than the line: words and key move down together.
+        line.y += 4;
         const std::size_t at = line.text.find(kCrossSign);
         std::string before = line.text.substr(0, at);
         std::string after = at == std::string::npos ? "" : line.text.substr(at + kCrossSign.size());

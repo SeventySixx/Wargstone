@@ -73,8 +73,9 @@ public:
     bool Play(const Action& action) override;
 
     void Update(double seconds);
-    // Port: the move hint, two cells that pulse on the board as long as it stays on.
-    void SetHint(bool shown);
+    // Port: the move hint, two cells that pulse on the board as long as it stays on. To be called every frame, with
+    // the real time passed: the hint fades in.
+    void SetHint(bool shown, double seconds);
     bool Starting() const { return intro_ > 0; }  // "Starting game..."
     // The hints requested by the script, once the moves have been shown (`NAME arg,arg,...`).
     std::vector<std::string> TakeTutorialCalls() {
@@ -248,6 +249,7 @@ private:
     double wait_ = 0, banner_time_ = 0, clock_ = 0;
     std::vector<Banner> banners_;
     std::optional<BestMove> hint_;
+    float hint_fade_ = 0;  // 0..1, how much of the hint shows
     struct Resisted {
         int element = 0, side = 0;
         double age = 0;

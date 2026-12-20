@@ -790,6 +790,10 @@ int main(int argc, char** argv) {
             // The port's options (F1 menu), in the same file.
             bool fullscreen = false, vsync = true, intro_movies = true;
             bool wide = shot.empty();  // starts in 16:9; the test screens stay 4:3, like the original
+            // "Mods": in 16:9, the rebuilt screens or, like the PS2, the 4:3 picture stretched over them.
+            bool rebuilt_mode = true;
+            const auto rebuilt = [&] { return wide && rebuilt_mode; };    // the port's 16:9 screens
+            const auto stretched = [&] { return wide && !rebuilt_mode; };
             // Speed of the animations on the board (battles and minigames): the turn timer does not change.
             static constexpr double kSpeeds[] = {1, 1.5, 2};
             int speed = 0;
@@ -800,8 +804,10 @@ int main(int argc, char** argv) {
             int dialogs = 2;  // remastered (D-024); without the pictures the original art shows
             int dialogs_before = 0;  // the choice to go back to if the remastering fails
             bool trail = shot.empty();  // "Mods": path as a trail of lights; on, except in tests
+            // "Mods": a button in the main menu that quits the game; on, except in tests.
+            bool quit_button = shot.empty();
             // Move hint: off, or after so many seconds without buttons in your own turn.
-            static constexpr double kHintAfter[] = {0, 5, 10};
+            static constexpr double kHintAfter[] = {0, 5, 10, 20, 30};
             int hint = 0;
             double hint_idle = 0;
             port::KeyBindings bindings;
@@ -833,11 +839,13 @@ int main(int argc, char** argv) {
                     if (key == "vsync") vsync = value != 0;
                     if (key == "movies") intro_movies = value != 0;
                     if (key == "wide") wide = value != 0;
+                    if (key == "widemode") rebuilt_mode = value != 0;
                     if (key == "enhanced") enhanced = value != 0;
                     if (key == "dialogs") dialogs = std::clamp(value, 0, 2);
                     if (key == "trail") trail = value != 0;
+                    if (key == "quitbutton") quit_button = value != 0;
                     if (key == "speed") speed = std::clamp(value, 0, 2);
-                    if (key == "hint") hint = std::clamp(value, 0, 2);
+                    if (key == "hint") hint = std::clamp(value, 0, 4);
                     if (key == "instanttext") data->game.instant_text = value != 0;
                     for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                         if (key == port::kBindings[i].setting) bindings.Assign(i, static_cast<SDL_Keycode>(value));
@@ -855,7 +863,7 @@ int main(int argc, char** argv) {
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
                     << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
-                    << wide << "\ndialogs " << dialogs << "\ntrail " << trail << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
+                    << wide << "\nwidemode " << rebuilt_mode << "\ndialogs " << dialogs << "\ntrail " << trail << "\nquitbutton " << quit_button << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
                     << data->game.instant_text << "\n";
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
@@ -1575,13 +1583,13 @@ int main(int argc, char** argv) {
             Uint64 notice_until = 0;  // as long as the name of the backgrounds chosen with Ctrl+B stays on screen
             const auto backdrops_name = [&] {
                 static constexpr const char* kNames[] = {"Off", "Original art", "Remastered"};
-                return port::Tr(wide ? kNames[dialogs] : "16:9 only");
+                return port::Tr(rebuilt() ? kNames[dialogs] : wide ? "Rebuilt mode only" : "16:9 only");
             };
             // Ctrl+B: switches from the original backgrounds to the remastered ones and back, also with a dialogue
             // open.
             const auto cycle_backdrops = [&] {
                 if (overlay.open() || remaster.state() != port::Remaster::State::Idle) return;
-                if (!wide) {  // in 4:3 it has no effect: we only say why
+                if (!rebuilt()) {  // in 4:3, or stretched, it has no effect: we only say why
                     notice_until = SDL_GetTicks() + 2000;
                     return;
                 }
@@ -1678,11 +1686,12 @@ int main(int argc, char** argv) {
                        }},
                       {"Move hint",
                        [&hint] {
-                           static constexpr const char* kNames[] = {"No", "After 5 seconds", "After 10 seconds"};
+                           static constexpr const char* kNames[] = {"No", "After 5 seconds", "After 10 seconds", "After 20 seconds",
+                                                            "After 30 seconds"};
                            return port::Tr(kNames[hint]);
                        },
                        [&hint, &save_settings](int step) {
-                           hint = (hint + (step < 0 ? 2 : 1)) % 3;
+                           hint = (hint + (step < 0 ? 4 : 1)) % 5;
                            save_settings();
                        }},
                       {"Dialogue text",
@@ -1723,11 +1732,21 @@ int main(int argc, char** argv) {
                     {"Sound", {volume("Music", options.music_volume), volume("Effects", options.sfx_volume)}},
                     {"Controls", std::move(controls)},
                     {"Mods",
-                     {{"16:9 dialogues",
+                     {{"16:9 mode",
+                       [&rebuilt_mode, &wide] {
+                           const std::string name = port::Tr(rebuilt_mode ? "Rebuilt" : "PS2 original");
+                           return wide ? name : name + " (" + port::Tr("16:9 only") + ")";
+                       },
+                       [&rebuilt_mode, &save_settings](int) {
+                           rebuilt_mode = !rebuilt_mode;
+                           save_settings();
+                       },
+                       true},
+                      {"16:9 dialogues",
                        [&] {
                            static constexpr const char* kNames[] = {"Off", "Original art", "Remastered"};
                            const std::string name = port::Tr(kNames[dialogs]);
-                           return dialogs && !wide ? name + " (" + port::Tr("16:9 only") + ")" : name;
+                           return dialogs && !rebuilt() ? name + " (" + port::Tr(wide ? "Rebuilt mode only" : "16:9 only") + ")" : name;
                        },
                        [&](int step) {
                            const int before = dialogs;
@@ -1741,7 +1760,8 @@ int main(int argc, char** argv) {
                                save_settings();
                            }
                        }},
-                      yes_no("Improved path", trail)}},
+                      yes_no("Improved path", trail),
+                      yes_no("\"Quit game\" button", quit_button)}},
                 });
                 overlay.SetPopup(
                     [&]() -> std::optional<port::OverlayPopup> {
@@ -2031,7 +2051,7 @@ int main(int argc, char** argv) {
                 }
                 // Port: in 16:9 the boxes at the top of the map, with their keys, fade away during the encounter.
                 const float hud_step = static_cast<float>(seconds) / 0.4f;
-                hud_fade += std::clamp((wide && stack.Find("MonsterInfoMenu") ? 0.0f : 1.0f) - hud_fade, -hud_step, hud_step);
+                hud_fade += std::clamp((rebuilt() && stack.Find("MonsterInfoMenu") ? 0.0f : 1.0f) - hud_fade, -hud_step, hud_step);
                 if (!session.battle) bubble.reset();
                 if (auto* city = dynamic_cast<cCityMenu*>(stack.Find("CityMenu"))) {
                     if (built && (built->second += static_cast<float>(seconds)) >= BuildEffect::kSeconds) built.reset();
@@ -2050,8 +2070,8 @@ int main(int argc, char** argv) {
                     }
                 }
                 // Here too: trails and effects start before drawing (with `--shot` it is not drawn at every step).
-                if (session.battle) session.battle->SetWide(wide);
-                if (puzzle) puzzle->SetWide(wide);
+                if (session.battle) session.battle->SetWide(rebuilt());
+                if (puzzle) puzzle->SetWide(rebuilt());
                 if (!session.battle) {
                     // The games without opponent: animations, then the possible closing.
                     if (puzzle) {
@@ -2061,7 +2081,7 @@ int main(int argc, char** argv) {
                         }
                     }
                     if (pending_retry) std::exchange(pending_retry, {})();
-                    campaign.SetWide(wide);  // here too: with `--shot` it is not drawn at every step
+                    campaign.SetWide(rebuilt());  // here too: with `--shot` it is not drawn at every step
                     campaign.Update(seconds);
                     for (const bool right : {false, true}) {
                         // The box under which the cursor or the hero are lets the map show through, in a quarter of a
@@ -2087,7 +2107,7 @@ int main(int argc, char** argv) {
                                      !session.battle->Busy() && !session.battle->Starting() &&
                                      session.battle->Current() == 0;
                 hint_idle = waiting ? hint_idle + seconds : 0;
-                session.battle->SetHint(waiting && hint_idle >= kHintAfter[hint]);
+                session.battle->SetHint(waiting && hint_idle >= kHintAfter[hint], seconds);
                 if (game) game->SetStarting(session.battle->Starting());
                 if (game && session.battle->CountDown(seconds)) {
                     stack.Run([game](cSageMenu&) { game->Button(cGameMenu::Pad::Cancel); });
@@ -2180,9 +2200,31 @@ int main(int argc, char** argv) {
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
                 // [Hypothesis] below the screens the common background (cStartupBackdropMenu, without a file).
-                campaign.SetWide(wide);
+                // Port: the button below "Settings", as far from it as "Records" is from "Multiplayer". Command 0 is the
+                // quit of the original screen, with its confirmation, which on PS2 has no button.
+                if (cSageMenu* main_menu = stack.Find("MainMenu")) {
+                    cMenu& layout = main_menu->Layout();
+                    if (const Widget* settings_button = layout.Find("butt_settings"); settings_button && !layout.Find("butt_quit")) {
+                        Widget quit = *settings_button;
+                        quit.name = "butt_quit";
+                        quit.id = 0;
+                        quit.y += quit.height + 30;
+                        quit.key.clear();
+                        quit.attributes["gp_up"] = "butt_settings";
+                        quit.attributes["gp_down"] = "butt_singleplayer";
+                        layout.Find("butt_settings")->attributes["gp_down"] = "butt_quit";
+                        layout.Find("butt_singleplayer")->attributes["gp_up"] = "butt_quit";
+                        layout.Widgets().push_back(std::move(quit));
+                    }
+                    if (Widget* quit = layout.Find("butt_quit")) {
+                        quit->visible = quit->enabled = quit_button;
+                        quit->text = port::Tr("Quit game");  // every frame: the language can change
+                        if (!quit_button && main_menu->Focus() == "butt_quit") main_menu->SetFocus("butt_settings");
+                    }
+                }
+                campaign.SetWide(rebuilt());
                 campaign.SetGlowPath(trail);
-                const bool map_wide = wide && !session.battle && campaign.active() && !campaign.playing_scene() &&
+                const bool map_wide = rebuilt() && !session.battle && campaign.active() && !campaign.playing_scene() &&
                                       MapInSight(stack, open);
                 const bool minigame = !session.battle && std::any_of(open.begin(), open.end(), [&](const std::string& name) {
                     return dynamic_cast<const cPuzzleMenu*>(stack.Find(name)) != nullptr;
@@ -2200,11 +2242,11 @@ int main(int argc, char** argv) {
                     });
                 });
                 // The dialogue in 16:9 covers everything, whatever screen it has below.
-                const bool talking = wide && dialogs > 0 && !session.battle && campaign.active() &&
+                const bool talking = rebuilt() && dialogs > 0 && !session.battle && campaign.active() &&
                                      dynamic_cast<cConversationMenu*>(stack.Top());
-                campaign.SetWideDialogs(talking, wide && dialogs == 2 ? &remaster : nullptr);
+                campaign.SetWideDialogs(talking, rebuilt() && dialogs == 2 ? &remaster : nullptr);
                 // The story scenes follow the same choice.
-                const bool sliding = wide && dialogs > 0 && !session.battle && campaign.active() && campaign.playing_scene();
+                const bool sliding = rebuilt() && dialogs > 0 && !session.battle && campaign.active() && campaign.playing_scene();
                 campaign.SetWideScenes(sliding);
                 remaster.Poll();
                 // The title, the main, single player and multiplayer menus, the records, the Citadel and the credits, also
@@ -2217,11 +2259,11 @@ int main(int argc, char** argv) {
                         full = name;
                     }
                 }
-                const bool glowing = wide && !backdrop && !session.battle && !campaign.playing_scene() && !minigame &&
+                const bool glowing = rebuilt() && !backdrop && !session.battle && !campaign.playing_scene() && !minigame &&
                                      (full == "SplashMenu" || full == "MainMenu" || full == "SinglePlayerMenu" ||
                                       full == "HeadToHeadMenu" || full == "HiScoreMenu" || full == "CityMenu" || full == "CreditsMenu");
                 const float shift =
-                    talking || sliding || glowing || (wide && !backdrop && (session.battle || map_wide || minigame))
+                    talking || sliding || glowing || (rebuilt() && !backdrop && (session.battle || map_wide || minigame))
                         ? port::wide::kShift
                         : 0;
                 page_width = kWidth + static_cast<int>(shift);
@@ -2975,6 +3017,15 @@ int main(int argc, char** argv) {
             make_arrow();
             SDL_HideCursor();  // until the mouse moves
             bool mouse_in_use = false, pointer_shown = false;
+            // Width of the picture on screen, in game points: the stretched 4:3 page covers the 16:9 one.
+            const auto shown_width = [&](int width) {
+                return stretched() ? static_cast<int>(port::wide::kWidth) : width;
+            };
+            // The mouse in page points.
+            const auto from_window = [&](float window_x, float window_y, float& x, float& y) {
+                SDL_RenderCoordinatesFromWindow(renderer, window_x, window_y, &x, &y);
+                if (stretched()) x *= static_cast<float>(page_width) / port::wide::kWidth;
+            };
             while (running) {
                 if (movies.active()) {
                     for (SDL_Event event; SDL_PollEvent(&event);) {
@@ -2990,7 +3041,9 @@ int main(int argc, char** argv) {
                     SDL_SetRenderTarget(renderer, nullptr);
                     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                     SDL_RenderClear(renderer);
-                    movies.Draw(renderer, kWidth, kHeight);
+                    SDL_SetRenderLogicalPresentation(renderer, shown_width(kWidth), kHeight,
+                                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
+                    movies.Draw(renderer, static_cast<float>(shown_width(kWidth)), kHeight);
                     SDL_RenderPresent(renderer);
                     SDL_Delay(5);
                     last = SDL_GetTicksNS();
@@ -3031,8 +3084,8 @@ int main(int argc, char** argv) {
                     if (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                         const bool moved = event.type == SDL_EVENT_MOUSE_MOTION;
                         float x = 0, y = 0;
-                        SDL_RenderCoordinatesFromWindow(renderer, moved ? event.motion.x : event.button.x,
-                                                        moved ? event.motion.y : event.button.y, &x, &y);
+                        from_window(moved ? event.motion.x : event.button.x, moved ? event.motion.y : event.button.y, x,
+                                    y);
                         if (moved) {
                             if (!(event.motion.state & SDL_BUTTON_LMASK)) release_bar();  // let go out of sight
                             if (device.keyboard()) point(x, y, false);
@@ -3173,7 +3226,7 @@ int main(int argc, char** argv) {
                 SDL_SetRenderTarget(renderer, nullptr);
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
                 SDL_RenderClear(renderer);
-                SDL_SetRenderLogicalPresentation(renderer, page_width, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+                SDL_SetRenderLogicalPresentation(renderer, shown_width(page_width), kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
                 // Whole pixels only: a row or column the page covers in part is never drawn over, and would still show
                 // what was there before (the map under the Citadel). The margin forgives the rounding of the scale.
                 const SDL_FRect used{0, 0, std::floor(static_cast<float>(page_width) * scale + 0.01f),
@@ -3195,7 +3248,7 @@ int main(int argc, char** argv) {
                     if (mouse_x < 0 || mouse_y < 0 || mouse_x >= static_cast<float>(width) ||
                         mouse_y >= static_cast<float>(height)) {
                         float x = 0, y = 0;
-                        SDL_RenderCoordinatesFromWindow(renderer, mouse_x, mouse_y, &x, &y);
+                        from_window(mouse_x, mouse_y, x, y);
                         point(x, y, false);
                     }
                 }

@@ -43,7 +43,7 @@ public:
             fight;
         // The capture trial; at the end it goes back to the map and `done` arrives.
         std::function<void(int hero, const std::string& monster, std::function<void(bool)> done)> capture;
-        std::function<void(const std::string& file)> voice;  // voice of a scene
+        std::function<void(const std::string& file)> voice;  // voice of a scene; empty stops it
         std::function<void(const std::string& tag)> sound;
         // The quest's battle functions (the lessons) for the next `fight`.
         std::function<void(const BattleScript& script, const std::string& file)> lesson;
@@ -183,6 +183,7 @@ private:
     int quest_focus_ = -1;
     std::vector<float> arrows_;
     void ShowArrows(int focus);
+    void DropScene();  // skipped or abandoned: its voice stops with it
     std::unique_ptr<Scene> slides_;
     std::unique_ptr<cConversation> scene_;  // copy for background and portraits
     std::string scene_place_;               // the place written at the top

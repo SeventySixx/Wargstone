@@ -848,21 +848,28 @@ void Battle::DrawBoard(Graphics& graphics, const cGameMenu* menu) {
     graphics.SetTransform();
 }
 
-void Battle::SetHint(bool shown) {
-    if (!shown) hint_.reset();
-    else if (!hint_) {
+void Battle::SetHint(bool shown, double seconds) {
+    constexpr double kFadeIn = 1;  // seconds
+    if (!shown) {
+        hint_.reset();
+        hint_fade_ = 0;
+        return;
+    }
+    if (!hint_) {
         const BestMove move = loop_->Hint();
         if (move.score > -10000) hint_ = move;
     }
+    hint_fade_ = std::min(1.0f, hint_fade_ + static_cast<float>(seconds / kFadeIn));
 }
 
 void Battle::DrawHint(Graphics& graphics) const {
-    const Uint8 alpha = static_cast<Uint8>(200 + 55 * std::sin(clock_ * 6));
+    const Uint8 alpha = static_cast<Uint8>(hint_fade_ * static_cast<float>(200 + 55 * std::sin(clock_ * 6)));
     // A single outline around the two cells: light between two dark ones, visible on gems of every colour.
     const SDL_FRect pair{kGridX + static_cast<float>(hint_->x) * kCell, kGridY + static_cast<float>(hint_->y - 1) * kCell,
                          hint_->horizontal ? 2 * kCell : kCell, hint_->horizontal ? kCell : 2 * kCell};
-    for (int inset = -2; inset < 8; inset += 2) {
-        const bool light = inset >= 0 && inset < 6;
+    // Outside the two cells, against their edges: the gems stay uncovered.
+    for (int inset = -10; inset < 0; inset += 2) {
+        const bool light = inset > -10 && inset < -2;
         const float by = static_cast<float>(inset);
         graphics.Frame({pair.x + by, pair.y + by, pair.w - 2 * by, pair.h - 2 * by},
                        light ? SDL_Color{255, 250, 120, alpha} : SDL_Color{0, 0, 0, alpha});
