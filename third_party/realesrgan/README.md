@@ -1,12 +1,12 @@
-# Real-ESRGAN (facoltativo, per i fondi rimasterizzati)
+# Real-ESRGAN (optional, for the remastered backdrops)
 
-I file dello strumento non sono nel repository: `tools/package.py` li prende dal rilascio ufficiale (controllandone lo
-SHA-256) e li mette nel pacchetto, in `upscaler/`, insieme a queste licenze.
+The files of the tool are not in the repository: `tools/package.py` takes them from the official release (checking its
+SHA-256) and puts them in the package, in `upscaler/`, together with these licences.
 
-- `realesrgan-ncnn-vulkan.exe`: MIT; dal rilascio v0.2.5.0 di Real-ESRGAN.
-- Modello `realesrgan-x4plus`: Real-ESRGAN, BSD a 3 clausole.
-- ncnn (BSD a 3 clausole, con i componenti elencati nel suo file) e libwebp (BSD a 3 clausole), compresi nel programma.
-- glslang (licenze permissive elencate nel suo file), compreso nel programma; testo dal ramo `main` di
+- `realesrgan-ncnn-vulkan.exe`: MIT; from release v0.2.5.0 of Real-ESRGAN.
+- `realesrgan-x4plus` model: Real-ESRGAN, 3-clause BSD.
+- ncnn (3-clause BSD, with the components listed in its file) and libwebp (3-clause BSD), included in the program.
+- glslang (permissive licences listed in its file), included in the program; text from the `main` branch of
   KhronosGroup/glslang.
-- `vcomp140.dll`: libreria di Microsoft (ridistribuibile di Visual C++, versione di rilascio). Resta soggetta alla licenza
-  Microsoft e non è coperta dalla licenza MIT di questo progetto. Non distribuire `vcomp140d.dll`.
+- `vcomp140.dll`: Microsoft library (Visual C++ redistributable, release version). It remains subject to the Microsoft
+  licence and is not covered by the MIT licence of this project. Do not distribute `vcomp140d.dll`.

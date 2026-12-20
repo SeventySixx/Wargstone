@@ -1,19 +1,19 @@
-# Codice decompilato (decompilazione funzionale)
+# Decompiled code (functional decompilation)
 
-## Convenzioni
-- C++ moderno; un file per classe; i nomi delle classi sono quelli originali (RTTI).
-- Identificatori e commenti in inglese.
-- Ogni funzione ricostruita riporta l'indirizzo di origine e uno stato:
-  - `[Ipotesi]` ricostruzione non ancora controllata sul disassemblato;
-  - `[Letta]` confrontata con il disassemblato;
-  - `[Verificata]` confrontata con il gioco in esecuzione (PCSX2).
-- I nomi di metodi e campi sono ricostruiti, salvo indicazione contraria, e motivati nel commento.
-- Nessuna dipendenza dalla PS2 nella logica di gioco; nessun codice di porting.
-- Ogni comportamento ricostruito ha un test automatico in `tests/`.
-- È codice riscritto: non si copiano nel repository listati del decompilatore, script o dati del gioco.
+## Conventions
+- Modern C++; one file per class; class names are the original ones (RTTI).
+- Identifiers and comments in English.
+- Every reconstructed function gives its address of origin and a state:
+  - `[Hypothesis]`: reconstruction not yet checked against the disassembly;
+  - `[Read]`: compared with the disassembly;
+  - `[Verified]`: compared with the running game (PCSX2).
+- Method and field names are reconstructed, unless stated otherwise, and justified in the comment.
+- No PS2 dependencies in the game logic; no porting code.
+- Every reconstructed behaviour has an automated test in `tests/`.
+- It is rewritten code: no decompiler listings, scripts or data of the game are copied into the repository.
 
-## Verifica in PCSX2
-Quali funzioni provare: verifica a campione (`docs/TECHNICAL_NOTES.md`, sezione 1).
-Si osservano i valori in memoria prima e dopo un'azione e si confrontano con il codice ricostruito.
-Procedura in `docs/TECHNICAL_NOTES.md` (PCSX2 con DebugServer): watchpoint in scrittura, istruzione, valori e
-chiamanti. Il valore mostrato a schermo lo annota chi gioca; senza, risulta verificata solo la scrittura.
+## Verification in PCSX2
+Which functions to check: verification by sampling (`docs/TECHNICAL_NOTES.md`, section 1).
+The values in memory are observed before and after an action and compared with the reconstructed code.
+The procedure is in `docs/TECHNICAL_NOTES.md`, section 7 (PCSX2 with DebugServer): write watchpoint, instruction, values and
+callers. The value shown on screen is noted by whoever plays; without it, only the write is verified.

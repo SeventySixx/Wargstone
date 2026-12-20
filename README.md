@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="images/WARGSTONE%20logo%20dark.png" alt="Wargstone" width="600">
+  <img src="images/logo.png" alt="Wargstone" width="600">
 </p>
 
 Wargstone is a reverse-engineering project based on the PS2 version of *Puzzle Quest: Challenge of the Warlords* (PAL, `SLES-54995`). The aim is to run the game natively on PC while keeping the characteristics of the PS2 release.
@@ -263,6 +263,22 @@ The memory card is never modified.
 | `third_party/` | Lua 5.0.2, libchdr and third-party licence texts |
 | `original/` | Original disc image (not versioned) |
 | `analysis/` | Extracted game files (not versioned) |
+
+## Respect copyright
+
+*Puzzle Quest: Challenge of the Warlords* was developed by Infinite Interactive, with the PS2 version developed by Vicious Cycle Software. The game and all rights to it belong to their respective rights holders. Wargstone is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by Infinite Interactive, Vicious Cycle Software, D3Publisher or Sony Interactive Entertainment. *Puzzle Quest*, *PlayStation* and other names belong to their respective owners and are used solely to identify the software's compatibility.
+
+Wargstone does not include the original game, its disc image, assets, scripts, movies or audio. You need your own copy of the European PS2 release (SLES-54995).
+
+The game data and remastered artwork generated on your computer are for your own use only: do not share, upload or distribute them.
+
+Issues, pull requests or discussions containing disc images, files extracted from the game or links to pirated copies will be removed.
+
+Follow the copyright laws of your country. Whether you may dump a game you own for personal use varies from country to country; that is your responsibility.
+
+**In no case is piracy of any kind accepted, encouraged or condoned.**
+
+
 
 ## Licence
 
