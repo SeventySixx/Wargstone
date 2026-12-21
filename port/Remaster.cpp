@@ -37,6 +37,7 @@ void Remaster::Setup(const std::vector<fs::path>& tools, const fs::path& talks, 
     talks_ = talks;
     scenes_ = scenes;
     output_ = std::move(output);
+    found_.clear();
     std::error_code error;
     for (const fs::path& folder : tools) {
 #ifdef _WIN32
@@ -58,9 +59,13 @@ std::vector<fs::path> Remaster::Originals() const {
 }
 
 fs::path Remaster::Find(const fs::path& name) const {
+    // Asked at every frame of a dialogue: the answer is kept until an image is made.
+    if (const auto known = found_.find(name); known != found_.end()) return known->second;
     std::error_code error;
-    if (output_.empty() || !fs::exists(output_ / name, error)) return {};
-    return output_ / name;
+    fs::path result;
+    if (!output_.empty() && fs::exists(output_ / name, error)) result = output_ / name;
+    found_.emplace(name, result);
+    return result;
 }
 
 bool Remaster::Ready() const {
@@ -71,6 +76,7 @@ bool Remaster::Ready() const {
 }
 
 void Remaster::Start() {
+    found_.clear();
     Cancel();
     std::error_code error;
     if (!output_.empty()) fs::create_directories(output_, error);
@@ -155,6 +161,7 @@ void Remaster::Poll() {
         return;
     }
     fs::rename(partial_, output_ / queue_.back().filename(), error);
+    found_.clear();
     queue_.pop_back();
     ++done_;
     if (error) Fail(Problem::Card);
