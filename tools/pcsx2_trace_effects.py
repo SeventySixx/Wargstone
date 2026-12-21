@@ -15,7 +15,7 @@ Writes the S lines of pcsx2_trace_board.py (read by tests/replay_board.cpp) and 
   first hit taken. With --rune SLOT:CODE:AFTER_STEPS the code of the item equipped by the hero in position SLOT (0-3) is
   replaced in memory with that of a rune ('J' + base + modifier + power); at the end of the recording the original codes
   are restored (the memory card is not touched if you do not save). The following I lines show the rune. Requires PCSX2
-  with DebugServer (docs/TECHNICAL_NOTES.md). SLES-54995 only.
+  with DebugServer (docs/public/TECHNICAL_NOTES.md). SLES-54995 only.
 """
 import argparse
 import struct

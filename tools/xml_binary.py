@@ -1,4 +1,4 @@
-"""Reader of the game's binary `.xml` files (format in docs/TECHNICAL_NOTES.md; loader 0x001f2dd0, relocation 0x002a8958).
+"""Reader of the game's binary `.xml` files (format in docs/public/TECHNICAL_NOTES.md; loader 0x001f2dd0, relocation 0x002a8958).
 
 Usage: py -3.11 tools/xml_binary.py FILE        prints the document as textual XML
      py -3.11 tools/xml_binary.py --check DIR reads all the .xml and summarises

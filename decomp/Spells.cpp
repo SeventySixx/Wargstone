@@ -1,4 +1,4 @@
-// Spells. See Spells.hpp and docs/TECHNICAL_NOTES.md.
+// Spells. See Spells.hpp and docs/public/TECHNICAL_NOTES.md.
 #include "Spells.hpp"
 
 #include <algorithm>
@@ -12,7 +12,7 @@ namespace wargstone {
 
 namespace {
 
-// [Verified] binary XML: zero-terminated UTF-16LE strings after 8 + the first u32 (see docs/TECHNICAL_NOTES.md).
+// [Verified] binary XML: zero-terminated UTF-16LE strings after 8 + the first u32 (see docs/public/TECHNICAL_NOTES.md).
 std::vector<std::string> XmlStrings(const std::string& bytes) {
     std::vector<std::string> out;
     if (bytes.size() < 12) return out;

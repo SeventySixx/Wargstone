@@ -26,7 +26,6 @@ __pycache__/
 # Compressed images
 *.chd
 
-# Working documents, kept locally: only the technical notes are published
-/docs/*
-!/docs/TECHNICAL_NOTES.md
+# Private working documents and local instructions (docs/public/ is published)
+/docs/private/
 /CLAUDE.md

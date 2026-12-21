@@ -1,6 +1,6 @@
 // The screens: cSageMenu (original name, RTTI), base of all the `c...Menu`, and the stack that opens and closes them.
 // Methods and fields are ours. Here is the logic (what they show and what they do); drawing is done by `cMenu`.
-// Evidence: docs/TECHNICAL_NOTES.md
+// Evidence: docs/public/TECHNICAL_NOTES.md
 #pragma once
 
 #include <functional>

@@ -1,5 +1,5 @@
 // The Citadel: the nine buildings, their price and what they give. Our names (in the game: table at 0x002c01b0 and
-// cCityMenu). Evidence: docs/TECHNICAL_NOTES.md
+// cCityMenu). Evidence: docs/public/TECHNICAL_NOTES.md
 #pragma once
 
 #include <array>

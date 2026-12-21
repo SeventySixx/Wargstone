@@ -1,4 +1,4 @@
-// Reader of the game's binary `.xml` files (docs/TECHNICAL_NOTES.md). Original reader class: cXMLFile (RTTI); loader
+// Reader of the game's binary `.xml` files (docs/public/TECHNICAL_NOTES.md). Original reader class: cXMLFile (RTTI); loader
 // 0x001f2dd0, node relocation 0x002a8958. The names in this module are ours.
 #pragma once
 

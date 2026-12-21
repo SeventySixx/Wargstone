@@ -49,7 +49,7 @@ int QuestDone(const SaveHero& hero, const std::string& code);   // successful
 bool QuestActive(const SaveHero& hero, const std::string& code);
 
 // [Read] 0x0019fda8: does the city `location` offer the quest? With ignore_min_level (the city's list) those of too
-// high a level appear too. The defect of `not_award` is reproduced (docs/TECHNICAL_NOTES.md).
+// high a level appear too. The defect of `not_award` is reproduced (docs/public/TECHNICAL_NOTES.md).
 bool QuestAvailable(const QuestData& quest, const SaveHero& hero, const std::string& location, bool ignore_min_level = false);
 
 // [Read] 0x00193530: the quest joins those in progress (at most 4).

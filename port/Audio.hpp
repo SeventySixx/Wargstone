@@ -1,4 +1,4 @@
-// Sounds and music: registry and music choice of `cMusicManager`, PS2 ADPCM decoded here (docs/TECHNICAL_NOTES.md),
+// Sounds and music: registry and music choice of `cMusicManager`, PS2 ADPCM decoded here (docs/public/TECHNICAL_NOTES.md),
 // playback with SDL. Without an audio device it does nothing.
 #pragma once
 

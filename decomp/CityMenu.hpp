@@ -1,5 +1,5 @@
 // The menu of a place on the map and the Tavern entries. Our names; the labels are the game's. Evidence:
-// docs/TECHNICAL_NOTES.md
+// docs/public/TECHNICAL_NOTES.md
 #pragma once
 
 #include <string>

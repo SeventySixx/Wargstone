@@ -1,5 +1,5 @@
 // The world map: tiles, roads, places, animated figures, quest signals, particles, cursor and scrolling. The campaign
-// state comes from `Campaign`; the rules are in docs/TECHNICAL_NOTES.md.
+// state comes from `Campaign`; the rules are in docs/public/TECHNICAL_NOTES.md.
 #pragma once
 
 #include <filesystem>

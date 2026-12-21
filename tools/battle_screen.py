@@ -1,6 +1,6 @@
 """Composes the battle screen in analysis/ui/battle.html with board and panels read from PCSX2.
 
-It serves to compare the reconstruction with the game by eye (docs/TECHNICAL_NOTES.md). Requires the converted images in
+It serves to compare the reconstruction with the game by eye (docs/public/TECHNICAL_NOTES.md). Requires the converted images in
 analysis/png (tools/ps2_texture.py) and a battle in progress in the emulator. To be run from the project root.
 """
 import base64

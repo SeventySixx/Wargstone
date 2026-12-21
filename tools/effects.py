@@ -1,4 +1,4 @@
-"""Player of the effects of `Assets/Effects` (format in docs/TECHNICAL_NOTES.md, section Effects).
+"""Player of the effects of `Assets/Effects` (format in docs/public/TECHNICAL_NOTES.md, section Effects).
 
 Usage: py -3.11 tools/effects.py            writes analysis/ui/effects.html (all effects, looping)
      py -3.11 tools/effects.py NAME...    only the stated effects

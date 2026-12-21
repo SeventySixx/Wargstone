@@ -202,7 +202,7 @@ std::u8string SafeName(const Bytes& names, std::uint32_t offset) {
     return name;
 }
 
-// DATA.PAK (docs/TECHNICAL_NOTES.md, like `tools/pak.py`).
+// DATA.PAK (docs/public/TECHNICAL_NOTES.md, like `tools/pak.py`).
 std::vector<PakFile> PakDirectory(Disc& disc, const DiscFile& pak) {
     const Bytes header = disc.Extent(pak.lba, 16);
     const std::uint32_t data_size = Word(&header[0]), table_size = Word(&header[4]), version = Word(&header[8]),

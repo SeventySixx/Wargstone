@@ -1,4 +1,4 @@
-// Status effects, temporary skills and resistances. Reconstructed names; see docs/TECHNICAL_NOTES.md.
+// Status effects, temporary skills and resistances. Reconstructed names; see docs/public/TECHNICAL_NOTES.md.
 #include <algorithm>
 
 #include "BoardRewards.hpp"

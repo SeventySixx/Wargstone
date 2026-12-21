@@ -13,7 +13,7 @@
 - It is rewritten code: no decompiler listings, scripts or data of the game are copied into the repository.
 
 ## Verification in PCSX2
-Which functions to check: verification by sampling (`docs/TECHNICAL_NOTES.md`, section 1).
+Which functions to check: verification by sampling (`docs/public/TECHNICAL_NOTES.md`, section 1).
 The values in memory are observed before and after an action and compared with the reconstructed code.
-The procedure is in `docs/TECHNICAL_NOTES.md`, section 7 (PCSX2 with DebugServer): write watchpoint, instruction, values and
+The procedure is in `docs/public/TECHNICAL_NOTES.md`, section 7 (PCSX2 with DebugServer): write watchpoint, instruction, values and
 callers. The value shown on screen is noted by whoever plays; without it, only the write is verified.

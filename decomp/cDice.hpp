@@ -1,5 +1,5 @@
 // cDice (original class name, RTTI): the game's random generator.
-// Reconstructed method and field names. Evidence: docs/TECHNICAL_NOTES.md
+// Reconstructed method and field names. Evidence: docs/public/TECHNICAL_NOTES.md
 #pragma once
 #include <array>
 #include <cstddef>

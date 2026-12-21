@@ -1,0 +1,218 @@
+# Gerarchia delle classi
+
+Generato da `tools/class_hierarchy.py`; non modificare a mano. Nomi originali (RTTI, formato
+g++ v2 non demangled: il prefisso numerico è la lunghezza). Relazioni ricavate dalle chiamate
+di registrazione RTTI; conteggi delle vtable ricavati con un'euristica sul formato.
+Una classe senza vtable indicata non ne ha una individuata.
+
+- `10cAIManager` — vtable `0x002c9ae0`, 1 voci
+- `10cCharacter` — vtable `0x002c9db0`, 20 voci
+  - `5cHero` — vtable `0x002c9e78`, 21 voci, 14 diverse dalla base, 1 nuove
+  - `8cMonster` — vtable `0x002c9f48`, 20 voci, 12 diverse dalla base, 0 nuove
+- `10cEncounter` — vtable `0x002c9e60`, 1 voci
+- `10cGameTimer` — vtable `0x002cae18`, 1 voci
+- `10cMPAddress` — vtable `0x002cae30`, 1 voci
+- `11SageGamepad` — vtable `0x002cbf30`, 1 voci
+- `11cMapManager` — vtable `0x002c9c48`, 1 voci
+- `11cRaysEffect` — vtable `0x002ca1a0`, 1 voci
+- `11cSageSprite` — vtable `0x002cb620`, 1 voci
+- `11cSpriteData` — vtable `0x002cac40`, 1 voci
+- `11nwTransport` — vtable `0x002ccd18`, 8 voci
+- `12cCityManager` — vtable `0x002c9b10`, 1 voci
+- `12cGemMovement` — vtable `0x002ca120`, 5 voci
+  - `16cGemMovementSwap` — vtable `0x002ca0b0`, 5 voci, 5 diverse dalla base, 0 nuove
+    - `19cGemMovementIllegal` — vtable `0x002ca078`, 5 voci, 3 diverse dalla base, 0 nuove
+  - `19cGemMovementGravity` — vtable `0x002ca0e8`, 5 voci, 4 diverse dalla base, 0 nuove
+  - `21cGemMovementManaDrain` — vtable `0x002ca040`, 5 voci, 5 diverse dalla base, 0 nuove
+- `12cGridManager` — vtable `0x002ca170`, 1 voci
+- `12cItemManager` — vtable `0x002c9c30`, 1 voci
+- `12cRoadManager` — vtable `0x002c9cc0`, 1 voci
+- `12cRuinManager` — vtable `0x002c9cd8`, 1 voci
+- `12cRuneManager` — vtable `0x002c9d08`, 1 voci
+- `12cTurnManager` — vtable `0x002c9d68`, 1 voci
+- `13cAwardManager` — vtable `0x002c9af8`, 1 voci
+- `13cCombatEffect` — vtable `0x002ca188`, 1 voci
+- `13cController1D` — vtable `0x002caf68`, 2 voci
+  - `19cBezierController1D` — vtable `0x002caea8`, 2 voci, 2 diverse dalla base, 0 nuove
+  - `19cLinearController1D` — vtable `0x002caf08`, 2 voci, 2 diverse dalla base, 0 nuove
+- `13cController3D` — vtable `0x002caf48`, 2 voci
+  - `19cBezierController3D` — vtable `0x002cae88`, 2 voci, 2 diverse dalla base, 0 nuove
+  - `19cCircleController3D` — vtable `0x002cae48`, 2 voci, 2 diverse dalla base, 0 nuove
+  - `19cLinearController3D` — vtable `0x002caee8`, 2 voci, 2 diverse dalla base, 0 nuove
+  - `19cSpiralController3D` — vtable `0x002cae68`, 2 voci, 2 diverse dalla base, 0 nuove
+- `13cConversation` — vtable `0x002ca948`, 1 voci
+- `13cHiScoreTable` — vtable `0x002ca820`, 5 voci
+  - `18cLocalHiScoreTable` — vtable `0x002ca910`, 5 voci, 3 diverse dalla base, 0 nuove
+    - `29cLocalMultiplayerHiScoreTable` — vtable `0x002ca8d8`, 5 voci, 1 diverse dalla base, 0 nuove
+  - `21cInternetHiScoreTable` — vtable `0x002ca898`, 6 voci, 4 diverse dalla base, 1 nuove
+    - `32cInternetMultiplayerHiScoreTable` — vtable `0x002ca858`, 6 voci, 2 diverse dalla base, 0 nuove
+- `13cMusicManager` — vtable `0x002c8a18`, 1 voci
+- `13cQuestManager` — vtable `0x002c9ca8`, 1 voci
+- `13cRumorManager` — vtable `0x002c9cf0`, 1 voci
+- `13cSpellManager` — vtable `0x002c9d20`, 1 voci
+- `13cStatusEffect` — vtable `0x002ca028`, 1 voci
+- `14cScriptManager` — vtable `0x002ca1d0`, 1 voci
+- `14cSpriteManager` — vtable `0x002c9d38`, 1 voci
+- `15cControllerRGBA` — vtable `0x002caf28`, 2 voci
+  - `21cLinearControllerRGBA` — vtable `0x002caec8`, 2 voci, 2 diverse dalla base, 0 nuove
+- `15cLicenseManager` — vtable `0x002cad80`, 1 voci
+- `15cListSubscriber` — vtable `0x002cad98`, 8 voci
+- `15cOptionsManager` — vtable `0x002c9c78`, 1 voci
+- `15cParticleSystem` — vtable `0x002cafa0`, 1 voci
+- `16cHeroListManager` — vtable `0x002c9be8`, 1 voci
+- `16cSageAssetSystem` — vtable `0x002cb4f8`, 1 voci
+- `16cSpriteAnimation` — vtable `0x002cac28`, 1 voci
+- `16cTutorialManager` — vtable `0x002cac70`, 1 voci
+- `16cWaypointManager` — vtable `0x002c9d80`, 1 voci
+- `17cCompanionManager` — vtable `0x002c9b28`, 1 voci
+- `17cEncounterManager` — vtable `0x002c9b58`, 1 voci
+- `17cGameSetupManager` — vtable `0x002c9b88`, 1 voci
+- `17cHeartbeatManager` — vtable `0x002ca2c8`, 1 voci
+- `17cParticleRenderer` — vtable `0x002caf88`, 1 voci
+- `18cHeroAvatarManager` — vtable `0x002c9ba0`, 1 voci
+- `18cProfessionManager` — vtable `0x002c9c90`, 1 voci
+- `19cConversationAction` — vtable `0x002caa20`, 4 voci
+  - `22cConversationActionEnd` — vtable `0x002ca9c0`, 4 voci, 3 diverse dalla base, 0 nuove
+  - `23cConversationActionTalk` — vtable `0x002ca990`, 4 voci, 4 diverse dalla base, 0 nuove
+  - `23cConversationActionWait` — vtable `0x002ca9f0`, 4 voci, 3 diverse dalla base, 0 nuove
+  - `29cConversationActionScriptCall` — vtable `0x002ca960`, 4 voci, 3 diverse dalla base, 0 nuove
+- `19cGemMovementManager` — vtable `0x002ca158`, 1 voci
+- `19cMonsterListManager` — vtable `0x002c9c60`, 1 voci
+- `19cSageResourceSystem` — vtable `0x002cb608`, 1 voci
+- `20cStatusEffectManager` — vtable `0x002c9d50`, 1 voci
+- `21cGameCharacterManager` — vtable `0x002c9b70`, 1 voci
+- `21cSpecialEffectManager` — vtable `0x002ca1b8`, 1 voci
+- `22cDataProtectionManager` — vtable `0x002c9b40`, 1 voci
+- `23cUserAssetFunctionArray` — vtable `0x002cb510`, 1 voci
+- `5cDice` — vtable `0x002cae00`, 1 voci
+- `5cFace` — vtable `0x002cbf18`, 1 voci
+- `5cItem` — vtable `0x002c9f30`, 1 voci
+- `6cAsset` — vtable `0x002cb498`, 10 voci
+  - `10cAssetFont` — vtable `0x002cb120`, 10 voci, 2 diverse dalla base, 0 nuove
+  - `11cAssetColor` — vtable `0x002cb1f8`, 10 voci, 2 diverse dalla base, 0 nuove
+  - `11cAudioAsset` — vtable `0x002cb3a8`, 13 voci, 2 diverse dalla base, 3 nuove
+    - `11cAssetSound` — vtable `0x002cb0a8`, 13 voci, 5 diverse dalla base, 0 nuove
+    - `15cAssetUserSound` — vtable `0x002cafb8`, 13 voci, 5 diverse dalla base, 0 nuove
+  - `12cAssetBitmap` — vtable `0x002cb2d0`, 10 voci, 2 diverse dalla base, 0 nuove
+  - `13cGraphicAsset` — vtable `0x002cb420`, 13 voci, 2 diverse dalla base, 3 nuove
+    - `12cAssetCursor` — vtable `0x002cb180`, 13 voci, 5 diverse dalla base, 0 nuove
+    - `15cAssetAnimation` — vtable `0x002cb330`, 13 voci, 5 diverse dalla base, 0 nuove
+    - `17cAssetBitmapImage` — vtable `0x002cb258`, 13 voci, 5 diverse dalla base, 0 nuove
+    - `17cAssetUserGraphic` — vtable `0x002cb030`, 13 voci, 6 diverse dalla base, 0 nuove
+- `6cQuest` — vtable `0x002c9ff8`, 1 voci
+- `6cSpell` — vtable `0x002ca010`, 1 voci
+- `7cSprite` — vtable `0x002cac10`, 1 voci
+- `7cWindow` — vtable `0x002ccbc0`, 37 voci
+  - `10cScrollbar` — vtable `0x002cc588`, 39 voci, 7 diverse dalla base, 2 nuove
+    - `18cVerticalScrollbar` — vtable `0x002cc440`, 39 voci, 6 diverse dalla base, 0 nuove
+    - `20cHorizontalScrollbar` — vtable `0x002cc2f8`, 39 voci, 6 diverse dalla base, 0 nuove
+  - `11cStaticIcon` — vtable `0x002cc6d0`, 37 voci, 2 diverse dalla base, 0 nuove
+  - `13cStaticString` — vtable `0x002cc808`, 37 voci, 2 diverse dalla base, 0 nuove
+  - `14cGamepadButton` — vtable `0x002cb638`, 37 voci, 3 diverse dalla base, 0 nuove
+  - `4cPad` — vtable `0x002cc080`, 37 voci, 14 diverse dalla base, 0 nuove
+  - `7cButton` — vtable `0x002cb8c0`, 38 voci, 12 diverse dalla base, 1 nuove
+    - `11cTextButton` — vtable `0x002cca80`, 38 voci, 2 diverse dalla base, 0 nuove
+      - `17cDoubleTextButton` — vtable `0x002cc940`, 38 voci, 2 diverse dalla base, 0 nuove
+      - `9cCheckBox` — vtable `0x002cba00`, 38 voci, 3 diverse dalla base, 0 nuove
+        - `12cRadioButton` — vtable `0x002cc1b8`, 38 voci, 4 diverse dalla base, 0 nuove
+  - `7cDialog` — vtable `0x002cbb40`, 37 voci, 9 diverse dalla base, 0 nuove
+  - `7cEditor` — vtable `0x002cbdb0`, 37 voci, 9 diverse dalla base, 0 nuove
+  - `8cListBox` — vtable `0x002cbf48`, 37 voci, 10 diverse dalla base, 0 nuove
+  - `9cDropList` — vtable `0x002cbc78`, 37 voci, 13 diverse dalla base, 0 nuove
+    - `16cGamepadDropList` — vtable `0x002cb770`, 37 voci, 10 diverse dalla base, 0 nuove
+- `8cFeature` — vtable `0x002caa50`, 6 voci
+  - `12cFeatureCity` — vtable `0x002caa90`, 6 voci, 5 diverse dalla base, 0 nuove
+  - `12cFeatureHero` — vtable `0x002cab10`, 6 voci, 5 diverse dalla base, 0 nuove
+  - `12cFeatureRoad` — vtable `0x002cab50`, 6 voci, 5 diverse dalla base, 0 nuove
+  - `12cFeatureRuin` — vtable `0x002cab90`, 6 voci, 5 diverse dalla base, 0 nuove
+  - `16cFeatureWaypoint` — vtable `0x002cabd0`, 6 voci, 5 diverse dalla base, 0 nuove
+  - `17cFeatureEncounter` — vtable `0x002caad0`, 6 voci, 4 diverse dalla base, 0 nuove
+- `8cXMLFile` — vtable `0x002cade8`, 1 voci
+- `8ioThread` — vtable `0x002cccf8`, 2 voci
+- `9MatrixMxN`
+  - `7VectorN`
+    - `14SageQuaternion` — vtable `0x002cb8a8`, 1 voci
+- `9cBitArray` — vtable `0x002c9d98`, 1 voci
+- `9cCutScene` — vtable `0x002cad68`, 1 voci
+- `9cSageMenu` — vtable `0x002cb528`, 26 voci
+  - `10cPauseMenu` — vtable `0x002c8bf0`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `10cYesNoMenu` — vtable `0x002c99f0`, 28 voci, 4 diverse dalla base, 2 nuove
+  - `11cMPJoinMenu` — vtable `0x002ca4a0`, 26 voci, 4 diverse dalla base, 0 nuove
+  - `11cSplashMenu` — vtable `0x002c9590`, 26 voci, 5 diverse dalla base, 0 nuove
+  - `11cTavernMenu` — vtable `0x002c9830`, 26 voci, 6 diverse dalla base, 0 nuove
+  - `12cCaptureMenu` — vtable `0x002c76b8`, 26 voci, 11 diverse dalla base, 0 nuove
+  - `12cCreditsMenu` — vtable `0x002c7cd8`, 26 voci, 5 diverse dalla base, 0 nuove
+  - `12cHiScoreMenu` — vtable `0x002ca740`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `12cLevelUpMenu` — vtable `0x002c83d8`, 26 voci, 6 diverse dalla base, 0 nuove
+  - `12cMessageMenu` — vtable `0x002c8848`, 28 voci, 3 diverse dalla base, 2 nuove
+    - `17cSmallMessageMenu` — vtable `0x002c8758`, 28 voci, 4 diverse dalla base, 0 nuove
+  - `12cOppTuteMenu` — vtable `0x002c8a30`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `12cOptionsMenu` — vtable `0x002c8b10`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `12cVictoryMenu` — vtable `0x002c9910`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `13cBuyStatsMenu` — vtable `0x002c74f8`, 26 voci, 6 diverse dalla base, 0 nuove
+  - `13cGetQuestMenu` — vtable `0x002c8058`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `13cItemGameMenu` — vtable `0x002c82f8`, 26 voci, 11 diverse dalla base, 0 nuove
+  - `13cMPCreateMenu` — vtable `0x002ca2e0`, 26 voci, 4 diverse dalla base, 0 nuove
+  - `13cMemStickMenu` — vtable `0x002c8678`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `13cTutorialMenu` — vtable `0x002cac88`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `14cCompanionMenu` — vtable `0x002c7a38`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `14cDepartureMenu` — vtable `0x002c7db8`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `14cQuestInfoMenu` — vtable `0x002c8cd0`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `14cSidePanelMenu` — vtable `0x002c9750`, 26 voci, 1 diverse dalla base, 0 nuove
+  - `14cSpellGameMenu` — vtable `0x002c94b0`, 26 voci, 11 diverse dalla base, 0 nuove
+  - `15cCreateHeroMenu` — vtable `0x002c7bf8`, 26 voci, 8 diverse dalla base, 0 nuove
+  - `15cHeadToHeadMenu` — vtable `0x002c8138`, 26 voci, 8 diverse dalla base, 0 nuove
+  - `15cMPGameListMenu` — vtable `0x002ca3c0`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `15cSelectRuneMenu` — vtable `0x002c9050`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `16cHeroDetailsMenu` — vtable `0x002c8218`, 26 voci, 8 diverse dalla base, 0 nuove
+  - `16cMonsterInfoMenu` — vtable `0x002c8938`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `16cMultiplayerChat` — vtable `0x002ca580`, 26 voci, 5 diverse dalla base, 0 nuove
+  - `16cMultiplayerMenu` — vtable `0x002ca660`, 26 voci, 9 diverse dalla base, 0 nuove
+  - `16cQuestRewardMenu` — vtable `0x002c8e90`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `16cSelectMountMenu` — vtable `0x002c8f70`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `16cSelectSpellMenu` — vtable `0x002c9130`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `17cConversationMenu` — vtable `0x002c7b18`, 26 voci, 8 diverse dalla base, 0 nuove
+  - `17cCreateOrJoinMenu` — vtable `0x002ca1e8`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `17cQuestMessageMenu` — vtable `0x002c8db0`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `17cShortMessageMenu` — vtable `0x002c92f0`, 26 voci, 3 diverse dalla base, 0 nuove
+  - `17cSinglePlayerMenu` — vtable `0x002c93d0`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `18cCampaignPopupMenu` — vtable `0x002c75d8`, 26 voci, 8 diverse dalla base, 0 nuove
+  - `19cChooseOpponentMenu` — vtable `0x002c7798`, 26 voci, 4 diverse dalla base, 0 nuove
+  - `20cGetQuestConfirmMenu` — vtable `0x002c7f78`, 26 voci, 6 diverse dalla base, 0 nuove
+  - `20cStartupBackdropMenu` — vtable `0x002c9670`, 26 voci, 2 diverse dalla base, 0 nuove
+  - `24cCompanionActivationMenu` — vtable `0x002c7958`, 26 voci, 7 diverse dalla base, 0 nuove
+  - `8cMapMenu` — vtable `0x002c8598`, 26 voci, 12 diverse dalla base, 0 nuove
+  - `9cCityMenu` — vtable `0x002c7878`, 26 voci, 8 diverse dalla base, 0 nuove
+  - `9cGameMenu` — vtable `0x002c7e98`, 26 voci, 12 diverse dalla base, 0 nuove
+  - `9cMainMenu` — vtable `0x002c84b8`, 26 voci, 5 diverse dalla base, 0 nuove
+  - `9cShopMenu` — vtable `0x002c9210`, 26 voci, 7 diverse dalla base, 0 nuove
+- `9cTutorial` — vtable `0x002cac58`, 1 voci
+- `9exception`
+  - `10bad_typeid`
+  - `13bad_exception`
+  - `8bad_cast`
+  - `9bad_alloc`
+  - `Q24_STL17__Named_exception` — vtable `0x002cd1a0`, 2 voci
+    - `Q24_STL11logic_error` — vtable `0x002cd180`, 2 voci, 1 diverse dalla base, 0 nuove
+      - `Q24_STL12domain_error` — vtable `0x002cd140`, 2 voci, 1 diverse dalla base, 0 nuove
+      - `Q24_STL12length_error` — vtable `0x002cd100`, 2 voci, 1 diverse dalla base, 0 nuove
+      - `Q24_STL12out_of_range` — vtable `0x002cd0e0`, 2 voci, 1 diverse dalla base, 0 nuove
+      - `Q24_STL16invalid_argument` — vtable `0x002cd120`, 2 voci, 1 diverse dalla base, 0 nuove
+    - `Q24_STL13runtime_error` — vtable `0x002cd160`, 2 voci, 1 diverse dalla base, 0 nuove
+      - `Q24_STL11range_error` — vtable `0x002cd0c0`, 2 voci, 1 diverse dalla base, 0 nuove
+      - `Q24_STL14overflow_error` — vtable `0x002cd0a0`, 2 voci, 1 diverse dalla base, 0 nuove
+      - `Q24_STL15underflow_error` — vtable `0x002cd080`, 2 voci, 1 diverse dalla base, 0 nuove
+- `9type_info`
+  - `16__attr_type_info`
+  - `16__func_type_info`
+  - `16__ptmd_type_info`
+  - `16__ptmf_type_info`
+  - `16__user_type_info`
+    - `14__si_type_info`
+    - `17__class_type_info`
+  - `17__array_type_info`
+  - `19__builtin_type_info`
+  - `19__pointer_type_info`
+- `Q35boost6detail15sp_counted_base` — vtable `0x002c9c00`, 4 voci
+  - `Q35boost6detailt17sp_counted_impl_p1Z5cFace` — vtable `0x002cbee8`, 4 voci, 3 diverse dalla base, 0 nuove
+  - `Q35boost6detailt17sp_counted_impl_p1Z5cHero` — vtable `0x002c9bb8`, 4 voci, 3 diverse dalla base, 0 nuove

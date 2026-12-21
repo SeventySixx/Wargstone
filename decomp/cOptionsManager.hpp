@@ -1,4 +1,4 @@
-// Settings: cOptionsManager (original name, RTTI); methods and fields are ours. Evidence: docs/TECHNICAL_NOTES.md
+// Settings: cOptionsManager (original name, RTTI); methods and fields are ours. Evidence: docs/public/TECHNICAL_NOTES.md
 #pragma once
 
 #include <algorithm>

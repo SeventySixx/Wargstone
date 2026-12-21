@@ -1,5 +1,5 @@
 // The world map and travel: places, roads, path, days, incomes and encounters. Our names. Evidence:
-// docs/TECHNICAL_NOTES.md
+// docs/public/TECHNICAL_NOTES.md
 #pragma once
 
 #include <map>

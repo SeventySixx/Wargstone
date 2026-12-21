@@ -14,7 +14,7 @@ After the move there may follow:
   X 16_bit_value                resistance roll (general die)
   INPUT a b                     target of the spell (0x002f9120), at the execution of CastSpell
   D s ...                       script die at execution (replaces that of the move) Requires PCSX2 with DebugServer
-  (docs/TECHNICAL_NOTES.md). SLES-54995 only.
+  (docs/public/TECHNICAL_NOTES.md). SLES-54995 only.
 """
 import argparse
 import struct

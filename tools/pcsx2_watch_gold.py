@@ -3,7 +3,7 @@
 
 It looks in memory for the cHero objects (vptr value at +0xAC), puts a write watchpoint on the gold (+0x80), at every
 stop notes instruction, values and callers, then resumes the game. Requires the copy of PCSX2 with DebugServer
-(docs/TECHNICAL_NOTES.md). SLES-54995 only.
+(docs/public/TECHNICAL_NOTES.md). SLES-54995 only.
 """
 import argparse
 import json

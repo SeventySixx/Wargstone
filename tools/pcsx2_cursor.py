@@ -5,7 +5,7 @@ Cursor (verified on 4 positions): 0-based column at 0x002f919c, 1-based row at 0
 cell (x, y) at grid + x*0x48 + y*8, grid = *0x002f60b8). Valid with the board still on the player's turn.
 --cell COLUMN ROW uses that cell instead of the cursor. --set accepts a name (terra, fuoco, aria, acqua, teschio,
 stella, oro, rosso) or a number. The gem is written into the cell table: the picture on screen may update only at the
-next move. Requires PCSX2 with DebugServer (docs/TECHNICAL_NOTES.md). SLES-54995 only.
+next move. Requires PCSX2 with DebugServer (docs/public/TECHNICAL_NOTES.md). SLES-54995 only.
 """
 import argparse
 import struct

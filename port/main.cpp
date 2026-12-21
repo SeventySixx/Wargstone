@@ -1,4 +1,4 @@
-// Native program, stage 1 (docs/TECHNICAL_NOTES.md): 1024x768 window, menu stack, pad and keyboard.
+// Native program, stage 1 (docs/public/TECHNICAL_NOTES.md): 1024x768 window, menu stack, pad and keyboard.
 //
 // Usage: wargstone [--data FOLDER] [--save FILE] [--saves FOLDER] [--keys KEYS|-] [--shot FILE.png] The program saves
 // in its own files in the user's folder (PcSave), or in that of --saves. FILE of --save: the `BESLES-54995` file

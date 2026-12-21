@@ -15,7 +15,7 @@ void cOptionsMenu::OnOpen() {
     SetItems("drop_rumble", choice, Game().options.rumble);
     SetItems("drop_autosave", choice, Game().options.autosave);
     // [Verified] with the pad: the confirm and cancel buttons are the pad keys (`gp_`).
-    // Port: it always saves, so the autosave choice is not shown (docs/TECHNICAL_NOTES.md).
+    // Port: it always saves, so the autosave choice is not shown (docs/public/TECHNICAL_NOTES.md).
     Show("drop_autosave", false);
     Show("str_autosave", false);
     Show("butt_okay", false);

@@ -1,5 +1,5 @@
 // cHero (original class name, RTTI) - for now only the gold handling.
-// Reconstructed method and field names. Evidence: docs/TECHNICAL_NOTES.md
+// Reconstructed method and field names. Evidence: docs/public/TECHNICAL_NOTES.md
 #pragma once
 
 #include <cstdint>

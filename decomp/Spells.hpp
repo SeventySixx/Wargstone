@@ -1,7 +1,7 @@
 // Spells: data (Assets/Spells/*.xml), casting conditions, cost, opponent's resistance, cooldowns and hooks.
 // Reconstruction of 0x0015ebb8 (monster's choice), 0x0015ee90 (monster's cast), 0x001135d8 (player's cast), 0x001c1020
 // (IS_SPELL_CASTABLE), 0x001c0aa8 (HANDLE_SPELL_COST), 0x001658f8 (resistance), 0x001a0850 (hooks), 0x001a0948 (cost
-// surcharge), 0x001b58c8 (call of CastSpell). See docs/TECHNICAL_NOTES.md. The spell record in memory is 0x30 bytes: +0
+// surcharge), 0x001b58c8 (call of CastSpell). See docs/public/TECHNICAL_NOTES.md. The spell record in memory is 0x30 bytes: +0
 // code, +0x10 costs (earth, fire, air, water, short), +0x18 target type, +0x1c score, +0x20 masks, +0x24 keys, +0x28
 // cooldown. [Verified] by reading the table in PCSX2 against the XML files.
 #pragma once
