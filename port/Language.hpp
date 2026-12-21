@@ -49,12 +49,12 @@ inline std::string Tr(const std::string& key) {
     // French, German, Italian, Spanish
     static const std::map<std::string, std::array<const char*, 4>> kTexts{
         {"Options", {"Options", "Optionen", "Opzioni", "Opciones"}},
-        {"Improved path", {"Chemin amélioré", "Verbesserter Weg", "Percorso migliorato", "Camino mejorado"}},
+        {"Path trail", {"Traînée du chemin", "Wegspur", "Traccia del percorso", "Estela del camino"}},
+        {"Recomp Settings", {"Réglages Recomp", "Recomp-Einstellungen", "Impostazioni Recomp", "Ajustes de Recomp"}},
         {"16:9 mode", {"Mode 16:9", "16:9-Modus", "Modalità 16:9", "Modo 16:9"}},
         {"PS2 original", {"PS2 d'origine", "PS2-Original", "Originale PS2", "Original PS2"}},
         {"Rebuilt", {"Reconstruit", "Neu aufgebaut", "Ricostruita", "Reconstruido"}},
         {"Rebuilt mode only", {"Reconstruit seulement", "nur neu aufgebaut", "solo Ricostruita", "solo Reconstruido"}},
-        {"\"Quit game\" button", {"Bouton « Quitter le jeu »", "Knopf \"Spiel beenden\"", "Bottone \"Esci dal gioco\"", "Botón \"Salir del juego\""}},
         {"16:9 dialogues", {"Dialogues 16:9", "Dialoge 16:9", "Dialoghi 16:9", "Diálogos 16:9"}},
         {"Off", {"Non", "Aus", "Off", "No"}},
         {"Original art", {"D'origine", "Originale", "Originali", "Originales"}},

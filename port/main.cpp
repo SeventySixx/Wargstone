@@ -714,6 +714,9 @@ int main(int argc, char** argv) try {
                        user / "remaster/Conversations");
         return port::Prepare({install_image, data_folder, &remaster});
     }
+    // The click that activates the window also counts: after a file is dropped on it from the Explorer, or a dialog
+    // is closed, the first click would otherwise be lost and the "Play" button needed two.
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("SDL: %s", SDL_GetError());
         return 1;
@@ -827,6 +830,10 @@ int main(int argc, char** argv) try {
             std::string stored_hero;  // the last hero used, in UTF-8, on its line
             // The port's options (F1 menu), in the same file.
             bool fullscreen = false, vsync = true, intro_movies = true;
+            bool recomp_settings_asked = false;  // "Recomp Settings" of the main menu: opens the F1 menu
+            bool forced_full = false;  // full screen only because of Big Picture mode: not written to the settings
+            const char* mode = SDL_getenv("RECOMPLAUNCHER_MODE");
+            const bool big_picture = mode && std::string_view(mode) == "bigpicture";
             bool wide = shot.empty();  // starts in 16:9; the test screens stay 4:3, like the original
             // "Mods": in 16:9, the rebuilt screens or, like the PS2, the 4:3 picture stretched over them.
             bool rebuilt_mode = true;
@@ -843,7 +850,7 @@ int main(int argc, char** argv) try {
             int dialogs_before = 0;  // the choice to go back to if the remastering fails
             bool trail = shot.empty();  // "Mods": path as a trail of lights; on, except in tests
             // "Mods": a button in the main menu that quits the game; on, except in tests.
-            bool quit_button = shot.empty();
+            const bool quit_button = shot.empty();  // always on, except in tests
             // Level of the voices, apart from the effects; without a choice, that of the effects.
             int voices = -1;
             // Move hint: off, or after so many seconds without buttons in your own turn.
@@ -884,7 +891,6 @@ int main(int argc, char** argv) try {
                     if (key == "enhanced") enhanced = value != 0;
                     if (key == "dialogs") dialogs = std::clamp(value, 0, 2);
                     if (key == "trail") trail = value != 0;
-                    if (key == "quitbutton") quit_button = value != 0;
                     if (key == "speed") speed = std::clamp(value, 0, 2);
                     if (key == "hint") hint = std::clamp(value, 0, 4);
                     if (key == "instanttext") data->game.instant_text = value != 0;
@@ -904,8 +910,8 @@ int main(int argc, char** argv) try {
                     << data->game.tutorials << "\nrumble " << options.rumble << "\n"
                     << "difficulty " << data->game.difficulty << "\ntimelimit " << data->game.time_limit
                     << "\nduellimit " << data->game.duel_time_limit << "\n"
-                    << "fullscreen " << fullscreen << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
-                    << wide << "\nwidemode " << rebuilt_mode << "\ndialogs " << dialogs << "\ntrail " << trail << "\nquitbutton " << quit_button << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
+                    << "fullscreen " << (fullscreen && !forced_full) << "\nvsync " << vsync << "\nmovies " << intro_movies << "\nwide "
+                    << wide << "\nwidemode " << rebuilt_mode << "\ndialogs " << dialogs << "\ntrail " << trail  << "\nenhanced " << enhanced << "\nspeed " << speed << "\nhint " << hint << "\ninstanttext "
                     << data->game.instant_text << "\n";
                 for (std::size_t i = 0; i < port::kBindings.size(); ++i) {
                     out << port::kBindings[i].setting << ' ' << bindings.Key(i) << '\n';
@@ -914,6 +920,7 @@ int main(int argc, char** argv) try {
                 if (!data->game.last_hero.empty()) out << "hero " << Utf8(data->game.last_hero) << "\n";
             };
             const auto apply_fullscreen = [&] {
+                forced_full = false;  // the player has chosen
                 if (!SDL_SetWindowFullscreen(window, fullscreen)) SDL_Log("full screen: %s", SDL_GetError());
             };
             // The window takes the shape of the chosen format; the 4:3 screens sit at its centre.
@@ -926,6 +933,12 @@ int main(int argc, char** argv) try {
                 if (shot.empty()) SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
             }
             if (fullscreen) apply_fullscreen();
+            if (big_picture && !fullscreen && shot.empty()) {
+                // Launched from Big Picture mode of RecompLauncher: full screen, without changing the saved choice.
+                fullscreen = forced_full = true;
+                apply_fullscreen();
+                forced_full = true;
+            }
             int page_width = kWidth;  // the part of the page used by the last frame
             SDL_SetRenderVSync(renderer, vsync ? 1 : 0);
             data->LoadHeroes(save_file);
@@ -1501,6 +1514,8 @@ int main(int argc, char** argv) try {
                         Track(stack, open);
                     } else if (request.kind == Kind::Quit) {
                         running = false;
+                    } else if (request.kind == Kind::OpenRecompSettings) {
+                        recomp_settings_asked = true;
                     } else if (request.kind == Kind::OpenScreen && request.screen == "Keyboard") {
                         typing = true;
                         edit_name([](cCreateHeroMenu& create) { create.BeginEdit(); });
@@ -1803,8 +1818,7 @@ int main(int argc, char** argv) try {
                                save_settings();
                            }
                        }},
-                      yes_no("Improved path", trail),
-                      yes_no("\"Quit game\" button", quit_button)}},
+                      yes_no("Path trail", trail)}},
                 });
                 overlay.SetPopup(
                     [&]() -> std::optional<port::OverlayPopup> {
@@ -2238,6 +2252,7 @@ int main(int argc, char** argv) try {
                         if (Widget* widget = create->Layout().Find(hint)) widget->visible = !device.keyboard();
                     }
                 }
+                if (std::exchange(recomp_settings_asked, false) && !overlay.open()) handle("f1");
                 graphics.BeginFrame(SDL_GetTicks());
                 SDL_SetRenderTarget(renderer, page);
                 SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -2248,21 +2263,42 @@ int main(int argc, char** argv) try {
                 if (cSageMenu* main_menu = stack.Find("MainMenu")) {
                     cMenu& layout = main_menu->Layout();
                     if (const Widget* settings_button = layout.Find("butt_settings"); settings_button && !layout.Find("butt_quit")) {
-                        Widget quit = *settings_button;
+                        // The step between two buttons of the screen; "Recomp Settings" and "Quit game" form a group
+                        // of their own, a gap below "Settings".
+                        int step = 1 << 20;
+                        for (const Widget& other : layout.Widgets()) {
+                            const int distance = settings_button->y - other.y;
+                            if (other.name.rfind("butt_", 0) == 0 && distance > 0) step = std::min(step, distance);
+                        }
+                        if (step == 1 << 20) step = settings_button->height + 6;
+                        Widget recomp = *settings_button;
+                        recomp.name = "butt_recomp";
+                        recomp.id = 101;  // port command, see cMainMenu
+                        recomp.y += step + 30;
+                        recomp.key.clear();
+                        Widget quit = recomp;
                         quit.name = "butt_quit";
                         quit.id = 0;
-                        quit.y += quit.height + 30;
-                        quit.key.clear();
-                        quit.attributes["gp_up"] = "butt_settings";
+                        quit.y += step;
+                        recomp.attributes["gp_up"] = "butt_settings";
+                        recomp.attributes["gp_down"] = "butt_quit";
+                        quit.attributes["gp_up"] = "butt_recomp";
                         quit.attributes["gp_down"] = "butt_singleplayer";
-                        layout.Find("butt_settings")->attributes["gp_down"] = "butt_quit";
+                        layout.Find("butt_settings")->attributes["gp_down"] = "butt_recomp";
                         layout.Find("butt_singleplayer")->attributes["gp_up"] = "butt_quit";
+                        layout.Widgets().push_back(std::move(recomp));
                         layout.Widgets().push_back(std::move(quit));
+                    }
+                    if (Widget* recomp = layout.Find("butt_recomp")) {
+                        recomp->visible = recomp->enabled = quit_button;
+                        recomp->text = port::Tr("Recomp Settings");
                     }
                     if (Widget* quit = layout.Find("butt_quit")) {
                         quit->visible = quit->enabled = quit_button;
                         quit->text = port::Tr("Quit game");  // every frame: the language can change
-                        if (!quit_button && main_menu->Focus() == "butt_quit") main_menu->SetFocus("butt_settings");
+                        if (!quit_button && (main_menu->Focus() == "butt_quit" || main_menu->Focus() == "butt_recomp")) {
+                            main_menu->SetFocus("butt_settings");
+                        }
                     }
                 }
                 campaign.SetWide(rebuilt());
