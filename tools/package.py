@@ -84,7 +84,7 @@ def upscaler(cache: Path) -> bytes:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--build", type=Path, default=ROOT / "build")
-    parser.add_argument("--strip", default=shutil.which("llvm-strip") or "<TOOLS_DIR>/llvm-mingw/bin/llvm-strip.exe")
+    parser.add_argument("--strip", default=shutil.which("llvm-strip") or "llvm-strip")
     args = parser.parse_args()
 
     port = args.build / "port"

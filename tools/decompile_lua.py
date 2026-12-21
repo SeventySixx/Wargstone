@@ -1,4 +1,5 @@
 """Decompiles the scripts with unluac (external) and checks the output against the bytecode."""
+import shutil
 import argparse
 import hashlib
 import re
@@ -51,8 +52,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source")
     parser.add_argument("target")
-    parser.add_argument("--java", default="<TOOLS_DIR>/jdk-25/bin/java.exe")
-    parser.add_argument("--jar", default="<TOOLS_DIR>/unluac/unluac_2025_12_23.jar")
+    parser.add_argument("--java", default=shutil.which("java") or "java")
+    parser.add_argument("--jar", default="unluac.jar")
     args = parser.parse_args()
     if hashlib.sha256(Path(args.jar).read_bytes()).hexdigest() != UNLUAC_SHA256:
         raise SystemExit("unluac differs from the recorded copy")
