@@ -29,7 +29,7 @@ namespace wargstone {
 // Things a screen asks of the rest of the program (battle, map, exit...).
 struct MenuRequest {
     // OpenScreen: a screen not yet reconstructed, with the name of its file.
-    enum class Kind { Quit, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned,
+    enum class Kind { Quit, OpenRecompSettings, InstantBattle, StartQuest, SaveHeroes, SaveSettings, OpenScreen, RescanHeroes, LeaveGame, QuestAccepted, QuestAbandoned,
                       ChosenBattle, CaptureBattle,
                       StudySpell, TrainMount, ForgeItem,
                       Travel, Siege, QuestStep, SeekRune, AbandonBattle, StartDuel };

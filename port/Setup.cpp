@@ -282,6 +282,7 @@ bool RunSetup(SDL_Window* window, SDL_Renderer* renderer, const SetupOptions& op
             if (event.type == SDL_EVENT_QUIT) running = false;
             if (event.type == SDL_EVENT_DROP_FILE && event.drop.data && !busy() && !installed) {
                 pending = std::filesystem::path(reinterpret_cast<const char8_t*>(event.drop.data));
+                SDL_RaiseWindow(window);  // the Explorer stays in front of a window that only received a file
             }
             const bool confirm = (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
                                   (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) ||

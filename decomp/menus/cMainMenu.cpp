@@ -28,6 +28,7 @@ void cMainMenu::OnCommand(int id) {
                 stack.Open(std::make_unique<cHeadToHeadMenu>());  // [Verified] on PS2 the two-player duel
             }
             break;
+        case 101: stack.Ask({MenuRequest::Kind::OpenRecompSettings}); break;  // port: opens the F1 menu
         case 0:
         case 100:  // no button on PS2
             stack.Open(std::make_unique<cYesNoMenu>("[QUIT]", "[QUITCONFIRM]", [&stack](bool yes) {

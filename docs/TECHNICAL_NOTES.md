@@ -136,8 +136,8 @@ Bold changes are in the "Mods" tab of the F1 menu; small ones stay in their natu
 | Aspect ratio | 16:9 | 4:3 available |
 | 16:9 mode | rebuilt | or "PS2 original": the 4:3 picture stretched, no 16:9 additions |
 | 16:9 dialogues | remastered | off, original art, remastered; rebuilt mode only |
-| Improved path | on | trail of lights instead of the thick line |
-| "Quit game" button | on | main menu; uses command 0 of the original screen |
+| Path trail | on | trail of lights instead of the thick line |
+| "Quit game" and "Recomp Settings" buttons | always | main menu; command 0 of the original screen, and port command 101 (opens F1) |
 | Move hint | off | 5, 10, 20 or 30 seconds, fades in |
 | Voice volume | as effects | story narration and `snd_voice_*` |
 | Animation speed | 1x | 1.5x, 2x; the turn timer stays real |

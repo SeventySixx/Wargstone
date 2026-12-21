@@ -38,8 +38,9 @@ These settings are in the Mods tab of the F1 menu:
 | Setting | Description | Default |
 | --- | --- | --- |
 | 16:9 dialogues | Full-width dialogue backdrops, larger portraits and full-width story paintings with text below. Original or remastered artwork can be selected. | Remastered |
-| Improved path | Small animated lights with a trail of sparks replace the thick line on the map, both when previewing a route and while travelling. | On |
-| Quit game button | Adds a quit button to the main menu, with confirmation. | On |
+| Path trail | Small animated lights with a trail of sparks replace the thick line on the map, both when previewing a route and while travelling. | On |
+
+The main menu also has two extra buttons below "Settings": **Recomp Settings**, which opens the F1 menu, and **Quit game**, which asks for confirmation. When started from RecompLauncher in Big Picture mode (`RECOMPLAUNCHER_MODE=bigpicture`) the game opens full screen, without changing the saved setting.
 
 See [Remastered artwork](#remastered-artwork) for details on upscaling.
 
@@ -149,7 +150,7 @@ The F1 menu is available during the game. Changes are saved between sessions.
 | Video | Fullscreen, vertical sync, aspect ratio and rendering (original or enhanced) |
 | Sound | Music, effects and voice volume |
 | Controls | Vibration and keyboard bindings |
-| Mods | 16:9 mode (rebuilt or PS2 original), 16:9 dialogues (off, original or remastered), improved path and Quit game button |
+| Mods | 16:9 mode (rebuilt or PS2 original), 16:9 dialogues (off, original or remastered), path trail |
 
 ## Remastered artwork
 
