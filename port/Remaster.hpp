@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -49,6 +50,7 @@ private:
     bool Finished(int& code);  // true when the started program has exited
     void Fail(Problem problem);
 
+    mutable std::map<std::filesystem::path, std::filesystem::path> found_;  // Find(): the answers (empty: none)
     std::filesystem::path tool_, talks_, scenes_, output_, partial_;
     Problem problem_ = Problem::Tool;
     std::vector<std::filesystem::path> queue_;

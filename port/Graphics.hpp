@@ -157,6 +157,7 @@ private:
     SDL_Renderer* renderer_;
     std::filesystem::path data_;
     std::map<std::filesystem::path, Texture> textures_;
+    std::map<std::string, const Texture*> game_files_;  // what GameFile found for a path (nullptr: no such file)
     std::map<std::string, std::string> bitmaps_;  // name -> game path
     std::map<std::string, std::pair<float, float>> extents_;  // bitmap -> largest crop used
     std::map<std::string, Image> images_;

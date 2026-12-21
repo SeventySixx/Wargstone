@@ -127,13 +127,22 @@ void Graphics::SaveIcon(const SDL_FRect& target) {
 const Graphics::Texture* Graphics::GameFile(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
     if (const auto at = path.find("English/"); at != std::string::npos) path.replace(at, 8, LanguageFolder() + "/");
+    // Asked at every draw: the files do not change while the program runs, so the answer is kept. A check on the
+    // disk costs about 50 us on a folder under %APPDATA% (with the antivirus watching), enough to slow the battles.
+    if (const auto known = game_files_.find(path); known != game_files_.end()) return known->second;
+    const Texture* found = nullptr;
     const std::filesystem::path relative = path;
     // The version in `ps2/` replaces the one with the same name.
     for (const auto& candidate : {relative.parent_path() / "ps2" / relative.filename(), relative}) {
         const auto file = data_ / "png" / (candidate.generic_string() + ".png");
-        if (std::filesystem::exists(file)) return LoadTexture(file);
+        std::error_code error;
+        if (std::filesystem::exists(file, error)) {
+            found = LoadTexture(file);
+            break;
+        }
     }
-    return nullptr;
+    game_files_.emplace(std::move(path), found);
+    return found;
 }
 
 float Graphics::SheetWidth(const std::string& path) {
