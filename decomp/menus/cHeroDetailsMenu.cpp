@@ -269,15 +269,19 @@ void cHeroDetailsMenu::OnSelect(int id, int index) {
     Refresh();
 }
 
+void cHeroDetailsMenu::SelectTab(HeroTab tab) {
+    tab_ = tab;
+    Game().hero_tab = static_cast<int>(tab_);
+    first_ = 0;
+    Fill();
+    FocusFirstRow();
+}
+
 void cHeroDetailsMenu::OnCommand(int id) {
     if (id == 0) {
         Close();
     } else if (id == 30 || id == 31) {
-        tab_ = static_cast<HeroTab>((static_cast<int>(tab_) + (id == 30 ? kTabs - 1 : 1)) % kTabs);
-        Game().hero_tab = static_cast<int>(tab_);
-        first_ = 0;
-        Fill();
-        FocusFirstRow();
+        SelectTab(static_cast<HeroTab>((static_cast<int>(tab_) + (id == 30 ? kTabs - 1 : 1)) % kTabs));
     } else if (id >= 10 && id < 10 + kRows) {
         const std::size_t row = static_cast<std::size_t>(first_ + id - 10);
         if (row < rows_.size() && !rows_[row].heading && rows_[row].enabled) Toggle(rows_[row]);

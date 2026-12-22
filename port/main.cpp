@@ -2743,6 +2743,19 @@ int main(int argc, char** argv) try {
                         return;
                     }
                 }
+                // Port, at the user's request: the inventory tabs are clicked, not only turned with L1/R1.
+                if (click && dynamic_cast<cHeroDetailsMenu*>(top)) {
+                    for (int tab = 0; tab <= static_cast<int>(HeroTab::Awards); ++tab) {
+                        const Widget* icon = top->Layout().Find("icon_tab" + std::to_string(tab));
+                        if (!icon || !port::WidgetArea(top->Layout(), *icon).Holds(x - ui_shift, y)) continue;
+                        audio.Play("snd_buttdown");
+                        audio.Play("snd_buttup");
+                        stack.Run([tab](cSageMenu& menu) {
+                            static_cast<cHeroDetailsMenu&>(menu).SelectTab(static_cast<HeroTab>(tab));
+                        });
+                        return;
+                    }
+                }
                 if (click && press_scrollbar(*top, x, y)) return;
                 const Widget* widget = under(*top, x, y);
                 if (!widget) {

@@ -31,6 +31,7 @@ public:
     void OnFocusBack() override { Fill(); }
 
     HeroTab Tab() const { return tab_; }
+    void SelectTab(HeroTab tab);  // port: a tab clicked with the mouse (L1/R1 on the pad)
     int hero() const { return hero_; }
     const std::vector<Row>& Rows() const { return rows_; }
     int First() const { return first_; }  // first row shown
