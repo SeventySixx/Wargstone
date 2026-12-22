@@ -272,6 +272,11 @@ int HeroLevel(lua_State* L) { return Push(L, Host(L).hero().level); }
 // The map (update, stopping the journey) and the on-screen lessons are not there yet.
 int Nothing(lua_State*) { return 0; }
 int Zero(lua_State* L) { return Push(L, 0); }
+// [Read] 0x001c2cb8 and the other IS_ functions push a boolean (0x0024aee0): in Lua the number 0 is true.
+int False(lua_State* L) {
+    lua_pushboolean(L, 0);
+    return 1;
+}
 // For the items on the rewards: after a battle the game leaves the game marked as finished.
 int GameOver(lua_State* L) {
     lua_pushboolean(L, 1);
@@ -294,7 +299,7 @@ QuestHost::QuestHost(SaveHero& hero, const QuestContext& context)
         {"GET_TEXT", GetText},
         {"GET_RANDOM_SYNC", RandomSync},
         {"GET_GAME_ID", Zero},
-        {"IS_DEMO", Zero},
+        {"IS_DEMO", False},
         {"IS_GAME_OVER", GameOver},
         {"PERCENTILE_CHANCE_SYNC", Percentile},
         {"PERCENTILE_CHANCE", Percentile},
@@ -306,8 +311,8 @@ QuestHost::QuestHost(SaveHero& hero, const QuestContext& context)
         {"NOTIFY_OF_ACTIVATED_ITEM", Nothing},
         {"EXTRA_TURN", Nothing},
         {"ADD_TEXT_MESSAGE2", Nothing},
-        {"IS_MENU_OPEN", Zero},
-        {"IS_SPELL_CASTABLE", Zero},
+        {"IS_MENU_OPEN", False},
+        {"IS_SPELL_CASTABLE", False},
         {"GET_NUM_SPELLS", Zero},
         {"TUTORIAL_ACTIVE", TutorialActive},
         {"TUTORIAL_OPEN", TutorialOpen},
